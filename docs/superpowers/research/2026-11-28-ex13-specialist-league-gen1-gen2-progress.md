@@ -115,3 +115,24 @@
   - Backend review & sidecar notes persistence (`GET /studio/search-exams`, `PUT /studio/search-exams/{exam_id}/review` → `qa/search-exams/_review_notes.json`) in `code/server/routers/studio.py`.
   - `EXAM REVIEW` tab in Board-State Studio (`ExamReviewView.tsx`, `useSpeechToText.ts`) with status workflow (`Unreviewed`, `Approved`, `Needs Fix`, `Flagged`), Web Speech API voice-to-text dictation, auto-save, Markdown export, and Zustand-persisted selection across tab switches.
   - Interactive `Play Through Exam Line` stepper (`↺ Start`, `← Back`, `Step →`, `▶ Play / ⏸ Pause`), `← Prev Exam` / `Next Exam →` workspace header controls, and live stack/breeding/trash/security inspection in Play mode (`StudioPage.tsx`).
+
+---
+
+## 7. Chronomon A/B Recipe Benchmark (`384` KL-Distill, KL-PPO, & `192`/`128` Student LSTMs)
+
+Using Chronomon's already-collected `Gen 1 + Gen 2` shards (`300` proc dirs = `1,200` games, `65,390` rows) + `chronomon` `extra_shards` on a local RTX 4070 (`code/tools/cloud_search/benchmark_specialist_recipes.py`), we compared 5 arms (all evaluated on 1-thread CPU ONNX throughput, 80-game seat-balanced policy-only H2H vs `Gen 0`, and both Chronomon `search_exam --seeds 4` exams):
+
+| Arm | Hidden / Size | ONNX Speed (1-thread CPU) | Distill Best Epoch | Policy H2H vs `Gen 0` (`80` games) | `search_exam` (`Stay-in-Raising` / `Destroy Mode`) | Value Curve Calibration |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **`baseline_gen2`** (`ccx43` `lr=1e-4`, no KL) | `384` / `29.6 MB` | `407 dec/s` (`1.0x`) | `0 / 4` *(overfit)* | **`60.0%`** (`48–32`) | Pass (`4/4`) / Pass | `+0.09 → +1.00` |
+| **`kl_distill_384`** (`lr=4e-5`, `bs=32`, `kl=0.03`) | `384` / `29.6 MB` | `435 dec/s` (`1.1x`) | **`3 / 4`** *(monotonic)* | **`58.8%`** (`47–33`) | Pass (`4/4`) / Pass | **`+0.07 → +1.00` (cleanest)** |
+| **`kl_distill_384_ppo`** (`+120k` KL-PPO, `kl=0.03`) | `384` / `29.6 MB` | `415 dec/s` (`1.0x`) | — | `56.2%` (`45–35`) | Pass (`4/4`) / Pass | `+0.49 → +1.00` (optimistic) |
+| **`student_lstm_192`** (cold-start + `kl=0.10`) | `192` / `13.7 MB` | **`1,004 dec/s` (`2.5x`)** | `4 / 6` | `46.3%` (`37–43`) | Pass (`4/4`) / Pass | `+0.50 → +1.15 → +1.00` |
+| **`student_lstm_192_ppo`** (`+120k` KL-PPO, `kl=0.03`) | `192` / `13.7 MB` | **`1,004–1,603 dec/s` (`2.5–4.0x`)** | — | `47.5%` (`38–42`) | Pass (`4/4`) / Pass | `+0.65 → +1.18 → +1.00` |
+| **`student_lstm_128`** (cold-start + `kl=0.10`) | `128` / `9.1 MB` | **`2,079 dec/s` (`4.9x`)** | `3 / 6` | `40.0%` (`32–48`) | Fail (`0/4` `[61]`) / Pass | `+0.37 → +1.19 → +1.00` |
+
+### Recipe Decisions Adopted for `Gen 3+` & Architect
+1. **Specialist League (`384`-unit):** Switch to `lr=4e-5`, `seq_batch_size=32`, `kl_anchor_coef=0.03` (eliminates `Best Epoch = 0 / 4` overfitting while keeping `avoid_loss -> 0.000` and cleanest value calibration), and set `warm_start_revert_threshold = -0.075` so 1–2 game flips in the 40-game search gate do not throw away genuinely stronger checkpoints (like Chronomon `Gen 2`, which beat `Gen 0` `60.0%` policy-only). Skip mandatory per-gen PPO in the search loop when warm-starting from PPO-hardened `Gen 0`.
+2. **Architect Fast Pilot (`192`-unit):** `192`-unit LSTM is the clear sweet spot (`2.5–4.0x` faster CPU ONNX, `13.7 MB`, `4/4` exam pass, full `<Delay>` recurrence), whereas `128`-unit lost Stay-in-Raising discipline (`0/4`). Rather than cold-starting `192` per deck from 1,200 games, distill one `192`-unit generalist student from the combined `Gen 1 + Gen 2` multi-archetype shards (`~31,000+` games), then specialize per deck.
+3. **Inference Fix:** Updated `OnnxLstmPolicy` (`code/digimon_gym/inference/onnx_policy.py`) to auto-detect `h_in.shape[-1]` instead of hardcoding `hidden_size=256`.
+

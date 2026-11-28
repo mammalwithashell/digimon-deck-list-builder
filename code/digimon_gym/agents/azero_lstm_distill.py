@@ -53,6 +53,7 @@ class SeatSequence:
     avoid_actions: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     forced_selection: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.uint8))
     chain_anchor_idx: np.ndarray = field(default_factory=lambda: np.full(0, -1, dtype=np.int64))
+    is_extra: bool = False
 
     @property
     def length(self) -> int:
@@ -95,6 +96,7 @@ def _truncate_seat_sequence(seq: SeatSequence, max_steps: int) -> SeatSequence:
         avoid_actions=seq.avoid_actions[:end_av].copy() if end_av > 0 else np.zeros(0, dtype=np.int32),
         forced_selection=seq.forced_selection[:k].copy() if len(seq.forced_selection) >= k else np.zeros(k, dtype=np.uint8),
         chain_anchor_idx=anc,
+        is_extra=seq.is_extra,
     )
 
 
@@ -758,6 +760,8 @@ def distill_lstm(
     value_label_smoothing: float = 0.0,
     avoid_margin_coef: Optional[float] = None,
     avoid_margin: float = 1.0,
+    kl_anchor_coef: float = 0.0,
+    kl_anchor_from: Optional[Path] = None,
     include_forced_selection: bool = False,
     extra_shards: Optional[list[Path]] = None,
     max_extra_shard_share: float = 0.10,
@@ -777,6 +781,8 @@ def distill_lstm(
 
     if consistency_coef < 0.0:
         raise ValueError(f"consistency_coef must be >= 0.0, got {consistency_coef}")
+    if kl_anchor_coef < 0.0:
+        raise ValueError(f"kl_anchor_coef must be >= 0.0, got {kl_anchor_coef}")
     if not (0.0 < max_extra_shard_share < 1.0):
         raise ValueError(f"max_extra_shard_share must lie in (0, 1), got {max_extra_shard_share}")
 
@@ -829,6 +835,7 @@ def distill_lstm(
                 avoid_actions=s.avoid_actions,
                 forced_selection=s.forced_selection,
                 chain_anchor_idx=s.chain_anchor_idx,
+                is_extra=True,
             )
             for s in kept_extra
         ]
@@ -921,6 +928,27 @@ def distill_lstm(
             del src
 
     policy = model.policy
+
+    # Optional frozen anchor / teacher policy for masked forward KL regularization
+    # on non-extra rows (supports both same-arch warm-start anchoring and
+    # cross-architecture teacher -> smaller-student distillation).
+    anchor_policy = None
+    anchor_source_path = kl_anchor_from if kl_anchor_from is not None else init_from
+    if kl_anchor_coef > 0.0:
+        if anchor_source_path is None:
+            raise ValueError("kl_anchor_coef > 0 requires init_from or kl_anchor_from")
+        if kl_anchor_from is None and init_from is not None:
+            anchor_policy = copy.deepcopy(policy)
+        else:
+            anchor_model = MaskableRecurrentPPO.load(str(anchor_source_path), device=device)
+            validate_checkpoint(anchor_model, ds.observation_profile)
+            anchor_policy = anchor_model.policy
+            del anchor_model
+        anchor_policy.to(policy.device)
+        anchor_policy.set_training_mode(False)
+        for param in anchor_policy.parameters():
+            param.requires_grad_(False)
+
     seq_game_ids = np.asarray([s.game_id for s in ds.sequences], dtype=np.int64)
     if holdout_fraction > 0.0 and len(np.unique(seq_game_ids)) >= 2:
         heldout_mask = split_games(seq_game_ids, holdout_fraction, seed + 7919)
@@ -971,7 +999,7 @@ def distill_lstm(
         policy.set_training_mode(True)
         order = rng.permutation(len(fit_seqs))
         # Sort within coarse buckets or shuffle directly; shuffling preserves unbiased gradients.
-        pol_sum = val_sum = av_sum = cc_sum = 0.0
+        pol_sum = val_sum = av_sum = cc_sum = kl_sum = 0.0
         batches = 0
         for start in range(0, len(order), seq_batch_size):
             batch = [fit_seqs[int(i)] for i in order[start : start + seq_batch_size]]
@@ -1009,6 +1037,27 @@ def distill_lstm(
             else:
                 avoid_loss = logits.sum() * 0.0
 
+            if anchor_policy is not None and kl_anchor_coef > 0.0:
+                non_extra_seq = torch.tensor(
+                    [not s.is_extra for s in batch], dtype=torch.bool, device=dev
+                ).unsqueeze(0)
+                kl_mask = seq_mask_t & non_extra_seq & (legal_t.sum(dim=-1) > 1)
+                if kl_mask.any():
+                    with torch.no_grad():
+                        anchor_logits, _ = _forward_sequences(anchor_policy, obs_t)
+                        anchor_masked = anchor_logits.masked_fill(
+                            ~legal_t, torch.finfo(anchor_logits.dtype).min
+                        )
+                        anchor_logp = torch.log_softmax(anchor_masked, dim=-1)
+                        anchor_p = torch.softmax(anchor_masked, dim=-1)
+                    step_kl = (anchor_p * (anchor_logp - logp).masked_fill(~legal_t, 0.0)).sum(dim=-1)
+                    kl_loss = step_kl[kl_mask].mean()
+                    loss = loss + float(kl_anchor_coef) * kl_loss
+                else:
+                    kl_loss = logits.sum() * 0.0
+            else:
+                kl_loss = logits.sum() * 0.0
+
             optimizer.zero_grad()
             loss.backward()
             if max_grad_norm > 0.0:
@@ -1019,6 +1068,7 @@ def distill_lstm(
             val_sum += float(value_loss.detach().item())
             av_sum += float(avoid_loss.detach().item())
             cc_sum += float(consistency_loss.detach().item())
+            kl_sum += float(kl_loss.detach().item())
             batches += 1
 
         epoch_stats: dict = {
@@ -1029,6 +1079,8 @@ def distill_lstm(
         }
         if eff_avoid_coef > 0.0:
             epoch_stats["avoid_loss"] = av_sum / max(batches, 1)
+        if anchor_policy is not None and kl_anchor_coef > 0.0:
+            epoch_stats["kl_anchor_loss"] = kl_sum / max(batches, 1)
         if heldout_seqs:
             heldout_stats = _evaluate_sequences(
                 policy, heldout_seqs, ds.action_dim, seq_batch_size, constant_z, value_coef
@@ -1046,6 +1098,7 @@ def distill_lstm(
             f"value_loss={epoch_stats['value_loss']:.4f} "
             f"consistency_loss={epoch_stats['consistency_loss']:.4f}"
             + (f" avoid_loss={epoch_stats['avoid_loss']:.4f}" if "avoid_loss" in epoch_stats else "")
+            + (f" kl_anchor={epoch_stats['kl_anchor_loss']:.4f}" if "kl_anchor_loss" in epoch_stats else "")
             + (
                 f" | heldout loss={epoch_stats['heldout']['loss']:.4f} "
                 f"(ce={epoch_stats['heldout']['policy_ce']:.4f}, "
@@ -1120,6 +1173,9 @@ def distill_lstm(
         "extra_rows_used": int(extra_rows_used),
         "include_forced_selection": bool(include_forced_selection),
         "consistency_coef": float(consistency_coef),
+        "kl_anchor_coef": float(kl_anchor_coef),
+        "kl_anchor_from": str(anchor_source_path) if (anchor_policy is not None and anchor_source_path is not None) else None,
+        "lstm_hidden_size": actual_hidden,
         "excluded_games": sum(len(q["games"]) for q in ds.exclusions),
         "weight_decay": float(weight_decay),
         "value_label_smoothing": float(value_label_smoothing),
@@ -1179,6 +1235,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="contrastive hinge weight on avoid_actions.npy (default: 0.2 when present, else 0.0)")
     p.add_argument("--avoid-margin", type=float, default=1.0,
                    help="logit margin for relu(margin - (logit_target - logit_avoid))")
+    p.add_argument("--kl-anchor-coef", type=float, default=0.0,
+                   help="masked forward KL weight against --kl-anchor-from (or --init-from) on non-extra rows")
+    p.add_argument("--kl-anchor-from", type=Path, default=None,
+                   help="frozen teacher/anchor MaskableRecurrentPPO .zip for KL regularization (defaults to --init-from)")
     p.add_argument("--device", default="cpu")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--export-onnx", type=Path, default=None)
@@ -1209,6 +1269,8 @@ def main(argv: list[str] | None = None) -> int:
         value_label_smoothing=args.value_label_smoothing,
         avoid_margin_coef=args.avoid_margin_coef,
         avoid_margin=args.avoid_margin,
+        kl_anchor_coef=args.kl_anchor_coef,
+        kl_anchor_from=args.kl_anchor_from,
         include_forced_selection=args.include_forced_selection,
         extra_shards=list(args.extra_shards),
         max_extra_shard_share=args.max_extra_shard_share,
