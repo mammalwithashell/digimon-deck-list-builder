@@ -1,0 +1,376 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-ts-plutomon-stay-in-raising-into-revival-lethal",
+  "title": "TS Plutomon: Stay in Raising (62), Filter Hand to <=5 via Shota Kuroi & Werewolf Mode, Absorb Hit, Then Promote Salamon -> Trash-Evo Chain + Dark Field + Plutomon Revival <Execute> Lethal",
+  "why": "TS Plutomon (Seat 1) enters Turn 3 Breeding at 1 memory with BT26-066 Salamon in Breeding, BT26-092 Shota Kuroi on field, 5 security, 6 high-cost/Option cards in hand, and BT24-026 Hyogamon + BT26-074 Cerberusmon + BT26-100 Dark Field in trash against unsuspended AD1-004 WarGreymon (12000 DP <Raid> <Piercing>) and 1 non-bomb security (ST20-03). Promoting Salamon prematurely (action 61) at 6 hand cards misses Salamon's [Start of Your Main Phase] <=5-card trash-digivolve condition and exposes Salamon to WarGreymon's <Raid>. Staying in Raising (action 62), using Shota Kuroi (+1 memory) and BT26-056 Cerberusmon: Werewolf Mode (Option mode) to sculpt hand size down to 4, absorbing 1 security hit on Turn 4 (5 -> 4), and promoting Salamon on Turn 5 at 5 hand cards unlocks the full Salamon -> Hyogamon -> Cerberusmon -> Dark Field -> Plutomon trash-evo chain, deleting WarGreymon, reviving BT24-081 Titamon + SkullBaluchimon, clearing security, and finishing via <Execute>.",
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Plutomon vs Adventure Omni",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT6-006",
+        "BT6-006",
+        "BT6-006",
+        "BT6-006",
+        "BT24-009",
+        "BT24-009",
+        "BT24-013",
+        "BT24-021",
+        "BT24-021",
+        "BT24-021",
+        "BT24-021",
+        "BT24-026",
+        "BT24-026",
+        "BT24-026",
+        "BT24-042",
+        "BT24-042",
+        "BT24-042",
+        "BT24-045",
+        "BT24-045",
+        "BT24-045",
+        "BT24-075",
+        "BT24-075",
+        "BT24-075",
+        "BT24-075",
+        "BT24-081",
+        "BT24-081",
+        "BT25-084",
+        "BT25-084",
+        "BT25-084",
+        "BT26-056",
+        "BT26-056",
+        "BT26-056",
+        "BT26-059",
+        "BT26-059",
+        "BT26-059",
+        "BT26-059",
+        "BT26-066",
+        "BT26-066",
+        "BT26-069",
+        "BT26-069",
+        "BT26-074",
+        "BT26-074",
+        "BT26-074",
+        "BT26-074",
+        "BT26-079",
+        "BT26-079",
+        "BT26-079",
+        "BT26-092",
+        "BT26-092",
+        "BT26-100",
+        "BT26-100",
+        "BT26-100",
+        "P-250",
+        "P-250"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-004",
+        "AD1-004",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "AD1-025",
+        "BT21-061",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX9-019",
+        "EX9-019",
+        "EX9-019",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-05",
+        "ST20-05",
+        "ST21-06",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 1,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "BT6-006",
+            "BT26-066"
+          ],
+          "deck_top": [
+            "BT26-059",
+            "BT26-059",
+            "BT26-079",
+            "BT26-079",
+            "BT26-079",
+            "BT24-075",
+            "BT24-075",
+            "BT24-075",
+            "BT24-075",
+            "BT26-074",
+            "BT26-074",
+            "BT26-074",
+            "BT24-009",
+            "BT24-009",
+            "BT24-013",
+            "BT24-021",
+            "BT24-021",
+            "BT24-026",
+            "BT24-026",
+            "BT24-045",
+            "BT24-045",
+            "BT24-045",
+            "BT24-081",
+            "BT26-056",
+            "BT26-056",
+            "BT26-059",
+            "BT26-066",
+            "BT26-069",
+            "BT26-069",
+            "BT26-092",
+            "BT26-100",
+            "BT26-100",
+            "P-250",
+            "P-250"
+          ],
+          "egg_deck": [
+            "BT6-006",
+            "BT6-006",
+            "BT6-006"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-092"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "BT26-056",
+            "BT26-059",
+            "BT24-081",
+            "BT25-084",
+            "BT25-084",
+            "BT25-084"
+          ],
+          "security": [
+            "BT24-021",
+            "BT24-021",
+            "BT24-042",
+            "BT24-042",
+            "BT24-042"
+          ],
+          "trash": [
+            "BT24-026",
+            "BT26-074",
+            "BT26-100"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-004",
+            "EX13-077",
+            "EX13-077",
+            "AD1-025",
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX9-019",
+            "EX9-019",
+            "EX9-019",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-05",
+            "ST20-05",
+            "ST21-06",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-004"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-03"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to sculpt hand size <=5 before promoting Salamon"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising TS Plutomon setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote BT26-066 Salamon (action 61) into WarGreymon <Raid>"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_sculpt_hand_into_plutomon_revival_lethal": [
+      62,
+      5,
+      0,
+      4,
+      100,
+      62,
+      61,
+      31,
+      101,
+      30,
+      30,
+      2,
+      31,
+      30,
+      30,
+      62,
+      129,
+      0,
+      1150,
+      62,
+      34,
+      30,
+      0,
+      1155,
+      30,
+      62,
+      59,
+      144,
+      62
+    ],
+    "avoid_premature_promote_salamon": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-004",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    }
+  ]
+}

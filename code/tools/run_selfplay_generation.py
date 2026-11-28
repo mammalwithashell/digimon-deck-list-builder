@@ -450,6 +450,7 @@ def _run_one_generation(args: argparse.Namespace, gen: int, prev: dict | None) -
     extra_shard_paths = [Path(p) for p in raw_extra] if raw_extra else None
     max_extra_share = float(getattr(args, "max_extra_shard_share", 0.10))
     consistency_coef = float(getattr(args, "consistency_coef", 0.25))
+    kl_anchor_coef = float(getattr(args, "kl_anchor_coef", 0.0))
     if trainer_kind == "lstm":
         from digimon_gym.agents.azero_lstm_distill import distill_lstm  # noqa: E402
 
@@ -462,6 +463,7 @@ def _run_one_generation(args: argparse.Namespace, gen: int, prev: dict | None) -
             lr=args.lr,
             value_coef=args.value_coef,
             consistency_coef=consistency_coef,
+            kl_anchor_coef=kl_anchor_coef,
             holdout_fraction=getattr(args, "value_holdout_fraction", 0.15),
             weight_decay=getattr(args, "weight_decay", 0.0),
             value_label_smoothing=getattr(args, "value_label_smoothing", 0.0),
@@ -647,6 +649,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--value-coef", type=float, default=1.0)
     p.add_argument("--consistency-coef", type=float, default=0.25,
                    help="continuation-consistency critic MSE weight across non-RNG PendingSelection chains (0 disables)")
+    p.add_argument("--kl-anchor-coef", type=float, default=0.0,
+                   help="masked forward KL weight anchoring LSTM distillation to warm-start policy on non-extra rows")
     p.add_argument("--value-holdout-fraction", type=float, default=0.0,
                    help="hold out this share of WHOLE games from fitting and save the best held-out epoch")
     p.add_argument("--value-activation", choices=("identity", "tanh"), default=None,

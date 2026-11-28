@@ -1,0 +1,394 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-sw-erlangmon-token-lethal",
+  "title": "SW: Digivolve EX12-034 Erlangmon to Spawn [Kotenken] Token & Bottom-Deck 15k Blocker, Chain Hakubamon + Mococomon into Gokuumon Alliance, and Swing Wide for Lethal",
+  "why": "Saiyu Warriors (Seat 1) enters Turn 4 Main at 5 memory (two BT26-104 Kunlun Tamers) with unsuspended EX12-045 Sanzomon and unsuspended EX12-043 Hakubamon (over EX12-002 Mococomon), holding EX12-034 Erlangmon, EX12-006 Kakamon, and EX12-015 Gokuumon. Opponent (TS Mervamon) controls unsuspended BT26-081 Mervamon (15000 DP Blocker) and 2 non-bomb security (BT24-031 Elecmon). Swinging Sanzomon or Hakubamon gets blocked and deleted; hard-playing Erlangmon or Gokuumon passes turn. Digivolving EX12-034 Erlangmon onto Sanzomon (cost 3 -> 2 mem) spawns a 9000 DP [Kotenken] Token whose entry triggers Erlangmon's [All Turns] to bottom-deck the 15k Blocker; Hakubamon's [Main] then plays Kakamon (cost 1 -> 1 mem), triggering Mococomon to digivolve Hakubamon into Gokuumon (cost 1 -> 0 mem), granting Erlangmon <Alliance> (suspending [Kotenken] Token to check 2 security) while unsuspended Gokuumon finishes for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "SW vs TS Mervamon",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-015",
+        "EX12-015",
+        "EX12-019",
+        "EX12-022",
+        "EX12-022",
+        "EX12-029",
+        "EX12-029",
+        "EX12-029",
+        "EX12-034",
+        "EX12-034",
+        "EX12-034",
+        "EX12-039",
+        "EX12-039",
+        "EX12-039",
+        "EX12-039",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-048",
+        "EX12-048",
+        "EX12-048",
+        "EX12-056",
+        "EX12-056",
+        "EX12-056",
+        "EX12-057",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-074",
+        "EX12-074",
+        "EX12-075",
+        "EX12-076"
+      ],
+      [
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT24-031",
+        "BT24-031",
+        "BT24-031",
+        "BT24-034",
+        "BT24-034",
+        "BT24-035",
+        "BT24-037",
+        "BT24-037",
+        "BT24-037",
+        "BT24-040",
+        "BT24-041",
+        "BT24-041",
+        "BT24-041",
+        "BT24-041",
+        "BT24-051",
+        "BT24-102",
+        "BT24-102",
+        "BT24-102",
+        "BT24-102",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-011",
+        "BT25-013",
+        "BT25-022",
+        "BT25-022",
+        "BT25-022",
+        "BT25-022",
+        "BT25-026",
+        "BT25-028",
+        "BT25-039",
+        "BT25-039",
+        "BT25-077",
+        "BT25-077",
+        "BT25-086",
+        "BT26-009",
+        "BT26-022",
+        "BT26-022",
+        "BT26-067",
+        "BT26-073",
+        "BT26-080",
+        "BT26-081",
+        "BT26-081",
+        "BT26-081",
+        "BT26-081",
+        "BT26-092",
+        "BT26-092",
+        "BT8-097",
+        "BT8-097",
+        "EX13-077"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 5,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "EX12-022",
+            "EX12-022",
+            "BT26-104",
+            "BT26-104",
+            "EX12-006",
+            "EX12-006",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-015",
+            "EX12-019",
+            "EX12-029",
+            "EX12-029",
+            "EX12-029",
+            "EX12-034",
+            "EX12-034",
+            "EX12-043",
+            "EX12-043",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-048",
+            "EX12-048",
+            "EX12-048",
+            "EX12-056",
+            "EX12-056",
+            "EX12-056",
+            "EX12-057",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-074",
+            "EX12-074",
+            "EX12-075",
+            "EX12-076"
+          ],
+          "egg_deck": [
+            "EX12-002",
+            "EX12-002",
+            "EX12-002"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-039",
+                "EX12-043",
+                "EX12-045"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-002",
+                "EX12-006",
+                "EX12-043"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-104"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-104"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "EX12-034",
+            "EX12-006",
+            "EX12-015"
+          ],
+          "security": [
+            "EX12-039",
+            "EX12-039",
+            "EX12-039"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "BT8-097",
+            "BT24-031",
+            "BT24-034",
+            "BT24-034",
+            "BT24-035",
+            "BT24-037",
+            "BT24-037",
+            "BT24-037",
+            "BT24-040",
+            "BT24-041",
+            "BT24-041",
+            "BT24-041",
+            "BT24-041",
+            "BT24-051",
+            "BT24-102",
+            "BT24-102",
+            "BT24-102",
+            "BT24-102",
+            "BT25-008",
+            "BT25-008",
+            "BT25-008",
+            "BT25-011",
+            "BT25-013",
+            "BT25-022",
+            "BT25-022",
+            "BT25-022",
+            "BT25-022",
+            "BT25-026",
+            "BT25-028",
+            "BT25-039",
+            "BT25-039",
+            "BT25-077",
+            "BT25-077",
+            "BT25-086",
+            "BT26-009",
+            "BT26-022",
+            "BT26-022",
+            "BT26-067",
+            "BT26-073",
+            "BT26-080",
+            "BT26-081",
+            "BT26-081",
+            "BT26-081",
+            "BT26-092",
+            "BT26-092",
+            "BT8-097",
+            "EX13-077"
+          ],
+          "egg_deck": [
+            "BT25-001",
+            "BT25-001",
+            "BT25-001",
+            "BT25-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-081"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT24-031",
+            "BT24-031"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve EX12-034 Erlangmon onto Sanzomon (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "EX12-034 Erlangmon digivolution line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Sanzomon into 15000 DP Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Erlangmon"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT hard-play Gokuumon"
+    }
+  ],
+  "lines": {
+    "erlangmon_kotenken_bounce_blocker_gokuumon_alliance_lethal": [
+      400,
+      59,
+      100,
+      1012,
+      0,
+      59,
+      0,
+      30,
+      100,
+      114,
+      30,
+      104,
+      129
+    ],
+    "avoid_sanzomon_into_blocker": [
+      114
+    ],
+    "avoid_hakubamon_into_blocker": [
+      129
+    ],
+    "avoid_hard_play_erlangmon": [
+      0
+    ],
+    "avoid_hard_play_gokuumon": [
+      2
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -1,0 +1,399 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-shinegreymon-burst-marcus-rush-lethal",
+  "title": "ShineGreymon Data Squad: Burst Digivolve BT25-104 (-15k Blocker + Free Marcus), SA+1 Break 2 Security, Marcus 12k Rush Lethal",
+  "description": "ShineGreymon Data Squad (Seat 1) enters Turn 5 Main at 3 memory with AD1-016 ShineGreymon and AD1-021 Marcus Damon & Agumon on field, holding BT25-104 ShineGreymon: Burst Mode. Opponent (Imperialdramon (UG)) controls AD1-024 Imperialdramon: Fighter Mode (12000 DP Blocker) and 2 non-bomb security. Normal digivolving costs 5 (passes turn) and swinging AD1-016 is blocked. Burst Digivolving BT25-104 for cost 0 returns Marcus to hand, activates its Option side (-15000 DP deleting Fighter Mode + free-playing Marcus back as a 12000 DP <Rush> Digimon), then Burst Mode (<Security A. +1>) clears both security (2 -> 0) and Marcus swings directly for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "shinegreymon",
+    "burst-digivolve",
+    "marcus-damon",
+    "rush",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "ShineGreymon Data Squad vs Imperialdramon (UG)",
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "AD1-016",
+      "AD1-016",
+      "AD1-016",
+      "AD1-021",
+      "AD1-021",
+      "AD1-021",
+      "BT21-040",
+      "BT21-044",
+      "BT25-087",
+      "BT25-087",
+      "BT25-104",
+      "BT26-044",
+      "BT26-044",
+      "BT26-072",
+      "BT26-072",
+      "EX13-026",
+      "EX13-026",
+      "EX13-026",
+      "EX13-026",
+      "EX4-074",
+      "EX4-074",
+      "EX4-074",
+      "ST24-04",
+      "ST24-04",
+      "ST24-05",
+      "ST24-05",
+      "ST24-05",
+      "ST24-05",
+      "ST24-06",
+      "ST24-06",
+      "ST24-06",
+      "ST24-06",
+      "ST24-07",
+      "ST24-07",
+      "ST24-07",
+      "ST24-08",
+      "ST24-08",
+      "ST24-09",
+      "ST24-09",
+      "ST24-12",
+      "ST24-12",
+      "ST24-13",
+      "ST24-13",
+      "ST24-13",
+      "ST24-14",
+      "ST24-14",
+      "ST24-15",
+      "ST24-15",
+      "ST24-15",
+      "ST24-15"
+    ],
+    "2": [
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "AD1-011",
+      "AD1-011",
+      "AD1-011",
+      "AD1-011",
+      "AD1-024",
+      "AD1-024",
+      "AD1-024",
+      "BT12-021",
+      "BT12-021",
+      "BT12-021",
+      "BT12-021",
+      "BT12-022",
+      "BT12-022",
+      "BT12-022",
+      "BT12-022",
+      "BT12-047",
+      "BT12-047",
+      "BT12-047",
+      "BT12-047",
+      "BT12-050",
+      "BT12-050",
+      "BT12-050",
+      "BT12-050",
+      "BT16-025",
+      "BT16-025",
+      "BT16-025",
+      "BT16-040",
+      "BT16-085",
+      "BT16-085",
+      "BT16-085",
+      "BT16-085",
+      "BT17-097",
+      "BT17-097",
+      "BT21-037",
+      "BT21-037",
+      "EX13-070",
+      "EX13-070",
+      "EX13-076",
+      "EX13-076",
+      "LM-058",
+      "LM-058",
+      "P-117",
+      "P-117",
+      "P-117",
+      "P-117",
+      "ST9-06",
+      "ST9-06",
+      "ST9-06",
+      "ST9-06",
+      "ST9-09"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 5,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-016",
+          "AD1-016",
+          "AD1-021",
+          "AD1-021",
+          "BT21-040",
+          "BT21-044",
+          "BT25-087",
+          "BT25-087",
+          "BT26-044",
+          "BT26-044",
+          "BT26-072",
+          "BT26-072",
+          "EX13-026",
+          "EX13-026",
+          "EX13-026",
+          "EX13-026",
+          "EX4-074",
+          "EX4-074",
+          "EX4-074",
+          "ST24-04",
+          "ST24-04",
+          "ST24-05",
+          "ST24-05",
+          "ST24-05",
+          "ST24-05",
+          "ST24-06",
+          "ST24-06",
+          "ST24-06",
+          "ST24-06",
+          "ST24-07",
+          "ST24-07",
+          "ST24-07",
+          "ST24-08",
+          "ST24-08",
+          "ST24-09",
+          "ST24-09",
+          "ST24-12",
+          "ST24-12",
+          "ST24-13",
+          "ST24-13",
+          "ST24-13",
+          "ST24-14",
+          "ST24-14",
+          "ST24-15"
+        ],
+        "egg_deck": [
+          "ST24-01",
+          "ST24-01",
+          "ST24-01",
+          "ST24-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-016"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-021"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT25-104"
+        ],
+        "security": [
+          "ST24-15",
+          "ST24-15",
+          "ST24-15"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-011",
+          "AD1-011",
+          "AD1-011",
+          "AD1-011",
+          "AD1-024",
+          "AD1-024",
+          "BT12-021",
+          "BT12-021",
+          "BT12-021",
+          "BT12-022",
+          "BT12-022",
+          "BT12-022",
+          "BT12-047",
+          "BT12-047",
+          "BT12-047",
+          "BT12-047",
+          "BT12-050",
+          "BT12-050",
+          "BT12-050",
+          "BT12-050",
+          "BT16-025",
+          "BT16-025",
+          "BT16-025",
+          "BT16-040",
+          "BT16-085",
+          "BT16-085",
+          "BT16-085",
+          "BT16-085",
+          "BT17-097",
+          "BT17-097",
+          "BT21-037",
+          "BT21-037",
+          "EX13-070",
+          "EX13-070",
+          "EX13-076",
+          "EX13-076",
+          "LM-058",
+          "LM-058",
+          "P-117",
+          "P-117",
+          "P-117",
+          "P-117",
+          "ST9-06",
+          "ST9-06",
+          "ST9-06",
+          "ST9-06",
+          "ST9-09"
+        ],
+        "egg_deck": [
+          "BT12-002",
+          "BT12-002",
+          "BT12-002",
+          "BT12-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-024"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "BT12-021",
+          "BT12-022"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "burst_mode_minus15k_free_marcus_rush_lethal",
+      "name": "Burst Digivolve BT25-104 (cost 0) -> -15k delete Blocker + free-play Marcus -> Burst Mode SA+1 (2->0) -> Marcus Rush lethal",
+      "role": "target",
+      "actions": [
+        400,
+        30,
+        100,
+        0,
+        114,
+        129
+      ]
+    },
+    {
+      "id": "avoid_swing_shinegreymon_into_blocker",
+      "name": "Swing AD1-016 ShineGreymon directly into 12000 DP Slayerdramon Blocker",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_hard_play_burst_mode",
+      "name": "Hard-play BT25-104 from hand instead of Burst Digivolving",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of Burst Mode lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        400
+      ],
+      "label": "Burst Digivolve BT25-104 ShineGreymon: Burst Mode onto AD1-016 (root action 400)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        400
+      ],
+      "min_share": 0.5,
+      "label": "Burst Mode + Marcus Rush lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing AD1-016 into 12000 DP Blocker"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play BT25-104 from hand"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

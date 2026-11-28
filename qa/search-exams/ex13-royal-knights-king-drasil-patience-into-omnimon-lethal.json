@@ -1,0 +1,371 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-royal-knights-king-drasil-patience-into-omnimon-lethal",
+  "title": "Royal Knights: Tuck LordKnightmon Under King Drasil_7D6 via Royal Knights of the Purge (+2 Inherited Memory) to Set Up Next-Turn BT13-112 Omnimon Rush Lethal",
+  "why": "Royal Knights (Seat 1) enters Turn 4 Main at 3 memory with 5 own security, King Drasil_7D6 in Breeding (5 sources including 2x BT13-007 and EX13-015 Gallantmon), and AD1-018 LordKnightmon + BT13-110 Royal Knights of the Purge in hand while BT13-112 Omnimon sits on top of the deck. Opponent (SW) controls 13000 DP <Raid> EX12-048 SeitenGokuumon and 2 non-bomb security. Dumping LordKnightmon onto the Battle Area leaves a summoning-sick 11000 DP body to be <Raid>-deleted on Opponent's turn without drawing Omnimon. Playing BT13-110 Royal Knights of the Purge draws BT13-112 Omnimon, tucks LordKnightmon safely under King Drasil_7D6, and triggers 2x inherited BT13-007 (+2 memory) to pass Opponent just 1 memory; Seat 1 safely absorbs 1 security hit (5 -> 4), auto-tucks the final egg at Turn 6 Start of Main (-11 cost reduction), and plays BT13-112 Omnimon for 3 memory to burst Gallantmon + LordKnightmon with <Rush>, delete SeitenGokuumon, and win.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Royal Knights vs SW",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT13-007",
+        "BT13-007",
+        "BT13-007",
+        "BT13-007",
+        "AD1-017",
+        "AD1-018",
+        "BT13-093",
+        "BT13-093",
+        "BT13-110",
+        "BT13-112",
+        "BT13-112",
+        "BT13-112",
+        "BT13-112",
+        "BT20-060",
+        "BT20-060",
+        "BT20-060",
+        "BT20-083",
+        "BT20-083",
+        "BT20-091",
+        "BT20-091",
+        "BT20-091",
+        "BT20-091",
+        "BT20-100",
+        "BT20-100",
+        "BT20-100",
+        "BT20-100",
+        "BT20-102",
+        "BT20-102",
+        "BT20-102",
+        "BT20-102",
+        "BT22-052",
+        "BT22-052",
+        "BT22-052",
+        "BT23-054",
+        "BT23-054",
+        "BT8-097",
+        "EX11-053",
+        "EX11-053",
+        "EX11-053",
+        "EX11-053",
+        "EX11-071",
+        "EX11-071",
+        "EX11-071",
+        "EX11-071",
+        "EX13-014",
+        "EX13-014",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-023",
+        "EX13-023",
+        "EX13-036",
+        "EX13-037",
+        "EX13-037"
+      ],
+      [
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "EX1-066",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-015",
+        "EX12-015",
+        "EX12-022",
+        "EX12-022",
+        "EX12-022",
+        "EX12-022",
+        "EX12-029",
+        "EX12-029",
+        "EX12-029",
+        "EX12-034",
+        "EX12-034",
+        "EX12-034",
+        "EX12-039",
+        "EX12-039",
+        "EX12-039",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-048",
+        "EX12-048",
+        "EX12-048",
+        "EX12-048",
+        "EX12-056",
+        "EX12-056",
+        "EX12-056",
+        "EX12-056",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-074",
+        "EX12-074"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "BT13-007",
+            "BT13-007",
+            "BT13-093",
+            "BT13-093",
+            "EX13-015",
+            "BT13-007"
+          ],
+          "deck_top": [
+            "BT13-112",
+            "BT20-102",
+            "AD1-017",
+            "BT13-112",
+            "BT13-112",
+            "BT13-112",
+            "BT20-060",
+            "BT20-060",
+            "BT20-060",
+            "BT20-083",
+            "BT20-091",
+            "BT20-091",
+            "BT20-091",
+            "BT20-091",
+            "BT20-100",
+            "BT20-100",
+            "BT20-100",
+            "BT20-100",
+            "BT20-102",
+            "BT20-102",
+            "BT20-102",
+            "BT22-052",
+            "BT22-052",
+            "BT22-052",
+            "BT23-054",
+            "BT23-054",
+            "BT8-097",
+            "EX11-071",
+            "EX11-071",
+            "EX11-071",
+            "EX11-071",
+            "EX13-014",
+            "EX13-014",
+            "EX13-015",
+            "EX13-015",
+            "EX13-023",
+            "EX13-023",
+            "EX13-036",
+            "EX13-037",
+            "EX13-037"
+          ],
+          "egg_deck": [
+            "BT13-007"
+          ],
+          "field": [],
+          "hand": [
+            "AD1-018",
+            "BT13-110"
+          ],
+          "security": [
+            "EX11-053",
+            "EX11-053",
+            "EX11-053",
+            "EX11-053",
+            "BT20-083"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "EX12-048",
+            "BT26-104",
+            "BT26-104",
+            "BT26-104",
+            "BT26-104",
+            "EX1-066",
+            "EX12-006",
+            "EX12-006",
+            "EX12-006",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-015",
+            "EX12-015",
+            "EX12-022",
+            "EX12-022",
+            "EX12-022",
+            "EX12-029",
+            "EX12-029",
+            "EX12-029",
+            "EX12-034",
+            "EX12-034",
+            "EX12-034",
+            "EX12-039",
+            "EX12-039",
+            "EX12-039",
+            "EX12-043",
+            "EX12-043",
+            "EX12-043",
+            "EX12-043",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-048",
+            "EX12-048",
+            "EX12-056",
+            "EX12-056",
+            "EX12-056",
+            "EX12-056",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-074",
+            "EX12-074"
+          ],
+          "egg_deck": [],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-048"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "EX12-006",
+            "EX12-022"
+          ],
+          "trash": [
+            "EX12-002",
+            "EX12-002",
+            "EX12-002",
+            "EX12-002"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        1
+      ],
+      "label": "Play BT13-110 Royal Knights of the Purge (root action 1) to tuck LordKnightmon under King Drasil_7D6 and draw Omnimon"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        1
+      ],
+      "share": 0.5,
+      "label": "Royal Knights of the Purge setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT dump Lv.6 LordKnightmon onto the Battle Area into 13000 DP <Raid>"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        62
+      ],
+      "label": "Do NOT pass turn without tucking sources under King Drasil_7D6"
+    }
+  ],
+  "lines": {
+    "purge_tuck_setup_into_next_turn_omnimon_rush_lethal": [
+      1,
+      14,
+      0,
+      30,
+      0,
+      30,
+      59,
+      31,
+      14,
+      30,
+      30,
+      32,
+      100,
+      30,
+      101,
+      129,
+      144,
+      159
+    ],
+    "avoid_dump_lordknightmon_into_raid": [
+      0
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": "EX12-048",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": null
+    }
+  ]
+}

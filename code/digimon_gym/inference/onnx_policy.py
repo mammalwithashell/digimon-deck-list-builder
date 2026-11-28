@@ -106,11 +106,18 @@ class OnnxLstmPolicy:
     Call reset() at episode boundaries to clear LSTM state.
     """
 
-    def __init__(self, onnx_path: str, hidden_size: int = 256, session=None):
+    def __init__(self, onnx_path: str, hidden_size: Optional[int] = None, session=None):
         if not Path(onnx_path).exists():
             raise FileNotFoundError(f"ONNX model not found: {onnx_path}")
         self.session = session or _get_session(onnx_path)
         self.contract = validate_session(self.session)
+        if hidden_size is None:
+            detected = None
+            for inp in self.session.get_inputs():
+                if inp.name == "h_in" and inp.shape and isinstance(inp.shape[-1], int):
+                    detected = int(inp.shape[-1])
+                    break
+            hidden_size = detected if detected is not None else 256
         self.hidden_size = hidden_size
         self.reset()
 

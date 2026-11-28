@@ -1,0 +1,410 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-ts-gear-forest-merukimon-valdur-lethal",
+  "title": "TS Gear Forest: Deramon Self-Suspend Free Floramon + Merukimon Suspend Blocker, Unsuspend & <Rush> Aura Lethal",
+  "description": "TS Gear Forest (Seat 1) enters Turn 4 Main at 6 memory with BT24-034 Aegiomon on field and BT25-055 Deramon, BT24-051 Merukimon, BT24-040 Venusmon, and BT25-047 Floramon in hand. Opponent (Adventure Omni) controls unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 1 non-bomb security (ST20-02 Biyomon). Swinging Aegiomon is blocked and deleted; hard-playing Floramon (cost 3) leaves only 3 memory so Deramon -> Merukimon passes turn; digivolving Venusmon disables BlitzGreymon's Blocker for 1 check but lacks a second attacker. Digivolving Deramon (cost 3 -> 3 memory) and suspending Deramon itself free-plays Floramon via Deramon's [All Turns] trigger, then digivolving Merukimon (cost 3 -> 0 memory) suspends BlitzGreymon, unsuspends Merukimon, and grants Floramon <Rush> for two unblocked lethal swings.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "ts-gear-forest",
+    "merukimon",
+    "deramon",
+    "rush",
+    "blocker-bypass",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Gear Forest vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-040",
+      "BT24-051",
+      "BT24-085",
+      "BT24-094",
+      "BT24-094",
+      "BT24-100",
+      "BT24-100",
+      "BT24-102",
+      "BT24-102",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-047",
+      "BT25-047",
+      "BT25-047",
+      "BT25-047",
+      "BT25-055",
+      "BT25-055",
+      "BT25-055",
+      "BT25-055",
+      "BT25-059",
+      "BT25-059",
+      "BT25-059",
+      "BT25-077",
+      "BT25-077",
+      "BT25-077",
+      "BT26-032",
+      "BT26-032",
+      "BT26-032",
+      "BT26-033",
+      "BT26-033",
+      "BT26-080",
+      "BT26-090",
+      "BT26-090",
+      "BT26-090",
+      "BT26-090",
+      "BT9-047"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 6,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT24-100",
+          "BT24-100",
+          "BT24-102",
+          "BT24-102",
+          "BT24-031",
+          "BT24-034",
+          "BT24-034",
+          "BT24-034",
+          "BT24-085",
+          "BT24-094",
+          "BT24-094",
+          "BT25-022",
+          "BT25-022",
+          "BT25-022",
+          "BT25-022",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-047",
+          "BT25-047",
+          "BT25-055",
+          "BT25-055",
+          "BT25-055",
+          "BT25-059",
+          "BT25-059",
+          "BT25-059",
+          "BT25-077",
+          "BT25-077",
+          "BT25-077",
+          "BT26-032",
+          "BT26-032",
+          "BT26-032",
+          "BT26-033",
+          "BT26-033",
+          "BT26-080",
+          "BT26-090",
+          "BT26-090",
+          "BT26-090",
+          "BT26-090",
+          "BT9-047"
+        ],
+        "egg_deck": [
+          "BT24-004",
+          "BT24-004",
+          "BT24-004",
+          "BT24-004"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-047",
+              "BT24-034"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT25-055",
+          "BT24-051",
+          "BT24-040",
+          "BT25-047"
+        ],
+        "security": [
+          "BT24-031",
+          "BT24-031",
+          "BT24-031"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-077",
+          "AD1-009",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "deramon_self_suspend_free_floramon_merukimon_rush_lethal",
+      "name": "Digivolve BT25-055 Deramon (cost 3) -> self-suspend to free-play Floramon -> digivolve BT24-051 Merukimon (cost 3) -> suspend Blocker & unsuspend Merukimon -> Merukimon + <Rush> Floramon lethal",
+      "role": "target",
+      "actions": [
+        400,
+        100,
+        2,
+        30,
+        30,
+        30,
+        400,
+        30,
+        30,
+        100,
+        62,
+        100,
+        114,
+        129
+      ]
+    },
+    {
+      "id": "avoid_aegiomon_into_blocker",
+      "name": "Swing BT24-034 Aegiomon into 12000 DP BlitzGreymon Blocker",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_hard_play_floramon_first",
+      "name": "Hard-play BT25-047 Floramon for 3 memory (leaves insufficient memory for Deramon + Merukimon)",
+      "role": "avoid",
+      "actions": [
+        3
+      ]
+    },
+    {
+      "id": "avoid_hard_play_merukimon",
+      "name": "Hard-play BT24-051 Merukimon for 12 memory (passes turn)",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of Merukimon <Rush> lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve BT25-055 Deramon onto Aegiomon (root action 400) to chain free Floramon into Merukimon"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        400
+      ],
+      "min_share": 0.5,
+      "label": "Deramon -> Merukimon lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Aegiomon into 12000 DP BlitzGreymon Blocker"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT pay 3 memory to hard-play Floramon before digivolving Deramon"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

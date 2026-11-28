@@ -1,0 +1,357 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-royal-knights-omnimon-rush-sweep-lethal",
+  "title": "Royal Knights: King Drasil_7D6 (-11 Cost) into BT13-112 Omnimon <Rush> Burst + Gallantmon Blocker Clear + BT20-102 Omnimon (X Antibody) End-of-Turn Unsuspended Attack Lethal",
+  "why": "Royal Knights (Seat 1) enters Turn 5 Main at 3 memory with King Drasil_7D6 in Breeding (7 digivolution cards = -11 cost reduction, holding EX13-015 Gallantmon) and EX13-015 Gallantmon + BT13-112 Omnimon + BT20-102 Omnimon (X Antibody) in hand. Opponent (Imperialdramon (UG)) controls unsuspended AD1-024 Imperialdramon: Fighter Mode (13000 DP <Blocker>) and 2 non-bomb security. Hard-playing Gallantmon from hand wastes King Drasil_7D6's Once-Per-Turn cost reduction without <Rush>, and hard-playing Omnimon (X Antibody) passes turn with only 1 end-of-turn check. Playing BT13-112 Omnimon for 3 memory (14 - 11 = 3 -> 0 memory) deploys Gallantmon from Breeding sources, trashes King Drasil_7D6 (lifting CannotDigivolve), deletes Fighter Mode via Gallantmon's [On Play], swings both <Rush> Royal Knights to break 2 security, and alt-digivolves Omnimon into BT20-102 Omnimon (X Antibody) (cost 2) to fire its [End of Your Turn] attack without suspending for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Royal Knights vs Imperialdramon (UG)",
+    "turn_count": 5
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT13-007",
+        "BT13-007",
+        "BT13-007",
+        "BT13-007",
+        "AD1-017",
+        "AD1-018",
+        "BT13-093",
+        "BT13-093",
+        "BT13-110",
+        "BT13-112",
+        "BT13-112",
+        "BT13-112",
+        "BT13-112",
+        "BT20-060",
+        "BT20-060",
+        "BT20-060",
+        "BT20-083",
+        "BT20-083",
+        "BT20-091",
+        "BT20-091",
+        "BT20-091",
+        "BT20-091",
+        "BT20-100",
+        "BT20-100",
+        "BT20-100",
+        "BT20-100",
+        "BT20-102",
+        "BT20-102",
+        "BT20-102",
+        "BT20-102",
+        "BT22-052",
+        "BT22-052",
+        "BT22-052",
+        "BT23-054",
+        "BT23-054",
+        "BT8-097",
+        "EX11-053",
+        "EX11-053",
+        "EX11-053",
+        "EX11-053",
+        "EX11-071",
+        "EX11-071",
+        "EX11-071",
+        "EX11-071",
+        "EX13-014",
+        "EX13-014",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-023",
+        "EX13-023",
+        "EX13-036",
+        "EX13-037",
+        "EX13-037"
+      ],
+      [
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-024",
+        "AD1-024",
+        "AD1-024",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT16-025",
+        "BT16-025",
+        "BT16-025",
+        "BT16-040",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT17-097",
+        "BT17-097",
+        "BT21-037",
+        "BT21-037",
+        "EX13-070",
+        "EX13-070",
+        "EX13-076",
+        "EX13-076",
+        "LM-058",
+        "LM-058",
+        "P-117",
+        "P-117",
+        "P-117",
+        "P-117",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-09"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 5,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "BT13-007",
+            "BT13-007",
+            "BT13-007",
+            "BT13-093",
+            "BT13-093",
+            "BT20-083",
+            "EX13-015",
+            "BT13-007"
+          ],
+          "deck_top": [
+            "AD1-017",
+            "AD1-018",
+            "BT13-110",
+            "BT13-112",
+            "BT13-112",
+            "BT13-112",
+            "BT20-060",
+            "BT20-060",
+            "BT20-060",
+            "BT20-083",
+            "BT20-091",
+            "BT20-100",
+            "BT20-100",
+            "BT20-100",
+            "BT20-100",
+            "BT20-102",
+            "BT20-102",
+            "BT20-102",
+            "BT22-052",
+            "BT22-052",
+            "BT22-052",
+            "BT23-054",
+            "BT23-054",
+            "BT8-097",
+            "EX11-053",
+            "EX11-053",
+            "EX11-053",
+            "EX11-053",
+            "EX11-071",
+            "EX11-071",
+            "EX11-071",
+            "EX11-071",
+            "EX13-014",
+            "EX13-014",
+            "EX13-015",
+            "EX13-023",
+            "EX13-023",
+            "EX13-036",
+            "EX13-037",
+            "EX13-037"
+          ],
+          "egg_deck": [],
+          "field": [],
+          "hand": [
+            "EX13-015",
+            "BT13-112",
+            "BT20-102"
+          ],
+          "security": [
+            "BT20-091",
+            "BT20-091",
+            "BT20-091"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-024",
+            "AD1-024",
+            "BT12-021",
+            "BT12-021",
+            "BT12-022",
+            "BT12-022",
+            "BT12-022",
+            "BT12-022",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-050",
+            "BT12-050",
+            "BT12-050",
+            "BT12-050",
+            "BT16-025",
+            "BT16-025",
+            "BT16-025",
+            "BT16-040",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT17-097",
+            "BT17-097",
+            "BT21-037",
+            "BT21-037",
+            "EX13-070",
+            "EX13-070",
+            "EX13-076",
+            "EX13-076",
+            "LM-058",
+            "LM-058",
+            "P-117",
+            "P-117",
+            "P-117",
+            "P-117",
+            "ST9-06",
+            "ST9-06",
+            "ST9-06",
+            "ST9-06",
+            "ST9-09"
+          ],
+          "egg_deck": [
+            "BT12-002",
+            "BT12-002",
+            "BT12-002",
+            "BT12-002"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-024"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT12-021",
+            "BT12-021"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        1
+      ],
+      "label": "Play BT13-112 Omnimon (root action 1) using King Drasil_7D6's -11 cost reduction"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        1
+      ],
+      "share": 0.5,
+      "label": "BT13-112 Omnimon <Rush> burst lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT waste King Drasil_7D6's reduction hard-playing Gallantmon from hand"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT hard-play Omnimon (X Antibody) from hand for 1 check"
+    }
+  ],
+  "lines": {
+    "king_drasil_omnimon_rush_gallantmon_into_omnimon_x_eot_lethal": [
+      1,
+      30,
+      59,
+      31,
+      14,
+      30,
+      100,
+      129,
+      114,
+      415,
+      100,
+      59,
+      100,
+      114
+    ],
+    "avoid_play_gallantmon_from_hand_no_rush": [
+      0
+    ],
+    "avoid_hard_play_omnimon_x_from_hand": [
+      2
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -367,3 +367,67 @@ def test_studio_open_search_exam_and_scenario_in_studio():
         assert "session_id" in body["session"]
         assert body["meta"]["id"] == "dna-paildramon-hand"
         assert len(body["meta"]["assertions"]) >= 1
+
+
+def test_studio_search_exam_review_list_and_notes_persistence(tmp_path, monkeypatch):
+    exams_dir = tmp_path / "search-exams"
+    exams_dir.mkdir()
+    sample_exam = {
+        "schema": "search-exam-v1",
+        "id": "ex13-sample-review",
+        "title": "Sample Review Exam",
+        "why": "Verify board state and notes persistence.",
+        "source": {"kind": "composed", "matchup": "Deck A vs Deck B", "turn_count": 3},
+        "setup": {
+            "decks": [["ST1-03"] * 50, ["ST1-03"] * 50],
+            "game_seed": 0,
+            "actions": [],
+            "staged": {
+                "state": {"memory": 2, "phase": "Breeding", "turn": 3, "first_player": 1},
+                "zones": {
+                    "1": {"breeding": ["ST1-03"], "hand": ["ST1-03"], "security": ["ST1-03"], "field": []},
+                    "2": {"breeding": None, "hand": [], "security": ["ST1-03"], "field": []},
+                },
+            },
+        },
+        "search": {"viewer": 0, "regime": "open-list", "simulations": 320, "worlds": 4},
+        "expectations": [{"kind": "chosen", "plan": [62], "label": "Stay in Raising"}],
+        "lines": {"stay": [62, 0]},
+    }
+    (exams_dir / "ex13-sample-review.json").write_text(json.dumps(sample_exam), encoding="utf-8")
+
+    monkeypatch.setattr(studio, "SEARCH_EXAMS_DIR", exams_dir)
+    monkeypatch.setattr(studio, "EXAM_REVIEW_NOTES_PATH", exams_dir / "_review_notes.json")
+    monkeypatch.setattr(studio, "REPO_ROOT", tmp_path)
+
+    client = _make_client()
+    r = client.get("/studio/search-exams")
+    assert r.status_code == 200, r.text
+    exams = r.json()["exams"]
+    assert len(exams) == 1
+    assert exams[0]["id"] == "ex13-sample-review"
+    assert exams[0]["review"]["status"] == "unreviewed"
+    assert exams[0]["review"]["notes"] == ""
+
+    put_r = client.put(
+        "/studio/search-exams/ex13-sample-review/review",
+        json={"status": "needs_fix", "notes": "Add one more blocker to P2 field."},
+    )
+    assert put_r.status_code == 200, put_r.text
+    assert put_r.json()["review"]["status"] == "needs_fix"
+    assert put_r.json()["review"]["notes"] == "Add one more blocker to P2 field."
+    assert put_r.json()["review"]["updated_at"]
+
+    # Reload confirms persistence and ignores _review_notes.json as an exam file
+    r2 = client.get("/studio/search-exams")
+    assert r2.status_code == 200
+    assert len(r2.json()["exams"]) == 1
+    assert r2.json()["exams"][0]["review"]["status"] == "needs_fix"
+    assert r2.json()["exams"][0]["review"]["notes"] == "Add one more blocker to P2 field."
+
+    # Unknown exam returns 404
+    missing = client.put(
+        "/studio/search-exams/does-not-exist/review",
+        json={"status": "approved", "notes": "nope"},
+    )
+    assert missing.status_code == 404

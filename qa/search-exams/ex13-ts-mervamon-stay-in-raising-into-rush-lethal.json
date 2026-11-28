@@ -1,0 +1,369 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-ts-mervamon-stay-in-raising-into-rush-lethal",
+  "title": "TS Mervamon: Stay in Raising (62), Set Up Dan & Kanan Tamer, Absorb Hit at 5 Security, Promote Sirenmon -> Mervamon Trash Revival + Merukimon <Rush> EoT Lethal",
+  "why": "TS Mervamon (Seat 1) enters Turn 3 Breeding at 2 memory with BT25-039 Sirenmon in Breeding, BT26-090 Kanan Yuki on field, 5 security, 2x BT25-008 Coronamon in trash, and BT24-085 Dan Yuki & Kanan Yuki + BT26-081 Mervamon + BT24-051 Merukimon in hand. Opponent (Adventure Omni) controls unsuspended AD1-004 WarGreymon (12000 DP <Raid>) and 2 non-bomb security (ST20-02, ST21-07). Promoting Sirenmon early (61) leaves only 3 memory\u2014digivolving Mervamon (cost 4) passes turn without an attack, and playing Dan & Kanan exposes Sirenmon to WarGreymon's <Raid>. Staying in Raising (62), playing Dan & Kanan (cost 4 -> -1 memory), absorbing 1 security hit (5 -> 4), and promoting on Turn 5 (5 memory) lets Mervamon revive both Coronamon, delete WarGreymon (-20k DP), clear both security via <Alliance>, play cost-reduced Merukimon (-5 cost) to grant <Rush>, and finish via Dan & Kanan's [End of Your Turn] attack.",
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Mervamon vs Adventure Omni",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT24-004",
+        "BT24-004",
+        "BT24-004",
+        "BT24-004",
+        "BT15-102",
+        "BT24-031",
+        "BT24-031",
+        "BT24-031",
+        "BT24-031",
+        "BT24-034",
+        "BT24-034",
+        "BT24-034",
+        "BT24-034",
+        "BT24-040",
+        "BT24-041",
+        "BT24-041",
+        "BT24-041",
+        "BT24-043",
+        "BT24-043",
+        "BT24-043",
+        "BT24-043",
+        "BT24-051",
+        "BT24-085",
+        "BT24-094",
+        "BT24-094",
+        "BT24-102",
+        "BT24-102",
+        "BT24-102",
+        "BT24-102",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-039",
+        "BT25-039",
+        "BT25-039",
+        "BT25-039",
+        "BT25-059",
+        "BT25-077",
+        "BT25-077",
+        "BT26-029",
+        "BT26-029",
+        "BT26-032",
+        "BT26-033",
+        "BT26-033",
+        "BT26-033",
+        "BT26-081",
+        "BT26-081",
+        "BT26-081",
+        "BT26-081",
+        "BT26-087",
+        "BT26-090",
+        "BT26-090",
+        "BT26-092"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-004",
+        "AD1-004",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "AD1-025",
+        "BT21-061",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX9-019",
+        "EX9-019",
+        "EX9-019",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-05",
+        "ST20-05",
+        "ST21-06",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "BT24-004",
+            "BT25-008",
+            "BT24-034",
+            "BT25-039"
+          ],
+          "deck_top": [
+            "BT15-102",
+            "BT24-102",
+            "BT24-102",
+            "BT25-077",
+            "BT24-031",
+            "BT24-034",
+            "BT24-034",
+            "BT24-034",
+            "BT24-040",
+            "BT24-041",
+            "BT24-041",
+            "BT24-041",
+            "BT24-043",
+            "BT24-043",
+            "BT24-094",
+            "BT24-094",
+            "BT24-102",
+            "BT24-102",
+            "BT25-008",
+            "BT25-039",
+            "BT25-039",
+            "BT25-039",
+            "BT25-059",
+            "BT25-077",
+            "BT26-029",
+            "BT26-029",
+            "BT26-032",
+            "BT26-033",
+            "BT26-033",
+            "BT26-033",
+            "BT26-081",
+            "BT26-081",
+            "BT26-081",
+            "BT26-087",
+            "BT26-090",
+            "BT26-092"
+          ],
+          "egg_deck": [
+            "BT24-004",
+            "BT24-004",
+            "BT24-004"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-090"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "BT24-085",
+            "BT26-081",
+            "BT24-051"
+          ],
+          "security": [
+            "BT24-031",
+            "BT24-031",
+            "BT24-031",
+            "BT24-043",
+            "BT24-043"
+          ],
+          "trash": [
+            "BT25-008",
+            "BT25-008"
+          ]
+        },
+        "2": {
+          "breeding": [
+            "ST21-01"
+          ],
+          "deck_top": [
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "EX13-077",
+            "AD1-004",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "AD1-025",
+            "BT21-061",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX9-019",
+            "EX9-019",
+            "EX9-019",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-05",
+            "ST20-05",
+            "ST21-06",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-004"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-02",
+            "ST21-07"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect Sirenmon in Breeding while setting up Dan Yuki & Kanan Yuki"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising Mervamon setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Sirenmon (action 61) into WarGreymon <Raid>"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_setup_tamer_next_turn_mervamon_rush_lethal": [
+      62,
+      0,
+      62,
+      61,
+      30,
+      402,
+      30,
+      1150,
+      1151,
+      100,
+      30,
+      62,
+      30,
+      62,
+      144,
+      103,
+      0,
+      31,
+      59,
+      104,
+      174,
+      62,
+      62
+    ],
+    "avoid_premature_promotion": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "security"
+    }
+  ]
+}

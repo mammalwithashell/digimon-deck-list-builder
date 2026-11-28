@@ -1,0 +1,364 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-medusamon-petrification-progress-lethal",
+  "title": "Medusamon: Digivolve EX11-012 Medusamon to Petrify 12k Blocker, Chain BT24-018 Styracomon to Pop Petrification Token (2 -> 0 Security), and Swing with <Progress> for Lethal",
+  "why": "Medusamon (Seat 1) enters Turn 4 Main at 5 memory with BT21-025 Lamiamon (over BT21-008 Elizamon and BT21-017 Dimetromon) and holds EX11-012 Medusamon + BT24-018 Styracomon. Opponent (Dynasmon) controls BT19-042 Dynasmon (X Antibody) (12000 DP <Blocker>) and 2 non-bomb security. Swinging Lamiamon gets blocked and deleted; hard-playing Medusamon or Styracomon passes turn. Digivolving EX11-012 Medusamon (cost 3 -> 2 memory) deletes the 12000 DP Blocker and returns it from opponent's trash to deck bottom so opponent plays a Petrification Token; digivolving BT24-018 Styracomon (cost 4 -> -2 memory) trashes opponent's 1st security (2 -> 1), triggers Styracomon's [All Turns] to delete the Petrification Token (whose [On Deletion] trashes opponent's 2nd security, 1 -> 0) while Elizamon + Dimetromon refund +2 memory back to 0, letting unsuspended Styracomon (<Progress>) swing directly for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Medusamon vs Dynasmon",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT21-001",
+        "BT21-001",
+        "BT21-001",
+        "BT21-001",
+        "BT16-082",
+        "BT21-008",
+        "BT21-008",
+        "BT21-008",
+        "BT21-008",
+        "BT21-017",
+        "BT21-017",
+        "BT21-017",
+        "BT21-017",
+        "BT21-024",
+        "BT21-024",
+        "BT21-025",
+        "BT21-025",
+        "BT21-081",
+        "BT21-081",
+        "BT21-081",
+        "BT24-008",
+        "BT24-008",
+        "BT24-008",
+        "BT24-008",
+        "BT24-011",
+        "BT24-011",
+        "BT24-012",
+        "BT24-016",
+        "BT24-016",
+        "BT24-016",
+        "BT24-016",
+        "BT24-018",
+        "BT24-018",
+        "BT24-018",
+        "BT24-082",
+        "BT24-082",
+        "BT8-097",
+        "EX11-008",
+        "EX11-008",
+        "EX11-012",
+        "EX11-012",
+        "EX11-012",
+        "EX11-012",
+        "EX12-019",
+        "LM-027",
+        "LM-055",
+        "LM-057",
+        "LM-059",
+        "LM-061",
+        "P-035",
+        "P-103",
+        "P-130",
+        "P-189",
+        "P-189"
+      ],
+      [
+        "EX13-004",
+        "EX13-004",
+        "EX13-004",
+        "EX13-004",
+        "BT13-106",
+        "BT13-106",
+        "BT18-030",
+        "BT18-030",
+        "BT18-030",
+        "BT18-030",
+        "BT18-036",
+        "BT18-036",
+        "BT18-036",
+        "BT18-036",
+        "BT18-098",
+        "BT18-098",
+        "BT18-098",
+        "BT18-098",
+        "BT19-036",
+        "BT19-036",
+        "BT19-036",
+        "BT19-042",
+        "BT19-042",
+        "BT23-035",
+        "BT23-035",
+        "BT25-030",
+        "BT25-030",
+        "BT25-030",
+        "BT25-030",
+        "EX13-025",
+        "EX13-025",
+        "EX13-025",
+        "EX13-025",
+        "EX13-029",
+        "EX13-029",
+        "EX13-029",
+        "EX13-033",
+        "EX13-033",
+        "EX13-033",
+        "EX13-033",
+        "EX13-034",
+        "EX13-034",
+        "EX13-034",
+        "EX13-034",
+        "EX13-037",
+        "EX13-037",
+        "EX13-037",
+        "EX13-037",
+        "LM-029",
+        "LM-029",
+        "LM-059",
+        "LM-059",
+        "LM-062",
+        "LM-062"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 5,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "P-035",
+            "P-103",
+            "LM-055",
+            "LM-057",
+            "BT16-082",
+            "BT21-008",
+            "BT21-008",
+            "BT21-017",
+            "BT21-017",
+            "BT21-017",
+            "BT21-024",
+            "BT21-024",
+            "BT21-025",
+            "BT21-081",
+            "BT21-081",
+            "BT21-081",
+            "BT24-008",
+            "BT24-008",
+            "BT24-011",
+            "BT24-011",
+            "BT24-012",
+            "BT24-016",
+            "BT24-016",
+            "BT24-016",
+            "BT24-016",
+            "BT24-018",
+            "BT24-018",
+            "BT24-082",
+            "BT24-082",
+            "BT8-097",
+            "EX11-008",
+            "EX11-008",
+            "EX11-012",
+            "EX11-012",
+            "EX11-012",
+            "EX12-019",
+            "LM-027",
+            "LM-059",
+            "LM-061",
+            "P-130",
+            "P-189",
+            "P-189"
+          ],
+          "egg_deck": [
+            "BT21-001",
+            "BT21-001",
+            "BT21-001",
+            "BT21-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT21-008",
+                "BT21-017",
+                "BT21-025"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "EX11-012",
+            "BT24-018"
+          ],
+          "security": [
+            "BT21-008",
+            "BT24-008",
+            "BT24-008"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "BT13-106",
+            "BT13-106",
+            "BT18-030",
+            "BT18-030",
+            "BT18-036",
+            "BT18-036",
+            "BT18-036",
+            "BT18-036",
+            "BT18-098",
+            "BT18-098",
+            "BT18-098",
+            "BT18-098",
+            "BT19-036",
+            "BT19-036",
+            "BT19-036",
+            "BT19-042",
+            "BT23-035",
+            "BT23-035",
+            "BT25-030",
+            "BT25-030",
+            "BT25-030",
+            "BT25-030",
+            "EX13-025",
+            "EX13-025",
+            "EX13-025",
+            "EX13-025",
+            "EX13-029",
+            "EX13-029",
+            "EX13-029",
+            "EX13-033",
+            "EX13-033",
+            "EX13-033",
+            "EX13-033",
+            "EX13-034",
+            "EX13-034",
+            "EX13-034",
+            "EX13-034",
+            "EX13-037",
+            "EX13-037",
+            "EX13-037",
+            "EX13-037",
+            "LM-029",
+            "LM-029",
+            "LM-059",
+            "LM-059",
+            "LM-062",
+            "LM-062"
+          ],
+          "egg_deck": [
+            "EX13-004",
+            "EX13-004",
+            "EX13-004",
+            "EX13-004"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT19-042"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT18-030",
+            "BT18-030"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve EX11-012 Medusamon onto BT21-025 Lamiamon (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "Medusamon + Styracomon Petrification lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing BT21-025 Lamiamon into 12000 DP Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play EX11-012 Medusamon"
+    }
+  ],
+  "lines": {
+    "medusamon_petrify_blocker_styracomon_pop_token_lethal": [
+      400,
+      100,
+      1150,
+      400,
+      30,
+      30,
+      59,
+      100,
+      30,
+      30,
+      114
+    ],
+    "avoid_swing_lamiamon_into_blocker": [
+      114
+    ],
+    "avoid_hard_play_medusamon": [
+      0
+    ],
+    "avoid_hard_play_styracomon": [
+      1
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -1,0 +1,354 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-ts-jupitermon-sec-trash-lethal",
+  "title": "TS Jupitermon: Digivolve BT24-101 Jupitermon (Cost 3) to Delete 12k Blocker (-13k DP), Trash Opponent's Last Security, and Swing for Lethal",
+  "why": "TS Jupitermon (Seat 1) enters Turn 4 Main at 3 memory with BT24-014 Aegiochusmon on field and BT24-101 Jupitermon in hand. Opponent (Imperialdramon (UG)) controls AD1-024 Imperialdramon: Fighter Mode (12000 DP Blocker) and 1 security (BT12-021 Veemon). Swinging Aegiochusmon gets blocked and deleted; hard-playing Jupitermon passes turn. Digivolving BT24-101 onto Aegiochusmon for cost 3 trashes own top security to give Fighter Mode -13000 DP (deleting it), triggers Jupitermon's [All Turns] effect to trash opponent's last security (1 -> 0), and lets unsuspended Jupitermon swing directly for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Jupitermon vs Imperialdramon (UG)",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT24-003",
+        "BT24-003",
+        "BT24-003",
+        "BT24-003",
+        "BT24-014",
+        "BT24-031",
+        "BT24-031",
+        "BT24-031",
+        "BT24-031",
+        "BT24-034",
+        "BT24-034",
+        "BT24-034",
+        "BT24-034",
+        "BT24-083",
+        "BT24-083",
+        "BT24-084",
+        "BT24-084",
+        "BT24-085",
+        "BT24-085",
+        "BT24-085",
+        "BT24-088",
+        "BT24-100",
+        "BT24-100",
+        "BT24-101",
+        "BT24-101",
+        "BT24-101",
+        "BT24-101",
+        "BT24-102",
+        "BT25-022",
+        "BT25-022",
+        "BT25-025",
+        "BT25-025",
+        "BT25-025",
+        "BT25-025",
+        "BT25-030",
+        "BT25-030",
+        "BT25-030",
+        "BT25-030",
+        "BT25-033",
+        "BT25-033",
+        "BT25-033",
+        "BT25-033",
+        "BT26-029",
+        "BT26-029",
+        "BT26-101",
+        "BT26-101",
+        "BT26-101",
+        "BT26-103",
+        "BT26-103",
+        "BT26-103",
+        "BT4-104",
+        "P-213",
+        "P-213",
+        "P-213"
+      ],
+      [
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-024",
+        "AD1-024",
+        "AD1-024",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT16-025",
+        "BT16-025",
+        "BT16-025",
+        "BT16-040",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT17-097",
+        "BT17-097",
+        "BT21-037",
+        "BT21-037",
+        "EX13-070",
+        "EX13-070",
+        "EX13-076",
+        "EX13-076",
+        "LM-058",
+        "LM-058",
+        "P-117",
+        "P-117",
+        "P-117",
+        "P-117",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-09"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "BT24-031",
+            "BT24-031",
+            "BT24-031",
+            "BT24-031",
+            "BT24-034",
+            "BT24-034",
+            "BT24-034",
+            "BT24-034",
+            "BT24-083",
+            "BT24-083",
+            "BT24-084",
+            "BT24-084",
+            "BT24-085",
+            "BT24-085",
+            "BT24-085",
+            "BT24-088",
+            "BT24-100",
+            "BT24-100",
+            "BT24-101",
+            "BT24-101",
+            "BT24-101",
+            "BT24-102",
+            "BT25-022",
+            "BT25-022",
+            "BT25-025",
+            "BT25-025",
+            "BT25-025",
+            "BT25-025",
+            "BT25-030",
+            "BT25-030",
+            "BT25-030",
+            "BT25-030",
+            "BT25-033",
+            "BT25-033",
+            "BT25-033",
+            "BT25-033",
+            "BT26-029",
+            "BT26-029",
+            "BT26-101",
+            "BT26-101",
+            "BT26-101",
+            "BT26-103",
+            "BT26-103",
+            "BT26-103",
+            "BT4-104"
+          ],
+          "egg_deck": [
+            "BT24-003",
+            "BT24-003",
+            "BT24-003",
+            "BT24-003"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT24-014"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "BT24-101"
+          ],
+          "security": [
+            "P-213",
+            "P-213",
+            "P-213"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-024",
+            "AD1-024",
+            "BT12-021",
+            "BT12-021",
+            "BT12-021",
+            "BT12-022",
+            "BT12-022",
+            "BT12-022",
+            "BT12-022",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-050",
+            "BT12-050",
+            "BT12-050",
+            "BT12-050",
+            "BT16-025",
+            "BT16-025",
+            "BT16-025",
+            "BT16-040",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT17-097",
+            "BT17-097",
+            "BT21-037",
+            "BT21-037",
+            "EX13-070",
+            "EX13-070",
+            "EX13-076",
+            "EX13-076",
+            "LM-058",
+            "LM-058",
+            "P-117",
+            "P-117",
+            "P-117",
+            "P-117",
+            "ST9-06",
+            "ST9-06",
+            "ST9-06",
+            "ST9-06",
+            "ST9-09"
+          ],
+          "egg_deck": [
+            "BT12-002",
+            "BT12-002",
+            "BT12-002",
+            "BT12-002"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-024"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT12-021"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve BT24-101 Jupitermon onto Aegiochusmon (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "BT24-101 Jupitermon lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Aegiochusmon into 12000 DP Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Jupitermon"
+    }
+  ],
+  "lines": {
+    "jupitermon_evo_clear_blocker_trash_sec_lethal": [
+      400,
+      30,
+      100,
+      114
+    ],
+    "avoid_aegiochusmon_into_blocker": [
+      114
+    ],
+    "avoid_hard_play_jupitermon": [
+      0
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}
