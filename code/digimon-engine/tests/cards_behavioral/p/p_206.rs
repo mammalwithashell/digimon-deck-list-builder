@@ -1769,3 +1769,166 @@ fn p_206_delay_tamer_offered_when_only_p206_filled_the_area() {
     });
     assert_eq!(n, 1);
 }
+
+/// Regression test (`predicate.rs::card_shares_color_with_any_field_digimon`):
+/// CR 4.3 §3-1-1 defines "field" as BOTH the battle area and the breeding area,
+/// and §7-1-3 treats a hatched Digi-Egg in the breeding area as a Digimon
+/// (DCGO `P_206.cs:112-114` `GetFieldPermanents().Filter(x => x.IsDigimon)`).
+/// With NO Digimon in the battle area and only a Red hatched Digi-Egg in the
+/// breeding area, P-206 <Delay> must offer a Red Tamer from hand and play it
+/// at cost - 4.
+#[test]
+fn p_206_delay_tamer_matches_hatched_digi_egg_in_breeding_area() {
+    let mut egg = make_test_card("EGG-RED", "Koromon");
+    egg.card_kind = CardKind::DigiEgg;
+    egg.colors = vec![CardColor::Red];
+    egg.level = Some(2);
+    egg.dp = None;
+    egg.play_cost = 0;
+
+    let mut tamer = make_tamer_colored("TAM-RED", CardColor::Red);
+    tamer.play_cost = 4;
+
+    let mut runner = DebugRunner::builder()
+        .from_dsl_yaml(YAML)
+        .expect("parses")
+        .add_card(p206_card())
+        .add_card(egg)
+        .add_card(tamer)
+        .add_card(filler("FILL"))
+        .hand(0, &["TAM-RED"])
+        .deck(0, &["FILL"; 4])
+        .deck(1, &["FILL"; 4])
+        .memory(3)
+        .start();
+
+    // Seat P-206 as a MainPhaseActivated <Delay>, advance a full turn cycle so it
+    // matures, then hatch a Red Digi-Egg into the breeding area with no battle-area Digimon.
+    let handle = runner.place_on_field(0, "P-206", Some(0));
+    runner.game.player_mut(0).battle_area[handle.index as usize].option_state =
+        OptionState::Delayed {
+            owner: 0,
+            trash_on_turn: u16::MAX,
+            trigger: DelayTrigger::MainPhaseActivated,
+            placed_on_turn: 0,
+        };
+    for _ in 0..4 {
+        if runner.game.turn_count > 0 && runner.game.turn_player() == 0 {
+            break;
+        }
+        runner.end_turn();
+        runner.game.enter_main_phase();
+    }
+    assert_eq!(runner.game.turn_player(), 0);
+    runner.place_in_breeding(0, "EGG-RED");
+    runner.game.set_memory(3);
+    let idx = runner
+        .game
+        .player(0)
+        .battle_area
+        .iter()
+        .position(|p| p.top_card().card_id(&runner.game.card_data) == "P-206")
+        .expect("P-206 seated as mature delay");
+
+    assert!(
+        runner.game.activate_delayed_option_main(PermanentHandle {
+            player: 0,
+            index: idx as u8,
+        }),
+        "mature P-206 <Delay> must be activatable"
+    );
+
+    let view = runner
+        .pending_selection_view()
+        .expect("P-206 <Delay> must offer TAM-RED matching the Red Digi-Egg in breeding");
+    assert_eq!(view.kind, digimon_engine::selection::SelectionKind::Hand);
+    let non_pass: Vec<u16> = view
+        .valid_action_ids
+        .iter()
+        .copied()
+        .filter(|&id| id != digimon_engine::action::space::PASS)
+        .collect();
+    assert_eq!(non_pass.len(), 1, "TAM-RED must be offered");
+
+    let mem_before = runner.memory();
+    runner.execute_action(0, non_pass[0]).expect("play TAM-RED");
+    assert_eq!(
+        runner.memory(),
+        mem_before,
+        "cost 4 - 4 = 0 memory"
+    );
+    assert!(
+        runner
+            .game
+            .player(0)
+            .battle_area
+            .iter()
+            .any(|p| p.top_card().card_id(&runner.game.card_data) == "TAM-RED"),
+        "TAM-RED must enter the battle area"
+    );
+}
+
+/// Negative guard: a breeding-area Digi-Egg of a different color must NOT match.
+#[test]
+fn p_206_delay_tamer_rejects_mismatched_color_in_breeding_area() {
+    let mut egg = make_test_card("EGG-BLUE", "Tsunomon");
+    egg.card_kind = CardKind::DigiEgg;
+    egg.colors = vec![CardColor::Blue];
+    egg.level = Some(2);
+    egg.dp = None;
+    egg.play_cost = 0;
+
+    let mut tamer = make_tamer_colored("TAM-RED", CardColor::Red);
+    tamer.play_cost = 4;
+
+    let mut runner = DebugRunner::builder()
+        .from_dsl_yaml(YAML)
+        .expect("parses")
+        .add_card(p206_card())
+        .add_card(egg)
+        .add_card(tamer)
+        .add_card(filler("FILL"))
+        .hand(0, &["TAM-RED"])
+        .deck(0, &["FILL"; 4])
+        .deck(1, &["FILL"; 4])
+        .memory(3)
+        .start();
+
+    let handle = runner.place_on_field(0, "P-206", Some(0));
+    runner.game.player_mut(0).battle_area[handle.index as usize].option_state =
+        OptionState::Delayed {
+            owner: 0,
+            trash_on_turn: u16::MAX,
+            trigger: DelayTrigger::MainPhaseActivated,
+            placed_on_turn: 0,
+        };
+    for _ in 0..4 {
+        if runner.game.turn_count > 0 && runner.game.turn_player() == 0 {
+            break;
+        }
+        runner.end_turn();
+        runner.game.enter_main_phase();
+    }
+    assert_eq!(runner.game.turn_player(), 0);
+    runner.place_in_breeding(0, "EGG-BLUE");
+    runner.game.set_memory(3);
+    let idx = runner
+        .game
+        .player(0)
+        .battle_area
+        .iter()
+        .position(|p| p.top_card().card_id(&runner.game.card_data) == "P-206")
+        .expect("P-206 seated as mature delay");
+
+    assert!(
+        runner.game.activate_delayed_option_main(PermanentHandle {
+            player: 0,
+            index: idx as u8,
+        }),
+        "mature P-206 <Delay> must be activatable"
+    );
+    assert!(
+        runner.pending_selection_view().is_none(),
+        "mismatched breeding-area Digi-Egg color must yield zero candidates"
+    );
+}

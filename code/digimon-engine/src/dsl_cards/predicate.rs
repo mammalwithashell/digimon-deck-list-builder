@@ -3019,6 +3019,18 @@ fn eval_event_fields(
         if data.card_id != *card_id {
             return false;
         }
+        // "When effects trash this card from digivolution cards"
+        // (DCGO `CanTriggerOnTrashSelfDigivolutionCard`): when a card gates
+        // `trashed_source_card_id_is` on its own `card_id`, only the trashed
+        // physical card (`card == rctx.source_card`) may trigger — not another
+        // copy remaining under a permanent on the field.
+        let self_card_id = rctx
+            .game
+            .card_data_for_handle(rctx.source_card)
+            .map(|d| d.card_id.as_str());
+        if self_card_id == Some(card_id.as_str()) && card != rctx.source_card {
+            return false;
+        }
     }
     true
 }
@@ -4853,13 +4865,29 @@ fn card_shares_color_with_any_field_digimon(
         return false;
     }
     for player in existential_players(of, rctx) {
-        for (index, permanent) in rctx.game.player(player).battle_area.iter().enumerate() {
+        let p = rctx.game.player(player);
+        for (index, permanent) in p.battle_area.iter().enumerate() {
             let handle = PermanentHandle { player, index: index as u8 };
             let identity = permanent.synth_identity(&rctx.game.card_data, &rctx.game.modifiers, handle);
             if !kind_matches_membership(CompiledCardKind::Digimon, identity.kind, identity.retained_kind) {
                 continue;
             }
             if identity.colors.iter().any(|field_color| colors.contains(field_color)) {
+                return true;
+            }
+        }
+        // CR 4.3 §3-1-1: "field" includes both the battle area and the breeding area.
+        // CR 4.3 §7-1-3: a hatched Digi-Egg in the breeding area is treated as a Digimon.
+        if let Some(permanent) = p.breeding_area.as_ref() {
+            let handle = PermanentHandle {
+                player,
+                index: crate::action::space::BREEDING_TARGET as u8,
+            };
+            let identity = permanent.synth_identity(&rctx.game.card_data, &rctx.game.modifiers, handle);
+            if (identity.kind == CardKind::DigiEgg
+                || kind_matches_membership(CompiledCardKind::Digimon, identity.kind, identity.retained_kind))
+                && identity.colors.iter().any(|field_color| colors.contains(field_color))
+            {
                 return true;
             }
         }

@@ -37,7 +37,7 @@ use digimon_dsl::compiled::{
     CompiledAltPathKind, CompiledClause, CompiledCost, CompiledScope, CompiledTiming, CompiledZone,
 };
 use digimon_engine::action::space::{
-    ATTACK_START, HAND_EFFECT_START, PASS, PLAY_HAND_START, TRASH_EFFECT_START,
+    ATTACK_START, HAND_EFFECT_START, PASS, PLAY_HAND_START, REPLACEMENT_ACCEPT, TRASH_EFFECT_START,
 };
 use digimon_engine::card_data::CardData;
 use digimon_engine::debug_runner::{make_test_card, DebugRunner, DebugRunnerBuilder};
@@ -184,7 +184,7 @@ fn ex13_060_clause_shapes() {
     let wd = t.iter().find(|x| x.when == vec![CompiledTiming::WhenDigivolving]).expect("WD");
     assert!(!wd.optional && !wd.once_per_turn);
     let played = t.iter().find(|x| x.when == vec![CompiledTiming::OnAllyPlayed]).expect("played");
-    assert!(played.once_per_turn);
+    assert!(played.once_per_turn && played.optional && played.outer_prompt);
     let eot = t.iter().find(|x| x.when == vec![CompiledTiming::EndOfYourTurn]).expect("EOT");
     assert!(eot.once_per_turn);
 }
@@ -243,6 +243,9 @@ fn ex13_060_chronicle_tamer_play_lets_a_digimon_attack_then_refires_wd() {
     let opp = runner.place_on_field(1, "OPP", Some(0));
     let slot = hand_index(&runner, 0, "CHR-TAMER");
     runner.play(0, slot).expect("tamer plays");
+    assert_eq!(runner.pending_kind(), Some(SelectionKind::Replacement), "outer optional trigger");
+    assert!(runner.pending_is_optional(), "outer trigger is optional (DCGO isOptional: true)");
+    runner.execute_action(0, REPLACEMENT_ACCEPT).expect("accept outer trigger");
 
     assert_eq!(runner.pending_kind(), Some(SelectionKind::OwnField), "choose an attacker");
     assert!(runner.pending_is_optional(), "'may attack'");
@@ -286,6 +289,7 @@ fn ex13_060_declining_the_attack_still_offers_the_wd_refire() {
     let opp = runner.place_on_field(1, "OPP", Some(0));
     let slot = hand_index(&runner, 0, "CHR-TAMER");
     runner.play(0, slot).expect("tamer plays");
+    runner.execute_action(0, REPLACEMENT_ACCEPT).expect("accept outer trigger");
     runner.execute_action(0, PASS).expect("decline the attack");
     // Next: the optional refire.
     assert!(runner.pending_selection().is_some(), "refire offered");
@@ -302,6 +306,7 @@ fn ex13_060_declining_the_refire_leaves_the_opponent_untouched() {
     let opp = runner.place_on_field(1, "OPP", Some(0));
     let slot = hand_index(&runner, 0, "CHR-TAMER");
     runner.play(0, slot).expect("tamer plays");
+    runner.execute_action(0, REPLACEMENT_ACCEPT).expect("accept outer trigger");
     runner.execute_action(0, PASS).expect("decline the attack");
     runner.execute_action(0, PASS).expect("decline the refire");
     let _ = runner.auto_resolve();
@@ -329,17 +334,56 @@ fn ex13_060_chronicle_trigger_is_once_per_turn() {
         .start();
     runner.skip_mulligan();
     runner.place_on_field(0, CARD_ID, Some(0));
+    let opp = runner.place_on_field(1, "OPP", Some(0));
     let slot = hand_index(&runner, 0, "CHR-TAMER");
     runner.play(0, slot).expect("tamer plays");
-    // Decline the trigger's attack (P1 has no security: an attack would win
-    // the game at once, and a finished game accepts no second play) and the
-    // refire, as the single-trigger test does.
+    // Activate the outer trigger and resolve the refire (-8000 DP) to spend OPT.
+    runner.execute_action(0, REPLACEMENT_ACCEPT).expect("accept outer trigger");
     runner.execute_action(0, PASS).expect("decline the attack");
-    runner.execute_action(0, PASS).expect("decline the refire");
     let _ = runner.auto_resolve();
+    assert_eq!(runner.effective_dp(opp), Some(12000 - 8000));
     let slot = hand_index(&runner, 0, "CHR-TAMER-2");
     runner.play(0, slot).expect("second tamer plays");
-    assert!(runner.pending_selection().is_none(), "OPT spent");
+    assert!(runner.pending_selection().is_none(), "OPT spent after activation");
+}
+
+/// CR 4.3 §8-6-2 & DCGO `EX13_060.cs:106,273`: declining EX13-060's optional
+/// [Your Turn][Once Per Turn] trigger preserves the OPT use for a later
+/// [Chronicle] play in the same turn (such as declining on Alphamon's own play
+/// and then activating when [End of Your Turn] plays another [Chronicle] card).
+#[test]
+fn ex13_060_declining_chronicle_trigger_preserves_once_per_turn() {
+    let mut runner = builder()
+        .hand(0, &["CHR-TAMER", "CHR-TAMER-2"])
+        .memory(10)
+        .deck(0, &["FILL"; 8])
+        .deck(1, &["FILL"; 8])
+        .start();
+    runner.skip_mulligan();
+    runner.place_on_field(0, CARD_ID, Some(0));
+    let opp = runner.place_on_field(1, "OPP", Some(0));
+
+    // First [Chronicle] play: decline the outer optional trigger.
+    let slot = hand_index(&runner, 0, "CHR-TAMER");
+    runner.play(0, slot).expect("first tamer plays");
+    assert_eq!(runner.pending_kind(), Some(SelectionKind::Replacement), "outer optional trigger");
+    assert!(runner.pending_is_optional());
+    runner.execute_action(0, PASS).expect("decline outer optional trigger");
+    assert!(runner.pending_selection().is_none());
+    assert_eq!(runner.effective_dp(opp), Some(12000), "nothing activated");
+
+    // Second [Chronicle] play in the same turn: OPT must still be available.
+    let slot = hand_index(&runner, 0, "CHR-TAMER-2");
+    runner.play(0, slot).expect("second tamer plays");
+    assert_eq!(
+        runner.pending_kind(),
+        Some(SelectionKind::Replacement),
+        "declining the first trigger must preserve OPT for a later Chronicle play"
+    );
+    runner.execute_action(0, REPLACEMENT_ACCEPT).expect("accept second trigger");
+    runner.execute_action(0, PASS).expect("decline attack");
+    let _ = runner.auto_resolve();
+    assert_eq!(runner.effective_dp(opp), Some(12000 - 8000), "refired [When Digivolving] on second play");
 }
 
 #[test]

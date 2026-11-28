@@ -649,3 +649,96 @@ fn bt21_025_clause3_excludes_reptile_when_battle_area_full() {
     let _ = runner.auto_resolve();
     assert_eq!(runner.hand_size(0), 1, "REPTILE-5K stays in hand");
 }
+
+/// Real `<Raid>` attack-target-switch (`TriggerSource::AttackTargetChanged`):
+/// Reproduces `65828b84`: BT21-025 (Dragonkin) with inherited BT24-011 `<Raid>`
+/// switches its attack target to an opponent's non-Reptile/Dragonkin Digimon ->
+/// BT21-025 must trash the opponent's top security card.
+/// Negative control: when a non-Reptile/Dragonkin `<Raid>` Digimon switches its
+/// attack target (even onto an opponent's Reptile Digimon), BT21-025 must NOT fire.
+#[test]
+fn bt21_025_clause2_fires_on_real_raid_switch_and_ignores_non_reptile_attacker() {
+    use digimon_engine::enums::Keyword;
+    use digimon_engine::selection::SelectionKind;
+
+    // Positive: BT21-025 (Dragonkin) over BT24-011 (inherited <Raid>) raids P1's plain Digimon.
+    let mut opp_plain = plain_digimon("OPP-PLAIN");
+    opp_plain.dp = Some(5000);
+    let mut runner = DebugRunner::builder()
+        .dsl_card("BT21-025")
+        .expect("BT21-025 in embedded DSL pack")
+        .dsl_card("BT24-011")
+        .expect("BT24-011 in embedded DSL pack")
+        .add_card(opp_plain)
+        .add_card(plain_digimon("SEC-FILLER"))
+        .security(1, &["SEC-FILLER", "SEC-FILLER"])
+        .start();
+    runner.game.turn_count = 2;
+
+    let attacker = runner.place_stack(0, &["BT24-011", "BT21-025"]);
+    let opp = runner.place_on_field(1, "OPP-PLAIN", Some(0));
+    let sec_before = runner.security_count(1);
+
+    runner.attack_player(attacker, 1, false);
+    // Accept <Raid> and pick P1's unsuspended Digimon.
+    let sel = runner.pending_selection().expect("Raid prompt");
+    assert_eq!(sel.kind, SelectionKind::OppField);
+    let raid_pick = sel
+        .valid_action_ids
+        .iter()
+        .copied()
+        .find(|&id| id != digimon_engine::action::space::PASS)
+        .expect("Raid target action");
+    runner
+        .game
+        .resolve_selection(0, raid_pick)
+        .expect("switch attack target via Raid");
+    let _ = opp;
+
+    assert_eq!(
+        runner.security_count(1),
+        sec_before - 1,
+        "BT21-025 must trash opponent's top security when Dragonkin attacker switches target via real <Raid>"
+    );
+
+    // Negative: non-Reptile/Dragonkin <Raid> attacker switches onto an opponent's Reptile Digimon.
+    let mut plain_raider = plain_digimon("PLAIN-RAIDER");
+    plain_raider.dp = Some(7000);
+    plain_raider.keywords = vec![Keyword::Raid];
+    let mut opp_reptile = reptile_digimon("OPP-REPTILE", 5000);
+    opp_reptile.dp = Some(5000);
+    let mut runner = DebugRunner::builder()
+        .dsl_card("BT21-025")
+        .expect("BT21-025 in embedded DSL pack")
+        .add_card(plain_raider)
+        .add_card(opp_reptile)
+        .add_card(plain_digimon("SEC-FILLER"))
+        .security(1, &["SEC-FILLER", "SEC-FILLER"])
+        .start();
+    runner.game.turn_count = 2;
+
+    runner.place_on_field(0, "BT21-025", Some(0));
+    let raider = runner.place_on_field(0, "PLAIN-RAIDER", Some(0));
+    runner.place_on_field(1, "OPP-REPTILE", Some(0));
+    let sec_before = runner.security_count(1);
+
+    runner.attack_player(raider, 1, false);
+    let sel = runner.pending_selection().expect("Raid prompt");
+    assert_eq!(sel.kind, SelectionKind::OppField);
+    let raid_pick = sel
+        .valid_action_ids
+        .iter()
+        .copied()
+        .find(|&id| id != digimon_engine::action::space::PASS)
+        .expect("Raid target action");
+    runner
+        .game
+        .resolve_selection(0, raid_pick)
+        .expect("switch attack target via Raid");
+
+    assert_eq!(
+        runner.security_count(1),
+        sec_before,
+        "BT21-025 must NOT fire when a non-Reptile/Dragonkin attacker switches target (even onto an opponent's Reptile Digimon)"
+    );
+}

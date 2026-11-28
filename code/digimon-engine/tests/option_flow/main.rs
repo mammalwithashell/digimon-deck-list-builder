@@ -15,3 +15,4 @@ mod training_flow;
 mod option_body_attack_at_declaration;
 mod review_option_body_attack_adversarial;
 mod use_option_then_text_order;
+mod nested_option_rule_check_timing;

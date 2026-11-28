@@ -610,6 +610,7 @@ impl Game {
                 stack.pop().expect("stack_size-guarded pop")
             };
             trashed.push(popped_card.handle());
+            self.apply_ace_overflow_for_sources(std::slice::from_ref(&popped_card));
             self.player_mut(owner).put_in_trash(popped_card);
             // The departed top card's continuous text stops applying and the
             // new top card's applies before the next trash.

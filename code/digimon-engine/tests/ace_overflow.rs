@@ -159,3 +159,101 @@ fn rule_check_deleted_and_trashed_aces_overflow_turn_player_first() {
         "turn player's <Overflow> first (9 -> 6 -> 9), not clamped at 10"
     );
 }
+
+/// CR 4.3 §4-19-1 & §16-12-5: trashing a top card via <De-Digivolve> moves an
+/// ACE card from the battle area to the trash, triggering <Overflow (-N)>
+/// owner-relatively (non-turn-player owner losing N memory adds +N to turn
+/// player's memory gauge). Mirrors 9808df47 (BT25-025 De-Digivolve 1 on
+/// BT17-078 Omnimon ACE <Overflow (-5)>: memory -1 -> +4).
+#[test]
+fn ace_overflow_loses_memory_when_opponent_top_card_trashed_by_de_digivolve() {
+    let mut base = make_test_card("LV6-BASE", "Lv6 Base");
+    base.level = Some(6);
+    let mut ace_top = ace_card("ACE-LV7", "Ace Lv7");
+    ace_top.level = Some(7);
+    ace_top.ace_overflow = Some(-5);
+
+    let mut runner = DebugRunner::builder()
+        .add_card(base)
+        .add_card(ace_top)
+        .memory(-1)
+        .start();
+    assert_eq!(runner.game.turn_player(), 0);
+
+    let opp_stack = runner.place_stack(1, &["LV6-BASE", "ACE-LV7"]);
+    assert!(runner.game.de_digivolve_from_effect(opp_stack, 0, 1));
+    assert_eq!(
+        runner.game.memory, 4,
+        "opponent's ACE <Overflow (-5)> trashed by <De-Digivolve 1> shifts memory -1 -> +4"
+    );
+}
+
+/// Own-turn owner-relative check: turn player's ACE trashed by <De-Digivolve 1>
+/// subtracts memory from the turn player.
+#[test]
+fn ace_overflow_loses_memory_when_own_top_card_trashed_by_de_digivolve() {
+    let mut base = make_test_card("LV5-BASE", "Lv5 Base");
+    base.level = Some(5);
+    let mut ace_top = ace_card("ACE-LV6", "Ace Lv6");
+    ace_top.level = Some(6);
+    ace_top.ace_overflow = Some(-4);
+
+    let mut runner = DebugRunner::builder()
+        .add_card(base)
+        .add_card(ace_top)
+        .memory(3)
+        .start();
+    assert_eq!(runner.game.turn_player(), 0);
+
+    let own_stack = runner.place_stack(0, &["LV5-BASE", "ACE-LV6"]);
+    assert!(runner.game.de_digivolve_from_effect(own_stack, 1, 1));
+    assert_eq!(
+        runner.game.memory, -1,
+        "turn player's ACE <Overflow (-4)> trashed by <De-Digivolve 1> shifts memory 3 -> -1"
+    );
+}
+
+/// CR 4.3 §16-12-5: <De-Digivolve 2> trashes top cards one at a time, applying
+/// <Overflow (-N)> for every ACE card moved to trash.
+#[test]
+fn ace_overflow_loses_memory_for_each_ace_trashed_by_de_digivolve_2() {
+    let mut base = make_test_card("LV4-BASE", "Lv4 Base");
+    base.level = Some(4);
+    let mut ace_mid = ace_card("ACE-LV5", "Ace Lv5");
+    ace_mid.level = Some(5);
+    ace_mid.ace_overflow = Some(-3);
+    let mut ace_top = ace_card("ACE-LV6", "Ace Lv6");
+    ace_top.level = Some(6);
+    ace_top.ace_overflow = Some(-4);
+
+    let mut runner = DebugRunner::builder()
+        .add_card(base)
+        .add_card(ace_mid)
+        .add_card(ace_top)
+        .memory(0)
+        .start();
+    assert_eq!(runner.game.turn_player(), 0);
+
+    let opp_stack = runner.place_stack(1, &["LV4-BASE", "ACE-LV5", "ACE-LV6"]);
+    let _ = runner.game.de_digivolve_from_effect(opp_stack, 0, 2);
+    // CR 4.3 §16-12-1: <De-Digivolve 2> prompts the controller to choose 1 or 2.
+    if let Some(view) = runner.pending_selection_view() {
+        let pick_max = *view
+            .valid_action_ids
+            .iter()
+            .max()
+            .expect("count selection offers trashing 2");
+        runner
+            .execute_action(view.selecting_player, pick_max)
+            .expect("choose to trash 2 cards");
+    }
+    assert_eq!(
+        runner.game.players[1].battle_area[opp_stack.index as usize].stack_size(),
+        1,
+        "both ACE cards trashed leaving only LV4-BASE"
+    );
+    assert_eq!(
+        runner.game.memory, 7,
+        "<De-Digivolve 2> trashing both -4 and -3 ACEs shifts memory 0 -> +7"
+    );
+}

@@ -1636,7 +1636,11 @@ impl Game {
         // so the trigger's source is gone when activation is attempted).
         // Outermost entries only; nested drains are mid-effect (Q6/Q13/Q14).
         let mut pre_rules_check_clean = false;
-        if self.effect_drain_depth == 1 && self.pending_selection.is_none() && !self.game_over {
+        if self.effect_drain_depth == 1
+            && self.draining_deferred == 0
+            && self.pending_selection.is_none()
+            && !self.game_over
+        {
             // §15-4-3-3: the finished effect's window triggers are released
             // first, so the rule check's own triggers pend with them.
             self.release_event_window_triggers();
@@ -1749,7 +1753,8 @@ impl Game {
             let mut guard: u16 = 0;
             loop {
                 self.capture_queued_effect_identities();
-                if self.pending_selection.is_some() || self.game_over {
+                if self.draining_deferred > 0 || self.pending_selection.is_some() || self.game_over
+                {
                     break;
                 }
                 // Explicit termination: a pass that acted but changed nothing
@@ -1864,7 +1869,10 @@ impl Game {
     /// resolution isn't parked on a selection — so it never fires between the
     /// sub-steps of one resolving effect (Q6/Q13/Q14).
     fn rules_check_between_queued_effects(&mut self) {
-        if self.effect_drain_depth == 1 && self.pending_selection.is_none() {
+        if self.effect_drain_depth == 1
+            && self.draining_deferred == 0
+            && self.pending_selection.is_none()
+        {
             // §15-4-3-3: a rule check's triggers trigger simultaneously with
             // the others at that timing -- release the finished effect's
             // window triggers BEFORE the rule check's nested drain stamps its

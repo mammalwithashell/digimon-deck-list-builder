@@ -926,3 +926,81 @@ fn st23_08_hand_pick_credits_kyo_sawashiro_play_reducer() {
     runner.game.memory = 0;
     assert_eq!(offered_after_paying(&mut runner, source), vec!["GD-BIG"]);
 }
+
+/// Regression test (`options.rs` `OptionPlayMode::OrdinaryField`):
+/// `ST23-15` (e-Pulse) is a marker-only field Option (`OptionPlayMode::OrdinaryField`,
+/// use cost 3, traits `[Glowing Dawn, BEATBREAK]`). When `ST23-08` uses `ST23-15`
+/// with `cost_delta: { reduce: 3 }`, `play_option_core` must honor `OptionCostPolicy::Reduce(3)`
+/// (effective cost `3 - 3 = 0`, memory stays `0` and `ST23-15` is placed in the battle area),
+/// rather than falling through to full printed cost `3`.
+#[test]
+fn st23_08_uses_ordinary_field_option_st23_15_at_cost_minus_3() {
+    let mut runner = DebugRunner::builder()
+        .dsl_card(CARD_ID)
+        .expect("ST23-08 in embedded DSL pack")
+        .dsl_card("ST23-15")
+        .expect("ST23-15 in embedded DSL pack")
+        .add_card(make_tamer("TAMER"))
+        .add_card(filler("FILLER"))
+        .deck(0, &["FILLER"; 6])
+        .deck(1, &["FILLER"; 6])
+        .memory(0)
+        .start();
+    runner.set_first_player(0);
+    let _tamer = tamer_with_face_down(&mut runner);
+    push_to_hand(&mut runner, 0, "ST23-15");
+
+    let monarch = runner.place_on_field(0, CARD_ID, Some(0));
+    runner.game.memory = 0;
+
+    runner.fire_on_play(0, monarch.index as usize);
+    drive_choosing(&mut runner, "ST23-15");
+
+    assert_eq!(
+        runner.memory(),
+        0,
+        "ST23-15 (use cost 3) reduced by 3 must cost 0 memory (not full printed cost 3)"
+    );
+    assert!(
+        runner.game.players[0]
+            .battle_area
+            .iter()
+            .any(|p| p.top_card().card_id(&runner.game.card_data) == "ST23-15"),
+        "ST23-15 must persist in the battle area as an OrdinaryField Option"
+    );
+}
+
+/// Regression test (`options.rs` `OptionPlayMode::OrdinaryField` under `Fixed(n)`):
+/// Effect-driven `CostDelta::Fixed(1)` on an `OrdinaryField` Option (`ST23-15`,
+/// printed use cost 3) must charge exactly 1 memory, not the printed cost 3.
+#[test]
+fn ordinary_field_option_honors_fixed_cost_policy() {
+    let mut runner = DebugRunner::builder()
+        .dsl_card(CARD_ID)
+        .expect("ST23-08 in embedded DSL pack")
+        .dsl_card("ST23-15")
+        .expect("ST23-15 in embedded DSL pack")
+        .add_card(filler("FILLER"))
+        .deck(0, &["FILLER"; 6])
+        .deck(1, &["FILLER"; 6])
+        .memory(5)
+        .start();
+    runner.set_first_player(0);
+    // ST23-08 on field satisfies ST23-15's <Use Req. ([BEATBREAK] trait)>.
+    runner.place_on_field(0, CARD_ID, Some(0));
+    push_to_hand(&mut runner, 0, "ST23-15");
+    let idx = hand_index_of(&runner, 0, "ST23-15");
+
+    runner.game.use_option_from_hand_with_cost(
+        0,
+        idx,
+        digimon_engine::enums::CostDelta::Fixed(1),
+    );
+    let _ = runner.auto_resolve();
+
+    assert_eq!(
+        runner.memory(),
+        4,
+        "ST23-15 (use cost 3) with CostDelta::Fixed(1) must charge 1 memory (5 -> 4)"
+    );
+}

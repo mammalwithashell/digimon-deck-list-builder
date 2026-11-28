@@ -231,10 +231,11 @@ impl Game {
         //
         // Collect handles first to avoid a borrow conflict with
         // `has_keyword` / modifier reads, then mutate in a second pass.
-        // Non-Digimon permanents (Option states) are filtered out via
-        // `Permanent::is_digimon` — Options don't attack and don't
-        // legally carry Reboot, but the printed-keyword parser doesn't
-        // know the card kind, so we gate here.
+        // Non-Digimon permanents (Option states and ordinary Tamers) are
+        // filtered out via `Permanent::is_digimon_for_rules` — Token Digimon
+        // (e.g. TOKEN_ATHO_RENE_POR, TOKEN_HINUKAMUY) and Digimon-ized Tamers
+        // are Digimon under CR 4.3 and must unsuspend via `<Reboot>` (matching
+        // DCGO `TurnStateMachine.cs:840-842`).
         let n_players = self.players.len();
         let mut reboot_handles: Vec<PermanentHandle> = Vec::new();
         for pid in 0..n_players {
@@ -247,7 +248,11 @@ impl Game {
                     player: pid,
                     index: i as u8,
                 };
-                if !self.player(pid).battle_area[i].is_digimon(&self.card_data) {
+                if !self.player(pid).battle_area[i].is_digimon_for_rules(
+                    &self.card_data,
+                    &self.modifiers,
+                    h,
+                ) {
                     continue;
                 }
                 if !self.has_keyword(h, Keyword::Reboot) {
