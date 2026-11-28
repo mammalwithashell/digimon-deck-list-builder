@@ -364,6 +364,12 @@ fn recorded_medusamon_immune_token_payment_does_not_loop() {
     //     174). The attack triggers the same "-8000 DP" answer at steps 92-93,
     //     which deletes Medusamon (EX11-012) while the only opposing Token is
     //     the IMMUNE one (step 85) -- the payment boundary this test pins.
+    // 2026-11-28: EX13-060's [Your Turn][Once Per Turn] Chronicle trigger now
+    // exposes its explicit outer optional accept/decline gate (`optional: true`,
+    // `outer_prompt: true`, CR 4.3 §8-6-2 / DCGO EX13_060.cs:106,273) so
+    // declining preserves the [Once Per Turn] use. One accept row (action 59,
+    // repeated step 89) was inserted immediately before step 90 so the same
+    // attack and payment boundary at step 93 are reached unchanged.
     // `code/tools/cloud_search/smoke.py` replays the same file.
     let recording: serde_json::Value = serde_json::from_str(include_str!(
         "../fixtures/training/medusamon-immune-token-payment.json"

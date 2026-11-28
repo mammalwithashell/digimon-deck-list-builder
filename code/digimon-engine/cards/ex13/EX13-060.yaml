@@ -98,6 +98,13 @@ effects:
   - text: "[Your Turn] [Once Per Turn] When any of your [Chronicle] trait Digimon or Tamers are played, 1 of your Digimon may attack. Then, you may activate 1 of this Digimon's [When Digivolving] effects."
     when: on_ally_played
     once_per_turn: true
+    # Both clauses ("may attack", "you may activate") are optional (CR 4.3 §8-6-2;
+    # DCGO EX13_060.cs:106 `isOptional: true` + :273 `RemoveUse`). `outer_prompt: true`
+    # keeps an explicit outer accept/decline gate even though step 1 (`select_own_permanent`)
+    # is itself declinable, so declining the trigger preserves the [Once Per Turn] use
+    # (e.g. declining on Alphamon's own Assembly play preserves OPT for [End of Your Turn]).
+    optional: true
+    outer_prompt: true
     active_when: { your_turn: true }
     trigger_if:
       all_of:

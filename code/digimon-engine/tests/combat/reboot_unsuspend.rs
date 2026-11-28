@@ -174,3 +174,97 @@ fn cannot_be_unsuspended_by_effect_gates_reboot() {
         "CannotUnsuspend gates the Reboot-driven unsuspend — Digimon stays suspended"
     );
 }
+
+#[test]
+fn reboot_token_digimon_unsuspends_on_opponents_turn() {
+    // Token Digimon with printed <Reboot> (e.g. TOKEN_ATHO_RENE_POR from BT20-017
+    // Jesmon, TOKEN_HINUKAMUY from BT23-057 Gankoomon) are Digimon on the field
+    // (CR 4.3, Permanent::is_digimon_for_rules) and must unsuspend during the
+    // opponent's Unsuspend Phase. Non-Digimon Tamers must remain filtered out.
+    let mut tamer = digimon("TAMER_WITH_REBOOT_TEXT", 0, vec![Keyword::Reboot]);
+    tamer.card_kind = CardKind::Tamer;
+    tamer.dp = None;
+    tamer.level = None;
+
+    let mut r = DebugRunner::builder()
+        .add_card(tamer)
+        .add_card(digimon("FILLER", 3000, vec![]))
+        .deck(0, &["FILLER", "FILLER", "FILLER", "FILLER"])
+        .deck(1, &["FILLER", "FILLER", "FILLER", "FILLER"])
+        .start();
+
+    let tp = r.game.turn_player();
+    let opp = 1 - tp;
+
+    let atho = r.place_on_field(tp, "TOKEN_ATHO_RENE_POR", None);
+    let hinu = r.place_on_field(tp, "TOKEN_HINUKAMUY", None);
+    let tamer_perm = r.place_on_field(tp, "TAMER_WITH_REBOOT_TEXT", None);
+    let _filler = r.place_on_field(opp, "FILLER", None);
+
+    r.game.players[tp as usize].battle_area[atho.index as usize].is_suspended = true;
+    r.game.players[tp as usize].battle_area[hinu.index as usize].is_suspended = true;
+    r.game.players[tp as usize].battle_area[tamer_perm.index as usize].is_suspended = true;
+
+    r.game.end_turn();
+
+    assert_eq!(r.game.turn_player(), opp, "turn rotated to opponent");
+    assert!(
+        !r.game.players[tp as usize].battle_area[atho.index as usize].is_suspended,
+        "TOKEN_ATHO_RENE_POR (<Reboot>) must unsuspend on opponent's unsuspend phase"
+    );
+    assert!(
+        !r.game.players[tp as usize].battle_area[hinu.index as usize].is_suspended,
+        "TOKEN_HINUKAMUY (<Reboot>) must unsuspend on opponent's unsuspend phase"
+    );
+    assert!(
+        r.game.players[tp as usize].battle_area[tamer_perm.index as usize].is_suspended,
+        "non-Digimon Tamer permanent must remain excluded from Reboot scan"
+    );
+}
+
+#[test]
+fn cannot_be_unsuspended_gates_token_reboot_then_reboots_after_expiry() {
+    // Reproduces the Turn 4 -> Turn 5 -> Turn 6 sequence: opp locks tp's
+    // TOKEN_ATHO_RENE_POR with CannotUnsuspend (EndOfOpponentsTurn). While the
+    // lock is active on tp's own turn, it stays suspended; once tp's turn ends,
+    // the lock expires and opp's Unsuspend Phase unsuspends the token via <Reboot>.
+    let mut r = DebugRunner::builder()
+        .add_card(digimon("FILLER", 3000, vec![]))
+        .deck(0, &["FILLER", "FILLER", "FILLER", "FILLER"])
+        .deck(1, &["FILLER", "FILLER", "FILLER", "FILLER"])
+        .start();
+
+    let p0 = r.game.turn_player();
+    let p1 = 1 - p0;
+
+    let token = r.place_on_field(p1, "TOKEN_ATHO_RENE_POR", None);
+    let _filler = r.place_on_field(p0, "FILLER", None);
+
+    // P0 suspends P1's token and applies CannotUnsuspend until end of P1's turn.
+    r.game.players[p1 as usize].battle_area[token.index as usize].is_suspended = true;
+    r.game.modifiers.add(
+        token,
+        ModifierEntry::simple(
+            ModifierType::CannotUnsuspend,
+            0,
+            Expiry::EndOfOpponentsTurn,
+            p0,
+        ),
+    );
+
+    // End P0's turn -> P1's turn starts: CannotUnsuspend keeps token suspended.
+    r.game.end_turn();
+    assert_eq!(r.game.turn_player(), p1);
+    assert!(
+        r.game.players[p1 as usize].battle_area[token.index as usize].is_suspended,
+        "CannotUnsuspend keeps TOKEN_ATHO_RENE_POR suspended during P1's turn"
+    );
+
+    // End P1's turn -> CannotUnsuspend expires -> P0's Unsuspend Phase runs <Reboot>.
+    r.game.end_turn();
+    assert_eq!(r.game.turn_player(), p0);
+    assert!(
+        !r.game.players[p1 as usize].battle_area[token.index as usize].is_suspended,
+        "After CannotUnsuspend expires, TOKEN_ATHO_RENE_POR unsuspends via <Reboot> on P0's turn"
+    );
+}

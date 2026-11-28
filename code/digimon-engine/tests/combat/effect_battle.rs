@@ -282,3 +282,110 @@ fn tie_battle_with_evade_accepted_still_deletes_the_other() {
     assert_eq!(r.battle_area_size(0), 1, "attacker evaded");
     assert_eq!(r.battle_area_size(1), 0, "defender still deleted by the tie");
 }
+
+/// Regression test (`combat/deletion.rs::live_battle_opponent_of`, CR 4.3 §16-13,
+/// DCGO `Retaliation.cs:26-92`): `<Retaliation>` on a Digimon deleted by an
+/// effect-initiated battle (`battle_digimon_with`, where `pending_attack` is
+/// `None`) must still resolve its battle opponent from
+/// `pending_battle_resolutions` and delete the winning Digimon (with
+/// `OwnEffect` cause, not `Battle`).
+#[test]
+fn effect_battle_retaliation_deletes_winner_in_both_directions() {
+    const RETAL_YAML: &str = r#"
+card: T-RETAL
+name: Retal Mon
+kind: digimon
+level: 4
+color: [purple]
+cost: 4
+dp: 3000
+effects:
+  - kind: grant_keyword
+    keyword: Retaliation
+"#;
+    const RETAL_INH_YAML: &str = r#"
+card: T-RETAL-INH
+name: Retal Inherited Source
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 2000
+effects:
+  - scope: inherited
+    kind: grant_keyword
+    keyword: Retaliation
+"#;
+    // Direction 1: defender carries inherited <Retaliation> and loses (mirrors
+    // BT25-057 effect-battling BT25-083 with EX7-051 inherited <Retaliation>).
+    let mut r = DebugRunner::builder()
+        .add_card(fighter("WINNER", 10000))
+        .add_card(fighter("HOST", 4000))
+        .from_dsl_yaml(RETAL_INH_YAML)
+        .expect("inherited retal")
+        .start();
+    let atk = r.place_on_field(0, "WINNER", Some(0));
+    let def = r.place_stack(1, &["T-RETAL-INH", "HOST"]);
+    assert!(r.game.pending_attack.is_none());
+
+    let result = r.battle_digimon_with(atk, def, BattleComparison::Dp);
+    let _ = r.auto_resolve();
+
+    assert_eq!(result, AttackResult::AttackerWins);
+    assert_eq!(r.battle_area_size(1), 0, "defender lost the battle");
+    assert_eq!(
+        r.battle_area_size(0),
+        0,
+        "defender's inherited <Retaliation> must delete the effect-battle winner"
+    );
+
+    // Direction 2: attacker has printed <Retaliation> and loses.
+    let mut r2 = DebugRunner::builder()
+        .from_dsl_yaml(RETAL_YAML)
+        .expect("retal")
+        .add_card(fighter("WINNER", 10000))
+        .start();
+    let atk2 = r2.place_on_field(0, "T-RETAL", Some(0));
+    let def2 = r2.place_on_field(1, "WINNER", Some(0));
+
+    let result2 = r2.battle_digimon_with(atk2, def2, BattleComparison::Dp);
+    let _ = r2.auto_resolve();
+
+    assert_eq!(result2, AttackResult::DefenderWins);
+    assert_eq!(r2.battle_area_size(0), 0, "attacker lost the battle");
+    assert_eq!(
+        r2.battle_area_size(1),
+        0,
+        "attacker's <Retaliation> must delete the effect-battle winner"
+    );
+}
+
+#[test]
+fn effect_battle_retaliation_tie_cleanly_noops() {
+    const RETAL_5K_YAML: &str = r#"
+card: T-RETAL-5K
+name: Retal 5k
+kind: digimon
+level: 4
+color: [purple]
+cost: 4
+dp: 5000
+effects:
+  - kind: grant_keyword
+    keyword: Retaliation
+"#;
+    let mut r = DebugRunner::builder()
+        .from_dsl_yaml(RETAL_5K_YAML)
+        .expect("retal 5k")
+        .start();
+    let atk = r.place_on_field(0, "T-RETAL-5K", Some(0));
+    let def = r.place_on_field(1, "T-RETAL-5K", Some(0));
+
+    let result = r.battle_digimon_with(atk, def, BattleComparison::Dp);
+    let _ = r.auto_resolve();
+
+    assert_eq!(result, AttackResult::MutualDestruction);
+    assert!(r.pending_selection_view().is_none());
+    assert_eq!(r.battle_area_size(0), 0);
+    assert_eq!(r.battle_area_size(1), 0);
+}

@@ -134,28 +134,22 @@ alt_paths:
     stacks_unsuspended: true
 
   # "Assembly -6: 3 [Composite]/[Ver.3]/[Ver.5] trait Digimon cards
-  # w/different levels" — 3 materials, pairwise-different levels, reduces
-  # the printed cost by 6 (14 -> 8).
+  # w/different levels" — single repeated material element (min 3, max 3)
+  # with `distinct_by: level`, `zones: [trash]`, `stack_under: true`,
+  # reducing the printed cost by 6 (14 -> 8).
   - kind: assembly
     materials:
       - filter:
-          any_of:
-            - trait_has: Composite
-            - trait_has: Ver.3
-            - trait_has: Ver.5
+          all_of:
+            - kind: digimon
+            - any_of:
+                - trait_has: Composite
+                - trait_has: Ver.3
+                - trait_has: Ver.5
+        repeat: { min: 3, max: 3 }
         distinct_by: level
-      - filter:
-          any_of:
-            - trait_has: Composite
-            - trait_has: Ver.3
-            - trait_has: Ver.5
-        distinct_by: level
-      - filter:
-          any_of:
-            - trait_has: Composite
-            - trait_has: Ver.3
-            - trait_has: Ver.5
-        distinct_by: level
+        zones: [trash]
+        stack_under: true
     cost: 6
 
 effects:

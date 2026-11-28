@@ -622,7 +622,10 @@ impl Game {
             _ if cost_policy == OptionCostPolicy::Free => 0,
             // Effect-driven "use … for exactly N memory" — ignore the printed
             // use cost and field reductions. `G-PLAY-OR-USE-FROM-HAND`.
-            OptionPlayMode::Standard | OptionPlayMode::Delay(_) | OptionPlayMode::Training
+            OptionPlayMode::Standard
+            | OptionPlayMode::Delay(_)
+            | OptionPlayMode::Training
+            | OptionPlayMode::OrdinaryField
                 if matches!(cost_policy, OptionCostPolicy::Fixed(_)) =>
             {
                 let OptionCostPolicy::Fixed(n) = cost_policy else {
@@ -634,7 +637,10 @@ impl Game {
             // stacks on top of the field-hosted BeforePayCost reductions, same
             // precedent as `CostDelta::Reduce` on the play half.
             // `G-PLAY-OR-USE-FROM-HAND`.
-            OptionPlayMode::Standard | OptionPlayMode::Delay(_) | OptionPlayMode::Training
+            OptionPlayMode::Standard
+            | OptionPlayMode::Delay(_)
+            | OptionPlayMode::Training
+            | OptionPlayMode::OrdinaryField
                 if matches!(cost_policy, OptionCostPolicy::Reduce(_)) =>
             {
                 let OptionCostPolicy::Reduce(n) = cost_policy else {

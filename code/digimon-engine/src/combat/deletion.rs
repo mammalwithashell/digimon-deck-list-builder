@@ -871,13 +871,43 @@ impl Game {
         }
     }
 
-    /// The other combatant of the LIVE `pending_attack`, if `handle` is one of
-    /// its two sides. `None` with no attack in flight, on a direct player
-    /// attack, or for a non-combatant.
+    /// The other combatant of the LIVE battle, if `handle` is one of its two
+    /// sides. Checks the innermost `pending_battle_resolutions` entry first by
+    /// `battle_identity` — covering both effect-initiated battles
+    /// (`battle_digimon_with`, where `pending_attack` is `None` or belongs to
+    /// an outer attack) and declared-attack battles (`resolve_battle_with`
+    /// pushes onto `pending_battle_resolutions` before battle deletion runs).
+    /// Falls back to `pending_attack` only when `pending_battle_resolutions`
+    /// is empty (pre-comparison attack windows).
     pub(crate) fn live_battle_opponent_of(
         &self,
         handle: PermanentHandle,
     ) -> Option<PermanentHandle> {
+        if let Some(battle) = self.pending_battle_resolutions.last() {
+            let find_live = |snap: &crate::trigger_context::BattleCombatantSnapshot| {
+                self.player(snap.controller)
+                    .battle_area
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, p)| {
+                        (p.battle_identity == Some(snap.battle_identity)).then_some(
+                            PermanentHandle {
+                                player: snap.controller,
+                                index: i as u8,
+                            },
+                        )
+                    })
+            };
+            let attacker = find_live(&battle.attacker);
+            let defender = find_live(&battle.defender);
+            if attacker == Some(handle) {
+                return defender;
+            }
+            if defender == Some(handle) {
+                return attacker;
+            }
+            return None;
+        }
         // Both combatants by identity: a removed target (§11-2-6) or a
         // departed attacker has no battle opponent, and a Digimon that
         // compacted into either slot is not a combatant.

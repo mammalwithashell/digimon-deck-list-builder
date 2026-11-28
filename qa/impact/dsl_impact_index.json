@@ -11006,11 +11006,10 @@
         "all_of",
         "all_turns",
         "any_of",
+        "attacker_trait_has",
         "can_play_from_effect_without_cost",
         "color_is",
         "dp_lte",
-        "event_target_owner",
-        "event_target_trait_has",
         "kind",
         "level_eq",
         "trait_has",
@@ -47637,6 +47636,7 @@
       "BT4-101"
     ],
     "attacker_trait_has": [
+      "BT21-025",
       "BT23-096"
     ],
     "attribute_is": [
@@ -51431,7 +51431,6 @@
       "BT20-091",
       "BT20-095",
       "BT21-004",
-      "BT21-025",
       "BT21-026",
       "BT21-029",
       "BT21-042",
@@ -51651,7 +51650,6 @@
       "BT20-087",
       "BT20-091",
       "BT20-095",
-      "BT21-025",
       "BT21-061",
       "BT21-078",
       "BT21-080",
