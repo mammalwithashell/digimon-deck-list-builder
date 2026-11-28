@@ -382,7 +382,20 @@ fn ex13_060_declining_chronicle_trigger_preserves_once_per_turn() {
     );
     runner.execute_action(0, REPLACEMENT_ACCEPT).expect("accept second trigger");
     runner.execute_action(0, PASS).expect("decline attack");
-    let _ = runner.auto_resolve();
+    // Explicitly accept the optional refire and pick the opposing target (no auto_resolve).
+    let refire_choice = runner
+        .pending_selection_view()
+        .expect("refire choice prompt")
+        .valid_action_ids
+        .iter()
+        .copied()
+        .find(|&a| a != PASS)
+        .expect("accept refire action");
+    runner.execute_action(0, refire_choice).expect("accept refire");
+    runner
+        .execute_action(0, ATTACK_START + opp.index as u16)
+        .expect("choose opp for -8000 DP");
+    assert!(runner.pending_selection().is_none());
     assert_eq!(runner.effective_dp(opp), Some(12000 - 8000), "refired [When Digivolving] on second play");
 }
 

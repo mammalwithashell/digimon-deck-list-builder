@@ -996,7 +996,10 @@ fn ordinary_field_option_honors_fixed_cost_policy() {
         idx,
         digimon_engine::enums::CostDelta::Fixed(1),
     );
-    let _ = runner.auto_resolve();
+    assert!(
+        runner.pending_selection().is_none(),
+        "ST23-15 placement requires no follow-up selection"
+    );
 
     assert_eq!(
         runner.memory(),
