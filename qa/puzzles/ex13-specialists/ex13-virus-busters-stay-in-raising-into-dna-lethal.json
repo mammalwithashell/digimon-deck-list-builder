@@ -1,0 +1,411 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-virus-busters-stay-in-raising-into-dna-lethal",
+  "title": "Virus Busters: Stay in Raising (62), Search Siriusmon & Bank +2 Memory via Giant Meat, Absorb Hit, Then Promote on Turn 5 for Siriusmon 2-Sec Clear + Assembly Arcturusmon -> Nyaromon EoT DNA Omnimon Lethal",
+  "description": "Virus Busters (Seat 1) enters Turn 3 Breeding at 2 memory with EX12-001 Nyaromon / EX12-007 Gammamon / EX12-013 BetelGammamon / EX12-044 Angewomon in Breeding, EX12-066 Hiro Amanokawa on field, 5 own security, 5 [VB] Digimon in trash (Lv.3/Lv.4/Lv.5 Assembly pieces + 2 tuck fodder), and EX12-073 Giant Meat + P-240 Arcturusmon + EX12-037 Omnimon in hand (EX12-018 Siriusmon on top of deck). Opponent (Adventure Omni) controls unsuspended AD1-025 Omnimon (15000 DP <Raid> <Blocker>) and 2 non-bomb security (ST20-02, ST21-07). Promoting Angewomon prematurely (action 61) loses the stack (and Giant Meat) to Omnimon's <Raid>. Staying in Raising (action 62), playing Giant Meat to search Siriusmon and bank +2 <Delay> memory, absorbing 1 security hit (5 -> 4), and promoting on Turn 5 (3 -> 5 memory via Giant Meat) digivolves Siriusmon (cost 3) to clear both security with <Security A. +1>, plays Arcturusmon via [Assembly -6] (cost 7: 2 -> -5 memory), and triggers Nyaromon's [End of Your Turn] DNA Digivolve into EX12-037 Omnimon + immediate attack for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "virus-busters",
+    "stay-in-raising",
+    "patience",
+    "assembly",
+    "dna-digivolve",
+    "omnimon",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Virus Busters vs Adventure Omni",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX12-001",
+      "EX12-001",
+      "EX12-001",
+      "EX12-001",
+      "EX12-005",
+      "EX12-005",
+      "EX12-007",
+      "EX12-007",
+      "EX12-007",
+      "EX12-007",
+      "EX12-010",
+      "EX12-010",
+      "EX12-013",
+      "EX12-013",
+      "EX12-013",
+      "EX12-016",
+      "EX12-018",
+      "EX12-018",
+      "EX12-018",
+      "EX12-021",
+      "EX12-021",
+      "EX12-024",
+      "EX12-024",
+      "EX12-024",
+      "EX12-032",
+      "EX12-032",
+      "EX12-032",
+      "EX12-032",
+      "EX12-035",
+      "EX12-035",
+      "EX12-037",
+      "EX12-037",
+      "EX12-040",
+      "EX12-040",
+      "EX12-040",
+      "EX12-042",
+      "EX12-042",
+      "EX12-042",
+      "EX12-044",
+      "EX12-044",
+      "EX12-044",
+      "EX12-066",
+      "EX12-066",
+      "EX12-069",
+      "EX12-069",
+      "EX12-069",
+      "EX12-073",
+      "EX12-073",
+      "EX12-073",
+      "EX12-077",
+      "EX12-077",
+      "P-240",
+      "P-240",
+      "P-240"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX12-001",
+          "EX12-007",
+          "EX12-013",
+          "EX12-044"
+        ],
+        "deck_top": [
+          "EX12-018",
+          "EX12-007",
+          "EX12-007",
+          "EX12-005",
+          "EX12-010",
+          "EX12-013",
+          "EX12-013",
+          "EX12-016",
+          "EX12-018",
+          "EX12-018",
+          "EX12-024",
+          "EX12-024",
+          "EX12-032",
+          "EX12-032",
+          "EX12-032",
+          "EX12-035",
+          "EX12-035",
+          "EX12-037",
+          "EX12-042",
+          "EX12-042",
+          "EX12-042",
+          "EX12-044",
+          "EX12-044",
+          "EX12-066",
+          "EX12-069",
+          "EX12-069",
+          "EX12-069",
+          "EX12-073",
+          "EX12-073",
+          "EX12-077",
+          "EX12-077",
+          "P-240",
+          "P-240"
+        ],
+        "egg_deck": [
+          "EX12-001",
+          "EX12-001",
+          "EX12-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-066"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "EX12-073",
+          "P-240",
+          "EX12-037"
+        ],
+        "security": [
+          "EX12-007",
+          "EX12-040",
+          "EX12-040",
+          "EX12-021",
+          "EX12-021"
+        ],
+        "trash": [
+          "EX12-005",
+          "EX12-024",
+          "EX12-032",
+          "EX12-040",
+          "EX12-010"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-004",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-004",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX9-019",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-025"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-07"
+        ],
+        "trash": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_giant_meat_into_sirius_arcturus_eot_dna_omnimon_lethal",
+      "name": "Stay in Raising (62) -> EX12-073 Giant Meat searches EX12-018 Siriusmon -> absorb hit -> Turn 5 promote, pop Giant Meat (+2 mem), evo Siriusmon (<Sec A. +1> clears 2 sec), Assembly-play P-240 Arcturusmon -> Nyaromon EoT DNA EX12-037 Omnimon lethal",
+      "role": "target",
+      "actions": [
+        62,
+        0,
+        30,
+        30,
+        30,
+        61,
+        1012,
+        431,
+        30,
+        1153,
+        1154,
+        31,
+        100,
+        129,
+        33,
+        0,
+        1152,
+        1151,
+        1150,
+        100,
+        62,
+        102,
+        0,
+        129,
+        30,
+        100,
+        31,
+        31,
+        30,
+        0,
+        33
+      ]
+    },
+    {
+      "id": "avoid_premature_promote_angewomon",
+      "name": "Prematurely promote EX12-044 Angewomon (61) on Turn 3 into 15000 DP Omnimon <Raid>",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to protect Angewomon while searching Siriusmon and banking Giant Meat <Delay>"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising Virus Busters Giant Meat setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Angewomon (action 61) into AD1-025 Omnimon <Raid>"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-025",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    },
+    {
+      "phase": "BlockTiming",
+      "accept_optional": true
+    }
+  ]
+}

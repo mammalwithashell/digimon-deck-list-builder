@@ -1,0 +1,406 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-ts-vulcanusmon-stay-in-raising-into-link-lethal",
+  "title": "TS Vulcanusmon: Stay in Raising (62), Deploy Dan & Kanan Tamer, Absorb Omnimon Hit, Then Promote Blimpmon -> Factorial Area Craft Vulcanusmon + Dual Link <Rush> + Cross Arts EoT Lethal",
+  "description": "TS Vulcanusmon (Seat 1) enters Turn 3 Breeding at 0 memory with BT24-058 Blimpmon in Breeding, BT26-090 Kanan Yuki on field, 5 security, BT25-100 Iron Slash + BT24-091 Tidal Stream in trash, and BT24-085 Dan Yuki & Kanan Yuki + BT25-102 Factorial Area + BT25-075 Vulcanusmon + BT26-101 Cross Arts in hand against unsuspended AD1-025 Omnimon (15000 DP <Raid> <Blocker>) and 2 non-bomb security (ST20-02, ST21-10). Promoting Blimpmon early (action 61) ties Digimon count (1 == 1), turning off Vulcanusmon's -5 play cost reduction (1 - 12 = -11, illegal) while exposing Blimpmon to Omnimon's <Blocker> and <Raid>. Staying in Raising (action 62), deploying Dan & Kanan, letting Omnimon suspend itself attacking security on Turn 4 (5 -> 4), and promoting Blimpmon on Turn 5 at 5 memory lets Blimpmon check security #1, Factorial Area deploy Vulcanusmon (-3 cost) to free-link Iron Slash + Tidal Stream (<De-Digivolve 2> stripping Omnimon to Lv.4) for an immediate <Rush> check on security #2, and Kanan + Dan & Kanan cast Cross Arts at End of Turn to unsuspend Vulcanusmon for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "ts-vulcanusmon",
+    "vulcanusmon",
+    "stay-in-raising",
+    "breeding-patience",
+    "factorial-area",
+    "link",
+    "cross-arts",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Vulcanusmon vs Adventure Omni",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "BT25-001",
+      "BT25-001",
+      "BT25-001",
+      "BT25-001",
+      "BT24-010",
+      "BT24-058",
+      "BT24-058",
+      "BT24-058",
+      "BT24-085",
+      "BT24-085",
+      "BT24-085",
+      "BT24-091",
+      "BT24-091",
+      "BT24-091",
+      "BT24-091",
+      "BT24-095",
+      "BT24-100",
+      "BT24-100",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-020",
+      "BT25-020",
+      "BT25-062",
+      "BT25-062",
+      "BT25-064",
+      "BT25-064",
+      "BT25-064",
+      "BT25-064",
+      "BT25-075",
+      "BT25-075",
+      "BT25-075",
+      "BT25-075",
+      "BT25-091",
+      "BT25-100",
+      "BT25-100",
+      "BT25-101",
+      "BT25-101",
+      "BT25-101",
+      "BT25-101",
+      "BT25-102",
+      "BT25-102",
+      "BT25-102",
+      "BT26-067",
+      "BT26-067",
+      "BT26-090",
+      "BT26-090",
+      "BT26-101",
+      "BT26-101",
+      "BT8-097",
+      "BT8-097",
+      "BT9-103",
+      "BT9-103"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 0,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT25-001",
+          "BT25-064",
+          "BT24-058"
+        ],
+        "deck_top": [
+          "BT25-075",
+          "BT25-075",
+          "BT25-020",
+          "BT25-020",
+          "BT24-091",
+          "BT24-091",
+          "BT24-091",
+          "BT25-101",
+          "BT24-010",
+          "BT24-058",
+          "BT24-058",
+          "BT24-085",
+          "BT24-085",
+          "BT24-095",
+          "BT24-100",
+          "BT24-100",
+          "BT25-008",
+          "BT25-062",
+          "BT25-062",
+          "BT25-064",
+          "BT25-075",
+          "BT25-091",
+          "BT25-100",
+          "BT25-101",
+          "BT25-101",
+          "BT25-101",
+          "BT25-102",
+          "BT25-102",
+          "BT26-067",
+          "BT26-067",
+          "BT26-090",
+          "BT26-101",
+          "BT8-097",
+          "BT8-097",
+          "BT9-103",
+          "BT9-103"
+        ],
+        "egg_deck": [
+          "BT25-001",
+          "BT25-001",
+          "BT25-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT26-090"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT24-085",
+          "BT25-102",
+          "BT25-075",
+          "BT26-101"
+        ],
+        "security": [
+          "BT25-008",
+          "BT25-008",
+          "BT25-064",
+          "BT25-064",
+          "BT25-008"
+        ],
+        "trash": [
+          "BT25-100",
+          "BT24-091"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-004",
+          "AD1-004",
+          "EX13-077",
+          "EX13-077",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX9-019",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "ST20-03",
+              "BT21-061",
+              "AD1-025"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-10"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_dan_kanan_into_factorial_vulcanusmon_lethal",
+      "name": "Stay in Raising (62) -> play BT24-085 Dan & Kanan -> absorb Omnimon hit (Omnimon suspends) -> Turn-5 promote Blimpmon, swing sec #1, Factorial Area -> Vulcanusmon dual-link <De-Digivolve 2> + <Rush> sec #2, EoT Cross Arts unsuspend + Dan & Kanan lethal",
+      "role": "target",
+      "actions": [
+        62,
+        0,
+        62,
+        61,
+        30,
+        144,
+        0,
+        0,
+        1150,
+        103,
+        1150,
+        103,
+        30,
+        159,
+        100,
+        30,
+        59,
+        0,
+        31,
+        103,
+        30,
+        103,
+        159
+      ]
+    },
+    {
+      "id": "avoid_premature_promote_blimpmon",
+      "name": "Prematurely promote BT24-058 Blimpmon (61) into AD1-025 Omnimon <Raid>/<Blocker> while disabling Vulcanusmon cost reduction",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to set up Dan Yuki & Kanan Yuki while keeping Blimpmon safe from Omnimon"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising TS Vulcanusmon setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote BT24-058 Blimpmon (action 61) into AD1-025 Omnimon"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-025",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

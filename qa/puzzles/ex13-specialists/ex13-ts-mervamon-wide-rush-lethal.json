@@ -1,0 +1,410 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-ts-mervamon-wide-rush-lethal",
+  "title": "TS Mervamon: Alt-Digivolve BT26-081 Mervamon onto Minervamon (Cost 2), Revive 2x <Rush> Coronamon from Trash, Delete Blocker #1 & Swarm Past Blocker #2 for Lethal",
+  "description": "TS Mervamon (Seat 1) enters Turn 4 Main at 3 memory with unsuspended BT24-041 Minervamon and suspended BT24-051 Merukimon on field, 2x BT25-008 Coronamon in trash, and BT26-081 Mervamon in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 2 non-bomb security (ST20-02, ST21-10). Swinging Minervamon trades into a Blocker with 0 security checked; hard-playing Mervamon for 13 memory (-10) passes turn immediately. Alt-digivolving Mervamon onto Minervamon for cost 2 (3 -> 1 memory) revives both Coronamon from trash (gaining <Rush> & <Piercing> from Merukimon and <Alliance> +2000 DP from Mervamon), deletes BlitzGreymon #1 with -16000 DP, smashes through BlitzGreymon #2 with <Alliance> + <Piercing> to clear both security (2 -> 0), and swings the second <Rush> Coronamon directly for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "ts-mervamon",
+    "mervamon",
+    "minervamon",
+    "trash-revival",
+    "rush",
+    "wide-swarm",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Mervamon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT15-102",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-040",
+      "BT24-041",
+      "BT24-041",
+      "BT24-041",
+      "BT24-043",
+      "BT24-043",
+      "BT24-043",
+      "BT24-043",
+      "BT24-051",
+      "BT24-085",
+      "BT24-094",
+      "BT24-094",
+      "BT24-102",
+      "BT24-102",
+      "BT24-102",
+      "BT24-102",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-059",
+      "BT25-077",
+      "BT25-077",
+      "BT26-029",
+      "BT26-029",
+      "BT26-032",
+      "BT26-033",
+      "BT26-033",
+      "BT26-033",
+      "BT26-081",
+      "BT26-081",
+      "BT26-081",
+      "BT26-081",
+      "BT26-087",
+      "BT26-090",
+      "BT26-090",
+      "BT26-092"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT15-102",
+          "BT24-102",
+          "BT24-102",
+          "BT25-077",
+          "BT24-031",
+          "BT24-034",
+          "BT24-034",
+          "BT24-034",
+          "BT24-034",
+          "BT24-040",
+          "BT24-041",
+          "BT24-041",
+          "BT24-043",
+          "BT24-043",
+          "BT24-043",
+          "BT24-043",
+          "BT24-085",
+          "BT24-094",
+          "BT24-094",
+          "BT24-102",
+          "BT24-102",
+          "BT25-008",
+          "BT25-008",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-059",
+          "BT25-077",
+          "BT26-029",
+          "BT26-029",
+          "BT26-032",
+          "BT26-033",
+          "BT26-033",
+          "BT26-033",
+          "BT26-081",
+          "BT26-081",
+          "BT26-081",
+          "BT26-087",
+          "BT26-090",
+          "BT26-090",
+          "BT26-092"
+        ],
+        "egg_deck": [
+          "BT24-004",
+          "BT24-004",
+          "BT24-004",
+          "BT24-004"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT24-041"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": true,
+            "stack": [
+              "BT24-051"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "BT26-081"
+        ],
+        "security": [
+          "BT24-031",
+          "BT24-031",
+          "BT24-031"
+        ],
+        "trash": [
+          "BT25-008",
+          "BT25-008"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-077",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-10"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "mervamon_evo_revive_two_rush_coronamon_swarm_lethal",
+      "name": "Alt-digivolve BT26-081 Mervamon onto Minervamon (cost 2) -> revive 2x Coronamon from trash & -16k delete Blocker #1 -> Mervamon <Alliance>+<Piercing> through Blocker #2 clears 2 sec -> <Rush> Coronamon #2 lethal",
+      "role": "target",
+      "actions": [
+        400,
+        1150,
+        1151,
+        100,
+        30,
+        114,
+        102,
+        159
+      ]
+    },
+    {
+      "id": "avoid_minervamon_into_blocker",
+      "name": "Swing BT24-041 Minervamon into 12000 DP BlitzGreymon Blocker",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_hard_play_mervamon",
+      "name": "Hard-play BT26-081 Mervamon for 13 memory (passes turn at -10 memory)",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of Mervamon trash-revival <Rush> swarm lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        400
+      ],
+      "label": "Alt-digivolve BT26-081 Mervamon onto Minervamon for cost 2 (root action 400)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        400
+      ],
+      "min_share": 0.5,
+      "label": "BT26-081 Mervamon wide <Rush> lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Minervamon into 12000 DP BlitzGreymon Blocker"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Mervamon for 13 memory"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

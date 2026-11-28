@@ -1,0 +1,380 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-glowing-dawn-stay-in-raising-epulse-into-lethal",
+  "title": "Glowing Dawn: Stay in Raising (62), Use ST23-15 e-Pulse to Revive 2nd Tomoro & Kyo, Absorb Hit, Then Promote on Turn 5 for Cougarmon Warp + Atratusmon Multi-Check Lethal",
+  "why": "Glowing Dawn (Seat 1) enters Turn 3 Breeding at 2 memory with ST23-01 Kekkomon + BT25-032 Liollmon in Breeding, 1x ST23-13 Tomoro Tenma & Kyo Sawashiro on field (0 face-down cards), a 2nd ST23-13 in trash, 5 non-bomb security, and ST23-15 e-Pulse + BT25-035 Cougarmon + ST23-08 Monarchlizamon + ST23-09 Atratusmon in hand. Opponent (Adventure Omni) controls unsuspended AD1-004 WarGreymon (12000 DP <Raid>) and 2 non-bomb security (ST20-02, ST21-07). Prematurely promoting Liollmon (action 61) lacks the 2 face-down Tamer cards needed for Cougarmon's free digivolve without passing turn and exposes the stack to WarGreymon's <Raid>. Staying in Raising (action 62), using ST23-15 e-Pulse (3 -> 0 memory) to revive the 2nd ST23-13 from trash (+1 memory, +1 face-down card while e-Pulse stays on field), absorbing 1 security check on Turn 4 (5 -> 4), and promoting on Turn 5 reaches 6 memory with loaded Tamers: BT25-035 Cougarmon trashes 2 face-down cards to free-digivolve into ST23-08 Monarchlizamon, alt-digivolves into ST23-09 Atratusmon (cost 3) to delete WarGreymon, breaks both security with <Security A. +1>, unsuspends at [End of Attack] via inherited Monarchlizamon, and swings for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Glowing Dawn vs Adventure Omni",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST23-01",
+        "ST23-01",
+        "ST23-01",
+        "ST23-01",
+        "BT25-032",
+        "BT25-032",
+        "BT25-035",
+        "BT25-035",
+        "BT25-041",
+        "BT25-041",
+        "BT25-043",
+        "BT25-043",
+        "BT25-046",
+        "BT25-046",
+        "BT25-046",
+        "BT25-046",
+        "BT25-049",
+        "BT25-049",
+        "BT25-049",
+        "BT25-057",
+        "BT25-057",
+        "BT25-057",
+        "BT25-090",
+        "BT25-090",
+        "BT26-089",
+        "BT26-089",
+        "P-236",
+        "P-236",
+        "ST23-03",
+        "ST23-03",
+        "ST23-03",
+        "ST23-03",
+        "ST23-04",
+        "ST23-04",
+        "ST23-06",
+        "ST23-06",
+        "ST23-06",
+        "ST23-06",
+        "ST23-08",
+        "ST23-08",
+        "ST23-09",
+        "ST23-09",
+        "ST23-09",
+        "ST23-09",
+        "ST23-12",
+        "ST23-13",
+        "ST23-13",
+        "ST23-13",
+        "ST23-13",
+        "ST23-14",
+        "ST23-15",
+        "ST23-15",
+        "ST23-15",
+        "ST23-15"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-004",
+        "AD1-004",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "AD1-025",
+        "BT21-061",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX9-019",
+        "EX9-019",
+        "EX9-019",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-05",
+        "ST20-05",
+        "ST21-06",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "ST23-01",
+            "BT25-032"
+          ],
+          "deck_top": [
+            "ST23-03",
+            "ST23-03",
+            "ST23-03",
+            "ST23-03",
+            "BT25-049",
+            "BT25-049",
+            "BT25-032",
+            "BT25-035",
+            "BT25-041",
+            "BT25-041",
+            "BT25-043",
+            "BT25-043",
+            "BT25-046",
+            "BT25-049",
+            "BT25-057",
+            "BT25-057",
+            "BT25-057",
+            "BT25-090",
+            "BT25-090",
+            "BT26-089",
+            "BT26-089",
+            "P-236",
+            "P-236",
+            "ST23-04",
+            "ST23-04",
+            "ST23-06",
+            "ST23-06",
+            "ST23-08",
+            "ST23-09",
+            "ST23-09",
+            "ST23-09",
+            "ST23-12",
+            "ST23-13",
+            "ST23-13",
+            "ST23-14",
+            "ST23-15",
+            "ST23-15",
+            "ST23-15"
+          ],
+          "egg_deck": [
+            "ST23-01",
+            "ST23-01",
+            "ST23-01"
+          ],
+          "field": [
+            {
+              "stack": [
+                "ST23-13"
+              ],
+              "is_suspended": false,
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "ST23-15",
+            "BT25-035",
+            "ST23-08",
+            "ST23-09"
+          ],
+          "security": [
+            "BT25-046",
+            "BT25-046",
+            "BT25-046",
+            "ST23-06",
+            "ST23-06"
+          ],
+          "trash": [
+            "ST23-13"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "EX13-077",
+            "EX13-077",
+            "AD1-025",
+            "AD1-004",
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX9-019",
+            "EX9-019",
+            "EX9-019",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-05",
+            "ST20-05",
+            "ST21-06",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "stack": [
+                "AD1-004"
+              ],
+              "is_suspended": false,
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-02",
+            "ST21-07"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to set up ST23-15 e-Pulse & 2nd Tomoro & Kyo"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising patience line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote BT25-032 Liollmon into WarGreymon <Raid>"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_epulse_setup_into_turn5_atratusmon_lethal": [
+      62,
+      30,
+      0,
+      30,
+      30,
+      62,
+      61,
+      30,
+      30,
+      30,
+      30,
+      100,
+      402,
+      100,
+      30,
+      100,
+      101,
+      0,
+      32,
+      62,
+      30,
+      62,
+      62,
+      402,
+      30,
+      100,
+      144,
+      62,
+      59,
+      100,
+      62,
+      144,
+      62
+    ],
+    "avoid_premature_promote_liollmon": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-004",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    }
+  ]
+}

@@ -1,0 +1,395 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-metal-empire-machinedramon-chaosdramon-lethal",
+  "title": "Metal Empire: Digivolve Machinedramon (<De-Digivolve 3> + 2 Cyborg Tucks) -> 0-Cost DNA Chaosdramon (+2 Cyborg Tucks = 7 Sources) to Delete Dual Cost-7 Blockers, Break 2 Security, Unsuspend via Megadramon, and Win",
+  "why": "Metal Empire (Seat 1) enters Turn 4 Main at 3 memory with unsuspended EX12-064 Megadramon, suspended EX12-058 HiAndromon, and suspended EX12-053 Hagurumon, holding EX12-059 Machinedramon + EX12-060 Chaosdramon with 4 Lv.5 Cyborgs in trash. Opponent (SW) controls EX12-034 Erlangmon stacked over EX12-029 Sagomon (Cost 7 <Blocker>), a second unsuspended EX12-029 Sagomon (Cost 7 <Blocker>), and 2 non-bomb security. Digivolving Machinedramon onto Megadramon (cost 3, keeping turn at 0) <De-Digivolve 3>s Erlangmon down to Sagomon and tucks 2 Cyborgs from trash; 0-cost DNA digivolving Machinedramon + HiAndromon into Chaosdramon tucks 2 more Cyborgs to reach 7 digivolution cards, deleting both Cost-7 Sagomon Blockers; Chaosdramon (<Security A. +1>) checks both security, unsuspends via Megadramon's inherited [End of Attack] effect by sacrificing Hagurumon, and swings again for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Metal Empire vs SW",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX12-003",
+        "EX12-003",
+        "EX12-003",
+        "EX12-003",
+        "EX12-008",
+        "EX12-008",
+        "EX12-008",
+        "EX12-008",
+        "EX12-010",
+        "EX12-010",
+        "EX12-010",
+        "EX12-016",
+        "EX12-016",
+        "EX12-016",
+        "EX12-035",
+        "EX12-035",
+        "EX12-035",
+        "EX12-038",
+        "EX12-038",
+        "EX12-038",
+        "EX12-038",
+        "EX12-041",
+        "EX12-041",
+        "EX12-041",
+        "EX12-041",
+        "EX12-053",
+        "EX12-053",
+        "EX12-053",
+        "EX12-053",
+        "EX12-054",
+        "EX12-054",
+        "EX12-054",
+        "EX12-054",
+        "EX12-055",
+        "EX12-055",
+        "EX12-055",
+        "EX12-055",
+        "EX12-058",
+        "EX12-058",
+        "EX12-059",
+        "EX12-059",
+        "EX12-059",
+        "EX12-060",
+        "EX12-060",
+        "EX12-060",
+        "EX12-064",
+        "EX12-064",
+        "EX12-072",
+        "EX12-072",
+        "EX12-072",
+        "EX12-073",
+        "EX12-073",
+        "EX12-073",
+        "EX13-054"
+      ],
+      [
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "EX1-066",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-015",
+        "EX12-015",
+        "EX12-022",
+        "EX12-022",
+        "EX12-022",
+        "EX12-022",
+        "EX12-029",
+        "EX12-029",
+        "EX12-029",
+        "EX12-034",
+        "EX12-034",
+        "EX12-034",
+        "EX12-039",
+        "EX12-039",
+        "EX12-039",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-048",
+        "EX12-048",
+        "EX12-048",
+        "EX12-048",
+        "EX12-056",
+        "EX12-056",
+        "EX12-056",
+        "EX12-056",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-074",
+        "EX12-074"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "EX12-008",
+            "EX12-010",
+            "EX12-010",
+            "EX12-010",
+            "EX12-016",
+            "EX12-035",
+            "EX12-035",
+            "EX12-035",
+            "EX12-038",
+            "EX12-038",
+            "EX12-038",
+            "EX12-038",
+            "EX12-041",
+            "EX12-041",
+            "EX12-041",
+            "EX12-041",
+            "EX12-053",
+            "EX12-053",
+            "EX12-053",
+            "EX12-054",
+            "EX12-054",
+            "EX12-054",
+            "EX12-054",
+            "EX12-055",
+            "EX12-055",
+            "EX12-058",
+            "EX12-059",
+            "EX12-059",
+            "EX12-060",
+            "EX12-060",
+            "EX12-064",
+            "EX12-072",
+            "EX12-072",
+            "EX12-072",
+            "EX12-073",
+            "EX12-073",
+            "EX12-073",
+            "EX13-054"
+          ],
+          "egg_deck": [
+            "EX12-003",
+            "EX12-003",
+            "EX12-003",
+            "EX12-003"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-064"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": true,
+              "stack": [
+                "EX12-058"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": true,
+              "stack": [
+                "EX12-053"
+              ],
+              "turn_played": 3
+            }
+          ],
+          "hand": [
+            "EX12-059",
+            "EX12-060"
+          ],
+          "security": [
+            "EX12-008",
+            "EX12-008",
+            "EX12-008"
+          ],
+          "trash": [
+            "EX12-055",
+            "EX12-055",
+            "EX12-016",
+            "EX12-016"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "BT26-104",
+            "BT26-104",
+            "BT26-104",
+            "BT26-104",
+            "EX1-066",
+            "EX12-006",
+            "EX12-006",
+            "EX12-006",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-015",
+            "EX12-015",
+            "EX12-022",
+            "EX12-022",
+            "EX12-022",
+            "EX12-029",
+            "EX12-034",
+            "EX12-034",
+            "EX12-039",
+            "EX12-039",
+            "EX12-039",
+            "EX12-043",
+            "EX12-043",
+            "EX12-043",
+            "EX12-043",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-048",
+            "EX12-048",
+            "EX12-048",
+            "EX12-048",
+            "EX12-056",
+            "EX12-056",
+            "EX12-056",
+            "EX12-056",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-074",
+            "EX12-074"
+          ],
+          "egg_deck": [
+            "EX12-002",
+            "EX12-002",
+            "EX12-002",
+            "EX12-002"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-029",
+                "EX12-034"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-029"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "EX12-006",
+            "EX12-022"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve EX12-059 Machinedramon onto Megadramon (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "Machinedramon -> Chaosdramon DNA lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT blindly swing Megadramon into 7000 DP Sagomon Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        416
+      ],
+      "label": "Do NOT digivolve Chaosdramon directly onto suspended HiAndromon for 5 memory"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Machinedramon for 7 memory"
+    }
+  ],
+  "lines": {
+    "machinedramon_tuck_dna_chaosdramon_dual_delete_unsuspend_lethal": [
+      400,
+      30,
+      100,
+      31,
+      31,
+      63,
+      0,
+      1,
+      32,
+      32,
+      100,
+      100,
+      114,
+      59,
+      101,
+      114
+    ],
+    "avoid_megadramon_into_blocker": [
+      114
+    ],
+    "avoid_hard_evo_chaosdramon_on_suspended_hiandromon": [
+      416
+    ],
+    "avoid_hard_play_machinedramon": [
+      0
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

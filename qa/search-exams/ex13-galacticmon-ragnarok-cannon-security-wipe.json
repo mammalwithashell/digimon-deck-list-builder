@@ -1,0 +1,379 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-galacticmon-ragnarok-cannon-security-wipe",
+  "title": "Galacticmon: Digivolve BT21-062 to Free-Cast Ragnarok Cannon, Clear Blocker, Then Fire Armed Ragnarok Delay for 4-Security Trash OTK",
+  "why": "Galacticmon (Seat 1) enters Turn 5 Main at 3 memory with BT21-060 Destromon (4 Vemmon sources), unsuspended BT11-061 Vemmon, and an armed BT21-098 Ragnarok Cannon <Delay> from Turn 3, holding BT21-062 Galacticmon with 4 Vemmon + BT21-098 in trash. Opponent (Imperialdramon (UG)) controls lone AD1-024 Imperialdramon: Fighter Mode (12000 DP Blocker) and 5 non-bomb security. Digivolving BT21-062 onto Destromon (cost 2) tucks 4 Vemmon from trash to free-cast BT21-098 from trash and delete Fighter Mode; attacking with Galacticmon then triggers the armed BT21-098 <Delay> on the empty opposing board to trash 4 security (5 -> 1), Galacticmon breaks the final security (1 -> 0), and Vemmon swings directly for a 5-security OTK.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Galacticmon vs Imperialdramon (UG)",
+    "turn_count": 5
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT21-006",
+        "BT21-006",
+        "BT21-006",
+        "BT21-006",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-061",
+        "BT11-105",
+        "BT11-105",
+        "BT11-105",
+        "BT18-060",
+        "BT18-060",
+        "BT18-060",
+        "BT18-060",
+        "BT18-065",
+        "BT18-065",
+        "BT18-065",
+        "BT18-092",
+        "BT18-092",
+        "BT21-056",
+        "BT21-056",
+        "BT21-056",
+        "BT21-058",
+        "BT21-058",
+        "BT21-058",
+        "BT21-060",
+        "BT21-060",
+        "BT21-060",
+        "BT21-062",
+        "BT21-062",
+        "BT21-062",
+        "BT21-087",
+        "BT21-098",
+        "BT21-098",
+        "BT21-098",
+        "EX11-046",
+        "EX11-046",
+        "EX11-046",
+        "EX11-066",
+        "EX11-066",
+        "EX11-066",
+        "EX11-066",
+        "P-094",
+        "P-094",
+        "P-094",
+        "P-244",
+        "P-244",
+        "P-244"
+      ],
+      [
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-024",
+        "AD1-024",
+        "AD1-024",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT16-025",
+        "BT16-025",
+        "BT16-025",
+        "BT16-040",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT17-097",
+        "BT17-097",
+        "BT21-037",
+        "BT21-037",
+        "EX13-070",
+        "EX13-070",
+        "EX13-076",
+        "EX13-076",
+        "LM-058",
+        "LM-058",
+        "P-117",
+        "P-117",
+        "P-117",
+        "P-117",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-09"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [
+      0,
+      101,
+      62,
+      62,
+      62
+    ],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "BT11-105",
+            "BT11-105",
+            "BT11-105",
+            "BT18-060",
+            "BT18-060",
+            "BT18-060",
+            "BT18-060",
+            "BT18-065",
+            "BT18-065",
+            "BT18-065",
+            "BT18-092",
+            "BT18-092",
+            "BT21-056",
+            "BT21-056",
+            "BT21-056",
+            "BT21-058",
+            "BT21-058",
+            "BT21-058",
+            "BT21-060",
+            "BT21-060",
+            "BT21-062",
+            "BT21-062",
+            "BT21-087",
+            "BT21-098",
+            "EX11-046",
+            "EX11-046",
+            "EX11-046",
+            "EX11-066",
+            "EX11-066",
+            "EX11-066",
+            "EX11-066",
+            "P-094",
+            "P-094",
+            "P-094"
+          ],
+          "egg_deck": [
+            "BT21-006",
+            "BT21-006",
+            "BT21-006",
+            "BT21-006"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT11-061",
+                "BT11-061",
+                "BT11-061",
+                "BT11-061",
+                "BT21-060"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT11-061"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "BT21-098",
+            "BT21-062"
+          ],
+          "security": [
+            "P-244",
+            "P-244",
+            "P-244"
+          ],
+          "trash": [
+            "BT11-061",
+            "BT11-061",
+            "BT11-061",
+            "BT11-061",
+            "BT21-098"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-024",
+            "AD1-024",
+            "BT12-021",
+            "BT12-022",
+            "BT12-022",
+            "BT12-022",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-050",
+            "BT12-050",
+            "BT16-025",
+            "BT16-025",
+            "BT16-025",
+            "BT16-040",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT17-097",
+            "BT17-097",
+            "BT21-037",
+            "BT21-037",
+            "EX13-070",
+            "EX13-070",
+            "EX13-076",
+            "EX13-076",
+            "LM-058",
+            "LM-058",
+            "P-117",
+            "P-117",
+            "P-117",
+            "P-117",
+            "ST9-06",
+            "ST9-06",
+            "ST9-06",
+            "ST9-06",
+            "ST9-09"
+          ],
+          "egg_deck": [
+            "BT12-002",
+            "BT12-002",
+            "BT12-002",
+            "BT12-002"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-024"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT12-021"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT12-021",
+            "BT12-021",
+            "BT12-022",
+            "BT12-050",
+            "BT12-050"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve BT21-062 Galacticmon onto Destromon to start Ragnarok Cannon 5-sec OTK"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "BT21-062 Galacticmon OTK line gets at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Destromon into Slayerdramon Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        62
+      ],
+      "label": "Do NOT pass turn"
+    }
+  ],
+  "lines": {
+    "galacticmon_free_ragnarok_clear_then_delay_4sec_otk": [
+      400,
+      1150,
+      1150,
+      1150,
+      1150,
+      30,
+      100,
+      114,
+      59,
+      129
+    ],
+    "avoid_destromon_into_blocker": [
+      114
+    ],
+    "avoid_vemmon_into_blocker": [
+      129
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

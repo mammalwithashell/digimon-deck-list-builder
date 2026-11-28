@@ -1,0 +1,434 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-chronicle-alphamon-rush-dna-lethal",
+  "title": "Chronicle: Play BT20-010 Ryudamon (Cost 3) to Trigger EX13-060 Alphamon Attack + -8k Blocker Clear, Then DNA BT20-060 Alphamon: Ouryuken for Lethal",
+  "description": "Chronicle (Seat 1) enters Turn 4 Main at 3 memory with two EX13-060 Alphamon on field (one unsuspended, one played this turn) and BT20-010 Ryudamon + BT20-060 Alphamon: Ouryuken in hand. Opponent (Adventure Omni) controls EX9-019 WereGarurumon: Sagittarius Mode (8000 DP, granted <Blocker> by EX13-073 Tai & Matt) and 2 security (ST21-07 Palmon x2). Swinging Alphamon directly gets blocked (leaving 2 security), and DNA digivolving immediately leaves 1 check short. Playing BT20-010 Ryudamon for 3 memory (keeping turn at 0) triggers EX13-060 Alphamon to declare an attack AND refire [When Digivolving] -8000 DP to delete the Blocker before BlockTiming (checking security 2 -> 1), then DNA digivolving both EX13-060s into BT20-060 Alphamon: Ouryuken trashes the final security (1 -> 0) and attacks unsuspended for game.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "chronicle",
+    "alphamon",
+    "ouryuken",
+    "dna-digivolve",
+    "blocker-clear",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Chronicle vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "P-176",
+      "P-176",
+      "P-176",
+      "P-176",
+      "BT20-010",
+      "BT20-010",
+      "BT20-012",
+      "BT20-012",
+      "BT20-015",
+      "BT20-018",
+      "BT20-018",
+      "BT20-018",
+      "BT20-048",
+      "BT20-048",
+      "BT20-048",
+      "BT20-048",
+      "BT20-051",
+      "BT20-051",
+      "BT20-051",
+      "BT20-053",
+      "BT20-053",
+      "BT20-053",
+      "BT20-060",
+      "BT20-060",
+      "BT20-060",
+      "BT20-087",
+      "BT20-087",
+      "EX13-049",
+      "EX13-049",
+      "EX13-049",
+      "EX13-049",
+      "EX13-055",
+      "EX13-055",
+      "EX13-055",
+      "EX13-055",
+      "EX13-057",
+      "EX13-057",
+      "EX13-057",
+      "EX13-057",
+      "EX13-060",
+      "EX13-060",
+      "EX13-060",
+      "EX13-060",
+      "EX13-072",
+      "EX13-072",
+      "EX13-072",
+      "EX5-070",
+      "LM-054",
+      "LM-054",
+      "LM-061",
+      "P-204",
+      "P-204",
+      "P-204",
+      "P-204"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT20-051",
+          "BT20-051",
+          "BT20-051",
+          "EX13-057",
+          "BT20-010",
+          "BT20-012",
+          "BT20-012",
+          "BT20-015",
+          "BT20-018",
+          "BT20-018",
+          "BT20-018",
+          "BT20-048",
+          "BT20-053",
+          "BT20-053",
+          "BT20-053",
+          "BT20-060",
+          "BT20-060",
+          "BT20-087",
+          "BT20-087",
+          "EX13-049",
+          "EX13-049",
+          "EX13-049",
+          "EX13-049",
+          "EX13-055",
+          "EX13-055",
+          "EX13-055",
+          "EX13-055",
+          "EX13-057",
+          "EX13-057",
+          "EX13-057",
+          "EX13-060",
+          "EX13-060",
+          "EX13-072",
+          "EX13-072",
+          "EX13-072",
+          "EX5-070",
+          "LM-054",
+          "LM-054",
+          "LM-061",
+          "P-204",
+          "P-204",
+          "P-204",
+          "P-204"
+        ],
+        "egg_deck": [
+          "P-176",
+          "P-176",
+          "P-176",
+          "P-176"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-060"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-060"
+            ],
+            "turn_played": 4
+          }
+        ],
+        "hand": [
+          "BT20-010",
+          "BT20-060"
+        ],
+        "security": [
+          "BT20-048",
+          "BT20-048",
+          "BT20-048"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "AD1-004",
+          "AD1-004",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "AD1-025",
+          "BT21-061",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX9-019"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-073"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "play_ryudamon_alphamon_trigger_dna_ouryuken_lethal",
+      "name": "Play BT20-010 Ryudamon (cost 3) -> EX13-060 attack + refire -8k delete Blocker -> DNA BT20-060 Alphamon: Ouryuken trash last security -> direct attack lethal",
+      "role": "target",
+      "actions": [
+        0,
+        30,
+        100,
+        114,
+        30,
+        100,
+        62,
+        63,
+        0,
+        1,
+        114
+      ]
+    },
+    {
+      "id": "avoid_premature_dna_ouryuken",
+      "name": "DNA digivolve BT20-060 immediately before triggering EX13-060 extra attack (1 check short)",
+      "role": "avoid",
+      "actions": [
+        64
+      ]
+    },
+    {
+      "id": "avoid_blind_alphamon_swing_into_blocker",
+      "name": "Swing EX13-060 Alphamon directly into 8000 DP Blocker without -8000 DP clear",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_hard_play_ouryuken",
+      "name": "Hard-play BT20-060 Alphamon: Ouryuken for 9 memory (passes turn)",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_regular_digivolve_ouryuken",
+      "name": "Regular-digivolve BT20-060 onto EX13-060 for 6 memory (passes turn, no DNA security trash)",
+      "role": "avoid",
+      "actions": [
+        415
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of executing Chronicle lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        0
+      ],
+      "label": "Play BT20-010 Ryudamon (root action 0) to trigger EX13-060 Alphamon at 0 memory"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        0
+      ],
+      "min_share": 0.5,
+      "label": "Ryudamon -> Alphamon trigger -> Ouryuken DNA lethal receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        64
+      ],
+      "label": "Do NOT prematurely DNA digivolve before EX13-060's extra attack"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing EX13-060 directly into the 8000 DP Blocker"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT hard-play Alphamon: Ouryuken"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -1,0 +1,373 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-examon-stay-in-raising-training-into-dna-lethal",
+  "title": "Examon: Stay in Raising (Action 62) to Protect Coredramon from Raid, Play LM-051 Alexandrite Memory Boost!, and Execute Next-Turn DNA Examon Lethal",
+  "why": "Examon (Seat 1) enters Turn 3 Breeding at 2 memory with Dracomon/EX13-039 Coredramon (5000 DP) in Breeding, BT3-093 Davis Motomiya on field, 5 own security, and LM-051 Alexandrite Memory Boost! + BT20-093 Unleash the Dragon Gene + EX13-021 Wingdramon + EX13-045 Examon in hand. Opponent (Adventure Omni) controls unsuspended AD1-025 Omnimon (15000 DP <Raid> <Blocker>) and 2 security (ST21-07 Palmon x2). Prematurely promoting Coredramon (action 61) exposes it to Omnimon's <Raid> deletion on Turn 4 without enough memory or the green DNA half. Staying in Raising (action 62), playing LM-051 to search EX13-041 Groundramon and bank +2 Delay memory, absorbing 1 security hit (5 -> 4), and promoting on Turn 5 chains LM-051 Delay + Gravity Crush + BT20-093 (Wingdramon -> Coredramon reactive evo into Groundramon) -> DNA EX13-045 Examon double swing for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Examon vs Adventure Omni",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX13-005",
+        "EX13-005",
+        "EX13-005",
+        "EX13-005",
+        "BT1-090",
+        "BT20-007",
+        "BT20-093",
+        "BT20-093",
+        "BT20-093",
+        "BT21-046",
+        "BT21-046",
+        "BT21-046",
+        "BT21-046",
+        "BT23-047",
+        "BT23-047",
+        "BT3-093",
+        "BT3-093",
+        "EX13-008",
+        "EX13-008",
+        "EX13-008",
+        "EX13-008",
+        "EX13-018",
+        "EX13-018",
+        "EX13-018",
+        "EX13-018",
+        "EX13-021",
+        "EX13-021",
+        "EX13-021",
+        "EX13-021",
+        "EX13-024",
+        "EX13-024",
+        "EX13-039",
+        "EX13-039",
+        "EX13-039",
+        "EX13-039",
+        "EX13-041",
+        "EX13-041",
+        "EX13-041",
+        "EX13-041",
+        "EX13-044",
+        "EX13-044",
+        "EX13-045",
+        "EX13-045",
+        "EX13-045",
+        "EX13-045",
+        "EX3-024",
+        "EX3-037",
+        "EX3-037",
+        "EX3-037",
+        "LM-051",
+        "LM-051",
+        "LM-051",
+        "LM-051",
+        "LM-057"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-004",
+        "AD1-004",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "AD1-025",
+        "BT21-061",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX9-019",
+        "EX9-019",
+        "EX9-019",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-05",
+        "ST20-05",
+        "ST21-06",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "EX13-005",
+            "EX13-008",
+            "EX13-039"
+          ],
+          "deck_top": [
+            "EX13-041",
+            "BT3-093",
+            "LM-057",
+            "BT1-090",
+            "EX3-037",
+            "BT20-093",
+            "BT20-093",
+            "BT21-046",
+            "BT21-046",
+            "BT21-046",
+            "BT21-046",
+            "BT23-047",
+            "BT23-047",
+            "EX13-018",
+            "EX13-018",
+            "EX13-018",
+            "EX13-018",
+            "EX13-021",
+            "EX13-021",
+            "EX13-021",
+            "EX13-024",
+            "EX13-024",
+            "EX13-039",
+            "EX13-039",
+            "EX13-039",
+            "EX13-041",
+            "EX13-041",
+            "EX13-041",
+            "EX13-044",
+            "EX13-044",
+            "EX13-045",
+            "EX13-045",
+            "EX13-045",
+            "EX3-024",
+            "EX3-037",
+            "LM-051",
+            "LM-051",
+            "LM-051"
+          ],
+          "egg_deck": [
+            "EX13-005",
+            "EX13-005",
+            "EX13-005"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT3-093"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "LM-051",
+            "BT20-093",
+            "EX13-021",
+            "EX13-045"
+          ],
+          "security": [
+            "EX13-008",
+            "EX13-008",
+            "EX13-008",
+            "BT20-007",
+            "EX3-037"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "AD1-004",
+            "AD1-004",
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "EX9-019",
+            "EX9-019",
+            "EX9-019",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-05",
+            "ST20-05",
+            "ST21-06",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-025"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST21-07",
+            "ST21-07"
+          ],
+          "trash": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect Coredramon and search/bank memory with LM-051"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising LM-051 setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Coredramon (action 61) into Omnimon <Raid>"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_lm051_into_examon_dna_lethal": [
+      62,
+      0,
+      30,
+      30,
+      30,
+      61,
+      1012,
+      4,
+      0,
+      0,
+      30,
+      100,
+      100,
+      1,
+      30,
+      100,
+      100,
+      63,
+      2,
+      1,
+      129,
+      62,
+      30,
+      59,
+      62,
+      62,
+      62,
+      129,
+      62
+    ],
+    "avoid_premature_promote": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

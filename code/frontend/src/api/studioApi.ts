@@ -1,7 +1,10 @@
 import { httpJson } from './engineRuntime';
 import type {
   DeckTemplate,
+  ExamReviewNote,
+  ExamReviewStatus,
   LocalModelInfo,
+  SearchExamsListResponse,
   SearchRegime,
   SeatConfig,
   StepEvalSnapshot,
@@ -263,6 +266,20 @@ export class HttpStudioTransport implements StudioTransport {
         assertions: StudioEngineAssertion[];
       };
     }>(`/studio/scenarios/${encodeURIComponent(scenarioId)}/open`, { method: 'POST' });
+  }
+
+  listSearchExams(): Promise<SearchExamsListResponse> {
+    return httpJson<SearchExamsListResponse>('/studio/search-exams');
+  }
+
+  updateSearchExamReview(
+    examId: string,
+    req: { status: ExamReviewStatus; notes: string },
+  ): Promise<{ exam_id: string; review: ExamReviewNote }> {
+    return httpJson<{ exam_id: string; review: ExamReviewNote }>(
+      `/studio/search-exams/${encodeURIComponent(examId)}/review`,
+      { method: 'PUT', body: req },
+    );
   }
 }
 

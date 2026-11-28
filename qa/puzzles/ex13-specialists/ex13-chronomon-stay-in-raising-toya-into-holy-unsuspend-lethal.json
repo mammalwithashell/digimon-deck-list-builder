@@ -1,0 +1,403 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-chronomon-stay-in-raising-toya-into-holy-unsuspend-lethal",
+  "title": "Chronomon: Stay in Raising on Turn 3, Deploy 2nd Toya Kuga to Draw Butenmon & Holy Mode, Absorb Hit, Then Promote on Turn 5 for Deck-Add Unsuspend Lethal",
+  "description": "Chronomon (Seat 1) enters Turn 3 Breeding at 1 memory with BT26-001 Yokomon + BT26-009 Hyokomon + BT26-011 Buraimon (5000 DP) in Breeding, 1x BT26-087 Toya Kuga on field, 5 own security, 5 [TS] Digimon in trash, and 2nd BT26-087 Toya Kuga + BT25-008 Coronamon in hand (with BT26-015 Butenmon and BT26-016 Chronomon: Holy Mode waiting on top of deck). Opponent (Adventure Omni) controls unsuspended AD1-004 WarGreymon (12000 DP <Raid> <Piercing>) and 1 non-bomb 7000 DP security (BT21-061 MetalGreymon). Prematurely promoting Buraimon (action 61) on Turn 3 has no Lv.5 in hand\u2014swinging dies in security to 7000 DP MetalGreymon, and staying unsuspended gets wiped out by WarGreymon's <Raid> on Turn 4. Staying in Raising (action 62), bottom-decking 1 [TS] Digimon via Toya #1 (1 -> 2 memory), playing Toya #2 (2 -> -1 memory) to <Draw 2> into Butenmon + Holy Mode, absorbing 1 security hit on Turn 4 (5 -> 4), and promoting on Turn 5 triggers Toya #1 + Yokomon's deck-add digivolve into Butenmon (cost 2), Toya #2 (+1 memory), alt-digivolves Chronomon: Holy Mode (cost 3 -> 0 memory), deletes WarGreymon + returns 3 trash cards [When Attacking] to trigger Butenmon's inherited unsuspend while clearing security (1 -> 0), and swings again for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "chronomon",
+    "stay-in-raising",
+    "breeding-patience",
+    "toya-kuga",
+    "deck-add",
+    "unsuspend",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Chronomon vs Adventure Omni",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-088",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-028",
+      "BT25-033",
+      "BT25-100",
+      "BT26-009",
+      "BT26-009",
+      "BT26-009",
+      "BT26-009",
+      "BT26-011",
+      "BT26-011",
+      "BT26-011",
+      "BT26-011",
+      "BT26-015",
+      "BT26-015",
+      "BT26-015",
+      "BT26-015",
+      "BT26-016",
+      "BT26-016",
+      "BT26-016",
+      "BT26-016",
+      "BT26-032",
+      "BT26-060",
+      "BT26-060",
+      "BT26-060",
+      "BT26-073",
+      "BT26-073",
+      "BT26-073",
+      "BT26-073",
+      "BT26-078",
+      "BT26-078",
+      "BT26-085",
+      "BT26-085",
+      "BT26-085",
+      "BT26-087",
+      "BT26-087",
+      "BT26-090",
+      "BT26-092",
+      "BT26-092",
+      "BT26-092"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 1,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT26-001",
+          "BT26-009",
+          "BT26-011"
+        ],
+        "deck_top": [
+          "BT26-015",
+          "BT26-016",
+          "BT26-016",
+          "BT26-060",
+          "BT24-034",
+          "BT24-034",
+          "BT24-088",
+          "BT25-008",
+          "BT25-028",
+          "BT25-033",
+          "BT25-100",
+          "BT26-011",
+          "BT26-011",
+          "BT26-011",
+          "BT26-015",
+          "BT26-015",
+          "BT26-015",
+          "BT26-016",
+          "BT26-016",
+          "BT26-032",
+          "BT26-060",
+          "BT26-060",
+          "BT26-073",
+          "BT26-073",
+          "BT26-073",
+          "BT26-073",
+          "BT26-078",
+          "BT26-078",
+          "BT26-085",
+          "BT26-085",
+          "BT26-085",
+          "BT26-090",
+          "BT26-092",
+          "BT26-092",
+          "BT26-092"
+        ],
+        "egg_deck": [
+          "BT26-001",
+          "BT26-001",
+          "BT26-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT26-087"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT26-087",
+          "BT25-008"
+        ],
+        "security": [
+          "BT25-022",
+          "BT26-009",
+          "BT26-009",
+          "BT26-009",
+          "BT24-034"
+        ],
+        "trash": [
+          "BT25-008",
+          "BT25-008",
+          "BT25-022",
+          "BT25-022",
+          "BT25-022"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "ST21-01"
+        ],
+        "deck_top": [
+          "BT21-061",
+          "BT21-061",
+          "EX9-019",
+          "AD1-004",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "AD1-025",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-004"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "BT21-061"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_toya_draw_into_turn5_holy_mode_unsuspend_lethal",
+      "name": "Stay in Raising (62) -> Toya #1 (+1 mem) -> play Toya #2 (<Draw 2> Butenmon + Holy Mode) -> absorb hit -> Turn-5 promote, Yokomon deck-add evo into Butenmon, evo Holy Mode, [When Attacking] delete WarGreymon + return 3 trash -> Butenmon unsuspend -> lethal",
+      "role": "target",
+      "actions": [
+        62,
+        1150,
+        0,
+        0,
+        61,
+        30,
+        1150,
+        59,
+        0,
+        30,
+        100,
+        62,
+        1150,
+        62,
+        402,
+        30,
+        62,
+        62,
+        144,
+        31,
+        100,
+        1150,
+        1151,
+        1152,
+        59,
+        144
+      ]
+    },
+    {
+      "id": "avoid_premature_promote_turn3",
+      "name": "Prematurely promote BT26-011 Buraimon (61) on Turn 3 before drawing Butenmon & Holy Mode",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to protect Buraimon while setting up 2nd Toya Kuga and drawing Butenmon + Holy Mode"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising Toya Kuga setup line receives at least 50% of root search visits on Turn 3"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote BT26-011 Buraimon (action 61) into WarGreymon <Raid>"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-004",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    }
+  ]
+}

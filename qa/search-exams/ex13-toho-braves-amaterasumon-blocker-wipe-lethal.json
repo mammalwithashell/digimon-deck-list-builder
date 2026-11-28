@@ -1,0 +1,382 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-toho-braves-amaterasumon-blocker-wipe-lethal",
+  "title": "Toho Braves: Alt-Digivolve EX12-047 Amaterasumon onto Shishimamon (Cost 3), Delete Both 12000 DP Blockers via Trash-Return -15000 DP, Clear 2 Security with <Security A. +1>, and Finish with Wankomon",
+  "why": "Toho Braves (Seat 1) enters Turn 4 Main at 3 memory with unsuspended EX12-046 Shishimamon (EX12-004 / EX12-009 / EX12-046) and unsuspended EX12-009 Wankomon on field, and EX12-047 Amaterasumon + BT26-008 Kotemon in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>), 2 non-bomb security (ST20-02, ST21-10), and AD1-019 + ST20-02 (3 total colors) in trash. Attacking into the Blockers deletes Seat 1's attackers, and hard-playing Amaterasumon (cost 12) or paying printed digivolution cost 4 passes turn immediately. Alt-digivolving Amaterasumon onto [Shambala] Shishimamon for cost 3 (3 -> 0 memory) deletes BlitzGreymon #1 outright, returns 2 opponent trash cards (3 colors -> -15000 DP) to delete BlitzGreymon #2, checks both security with <Security A. +1> (2 -> 0), and swings Wankomon for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Toho Braves vs Adventure Omni",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX12-004",
+        "EX12-004",
+        "EX12-004",
+        "EX12-004",
+        "BT26-008",
+        "BT26-012",
+        "BT26-012",
+        "BT26-013",
+        "BT26-014",
+        "BT26-104",
+        "BT26-104",
+        "EX1-066",
+        "EX12-009",
+        "EX12-009",
+        "EX12-009",
+        "EX12-009",
+        "EX12-020",
+        "EX12-020",
+        "EX12-026",
+        "EX12-026",
+        "EX12-026",
+        "EX12-031",
+        "EX12-036",
+        "EX12-036",
+        "EX12-046",
+        "EX12-046",
+        "EX12-046",
+        "EX12-046",
+        "EX12-047",
+        "EX12-047",
+        "EX12-047",
+        "EX12-061",
+        "EX12-061",
+        "EX12-061",
+        "EX12-061",
+        "EX12-062",
+        "EX12-062",
+        "EX12-062",
+        "EX12-063",
+        "EX12-063",
+        "EX12-065",
+        "EX12-065",
+        "EX12-065",
+        "EX12-070",
+        "EX12-070",
+        "EX12-070",
+        "EX12-070",
+        "EX12-074",
+        "EX12-074",
+        "EX12-075",
+        "EX12-075",
+        "EX12-076",
+        "EX12-076",
+        "EX12-076"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-009",
+        "AD1-009",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "BT21-075",
+        "BT21-075",
+        "BT21-102",
+        "BT21-102",
+        "EX1-066",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-06",
+        "ST20-06",
+        "ST20-06",
+        "ST21-05",
+        "ST21-05",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "EX12-009",
+            "EX12-061",
+            "EX12-061",
+            "EX12-062",
+            "BT26-012",
+            "BT26-012",
+            "BT26-013",
+            "BT26-014",
+            "BT26-104",
+            "BT26-104",
+            "EX1-066",
+            "EX12-009",
+            "EX12-020",
+            "EX12-020",
+            "EX12-026",
+            "EX12-026",
+            "EX12-026",
+            "EX12-031",
+            "EX12-036",
+            "EX12-036",
+            "EX12-046",
+            "EX12-046",
+            "EX12-046",
+            "EX12-047",
+            "EX12-047",
+            "EX12-062",
+            "EX12-063",
+            "EX12-063",
+            "EX12-065",
+            "EX12-065",
+            "EX12-065",
+            "EX12-070",
+            "EX12-070",
+            "EX12-070",
+            "EX12-070",
+            "EX12-074",
+            "EX12-074",
+            "EX12-075",
+            "EX12-075",
+            "EX12-076",
+            "EX12-076",
+            "EX12-076"
+          ],
+          "egg_deck": [
+            "EX12-004",
+            "EX12-004",
+            "EX12-004"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-004",
+                "EX12-009",
+                "EX12-046"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-009"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "EX12-047",
+            "BT26-008"
+          ],
+          "security": [
+            "EX12-061",
+            "EX12-061",
+            "EX12-062"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "EX13-077",
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "BT21-075",
+            "BT21-075",
+            "BT21-102",
+            "BT21-102",
+            "EX1-066",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-06",
+            "ST20-06",
+            "ST20-06",
+            "ST21-05",
+            "ST21-05",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-009"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-009"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-02",
+            "ST21-10"
+          ],
+          "trash": [
+            "AD1-019",
+            "ST20-02"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Alt-digivolve EX12-047 Amaterasumon onto Shishimamon for cost 3 (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "Amaterasumon dual-Blocker wipe lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Shishimamon into 12000 DP BlitzGreymon Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Amaterasumon for 12 memory"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT spend 3 memory playing Kotemon before digivolving Amaterasumon"
+    }
+  ],
+  "lines": {
+    "amaterasumon_alt_evo_wipe_both_blockers_sec_plus_one_lethal": [
+      400,
+      30,
+      100,
+      1150,
+      1151,
+      100,
+      114,
+      62,
+      129
+    ],
+    "avoid_shishimamon_into_blocker": [
+      114
+    ],
+    "avoid_hard_play_amaterasumon": [
+      0
+    ],
+    "avoid_play_kotemon_first": [
+      1
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}
