@@ -914,6 +914,23 @@ impl RustHeadlessGame {
         Ok(PyArray1::from_vec_bound(py, tensor))
     }
 
+    #[pyo3(signature = (player_id, profile_id))]
+    fn get_board_tensor_for_profile<'py>(
+        &self,
+        py: Python<'py>,
+        player_id: Option<u8>,
+        profile_id: &str,
+    ) -> PyResult<Bound<'py, PyArray1<f32>>> {
+        let rust_pid = match player_id {
+            None => None,
+            Some(pid) => Some(to_rust_pid(pid)?),
+        };
+        let profile = parse_observation_profile(profile_id)
+            .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        let tensor = self.inner.get_board_tensor_for_profile(rust_pid, profile);
+        Ok(PyArray1::from_vec_bound(py, tensor))
+    }
+
     fn get_rl_state(&self, py: Python) -> PyResult<PyObject> {
         let game = &self.inner.game;
         let current_player = self.inner.current_decision_player() + 1;
@@ -1433,6 +1450,23 @@ impl RustDebugGame {
             Some(pid) => Some(to_rust_pid(pid)?),
         };
         let tensor = self.inner.get_board_tensor(rust_pid);
+        Ok(PyArray1::from_vec_bound(py, tensor))
+    }
+
+    #[pyo3(signature = (player_id, profile_id))]
+    fn get_board_tensor_for_profile<'py>(
+        &self,
+        py: Python<'py>,
+        player_id: Option<u8>,
+        profile_id: &str,
+    ) -> PyResult<Bound<'py, PyArray1<f32>>> {
+        let rust_pid = match player_id {
+            None => None,
+            Some(pid) => Some(to_rust_pid(pid)?),
+        };
+        let profile = parse_observation_profile(profile_id)
+            .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        let tensor = self.inner.get_board_tensor_for_profile(rust_pid, profile);
         Ok(PyArray1::from_vec_bound(py, tensor))
     }
 

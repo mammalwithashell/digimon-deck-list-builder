@@ -209,6 +209,30 @@ Top-level sections:
 
 `standard_lite_deck_v2` card ID positions total `659`; scalar positions total `9215`. The 55 decklist card ID offsets are included in `card_id_positions` so `CardEmbeddingExtractor` embeds them like other card identities.
 
+### `standard_v3`
+
+`standard_v3` (`9746` floats, `tensor_version = 3`, `feature_schema_version = standard_v3.0`, `layout_hash = sha256:a2485a6ba260a4774e3d46eb3024c972ef0d3612235cb90f5a26f69eedbecfef`) is the collision-free, deck-aware observation profile designed for entity-centric recurrent policies (`EntityAttentionRecurrentPolicy`) and multi-fidelity Architect pilots. It keeps `ACTION_SPACE_SIZE = 2192` (`SCHEMA_VERSION = 2`) unchanged so `standard_v3` models can spar directly against frozen legacy `standard_lite_v2` models via cross-profile seating.
+
+| Field | Value |
+|---|---:|
+| `id` | `standard_v3` |
+| `version` | 3 |
+| `tensor_version` | 3 |
+| `feature_schema_version` | `standard_v3.0` |
+| `tensor_size` | 9746 |
+| `field_slots` | 15 |
+| `slot_size` | 99 |
+| `max_sources` | 12 |
+| `card_id_slot_count` | 659 |
+| `scalar_slot_count` | 9087 |
+
+It preserves the exact section start offsets `0..9618` of `standard_lite_deck_v2` (with `reserved[128]` giving a unique `9746`-float size) and populates previously unused per-row offsets:
+- `global_features[3..8]`: `can_hatch`, `can_move_from_breeding`, `can_pass`, `legal_action_count / 64.0`, `is_turn_1`.
+- `permanent_slots[2][15][99]`: `turn_played_delta` (`27`), `placed_this_turn` (`28`), `delay_armed` (`29`), `summoning_sick` (`30`), `effective_dp / DP_NORM` (`31`), `effective_sa_delta / 5.0` (`32`), per-permanent legal affordances (`34..37`), 16 active modifier & dynamic keyword bits (`38..53`), `has_facedown_source` (`54`), and `dp_modifier_delta` (`55`).
+- `own_hand[30][32]`: `effective_play_cost / 15.0` (`23`), `min_legal_digivolve_cost / 10.0` (`24`), `can_digivolve_breeding` (`25`), `can_digivolve_battle` (`26`).
+- `pending_choice_features[32][128]`: exact raw `action_id` (`5`) and multi-hot `source_kind` (`34..38`, encoding `DigimonAndTamer` as both Digimon + Tamer and `DigiEgg` at `38`).
+- `own_original_decklist[55][8]`: fair-information `remaining_unseen_count / 4.0` (`5`), `in_own_hand_count / 4.0` (`6`), and `in_own_trash_count / 4.0` (`7`).
+
 ### `standard_full_v2`
 
 `standard_full_v2` is an opt-in experimental profile. `standard_lite_v2`

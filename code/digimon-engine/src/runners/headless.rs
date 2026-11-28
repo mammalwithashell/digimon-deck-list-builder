@@ -220,6 +220,15 @@ impl HeadlessRunner {
         build_observation_tensor(&self.game, pid, &self.registry, self.observation_profile)
     }
 
+    pub fn get_board_tensor_for_profile(
+        &self,
+        player_id: Option<PlayerId>,
+        profile: ObservationProfileId,
+    ) -> Vec<f32> {
+        let pid = player_id.unwrap_or_else(|| self.current_decision_player());
+        build_observation_tensor(&self.game, pid, &self.registry, profile)
+    }
+
     pub fn get_last_log(&self) -> Vec<String> {
         Vec::new()
     }

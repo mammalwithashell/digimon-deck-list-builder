@@ -409,8 +409,25 @@ def _onnx_opponent_enabled() -> bool:
     return os.environ.get(_ONNX_OPPONENT_ENV, "0").strip().lower() not in ("0", "", "false", "no")
 
 
-def _validate_opponent_inputs(contract, env, obs, mask):
-    if getattr(env, "tensor_profile", None) != contract["observation_profile"]:
+def _get_opponent_obs(contract, env, player_id: int = 2) -> np.ndarray:
+    """Fetch Seat-2 observation matching the opponent model's contracted profile.
+
+    Enables cross-profile frozen league opponents (e.g. a frozen
+    ``standard_lite_v2`` champion sparring against a ``standard_v3`` learner)
+    whenever the runner exposes ``get_board_tensor_for_profile``.
+    """
+    opp_profile = contract["observation_profile"]
+    env_profile = getattr(env, "tensor_profile", None)
+    if env_profile is None or env_profile == opp_profile:
+        return np.asarray(env.runner.get_board_tensor(player_id), dtype=np.float32)
+    getter = getattr(env.runner, "get_board_tensor_for_profile", None)
+    if getter is None:
+        raise ValueError("Opponent observation profile differs from the game environment")
+    return np.asarray(getter(player_id, opp_profile), dtype=np.float32)
+
+
+def _validate_opponent_inputs(contract, env, obs, mask, *, cross_profile: bool = False):
+    if not cross_profile and getattr(env, "tensor_profile", None) != contract["observation_profile"]:
         raise ValueError("Opponent observation profile differs from the game environment")
     if np.asarray(obs).size != contract["tensor_size"] or np.asarray(mask).size != contract["action_space_size"]:
         raise ValueError("Opponent inputs differ from its training contract")
@@ -486,8 +503,8 @@ def _make_onnx_mlp_opponent(weights_path: str) -> Callable[[DigimonEnv], int]:
 
     def _onnx_mlp_policy(env: DigimonEnv) -> int:
         mask = np.asarray(env.action_mask())
-        obs = np.asarray(env.runner.get_board_tensor(2), dtype=np.float32).reshape(1, -1)
-        _validate_opponent_inputs(contract, env, obs, mask)
+        obs = _get_opponent_obs(contract, env, 2).reshape(1, -1)
+        _validate_opponent_inputs(contract, env, obs, mask, cross_profile=True)
         logits = sess.run(["logits"], {"obs": obs})[0][0]
         masked = np.where(mask > 0, logits, -np.inf)
         return int(np.argmax(masked))
@@ -527,8 +544,8 @@ def _make_onnx_lstm_opponent(weights_path: str) -> Callable[[DigimonEnv], int]:
             valid = np.flatnonzero(mask > 0)
             if len(valid) == 1:
                 return int(valid[0])
-        obs = np.asarray(env.runner.get_board_tensor(2), dtype=np.float32).reshape(1, -1)
-        _validate_opponent_inputs(contract, env, obs, mask)
+        obs = _get_opponent_obs(contract, env, 2).reshape(1, -1)
+        _validate_opponent_inputs(contract, env, obs, mask, cross_profile=True)
         if hc[0] is None or hc[1] is None:
             hc[0] = np.zeros((1, 1, hidden_size), dtype=np.float32)
             hc[1] = np.zeros((1, 1, hidden_size), dtype=np.float32)
@@ -587,8 +604,8 @@ def make_agent_opponent_fn(
                 valid = np.flatnonzero(mask > 0)
                 if len(valid) == 1:
                     return int(valid[0])
-            obs = env.runner.get_board_tensor(2)
-            _validate_opponent_inputs(contract, env, obs, mask)
+            obs = _get_opponent_obs(contract, env, 2)
+            _validate_opponent_inputs(contract, env, obs, mask, cross_profile=True)
             action, lstm_states[0] = model.predict(
                 obs,
                 state=lstm_states[0],
@@ -621,8 +638,8 @@ def make_agent_opponent_fn(
 
         def _mlp_policy(env: DigimonEnv) -> int:
             mask = env.action_mask()
-            obs = env.runner.get_board_tensor(2)
-            _validate_opponent_inputs(contract, env, obs, mask)
+            obs = _get_opponent_obs(contract, env, 2)
+            _validate_opponent_inputs(contract, env, obs, mask, cross_profile=True)
             action, _ = model.predict(obs, action_masks=mask, deterministic=True)
             return int(action)
 
@@ -3231,33 +3248,65 @@ def train(total_timesteps: int = 100_000,
         if verbose:
             print(f"  [init] loaded base checkpoint from {cfg.init_from}")
     elif use_lstm:
-        model = MaskableRecurrentPPO(
-            MaskableMlpLstmPolicy,
-            env,
-            learning_rate=learning_rate,
-            n_steps=n_steps,
-            batch_size=n_steps,  # RecurrentPPO requires batch_size == n_steps
-            n_epochs=n_epochs,
-            gamma=gamma,
-            gae_lambda=cfg.gae_lambda,
-            clip_range=cfg.clip_range,
-            ent_coef=cfg.ent_coef,
-            vf_coef=cfg.vf_coef,
-            max_grad_norm=cfg.max_grad_norm,
-            tensorboard_log=tensorboard_log,
-            verbose=0,
-            device=device,
-            seed=cfg.seed,
-            kl_anchor_path=cfg.kl_anchor_checkpoint,
-            kl_coef=cfg.kl_coef,
-            policy_kwargs=dict(
-                lstm_hidden_size=lstm_hidden_size,
-                n_lstm_layers=1,
-                enable_critic_lstm=True,
-                net_arch=(_head_arch or dict(pi=[64], vf=[64])),
-                **extractor_kwargs,
-            ),
-        )
+        if getattr(cfg, "policy_kind", "mlp_lstm") == "entity":
+            from digimon_gym.agents.entity_policy import EntityAttentionRecurrentPolicy
+
+            model = MaskableRecurrentPPO(
+                EntityAttentionRecurrentPolicy,
+                env,
+                learning_rate=learning_rate,
+                n_steps=n_steps,
+                batch_size=n_steps,
+                n_epochs=n_epochs,
+                gamma=gamma,
+                gae_lambda=cfg.gae_lambda,
+                clip_range=cfg.clip_range,
+                ent_coef=cfg.ent_coef,
+                vf_coef=cfg.vf_coef,
+                max_grad_norm=cfg.max_grad_norm,
+                tensorboard_log=tensorboard_log,
+                verbose=0,
+                device=device,
+                seed=cfg.seed,
+                kl_anchor_path=cfg.kl_anchor_checkpoint,
+                kl_coef=cfg.kl_coef,
+                policy_kwargs=dict(
+                    lstm_hidden_size=lstm_hidden_size,
+                    tensor_profile_id=observation_layout.id,
+                    d_model=getattr(cfg, "entity_d_model", 128),
+                    n_attn_layers=getattr(cfg, "entity_n_attn_layers", 1),
+                    n_heads=getattr(cfg, "entity_n_heads", 4),
+                    ffn_dim=getattr(cfg, "entity_ffn_dim", 256),
+                ),
+            )
+        else:
+            model = MaskableRecurrentPPO(
+                MaskableMlpLstmPolicy,
+                env,
+                learning_rate=learning_rate,
+                n_steps=n_steps,
+                batch_size=n_steps,  # RecurrentPPO requires batch_size == n_steps
+                n_epochs=n_epochs,
+                gamma=gamma,
+                gae_lambda=cfg.gae_lambda,
+                clip_range=cfg.clip_range,
+                ent_coef=cfg.ent_coef,
+                vf_coef=cfg.vf_coef,
+                max_grad_norm=cfg.max_grad_norm,
+                tensorboard_log=tensorboard_log,
+                verbose=0,
+                device=device,
+                seed=cfg.seed,
+                kl_anchor_path=cfg.kl_anchor_checkpoint,
+                kl_coef=cfg.kl_coef,
+                policy_kwargs=dict(
+                    lstm_hidden_size=lstm_hidden_size,
+                    n_lstm_layers=1,
+                    enable_critic_lstm=True,
+                    net_arch=(_head_arch or dict(pi=[64], vf=[64])),
+                    **extractor_kwargs,
+                ),
+            )
     else:
         model = MaskablePPO(
             "MlpPolicy",

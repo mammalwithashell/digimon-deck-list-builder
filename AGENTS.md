@@ -220,6 +220,10 @@ Architecture:
   - Replaces the categorical action distribution with a maskable distribution.
   - Supports separate actor/critic LSTMs.
   - Accepts `action_masks` in `forward()`, `evaluate_actions()`, `get_distribution()`, `_predict()`, and `predict()`.
+- `EntityAttentionRecurrentPolicy` (`code/digimon_gym/agents/entity_policy/`, `--policy-kind entity`)
+  - Drop-in `RecurrentActorCriticPolicy` subclass designed for `standard_v3` (`9746` floats, 0 `fuzz-tensor` collisions) and compatible with `standard_lite_v2` / `standard_lite_deck_v2`.
+  - Replaces the flat `CardEmbeddingExtractor` + flat `2192` linear head with `SharedCardEncoder` (frozen 32-dim printed card features + residual ID embedding), Pre-LN entity self-attention, pending-choice cross-attention, a shared LSTM (`H=192`), and `FactorizedPointerHead`.
+  - Exports to a **single-graph combined policy+value ONNX** (`(obs, h_in, c_in) -> (logits, value, h_out, c_out)`, `"value_head": "inline"`) consumed directly by Rust `BatchedLstmPolicyValueEvaluator` and policy-only `OnnxLstmPolicy`. See `docs/runbooks/v3-entity-hybrid-campaign.md`.
 - `MaskableRecurrentRolloutBuffer` (`buffers.py`)
   - Extends `RecurrentRolloutBuffer`.
   - Stores action masks alongside recurrent state and episode-start boundaries.

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::inference::OnnxPolicy;
+use crate::observation::ObservationProfileId;
 use crate::search::PolicyValueFn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -41,6 +42,11 @@ pub struct OpponentEntry {
     /// `policy_lstm` for recurrent policy-only sparring opponents).
     #[serde(default, skip_serializing_if = "OpponentMode::is_default")]
     pub mode: OpponentMode,
+    /// Optional explicit observation profile for cross-profile league opponents
+    /// (e.g., frozen `standard_lite_v2` models sparring against a `standard_v3`
+    /// learner). When omitted, auto-resolved from the opponent's metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_profile: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -220,13 +226,28 @@ pub struct HistoricalOpponents {
     /// Parallel recurrent policy runners for `OpponentMode::PolicyLstm` entries.
     /// May be empty when all entries use `OpponentMode::Search`.
     pub policies: Vec<Option<Box<dyn OnnxPolicy>>>,
+    /// Optional per-opponent observation profile for cross-profile league play
+    /// (e.g., frozen `standard_lite_v2` opponents vs. `standard_v3` learner).
+    /// Empty means every opponent uses the learner's active observation profile.
+    pub profiles: Vec<ObservationProfileId>,
 }
 
 impl HistoricalOpponents {
+    pub fn profile_for(
+        &self,
+        index: usize,
+        fallback: ObservationProfileId,
+    ) -> ObservationProfileId {
+        self.profiles.get(index).copied().unwrap_or(fallback)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         self.manifest.validate()?;
         if self.evaluators.len() != self.manifest.opponents.len() {
             return Err("opponent evaluator count mismatch".into());
+        }
+        if !self.profiles.is_empty() && self.profiles.len() != self.manifest.opponents.len() {
+            return Err("opponent observation profile count mismatch".into());
         }
         if self.policies.is_empty() {
             if self

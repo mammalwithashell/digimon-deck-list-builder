@@ -290,20 +290,25 @@ class MaskableRecurrentPPO(RecurrentPPO):
                 )
 
                 if self._kl_anchor_policy is not None and ref_lstm_states_pi is not None:
-                    ref_feats = self._kl_anchor_policy.extract_features(obs_tensor)
-                    ref_pi_feats = (
-                        ref_feats
-                        if self._kl_anchor_policy.share_features_extractor
-                        else ref_feats[0]
-                    )
-                    ref_latent_pi, ref_lstm_states_pi = self._kl_anchor_policy._process_sequence(
-                        ref_pi_feats,
-                        ref_lstm_states_pi,
-                        episode_starts,
-                        self._kl_anchor_policy.lstm_actor,
-                    )
-                    ref_latent_pi = self._kl_anchor_policy.mlp_extractor.forward_actor(ref_latent_pi)
-                    ref_logits = self._kl_anchor_policy.action_net(ref_latent_pi)
+                    if hasattr(self._kl_anchor_policy, "get_action_logits"):
+                        ref_logits, ref_lstm_states_pi = self._kl_anchor_policy.get_action_logits(
+                            obs_tensor, ref_lstm_states_pi, episode_starts
+                        )
+                    else:
+                        ref_feats = self._kl_anchor_policy.extract_features(obs_tensor)
+                        ref_pi_feats = (
+                            ref_feats
+                            if self._kl_anchor_policy.share_features_extractor
+                            else ref_feats[0]
+                        )
+                        ref_latent_pi, ref_lstm_states_pi = self._kl_anchor_policy._process_sequence(
+                            ref_pi_feats,
+                            ref_lstm_states_pi,
+                            episode_starts,
+                            self._kl_anchor_policy.lstm_actor,
+                        )
+                        ref_latent_pi = self._kl_anchor_policy.mlp_extractor.forward_actor(ref_latent_pi)
+                        ref_logits = self._kl_anchor_policy.action_net(ref_latent_pi)
                     if action_masks is not None:
                         mask_bool = th.as_tensor(
                             action_masks, dtype=th.bool, device=self.device

@@ -15,6 +15,7 @@ pub mod tensor_v1;
 pub mod tensor_v2_full;
 pub mod tensor_v2_lite;
 pub mod tensor_v2_lite_deck;
+pub mod tensor_v3;
 mod card_choice;
 
 use crate::card_registry::CardRegistry;
@@ -23,7 +24,8 @@ use crate::game::Game;
 use crate::tensor_profiles::{
     all_profile_ids, profile_by_id, TensorProfile, COMPACT_V1_LEGACY_PROFILE_ID,
     STANDARD_COMPACT_V1_PROFILE_ID, STANDARD_FULL_V2_PROFILE_ID, STANDARD_LITE_DECK_V2_PROFILE_ID,
-    STANDARD_LITE_V2_PROFILE_ID, STANDARD_V1_LEGACY_PROFILE_ID, V2_LITE_TRANSITION_PROFILE_ID,
+    STANDARD_LITE_V2_PROFILE_ID, STANDARD_V1_LEGACY_PROFILE_ID, STANDARD_V3_PROFILE_ID,
+    V2_LITE_TRANSITION_PROFILE_ID,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -32,6 +34,7 @@ pub enum ObservationProfileId {
     StandardLiteV2,
     StandardLiteDeckV2,
     StandardFullV2,
+    StandardV3,
 }
 
 impl ObservationProfileId {
@@ -41,6 +44,7 @@ impl ObservationProfileId {
             Self::StandardLiteV2 => STANDARD_LITE_V2_PROFILE_ID,
             Self::StandardLiteDeckV2 => STANDARD_LITE_DECK_V2_PROFILE_ID,
             Self::StandardFullV2 => STANDARD_FULL_V2_PROFILE_ID,
+            Self::StandardV3 => STANDARD_V3_PROFILE_ID,
         }
     }
 }
@@ -59,6 +63,7 @@ pub fn parse_observation_profile(raw: &str) -> Result<ObservationProfileId, Stri
         }
         STANDARD_LITE_DECK_V2_PROFILE_ID => Ok(ObservationProfileId::StandardLiteDeckV2),
         STANDARD_FULL_V2_PROFILE_ID => Ok(ObservationProfileId::StandardFullV2),
+        STANDARD_V3_PROFILE_ID => Ok(ObservationProfileId::StandardV3),
         other => Err(format!("unknown observation profile: {other}")),
     }
 }
@@ -92,6 +97,9 @@ pub fn build_observation_tensor(
         ObservationProfileId::StandardFullV2 => {
             crate::tensor_v2_full::build_tensor_standard_full_v2(game, player_id, registry)
         }
+        ObservationProfileId::StandardV3 => {
+            crate::tensor_v3::build_tensor_standard_v3(game, player_id, registry)
+        }
     }
 }
 
@@ -120,6 +128,9 @@ pub fn build_observation_tensor_with_mask(
         }
         ObservationProfileId::StandardFullV2 => {
             tensor_v2_full::build_tensor_standard_full_v2_with_mask(game, player_id, registry, mask)
+        }
+        ObservationProfileId::StandardV3 => {
+            tensor_v3::build_tensor_standard_v3_with_mask(game, player_id, registry, mask)
         }
     }
 }

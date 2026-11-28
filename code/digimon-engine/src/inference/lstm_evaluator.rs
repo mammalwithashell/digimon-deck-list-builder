@@ -19,7 +19,10 @@ use super::InferenceError;
 
 pub struct BatchedLstmPolicyValueEvaluator {
     actor_session: Session,
-    critic_session: Session,
+    /// `None` when the actor ONNX graph already emits `"value"` inline
+    /// (single-graph combined shared-LSTM export), avoiding duplicate trunk
+    /// computation per MCTS leaf evaluation.
+    critic_session: Option<Session>,
     obs_size: usize,
     hidden_size: usize,
     supports_dynamic_batch: bool,
@@ -33,7 +36,6 @@ impl BatchedLstmPolicyValueEvaluator {
         profile: crate::observation::ObservationProfileId,
     ) -> Result<Self, InferenceError> {
         let layout = crate::observation::observation_layout(profile);
-        let critic_path = resolve_companion_value_path(actor_path)?;
 
         let actor_session = Session::builder()
             .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
@@ -55,6 +57,42 @@ impl BatchedLstmPolicyValueEvaluator {
             return Err(InferenceError::UnsupportedOutputs(actor_outputs));
         }
 
+        let (actor_h, actor_dyn) = inspect_h_in(&actor_session)?;
+        let has_inline_value = actor_outputs.iter().any(|n| n == "value");
+
+        let has_terminal_meta = |s: &Session| {
+            s.metadata()
+                .ok()
+                .and_then(|m| m.custom("digimon_value_semantics"))
+                .is_some_and(|v| v == "terminal_outcome")
+        };
+
+        if has_inline_value {
+            let value_ok = actor_session
+                .outputs()
+                .iter()
+                .find(|v| v.name() == "value")
+                .is_some_and(|v| {
+                    v.dtype().tensor_type() == Some(ort::value::TensorElementType::Float32)
+                });
+            if !value_ok {
+                return Err(InferenceError::ShapeMismatch(
+                    "inline value output must be a float32 tensor".into(),
+                ));
+            }
+            let terminal_value = has_terminal_meta(&actor_session);
+            return Ok(Self {
+                actor_session,
+                critic_session: None,
+                obs_size: layout.tensor_size,
+                hidden_size: actor_h,
+                supports_dynamic_batch: actor_dyn,
+                terminal_value,
+                root_states: [None, None],
+            });
+        }
+
+        let critic_path = resolve_companion_value_path(actor_path)?;
         let critic_session = Session::builder()
             .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
             .with_intra_threads(1)
@@ -80,7 +118,6 @@ impl BatchedLstmPolicyValueEvaluator {
             return Err(InferenceError::UnsupportedOutputs(critic_outputs));
         }
 
-        let (actor_h, actor_dyn) = inspect_h_in(&actor_session)?;
         let (critic_h, critic_dyn) = inspect_h_in(&critic_session)?;
         if actor_h != critic_h {
             return Err(InferenceError::ShapeMismatch(format!(
@@ -88,17 +125,11 @@ impl BatchedLstmPolicyValueEvaluator {
             )));
         }
 
-        let has_terminal_meta = |s: &Session| {
-            s.metadata()
-                .ok()
-                .and_then(|m| m.custom("digimon_value_semantics"))
-                .is_some_and(|v| v == "terminal_outcome")
-        };
         let terminal_value = has_terminal_meta(&critic_session) || has_terminal_meta(&actor_session);
 
         Ok(Self {
             actor_session,
-            critic_session,
+            critic_session: Some(critic_session),
             obs_size: layout.tensor_size,
             hidden_size: actor_h,
             supports_dynamic_batch: actor_dyn && critic_dyn,
@@ -230,18 +261,12 @@ impl BatchedLstmPolicyValueEvaluator {
             }
         }
 
-        let obs_arr_pi = Array2::from_shape_vec((batch, width), flat_obs.clone())
+        let flat_obs_vf = self.critic_session.is_some().then(|| flat_obs.clone());
+        let obs_arr_pi = Array2::from_shape_vec((batch, width), flat_obs)
             .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
         let h_pi_arr = Array3::from_shape_vec((1, batch, h_dim), flat_h_pi)
             .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
         let c_pi_arr = Array3::from_shape_vec((1, batch, h_dim), flat_c_pi)
-            .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-
-        let obs_arr_vf = Array2::from_shape_vec((batch, width), flat_obs)
-            .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-        let h_vf_arr = Array3::from_shape_vec((1, batch, h_dim), flat_h_vf)
-            .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-        let c_vf_arr = Array3::from_shape_vec((1, batch, h_dim), flat_c_vf)
             .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
 
         let onnx_span = crate::search::profiling::span("onnx_run");
@@ -254,14 +279,26 @@ impl BatchedLstmPolicyValueEvaluator {
             ])
             .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
 
-        let critic_out = self
-            .critic_session
-            .run(ort::inputs![
-                "obs" => Value::from_array(obs_arr_vf).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-                "h_in" => Value::from_array(h_vf_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-                "c_in" => Value::from_array(c_vf_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-            ])
-            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+        let critic_out = if let Some(critic_session) = &mut self.critic_session {
+            let obs_arr_vf =
+                Array2::from_shape_vec((batch, width), flat_obs_vf.expect("critic flat_obs"))
+                    .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
+            let h_vf_arr = Array3::from_shape_vec((1, batch, h_dim), flat_h_vf)
+                .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
+            let c_vf_arr = Array3::from_shape_vec((1, batch, h_dim), flat_c_vf)
+                .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
+            Some(
+                critic_session
+                    .run(ort::inputs![
+                        "obs" => Value::from_array(obs_arr_vf).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
+                        "h_in" => Value::from_array(h_vf_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
+                        "c_in" => Value::from_array(c_vf_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
+                    ])
+                    .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
+            )
+        } else {
+            None
+        };
         drop(onnx_span);
 
         let (logits_shape, logits) = actor_out
@@ -280,21 +317,31 @@ impl BatchedLstmPolicyValueEvaluator {
             .try_extract_tensor::<f32>()
             .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
 
-        let (_, values) = critic_out
-            .get("value")
-            .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["value".into()]))?
-            .try_extract_tensor::<f32>()
-            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
-        let (_, h_vf_out) = critic_out
-            .get("h_out")
-            .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["h_out".into()]))?
-            .try_extract_tensor::<f32>()
-            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
-        let (_, c_vf_out) = critic_out
-            .get("c_out")
-            .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["c_out".into()]))?
-            .try_extract_tensor::<f32>()
-            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+        let (values, h_vf_out, c_vf_out) = if let Some(ref c_out) = critic_out {
+            let (_, values) = c_out
+                .get("value")
+                .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["value".into()]))?
+                .try_extract_tensor::<f32>()
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+            let (_, h_vf) = c_out
+                .get("h_out")
+                .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["h_out".into()]))?
+                .try_extract_tensor::<f32>()
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+            let (_, c_vf) = c_out
+                .get("c_out")
+                .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["c_out".into()]))?
+                .try_extract_tensor::<f32>()
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+            (values, h_vf, c_vf)
+        } else {
+            let (_, values) = actor_out
+                .get("value")
+                .ok_or_else(|| InferenceError::UnsupportedOutputs(vec!["value".into()]))?
+                .try_extract_tensor::<f32>()
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+            (values, h_pi_out, c_pi_out)
+        };
 
         let action_size = *logits_shape
             .last()

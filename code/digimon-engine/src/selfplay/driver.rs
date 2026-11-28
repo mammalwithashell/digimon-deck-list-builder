@@ -163,6 +163,17 @@ struct PendingRecord {
     /// Shard-local row index `j > i` of the post-resolution (or final-step)
     /// anchor for a single-mover, non-RNG `PendingSelection` chain, else `-1`.
     chain_anchor_idx: i64,
+    /// MCTS visit-weighted root Q-value (`SearchResult::root_value`) from the
+    /// mover's perspective on searched rows (`0.0` on unsearched/forced rows).
+    root_q: f32,
+    /// Turn counter when this decision was recorded (for `turns_remaining` backfill).
+    turn: u16,
+    /// Terminal security margin `(mover_sec - opp_sec) / 5.0` clamped to `[-1, 1]`.
+    sec_margin: f32,
+    /// `(final_turn - turn) / 20.0` clamped to `[0, 1]`.
+    turns_remaining: f32,
+    /// Ground-truth opponent archetype index (sorted unique archetypes in pool), else `-1`.
+    opp_archetype_id: i32,
     /// Filled at game end.
     z: f32,
     terminated: bool,
@@ -342,6 +353,10 @@ impl ShardBuffer {
         let mut policy_weight: Vec<f32> = Vec::with_capacity(rows);
         let mut forced_selection: Vec<u8> = Vec::with_capacity(rows);
         let mut chain_anchor_idx: Vec<i64> = Vec::with_capacity(rows);
+        let mut root_q: Vec<f32> = Vec::with_capacity(rows);
+        let mut sec_margin: Vec<f32> = Vec::with_capacity(rows);
+        let mut turns_remaining: Vec<f32> = Vec::with_capacity(rows);
+        let mut opp_archetype_id: Vec<i32> = Vec::with_capacity(rows);
         let mut z: Vec<f32> = Vec::with_capacity(rows);
         let mut terminated: Vec<u8> = Vec::with_capacity(rows);
         let mut mover: Vec<u8> = Vec::with_capacity(rows);
@@ -356,6 +371,10 @@ impl ShardBuffer {
             policy_weight.push(r.policy_weight);
             forced_selection.push(r.forced_selection);
             chain_anchor_idx.push(r.chain_anchor_idx);
+            root_q.push(r.root_q);
+            sec_margin.push(r.sec_margin);
+            turns_remaining.push(r.turns_remaining);
+            opp_archetype_id.push(r.opp_archetype_id);
             z.push(r.z);
             terminated.push(u8::from(r.terminated));
             mover.push(r.mover);
@@ -369,6 +388,10 @@ impl ShardBuffer {
         npy::write_f32_1d(&dir.join("policy_weight.npy"), &policy_weight)?;
         npy::write_u8_1d(&dir.join("forced_selection.npy"), &forced_selection)?;
         npy::write_i64_1d(&dir.join("chain_anchor_idx.npy"), &chain_anchor_idx)?;
+        npy::write_f32_1d(&dir.join("root_q.npy"), &root_q)?;
+        npy::write_f32_1d(&dir.join("sec_margin.npy"), &sec_margin)?;
+        npy::write_f32_1d(&dir.join("turns_remaining.npy"), &turns_remaining)?;
+        npy::write_i32_1d(&dir.join("opp_archetype_id.npy"), &opp_archetype_id)?;
         npy::write_f32_1d(&dir.join("z.npy"), &z)?;
         npy::write_u8_1d(&dir.join("terminated.npy"), &terminated)?;
         npy::write_u8_1d(&dir.join("mover.npy"), &mover)?;
@@ -502,6 +525,25 @@ pub fn run_self_play_with_opponents(
         Some(pool) => pool.manifest.specialist_decks(deck_names)?,
         None => None,
     };
+    // Deterministic sorted archetype vocabulary for optional training-only
+    // opponent-archetype belief supervision (`opp_archetype_id.npy`).
+    let deck_archetype_ids: Vec<i32> = if deck_names.is_empty() {
+        Vec::new()
+    } else {
+        let mut vocab: Vec<&str> = deck_names
+            .iter()
+            .map(|n| super::opponents::deck_archetype(n))
+            .collect();
+        vocab.sort_unstable();
+        vocab.dedup();
+        deck_names
+            .iter()
+            .map(|n| {
+                let arch = super::opponents::deck_archetype(n);
+                vocab.binary_search(&arch).map(|i| i as i32).unwrap_or(-1)
+            })
+            .collect()
+    };
     for game_idx in config.game_start..game_end {
         let game_seed = derive_seed(config.seed, 1, game_idx as u64);
         let historical = opponents
@@ -627,6 +669,11 @@ pub fn run_self_play_with_opponents(
                             policy_weight: 0.0,
                             forced_selection: 1,
                             chain_anchor_idx: -1,
+                            root_q: 0.0,
+                            turn: game.turn_count,
+                            sec_margin: 0.0,
+                            turns_remaining: 0.0,
+                            opp_archetype_id: -1,
                             z: 0.0,
                             terminated: false,
                         });
@@ -658,11 +705,20 @@ pub fn run_self_play_with_opponents(
 
             if let (Some(index), Some(current)) = (historical, learner) {
                 if current != pid {
+                    let opp_profile = opponents
+                        .as_deref()
+                        .map(|p| p.profile_for(index, profile))
+                        .unwrap_or(profile);
                     if let Some(Some(policy)) =
                         opponents.as_deref_mut().and_then(|p| p.policies.get_mut(index))
                     {
-                        let obs =
-                            build_observation_tensor_with_mask(&game, pid, &registry, profile, &mask);
+                        let obs = build_observation_tensor_with_mask(
+                            &game,
+                            pid,
+                            &registry,
+                            opp_profile,
+                            &mask,
+                        );
                         let action = policy.predict(&obs, &mask).map_err(|e| {
                             format!("game {game_idx} decision {decisions} lstm opponent: {e}")
                         })? as u16;
@@ -714,6 +770,14 @@ pub fn run_self_play_with_opponents(
                 stats.cheap_search_decisions += 1;
             }
             let search_started = std::time::Instant::now();
+            let active_profile = match (historical, learner) {
+                (Some(index), Some(current)) if current != pid => opponents
+                    .as_deref()
+                    .map(|p| p.profile_for(index, profile))
+                    .unwrap_or(profile),
+                _ => profile,
+            };
+            search_cfg.search.observation_profile = active_profile;
             let acting_evaluator: &mut dyn PolicyValueFn = match (historical, learner) {
                 (Some(index), Some(current)) if current != pid => {
                     opponents.as_mut().unwrap().evaluators[index].as_mut()
@@ -721,7 +785,13 @@ pub fn run_self_play_with_opponents(
                 _ => &mut *evaluator,
             };
             if config.policy_only {
-                let obs = build_observation_tensor_with_mask(&game, pid, &registry, profile, &mask);
+                let obs = build_observation_tensor_with_mask(
+                    &game,
+                    pid,
+                    &registry,
+                    active_profile,
+                    &mask,
+                );
                 let eval = if acting_evaluator.is_recurrent() {
                     let st_in = acting_evaluator.root_recurrent_state(pid);
                     let (ev, _) = acting_evaluator.evaluate_batch_recurrent(
@@ -876,7 +946,11 @@ pub fn run_self_play_with_opponents(
                     };
                     if emit_row || is_rec {
                         let obs = build_observation_tensor_with_mask(
-                            &game, pid, &registry, profile, step_mask,
+                            &game,
+                            pid,
+                            &registry,
+                            active_profile,
+                            step_mask,
                         );
                         if is_rec {
                             match (historical, learner) {
@@ -907,6 +981,11 @@ pub fn run_self_play_with_opponents(
                                 .into_iter()
                                 .unzip();
                             let rec_idx = buffer.records.len();
+                            let root_q = if result.root_value.is_finite() {
+                                result.root_value
+                            } else {
+                                0.0
+                            };
                             buffer.records.push(PendingRecord {
                                 obs,
                                 actions,
@@ -916,6 +995,11 @@ pub fn run_self_play_with_opponents(
                                 policy_weight: if full_search { 1.0 } else { 0.0 },
                                 forced_selection: 0,
                                 chain_anchor_idx: -1,
+                                root_q,
+                                turn: game.turn_count,
+                                sec_margin: 0.0,
+                                turns_remaining: 0.0,
+                                opp_archetype_id: -1,
                                 z: 0.0,
                                 terminated: false,
                             });
@@ -949,6 +1033,11 @@ pub fn run_self_play_with_opponents(
                             policy_weight: 0.0,
                             forced_selection: 1,
                             chain_anchor_idx: -1,
+                            root_q: 0.0,
+                            turn: game.turn_count,
+                            sec_margin: 0.0,
+                            turns_remaining: 0.0,
+                            opp_archetype_id: -1,
                             z: 0.0,
                             terminated: false,
                         });
@@ -997,8 +1086,24 @@ pub fn run_self_play_with_opponents(
             writeln!(belief_predictions.as_mut().unwrap(),"{}",prediction).map_err(|e|e.to_string())?;
             writeln!(belief_truth.as_mut().unwrap(),"{}",truth).map_err(|e|e.to_string())?;
         }
+        let final_turn = game.turn_count;
+        let sec_p0 = game.player(0).security.len() as i32;
+        let sec_p1 = game.player(1).security.len() as i32;
+        let arch_p0 = deck_archetype_ids.get(di).copied().unwrap_or(-1);
+        let arch_p1 = deck_archetype_ids.get(dj).copied().unwrap_or(-1);
         for r in &mut buffer.records[game_first_record..] {
             r.terminated = !truncated;
+            r.opp_archetype_id = if r.mover == 0 { arch_p1 } else { arch_p0 };
+            r.turns_remaining =
+                (final_turn.saturating_sub(r.turn) as f32 / 20.0).clamp(0.0, 1.0);
+            if !truncated {
+                let diff = if r.mover == 0 {
+                    sec_p0 - sec_p1
+                } else {
+                    sec_p1 - sec_p0
+                };
+                r.sec_margin = (diff as f32 / 5.0).clamp(-1.0, 1.0);
+            }
         }
         if truncated {
             stats.truncated_games += 1; // z stays 0.0 (D10)

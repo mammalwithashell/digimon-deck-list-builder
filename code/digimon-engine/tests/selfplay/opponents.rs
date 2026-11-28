@@ -19,6 +19,7 @@ fn manifest(probability: f64) -> OpponentManifest {
             weight: 1.0,
             decks: None,
             mode: Default::default(),
+            observation_profile: None,
         }],
         learner_decks: None,
     }
@@ -149,6 +150,7 @@ fn historical_seats_keep_search_targets_and_filter_only_opponent_rows() {
                 manifest: manifest(0.0),
                 evaluators: vec![Box::new(CountingUniform(old_calls.clone()))],
                 policies: Vec::new(),
+                profiles: Vec::new(),
             };
             let history = root.join("history");
             run_self_play_with_opponents(
@@ -331,6 +333,7 @@ fn specialist_learner_always_pilots_its_archetype_and_only_its_rows_train() {
                 manifest,
                 evaluators: vec![Box::new(UniformEvaluator)],
                 policies: Vec::new(),
+                profiles: Vec::new(),
             };
             run_self_play_with_opponents(
                 &data, &decks, &names, &mut UniformEvaluator, &config, &root, "uniform",
@@ -423,6 +426,7 @@ fn policy_lstm_opponent_resets_per_game_and_emits_only_learner_rows() {
                 manifest: m.clone(),
                 evaluators: vec![Box::new(UniformEvaluator)],
                 policies: Vec::new(),
+                profiles: Vec::new(),
             };
             assert!(bad.validate().is_err());
 
@@ -437,6 +441,7 @@ fn policy_lstm_opponent_resets_per_game_and_emits_only_learner_rows() {
                     calls: lstm_calls.clone(),
                     step_in_game: 99,
                 }))],
+                profiles: Vec::new(),
             };
             pool.validate().unwrap();
             run_self_play_with_opponents(
@@ -467,6 +472,115 @@ fn policy_lstm_opponent_resets_per_game_and_emits_only_learner_rows() {
                 assert_eq!(g["searched_decisions_by_seat"][1 - learner], 0);
                 assert!(g["training_rows_by_seat"][learner].as_u64().unwrap() > 0);
             }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+struct CheckingProfilePolicy {
+    expected_obs_len: usize,
+    calls: Arc<AtomicUsize>,
+}
+
+impl digimon_engine::inference::OnnxPolicy for CheckingProfilePolicy {
+    fn predict(
+        &mut self,
+        obs: &[f32],
+        mask: &[f32],
+    ) -> Result<usize, digimon_engine::inference::InferenceError> {
+        assert_eq!(
+            obs.len(),
+            self.expected_obs_len,
+            "cross-profile opponent received wrong obs width"
+        );
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        Ok(mask
+            .iter()
+            .enumerate()
+            .find(|(_, &m)| m > 0.5)
+            .map(|(i, _)| i)
+            .unwrap_or(62))
+    }
+
+    fn reset(&mut self) {}
+}
+
+#[test]
+fn cross_profile_v3_learner_vs_frozen_v2_opponent_and_v3_shard_sidecars() {
+    use digimon_engine::observation::ObservationProfileId;
+    use digimon_engine::selfplay::opponents::OpponentMode;
+    use digimon_engine::tensor_profiles::standard::{v2_lite, v3};
+
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(|| {
+            let data = load_card_data();
+            let decks = vec![
+                D1.iter().map(|s| s.to_string()).collect(),
+                D2.iter().map(|s| s.to_string()).collect(),
+            ];
+            let names = vec!["Alpha:sha256:001".to_string(), "Beta:sha256:002".to_string()];
+            let root =
+                std::env::temp_dir().join(format!("cross-profile-v3-v2-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let mut config = SelfPlayConfig {
+                games: 2,
+                seed: 101,
+                decision_cap: 30,
+                shard_rows: 100000,
+                evaluation_batch_size: 2,
+                ..Default::default()
+            };
+            config.search.worlds = 2;
+            config.search.search.simulations = 4;
+            config.search.search.observation_profile = ObservationProfileId::StandardV3;
+
+            let mut m = manifest(0.0);
+            m.opponents[0].mode = OpponentMode::PolicyLstm;
+            m.opponents[0].observation_profile = Some("standard_lite_v2".into());
+
+            let opp_calls = Arc::new(AtomicUsize::new(0));
+            let mut pool = HistoricalOpponents {
+                manifest: m,
+                evaluators: vec![Box::new(UniformEvaluator)],
+                policies: vec![Some(Box::new(CheckingProfilePolicy {
+                    expected_obs_len: v2_lite::TENSOR_SIZE,
+                    calls: opp_calls.clone(),
+                }))],
+                profiles: vec![ObservationProfileId::StandardLiteV2],
+            };
+            pool.validate().unwrap();
+            let stats = run_self_play_with_opponents(
+                &data,
+                &decks,
+                &names,
+                &mut UniformEvaluator,
+                &config,
+                &root,
+                "uniform",
+                Some(&mut pool),
+            )
+            .unwrap();
+            assert!(opp_calls.load(Ordering::Relaxed) > 0, "v2 opponent acted");
+            assert!(stats.rows > 0, "v3 learner emitted training rows");
+
+            let r = receipt(&root);
+            assert_eq!(r["obs_dim"], v3::TENSOR_SIZE);
+            assert_eq!(r["observation_profile"], "standard_v3");
+            let shard0 = root.join("shard-000");
+            for sidecar in [
+                "root_q.npy",
+                "sec_margin.npy",
+                "turns_remaining.npy",
+                "opp_archetype_id.npy",
+            ] {
+                assert!(
+                    shard0.join(sidecar).exists(),
+                    "missing v3 sidecar {sidecar}"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&root);
         })
         .unwrap()
         .join()

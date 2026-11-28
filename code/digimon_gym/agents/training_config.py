@@ -61,6 +61,11 @@ class TrainingConfig:
     vf_coef: float = 0.5
     max_grad_norm: float = 0.5
     lstm_hidden_size: int = 256
+    policy_kind: str = "mlp_lstm"
+    entity_d_model: int = 128
+    entity_n_attn_layers: int = 1
+    entity_n_heads: int = 4
+    entity_ffn_dim: int = 256
     # Policy/value head architecture (hidden-layer sizes applied to BOTH the pi
     # and vf MLP heads, on top of the 512-dim CardEmbeddingExtractor). None keeps
     # the SB3 default ([64, 64] — the historical league net). e.g. [256, 256]

@@ -75,6 +75,34 @@ class MlpActorWrapper(nn.Module):
         return self.action_net(latent_pi), value
 
 
+class EntityLstmCombinedWrapper(nn.Module):
+    """Single-graph combined actor+critic wrapper for EntityAttentionRecurrentPolicy.
+
+    Forward: obs (B, TENSOR_SIZE), h_in (1, B, H), c_in (1, B, H)
+          -> logits (B, ACTION_SPACE_SIZE), value (B, 1), h_out (1, B, H), c_out (1, B, H)
+
+    Eliminates duplicate entity-attention trunk evaluation inside MCTS while
+    remaining 100% compatible with policy-only `OnnxLstmPolicy` consumers (which
+    fetch `["logits", "h_out", "c_out"]` by name and ignore `value`).
+    """
+
+    def __init__(self, policy, value_activation: str = "identity"):
+        super().__init__()
+        self.policy = policy
+        self.value_activation = value_activation
+
+    def forward(
+        self,
+        obs: torch.Tensor,
+        h: torch.Tensor,
+        c: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        logits, value, h_out, c_out = self.policy.forward_single_step_onnx(obs, h, c)
+        if self.value_activation == "tanh":
+            value = torch.tanh(value)
+        return logits, value, h_out, c_out
+
+
 class LstmActorWrapper(nn.Module):
     """Wraps recurrent policy's actor path (LSTM + MLP head) for ONNX export.
 
@@ -329,13 +357,82 @@ def export_lstm(sb3_zip_path: str, output_path: str, observation_layout=None) ->
     policy = model.policy
     policy.eval()
 
-    wrapper = LstmActorWrapper(policy)
-    wrapper.eval()
+    from digimon_gym.agents import value_activation
+    activation = value_activation.get(model)
 
     dummy_obs = torch.randn(1, tensor_size, dtype=torch.float32)
     hidden_size = policy.lstm_actor.hidden_size
     dummy_h = torch.zeros(1, 1, hidden_size, dtype=torch.float32)
     dummy_c = torch.zeros(1, 1, hidden_size, dtype=torch.float32)
+
+    # Single-graph combined policy+value export for EntityAttentionRecurrentPolicy
+    if hasattr(policy, "forward_single_step_onnx"):
+        combined_wrapper = EntityLstmCombinedWrapper(policy, activation)
+        combined_wrapper.eval()
+        with torch.no_grad():
+            logits_shape = tuple(combined_wrapper(dummy_obs, dummy_h, dummy_c)[0].shape)
+        if logits_shape != (1, ACTION_SPACE_SIZE):
+            raise ValueError(
+                f"Entity LSTM checkpoint produces logits shape {logits_shape}, expected "
+                f"(1, {ACTION_SPACE_SIZE})."
+            )
+        torch.onnx.export(
+            combined_wrapper,
+            (dummy_obs, dummy_h, dummy_c),
+            output_path,
+            input_names=["obs", "h_in", "c_in"],
+            output_names=["logits", "value", "h_out", "c_out"],
+            dynamic_axes={
+                "obs": {0: "batch"},
+                "h_in": {1: "batch"},
+                "c_in": {1: "batch"},
+                "logits": {0: "batch"},
+                "value": {0: "batch"},
+                "h_out": {1: "batch"},
+                "c_out": {1: "batch"},
+            },
+            opset_version=17,
+            dynamo=False,
+        )
+        print(f"Exported combined Entity LSTM (policy+value) model to {output_path}")
+        write_export_metadata(
+            output_path,
+            observation_layout,
+            training_contract=validate_checkpoint(model, observation_layout.id),
+            value_head="inline",
+        )
+        value_semantics = getattr(model, "digimon_value_semantics", None)
+        if value_semantics is not None:
+            import onnx
+            graph = onnx.load(str(output_path))
+            prop = graph.metadata_props.add()
+            prop.key, prop.value = "digimon_value_semantics", value_semantics
+            onnx.save(graph, str(output_path))
+            meta_path = Path(f"{output_path}.meta.json")
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta["value_semantics"] = value_semantics
+            meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        information = getattr(model, "digimon_information", None)
+        if information is not None:
+            meta_path = Path(f"{output_path}.meta.json")
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta["information"] = information
+            meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        if activation != "identity":
+            import onnx
+            graph = onnx.load(str(output_path))
+            prop = graph.metadata_props.add()
+            prop.key, prop.value = value_activation.ATTRIBUTE, activation
+            onnx.save(graph, str(output_path))
+            meta_path = Path(f"{output_path}.meta.json")
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta["value_activation"] = activation
+            meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        _verify_lstm_combined(policy, combined_wrapper, output_path, tensor_size)
+        return
+
+    wrapper = LstmActorWrapper(policy)
+    wrapper.eval()
 
     with torch.no_grad():
         logits_shape = tuple(wrapper(dummy_obs, dummy_h, dummy_c)[0].shape)
@@ -368,8 +465,6 @@ def export_lstm(sb3_zip_path: str, output_path: str, observation_layout=None) ->
     # Companion value graph: same (obs, h, c) signature, threads the
     # CRITIC's own LSTM state (see LstmValueWrapper for why it is a
     # separate file rather than extra outputs on the main graph).
-    from digimon_gym.agents import value_activation
-    activation = value_activation.get(model)
     value_path = Path(output_path).with_suffix(".value.onnx")
     value_wrapper = LstmValueWrapper(policy, activation)
     value_wrapper.eval()
@@ -463,6 +558,44 @@ def _verify_mlp(policy, wrapper, onnx_path: str, tensor_size: int = TENSOR_SIZE,
     assert max_diff < 1e-4, f"MLP output mismatch: max diff {max_diff}"
     assert value_diff < 1e-4, f"MLP value mismatch: max diff {value_diff}"
     assert sb3_diff < 1e-4, f"MLP value != policy.predict_values: {sb3_diff}"
+
+
+def _verify_lstm_combined(
+    policy, wrapper, onnx_path: str, tensor_size: int = TENSOR_SIZE
+) -> None:
+    """Verify combined single-graph Entity LSTM ONNX matches PyTorch outputs."""
+    import onnxruntime as ort
+
+    dummy_obs = torch.randn(2, tensor_size, dtype=torch.float32)
+    hidden_size = policy.lstm_actor.hidden_size
+    dummy_h = torch.randn(1, 2, hidden_size, dtype=torch.float32)
+    dummy_c = torch.randn(1, 2, hidden_size, dtype=torch.float32)
+
+    with torch.no_grad():
+        pt_logits, pt_val, pt_h, pt_c = wrapper(dummy_obs, dummy_h, dummy_c)
+
+    from model_contract import validate_session
+    sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
+    validate_session(sess)
+    ort_logits, ort_val, ort_h, ort_c = sess.run(
+        ["logits", "value", "h_out", "c_out"],
+        {"obs": dummy_obs.numpy(), "h_in": dummy_h.numpy(), "c_in": dummy_c.numpy()},
+    )
+    if ort_logits.shape != (2, ACTION_SPACE_SIZE):
+        raise ValueError(f"Combined LSTM logits shape {ort_logits.shape} != (2, {ACTION_SPACE_SIZE})")
+    if ort_val.shape != (2, 1):
+        raise ValueError(f"Combined LSTM value shape {ort_val.shape} != (2, 1)")
+
+    max_logit_diff = float(np.max(np.abs(pt_logits.numpy() - ort_logits)))
+    max_val_diff = float(np.max(np.abs(pt_val.numpy() - ort_val)))
+    max_h_diff = float(np.max(np.abs(pt_h.numpy() - ort_h)))
+    max_c_diff = float(np.max(np.abs(pt_c.numpy() - ort_c)))
+    print(
+        f"  Combined Entity LSTM verification: logits={max_logit_diff:.6e}, "
+        f"value={max_val_diff:.6e}, h={max_h_diff:.6e}, c={max_c_diff:.6e}"
+    )
+    assert max_logit_diff < 1e-4, f"Combined LSTM logit mismatch: {max_logit_diff}"
+    assert max_val_diff < 1e-4, f"Combined LSTM value mismatch: {max_val_diff}"
 
 
 def _verify_lstm(policy, wrapper, onnx_path: str, tensor_size: int = TENSOR_SIZE) -> None:

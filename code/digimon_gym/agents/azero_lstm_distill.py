@@ -53,6 +53,12 @@ class SeatSequence:
     avoid_actions: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     forced_selection: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.uint8))
     chain_anchor_idx: np.ndarray = field(default_factory=lambda: np.full(0, -1, dtype=np.int64))
+    root_q: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    has_root_q: bool = False
+    sec_margin: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    turns_remaining: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    opp_archetype_id: np.ndarray = field(default_factory=lambda: np.full(0, -1, dtype=np.int32))
+    has_aux: bool = False
     is_extra: bool = False
 
     @property
@@ -96,6 +102,12 @@ def _truncate_seat_sequence(seq: SeatSequence, max_steps: int) -> SeatSequence:
         avoid_actions=seq.avoid_actions[:end_av].copy() if end_av > 0 else np.zeros(0, dtype=np.int32),
         forced_selection=seq.forced_selection[:k].copy() if len(seq.forced_selection) >= k else np.zeros(k, dtype=np.uint8),
         chain_anchor_idx=anc,
+        root_q=seq.root_q[:k].copy() if len(seq.root_q) >= k else np.zeros(k, dtype=np.float32),
+        has_root_q=seq.has_root_q,
+        sec_margin=seq.sec_margin[:k].copy() if len(seq.sec_margin) >= k else np.zeros(k, dtype=np.float32),
+        turns_remaining=seq.turns_remaining[:k].copy() if len(seq.turns_remaining) >= k else np.zeros(k, dtype=np.float32),
+        opp_archetype_id=seq.opp_archetype_id[:k].copy() if len(seq.opp_archetype_id) >= k else np.full(k, -1, dtype=np.int32),
+        has_aux=seq.has_aux,
         is_extra=seq.is_extra,
     )
 
@@ -317,6 +329,39 @@ def _load_sequence_shards_single_pool(
                 av_off = np.zeros(rows + 1, dtype=np.int64)
                 av_act = np.zeros(0, dtype=np.int32)
 
+            # Optional v3 sidecars: root_q.npy, sec_margin.npy, turns_remaining.npy, opp_archetype_id.npy
+            rq_path = s / "root_q.npy"
+            if rq_path.exists():
+                root_q_arr = np.load(rq_path).astype(np.float32, copy=False)
+                has_rq = root_q_arr.shape == (rows,) and bool(np.isfinite(root_q_arr).all())
+                if not has_rq:
+                    root_q_arr = np.zeros(rows, dtype=np.float32)
+            else:
+                root_q_arr = np.zeros(rows, dtype=np.float32)
+                has_rq = False
+
+            sm_path = s / "sec_margin.npy"
+            tr_path = s / "turns_remaining.npy"
+            oa_path = s / "opp_archetype_id.npy"
+            has_aux_shard = sm_path.exists() and tr_path.exists()
+            if has_aux_shard:
+                sec_m_arr = np.load(sm_path).astype(np.float32, copy=False)
+                turns_r_arr = np.load(tr_path).astype(np.float32, copy=False)
+                opp_a_arr = (
+                    np.load(oa_path).astype(np.int32, copy=False)
+                    if oa_path.exists()
+                    else np.full(rows, -1, dtype=np.int32)
+                )
+                if sec_m_arr.shape != (rows,) or turns_r_arr.shape != (rows,) or opp_a_arr.shape != (rows,):
+                    has_aux_shard = False
+                    sec_m_arr = np.zeros(rows, dtype=np.float32)
+                    turns_r_arr = np.zeros(rows, dtype=np.float32)
+                    opp_a_arr = np.full(rows, -1, dtype=np.int32)
+            else:
+                sec_m_arr = np.zeros(rows, dtype=np.float32)
+                turns_r_arr = np.zeros(rows, dtype=np.float32)
+                opp_a_arr = np.full(rows, -1, dtype=np.int32)
+
             max_game = max(max_game, int(games.max(initial=-1)))
             if excluded_ids:
                 seen_ids.update(int(g) for g in np.unique(games))
@@ -348,6 +393,12 @@ def _load_sequence_shards_single_pool(
                         int(forced[row_idx]),
                         shard_idx,
                         int(anchor[row_idx]),
+                        float(root_q_arr[row_idx]),
+                        bool(has_rq),
+                        float(sec_m_arr[row_idx]),
+                        float(turns_r_arr[row_idx]),
+                        int(opp_a_arr[row_idx]),
+                        bool(has_aux_shard),
                     )
                 )
 
@@ -402,6 +453,12 @@ def _load_sequence_shards_single_pool(
                     ),
                     forced_selection=np.asarray([st[7] for st in steps], dtype=np.uint8),
                     chain_anchor_idx=local_anchors,
+                    root_q=np.asarray([st[10] for st in steps], dtype=np.float32),
+                    has_root_q=any(bool(st[11]) for st in steps),
+                    sec_margin=np.asarray([st[12] for st in steps], dtype=np.float32),
+                    turns_remaining=np.asarray([st[13] for st in steps], dtype=np.float32),
+                    opp_archetype_id=np.asarray([st[14] for st in steps], dtype=np.int32),
+                    has_aux=any(bool(st[15]) for st in steps),
                 )
             )
             del steps
@@ -587,8 +644,13 @@ def _collate_batch(
     )
 
 
-def _forward_sequences(policy, obs_tb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    """Run shared/split feature extractor + actor/critic LSTMs over (T, B, obs_dim)."""
+def _forward_sequences_with_aux(
+    policy, obs_tb: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor, Optional[dict[str, torch.Tensor]]]:
+    """Run sequence forward for either EntityAttentionRecurrentPolicy or MaskableMlpLstmPolicy."""
+    if hasattr(policy, "forward_sequence_with_aux"):
+        return policy.forward_sequence_with_aux(obs_tb)
+
     t_max, batch_size, obs_dim = obs_tb.shape
     flat_obs = obs_tb.reshape(t_max * batch_size, obs_dim)
     feats = policy.extract_features(flat_obs)
@@ -624,7 +686,44 @@ def _forward_sequences(policy, obs_tb: torch.Tensor) -> tuple[torch.Tensor, torc
     flat_vf = policy.mlp_extractor.forward_critic(lstm_vf.reshape(t_max * batch_size, -1))
     logits = policy.action_net(flat_pi).reshape(t_max, batch_size, -1)
     values = policy.value_net(flat_vf).reshape(t_max, batch_size)
+    return logits, values, None
+
+
+def _forward_sequences(policy, obs_tb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Run shared/split feature extractor + actor/critic LSTMs over (T, B, obs_dim)."""
+    logits, values, _ = _forward_sequences_with_aux(policy, obs_tb)
     return logits, values
+
+
+def _collate_v3_sidecars(
+    seqs: list[SeatSequence], max_t: int, device: torch.device
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    bsz = len(seqs)
+    root_q = np.zeros((max_t, bsz), dtype=np.float32)
+    has_rq = np.zeros((max_t, bsz), dtype=bool)
+    sec_m = np.zeros((max_t, bsz), dtype=np.float32)
+    turns_r = np.zeros((max_t, bsz), dtype=np.float32)
+    opp_a = np.full((max_t, bsz), -1, dtype=np.int64)
+    has_aux = np.zeros((max_t, bsz), dtype=bool)
+    for b, seq in enumerate(seqs):
+        t_len = seq.length
+        if seq.has_root_q and len(seq.root_q) >= t_len:
+            root_q[:t_len, b] = seq.root_q[:t_len]
+            has_rq[:t_len, b] = True
+        if seq.has_aux and len(seq.sec_margin) >= t_len and len(seq.turns_remaining) >= t_len:
+            sec_m[:t_len, b] = seq.sec_margin[:t_len]
+            turns_r[:t_len, b] = seq.turns_remaining[:t_len]
+            if len(seq.opp_archetype_id) >= t_len:
+                opp_a[:t_len, b] = seq.opp_archetype_id[:t_len]
+            has_aux[:t_len, b] = True
+    return (
+        torch.as_tensor(root_q, device=device),
+        torch.as_tensor(has_rq, device=device),
+        torch.as_tensor(sec_m, device=device),
+        torch.as_tensor(turns_r, device=device),
+        torch.as_tensor(opp_a, device=device),
+        torch.as_tensor(has_aux, device=device),
+    )
 
 
 def _evaluate_sequences(
@@ -717,6 +816,8 @@ def _write_lstm_meta_sidecar(
     embedding_dim: int,
     information: dict,
     skip_forced_steps: bool = True,
+    policy_kind: str = "mlp_lstm",
+    entity_config: Optional[dict] = None,
 ) -> Path:
     from digimon_engine import REGISTRY_CAPACITY
     from digimon_gym.agents.pilot_training import current_action_space_structure
@@ -724,6 +825,7 @@ def _write_lstm_meta_sidecar(
     meta = {
         **contract,
         "algorithm": "lstm",
+        "policy_kind": str(policy_kind),
         "action_space_structure": current_action_space_structure(),
         "card_registry_capacity": int(REGISTRY_CAPACITY),
         "embedding_dim": int(embedding_dim),
@@ -734,6 +836,8 @@ def _write_lstm_meta_sidecar(
         "skip_forced_steps": bool(skip_forced_steps),
         "information": information,
     }
+    if entity_config:
+        meta["entity_config"] = dict(entity_config)
     meta_path = out_zip.with_suffix(".meta.json")
     meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return meta_path
@@ -745,6 +849,12 @@ def distill_lstm(
     *,
     init_from: Optional[Path] = None,
     init_extractor_from: Optional[Path] = None,
+    policy_kind: str = "mlp_lstm",
+    d_model: int = 128,
+    card_dim: int = 48,
+    n_heads: int = 4,
+    n_attn_layers: int = 1,
+    ffn_dim: int = 256,
     lstm_hidden_size: int = 256,
     net_arch: Optional[list[int]] = None,
     features_dim: int = 256,
@@ -752,7 +862,12 @@ def distill_lstm(
     epochs: int = 6,
     seq_batch_size: int = 16,
     lr: float = 3e-4,
+    cosine_lr: bool = False,
     value_coef: float = 1.0,
+    q_mix: float = 0.0,
+    aux_margin_coef: float = 0.15,
+    aux_turns_coef: float = 0.05,
+    aux_belief_coef: float = 0.10,
     consistency_coef: float = 0.25,
     max_grad_norm: float = 1.0,
     holdout_fraction: float = 0.15,
@@ -762,6 +877,7 @@ def distill_lstm(
     avoid_margin: float = 1.0,
     kl_anchor_coef: float = 0.0,
     kl_anchor_from: Optional[Path] = None,
+    calibrate_critic_only: bool = False,
     include_forced_selection: bool = False,
     extra_shards: Optional[list[Path]] = None,
     max_extra_shard_share: float = 0.10,
@@ -783,6 +899,12 @@ def distill_lstm(
         raise ValueError(f"consistency_coef must be >= 0.0, got {consistency_coef}")
     if kl_anchor_coef < 0.0:
         raise ValueError(f"kl_anchor_coef must be >= 0.0, got {kl_anchor_coef}")
+    if not (0.0 <= q_mix <= 1.0):
+        raise ValueError(f"q_mix must lie in [0, 1], got {q_mix}")
+    if policy_kind not in ("mlp_lstm", "entity"):
+        raise ValueError(f"unsupported policy_kind {policy_kind!r}; expected 'mlp_lstm' or 'entity'")
+    if calibrate_critic_only and init_from is None:
+        raise ValueError("calibrate_critic_only requires init_from")
     if not (0.0 < max_extra_shard_share < 1.0):
         raise ValueError(f"max_extra_shard_share must lie in (0, 1), got {max_extra_shard_share}")
 
@@ -884,27 +1006,49 @@ def distill_lstm(
         )
         validate_checkpoint(model, ds.observation_profile)
     else:
-        model = MaskableRecurrentPPO(
-            MaskableMlpLstmPolicy,
-            _SpacesEnv(),
-            n_steps=64,
-            batch_size=64,
-            learning_rate=lr,
-            seed=seed,
-            device=device,
-            policy_kwargs=dict(
-                lstm_hidden_size=lstm_hidden_size,
-                n_lstm_layers=1,
-                enable_critic_lstm=True,
-                net_arch=dict(pi=arch, vf=arch),
-                features_extractor_class=CardEmbeddingExtractor,
-                features_extractor_kwargs=dict(
-                    features_dim=features_dim,
-                    embedding_dim=embedding_dim,
+        if policy_kind == "entity":
+            from digimon_gym.agents.entity_policy import EntityAttentionRecurrentPolicy
+
+            model = MaskableRecurrentPPO(
+                EntityAttentionRecurrentPolicy,
+                _SpacesEnv(),
+                n_steps=64,
+                batch_size=64,
+                learning_rate=lr,
+                seed=seed,
+                device=device,
+                policy_kwargs=dict(
+                    lstm_hidden_size=lstm_hidden_size,
                     tensor_profile_id=ds.observation_profile,
+                    d_model=d_model,
+                    card_dim=card_dim,
+                    n_heads=n_heads,
+                    n_attn_layers=n_attn_layers,
+                    ffn_dim=ffn_dim,
                 ),
-            ),
-        )
+            )
+        else:
+            model = MaskableRecurrentPPO(
+                MaskableMlpLstmPolicy,
+                _SpacesEnv(),
+                n_steps=64,
+                batch_size=64,
+                learning_rate=lr,
+                seed=seed,
+                device=device,
+                policy_kwargs=dict(
+                    lstm_hidden_size=lstm_hidden_size,
+                    n_lstm_layers=1,
+                    enable_critic_lstm=True,
+                    net_arch=dict(pi=arch, vf=arch),
+                    features_extractor_class=CardEmbeddingExtractor,
+                    features_extractor_kwargs=dict(
+                        features_dim=features_dim,
+                        embedding_dim=embedding_dim,
+                        tensor_profile_id=ds.observation_profile,
+                    ),
+                ),
+            )
         model.digimon_contract = contract
         if init_extractor_from is not None:
             try:
@@ -986,10 +1130,42 @@ def distill_lstm(
         raise ValueError(f"avoid_margin must be >= 0.0, got {avoid_margin}")
     has_avoid = any(len(s.avoid_actions) > 0 for s in ds.sequences)
     eff_avoid_coef = (0.2 if has_avoid else 0.0) if avoid_margin_coef is None else float(avoid_margin_coef)
-    if weight_decay > 0.0:
-        optimizer = torch.optim.AdamW(policy.parameters(), lr=lr, weight_decay=weight_decay)
+
+    if calibrate_critic_only:
+        # Freeze everything except the critic value head (PR #817 PPO value-optimism guard).
+        critic_prefixes = ("entity_value_head.", "value_net.", "mlp_extractor.value_net.")
+        trainable_params = []
+        for name, param in policy.named_parameters():
+            keep = any(name.startswith(pref) for pref in critic_prefixes)
+            param.requires_grad_(keep)
+            if keep:
+                trainable_params.append(param)
+        if not trainable_params:
+            raise ValueError("calibrate_critic_only found no critic parameters to optimize")
     else:
-        optimizer = torch.optim.Adam(policy.parameters(), lr=lr)
+        trainable_params = [p for p in policy.parameters() if p.requires_grad]
+
+    if weight_decay > 0.0:
+        optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=weight_decay)
+    else:
+        optimizer = torch.optim.Adam(trainable_params, lr=lr)
+
+    batches_per_epoch = max(1, (len(fit_seqs) + seq_batch_size - 1) // seq_batch_size)
+    total_steps = max(1, epochs * batches_per_epoch)
+    warmup_steps = max(1, int(0.1 * total_steps))
+    global_step = 0
+
+    def _set_step_lr(step_idx: int) -> None:
+        if not cosine_lr:
+            return
+        if step_idx < warmup_steps:
+            scale = float(step_idx + 1) / float(warmup_steps)
+        else:
+            prog = float(step_idx - warmup_steps) / float(max(1, total_steps - warmup_steps))
+            scale = 0.1 + 0.9 * 0.5 * (1.0 + float(np.cos(np.pi * min(1.0, prog))))
+        for pg in optimizer.param_groups:
+            pg["lr"] = lr * scale
+
     rng = np.random.default_rng(seed)
     dev = policy.device
     best = {"epoch": None, "loss": float("inf"), "state": None}
@@ -999,16 +1175,27 @@ def distill_lstm(
         policy.set_training_mode(True)
         order = rng.permutation(len(fit_seqs))
         # Sort within coarse buckets or shuffle directly; shuffling preserves unbiased gradients.
-        pol_sum = val_sum = av_sum = cc_sum = kl_sum = 0.0
+        pol_sum = val_sum = av_sum = cc_sum = kl_sum = aux_sum = 0.0
         batches = 0
         for start in range(0, len(order), seq_batch_size):
+            _set_step_lr(global_step)
+            global_step += 1
             batch = [fit_seqs[int(i)] for i in order[start : start + seq_batch_size]]
             obs_t, pi_t, legal_t, seq_mask_t, weight_t, z_t, term_t = _collate_batch(
                 batch, ds.action_dim, dev
             )
+            rq_t, has_rq_t, sec_m_t, turns_r_t, opp_a_t, has_aux_t = _collate_v3_sidecars(
+                batch, obs_t.shape[0], dev
+            )
             if value_label_smoothing > 0.0:
                 z_t = z_t * (1.0 - value_label_smoothing)
-            logits, values = _forward_sequences(policy, obs_t)
+            if q_mix > 0.0:
+                blend_mask = has_rq_t & (weight_t > 0.0)
+                v_target_t = torch.where(blend_mask, (1.0 - q_mix) * z_t + q_mix * rq_t, z_t)
+            else:
+                v_target_t = z_t
+
+            logits, values, aux_out = _forward_sequences_with_aux(policy, obs_t)
             masked_logits = logits.masked_fill(~legal_t, torch.finfo(logits.dtype).min)
             logp = torch.log_softmax(masked_logits, dim=-1)
             step_ce = -(pi_t * logp.masked_fill(~legal_t, 0.0)).sum(dim=-1)
@@ -1019,49 +1206,85 @@ def distill_lstm(
             )
             val_mask = seq_mask_t & term_t
             value_loss = (
-                F.mse_loss(values[val_mask], z_t[val_mask])
+                F.mse_loss(values[val_mask], v_target_t[val_mask])
                 if val_mask.any()
                 else values.sum() * 0.0
             )
-            loss = policy_loss + value_coef * value_loss
 
-            if consistency_coef > 0.0:
-                consistency_loss = _consistency_loss_sequences(values, batch)
-                loss = loss + float(consistency_coef) * consistency_loss
-            else:
-                consistency_loss = values.sum() * 0.0
-
-            if eff_avoid_coef > 0.0:
-                avoid_loss = _avoid_margin_loss_sequences(logits, pi_t, batch, avoid_margin)
-                loss = loss + eff_avoid_coef * avoid_loss
-            else:
+            if calibrate_critic_only:
+                loss = value_loss
+                consistency_loss = (
+                    _consistency_loss_sequences(values, batch)
+                    if consistency_coef > 0.0
+                    else values.sum() * 0.0
+                )
+                if consistency_coef > 0.0:
+                    loss = loss + float(consistency_coef) * consistency_loss
                 avoid_loss = logits.sum() * 0.0
+                kl_loss = logits.sum() * 0.0
+                aux_loss = values.sum() * 0.0
+            else:
+                loss = policy_loss + value_coef * value_loss
 
-            if anchor_policy is not None and kl_anchor_coef > 0.0:
-                non_extra_seq = torch.tensor(
-                    [not s.is_extra for s in batch], dtype=torch.bool, device=dev
-                ).unsqueeze(0)
-                kl_mask = seq_mask_t & non_extra_seq & (legal_t.sum(dim=-1) > 1)
-                if kl_mask.any():
-                    with torch.no_grad():
-                        anchor_logits, _ = _forward_sequences(anchor_policy, obs_t)
-                        anchor_masked = anchor_logits.masked_fill(
-                            ~legal_t, torch.finfo(anchor_logits.dtype).min
-                        )
-                        anchor_logp = torch.log_softmax(anchor_masked, dim=-1)
-                        anchor_p = torch.softmax(anchor_masked, dim=-1)
-                    step_kl = (anchor_p * (anchor_logp - logp).masked_fill(~legal_t, 0.0)).sum(dim=-1)
-                    kl_loss = step_kl[kl_mask].mean()
-                    loss = loss + float(kl_anchor_coef) * kl_loss
+                if consistency_coef > 0.0:
+                    consistency_loss = _consistency_loss_sequences(values, batch)
+                    loss = loss + float(consistency_coef) * consistency_loss
+                else:
+                    consistency_loss = values.sum() * 0.0
+
+                if eff_avoid_coef > 0.0:
+                    avoid_loss = _avoid_margin_loss_sequences(logits, pi_t, batch, avoid_margin)
+                    loss = loss + eff_avoid_coef * avoid_loss
+                else:
+                    avoid_loss = logits.sum() * 0.0
+
+                if anchor_policy is not None and kl_anchor_coef > 0.0:
+                    non_extra_seq = torch.tensor(
+                        [not s.is_extra for s in batch], dtype=torch.bool, device=dev
+                    ).unsqueeze(0)
+                    kl_mask = seq_mask_t & non_extra_seq & (legal_t.sum(dim=-1) > 1)
+                    if kl_mask.any():
+                        with torch.no_grad():
+                            anchor_logits, _ = _forward_sequences(anchor_policy, obs_t)
+                            anchor_masked = anchor_logits.masked_fill(
+                                ~legal_t, torch.finfo(anchor_logits.dtype).min
+                            )
+                            anchor_logp = torch.log_softmax(anchor_masked, dim=-1)
+                            anchor_p = torch.softmax(anchor_masked, dim=-1)
+                        step_kl = (anchor_p * (anchor_logp - logp).masked_fill(~legal_t, 0.0)).sum(dim=-1)
+                        kl_loss = step_kl[kl_mask].mean()
+                        loss = loss + float(kl_anchor_coef) * kl_loss
+                    else:
+                        kl_loss = logits.sum() * 0.0
                 else:
                     kl_loss = logits.sum() * 0.0
-            else:
-                kl_loss = logits.sum() * 0.0
+
+                # Training-only auxiliary heads (omitted from ONNX export)
+                aux_loss = values.sum() * 0.0
+                if aux_out is not None:
+                    aux_m = seq_mask_t & term_t & has_aux_t
+                    if aux_m.any():
+                        if aux_margin_coef > 0.0 and "sec_margin" in aux_out:
+                            aux_loss = aux_loss + float(aux_margin_coef) * F.mse_loss(
+                                aux_out["sec_margin"][aux_m], sec_m_t[aux_m]
+                            )
+                        if aux_turns_coef > 0.0 and "turns_remaining" in aux_out:
+                            aux_loss = aux_loss + float(aux_turns_coef) * F.mse_loss(
+                                aux_out["turns_remaining"][aux_m], turns_r_t[aux_m]
+                            )
+                    if aux_belief_coef > 0.0 and "opp_archetype_logits" in aux_out:
+                        n_cls = int(aux_out["opp_archetype_logits"].shape[-1])
+                        bel_m = seq_mask_t & has_aux_t & (opp_a_t >= 0) & (opp_a_t < n_cls)
+                        if bel_m.any():
+                            aux_loss = aux_loss + float(aux_belief_coef) * F.cross_entropy(
+                                aux_out["opp_archetype_logits"][bel_m], opp_a_t[bel_m]
+                            )
+                    loss = loss + aux_loss
 
             optimizer.zero_grad()
             loss.backward()
             if max_grad_norm > 0.0:
-                torch.nn.utils.clip_grad_norm_(policy.parameters(), max_grad_norm)
+                torch.nn.utils.clip_grad_norm_(trainable_params, max_grad_norm)
             optimizer.step()
 
             pol_sum += float(policy_loss.detach().item())
@@ -1069,6 +1292,7 @@ def distill_lstm(
             av_sum += float(avoid_loss.detach().item())
             cc_sum += float(consistency_loss.detach().item())
             kl_sum += float(kl_loss.detach().item())
+            aux_sum += float(aux_loss.detach().item())
             batches += 1
 
         epoch_stats: dict = {
@@ -1077,19 +1301,22 @@ def distill_lstm(
             "value_loss": val_sum / max(batches, 1),
             "consistency_loss": cc_sum / max(batches, 1),
         }
-        if eff_avoid_coef > 0.0:
+        if eff_avoid_coef > 0.0 and not calibrate_critic_only:
             epoch_stats["avoid_loss"] = av_sum / max(batches, 1)
-        if anchor_policy is not None and kl_anchor_coef > 0.0:
+        if anchor_policy is not None and kl_anchor_coef > 0.0 and not calibrate_critic_only:
             epoch_stats["kl_anchor_loss"] = kl_sum / max(batches, 1)
+        if aux_sum > 0.0:
+            epoch_stats["aux_loss"] = aux_sum / max(batches, 1)
         if heldout_seqs:
             heldout_stats = _evaluate_sequences(
                 policy, heldout_seqs, ds.action_dim, seq_batch_size, constant_z, value_coef
             )
             epoch_stats["heldout"] = heldout_stats
-            if heldout_stats["loss"] < best["loss"]:
+            sel_metric = heldout_stats["value_mse"] if calibrate_critic_only else heldout_stats["loss"]
+            if sel_metric < best["loss"]:
                 best = {
                     "epoch": epoch,
-                    "loss": heldout_stats["loss"],
+                    "loss": sel_metric,
                     "state": copy.deepcopy(policy.state_dict()),
                 }
         history.append(epoch_stats)
@@ -1121,6 +1348,10 @@ def distill_lstm(
         }
         print(f"  [lstm_distill] restored best held-out epoch {best['epoch']} of {epochs}", flush=True)
 
+    if calibrate_critic_only:
+        for param in policy.parameters():
+            param.requires_grad_(True)
+
     skip_forced = not bool(include_forced_selection)
     policy.set_training_mode(False)
     model.digimon_contract = contract
@@ -1134,6 +1365,19 @@ def distill_lstm(
     actual_hidden = int(policy.lstm_actor.hidden_size)
     actual_features = int(policy.features_extractor.features_dim)
     actual_embed = int(getattr(policy.features_extractor, "embedding", None).embedding_dim) if hasattr(policy.features_extractor, "embedding") else embedding_dim
+    is_entity = hasattr(policy, "entity_trunk")
+    entity_cfg = (
+        {
+            "d_model": int(policy.d_model),
+            "card_dim": int(policy.card_dim),
+            "n_heads": int(policy.n_heads),
+            "n_attn_layers": int(policy.n_attn_layers),
+            "ffn_dim": int(policy.ffn_dim),
+            "pointer_dim": int(policy.pointer_dim),
+        }
+        if is_entity
+        else None
+    )
     meta_path = _write_lstm_meta_sidecar(
         out,
         contract,
@@ -1143,6 +1387,8 @@ def distill_lstm(
         embedding_dim=actual_embed,
         information=information,
         skip_forced_steps=skip_forced,
+        policy_kind="entity" if is_entity else "mlp_lstm",
+        entity_config=entity_cfg,
     )
 
     if export_onnx is not None:
@@ -1207,6 +1453,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--init-from", type=Path, default=None)
     p.add_argument("--init-extractor-from", type=Path, default=None)
+    p.add_argument("--policy-kind", choices=["mlp_lstm", "entity"], default="mlp_lstm")
+    p.add_argument("--d-model", type=int, default=128)
+    p.add_argument("--card-dim", type=int, default=48)
+    p.add_argument("--n-heads", type=int, default=4)
+    p.add_argument("--n-attn-layers", type=int, default=1)
+    p.add_argument("--ffn-dim", type=int, default=256)
     p.add_argument("--lstm-hidden-size", type=int, default=256)
     p.add_argument("--net-arch", type=str, default="256,256")
     p.add_argument("--features-dim", type=int, default=256)
@@ -1214,7 +1466,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=6)
     p.add_argument("--seq-batch-size", type=int, default=16)
     p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--cosine-lr", action="store_true", default=False)
     p.add_argument("--value-coef", type=float, default=1.0)
+    p.add_argument("--q-mix", type=float, default=0.0,
+                   help="blend weight in [0, 1] mixing root_q.npy with terminal z on searched rows")
+    p.add_argument("--aux-margin-coef", type=float, default=0.15)
+    p.add_argument("--aux-turns-coef", type=float, default=0.05)
+    p.add_argument("--aux-belief-coef", type=float, default=0.10)
+    p.add_argument("--calibrate-critic-only", action="store_true", default=False,
+                   help="freeze actor/trunk and refit only the critic value head on search shards")
     p.add_argument(
         "--consistency-coef",
         type=float,
@@ -1254,6 +1514,12 @@ def main(argv: list[str] | None = None) -> int:
         out=args.out,
         init_from=args.init_from,
         init_extractor_from=args.init_extractor_from,
+        policy_kind=args.policy_kind,
+        d_model=args.d_model,
+        card_dim=args.card_dim,
+        n_heads=args.n_heads,
+        n_attn_layers=args.n_attn_layers,
+        ffn_dim=args.ffn_dim,
         lstm_hidden_size=args.lstm_hidden_size,
         net_arch=arch,
         features_dim=args.features_dim,
@@ -1261,7 +1527,13 @@ def main(argv: list[str] | None = None) -> int:
         epochs=args.epochs,
         seq_batch_size=args.seq_batch_size,
         lr=args.lr,
+        cosine_lr=args.cosine_lr,
         value_coef=args.value_coef,
+        q_mix=args.q_mix,
+        aux_margin_coef=args.aux_margin_coef,
+        aux_turns_coef=args.aux_turns_coef,
+        aux_belief_coef=args.aux_belief_coef,
+        calibrate_critic_only=args.calibrate_critic_only,
         consistency_coef=args.consistency_coef,
         max_grad_norm=args.max_grad_norm,
         holdout_fraction=args.holdout_fraction,
