@@ -1,0 +1,361 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-ts-vulcanusmon-choke-over-lv5-dump",
+  "title": "TS Vulcanusmon: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Light Hybrid board",
+  "verified": false,
+  "why": "TS Vulcanusmon (Seat 1) opens Turn 1 Main at 0 memory against an empty Light Hybrid board with a brick hand of only unreduced Lv.5/Lv.6 Digimon (BT25-020, BT25-020, BT25-075, BT25-075, BT1-090). Passing (action 62) chokes the opponent to 3 memory and preserves the high-level stack pieces; hard-playing any Lv.5/Lv.6 dumps 7-13 memory into an empty board.",
+  "source": {
+    "kind": "audit-50-games",
+    "matchup": "TS Vulcanusmon vs Light Hybrid",
+    "turn_count": 1
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT1-090",
+        "BT24-058",
+        "BT24-058",
+        "BT24-058",
+        "BT24-058",
+        "BT24-085",
+        "BT24-085",
+        "BT24-085",
+        "BT24-085",
+        "BT24-088",
+        "BT24-088",
+        "BT24-091",
+        "BT24-091",
+        "BT24-091",
+        "BT24-095",
+        "BT24-097",
+        "BT24-100",
+        "BT24-100",
+        "BT24-100",
+        "BT24-100",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-014",
+        "BT25-014",
+        "BT25-020",
+        "BT25-020",
+        "BT25-062",
+        "BT25-064",
+        "BT25-064",
+        "BT25-064",
+        "BT25-064",
+        "BT25-075",
+        "BT25-075",
+        "BT25-075",
+        "BT25-075",
+        "BT25-091",
+        "BT25-093",
+        "BT25-100",
+        "BT25-101",
+        "BT25-101",
+        "BT25-101",
+        "BT25-101",
+        "BT25-102",
+        "BT25-102",
+        "BT25-102",
+        "BT8-097",
+        "BT8-097",
+        "P-198"
+      ],
+      [
+        "EX7-002",
+        "EX7-002",
+        "EX7-002",
+        "EX7-002",
+        "AD1-015",
+        "AD1-015",
+        "AD1-015",
+        "AD1-015",
+        "AD1-023",
+        "AD1-023",
+        "AD1-023",
+        "AD1-023",
+        "BT16-082",
+        "BT16-082",
+        "BT16-082",
+        "BT16-082",
+        "BT17-020",
+        "BT17-023",
+        "BT17-023",
+        "BT17-023",
+        "BT17-023",
+        "BT18-037",
+        "BT18-042",
+        "BT18-042",
+        "BT18-042",
+        "BT18-063",
+        "BT18-067",
+        "BT18-067",
+        "BT18-076",
+        "BT18-076",
+        "BT18-076",
+        "BT18-077",
+        "BT18-077",
+        "BT18-077",
+        "BT18-081",
+        "BT18-081",
+        "BT18-088",
+        "BT18-088",
+        "BT18-088",
+        "BT18-094",
+        "BT18-094",
+        "BT18-094",
+        "BT18-097",
+        "BT18-097",
+        "BT18-097",
+        "BT6-022",
+        "BT6-022",
+        "BT7-038",
+        "P-153",
+        "P-153",
+        "P-249",
+        "P-249",
+        "P-249",
+        "P-249"
+      ]
+    ],
+    "scenario": {
+      "schema_version": 1,
+      "id": "ex13-ts-vulcanusmon-choke-over-lv5-dump",
+      "title": "TS Vulcanusmon: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Light Hybrid board",
+      "state": {
+        "memory": 2,
+        "phase": "Main",
+        "turn": 1,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "BT25-001"
+          ],
+          "hand": [
+            "BT25-020",
+            "BT25-020",
+            "BT25-075",
+            "BT25-075",
+            "BT1-090"
+          ],
+          "security": [
+            "BT24-058",
+            "BT24-058",
+            "BT24-058",
+            "BT24-058",
+            "BT24-085"
+          ],
+          "deck_top": [
+            "BT24-085",
+            "BT24-085",
+            "BT24-085",
+            "BT24-088",
+            "BT24-088",
+            "BT24-091",
+            "BT24-091",
+            "BT24-091",
+            "BT24-095",
+            "BT24-097",
+            "BT24-100",
+            "BT24-100",
+            "BT24-100",
+            "BT24-100",
+            "BT25-008",
+            "BT25-008",
+            "BT25-008",
+            "BT25-008",
+            "BT25-014",
+            "BT25-014",
+            "BT25-062",
+            "BT25-064",
+            "BT25-064",
+            "BT25-064",
+            "BT25-064",
+            "BT25-075",
+            "BT25-075",
+            "BT25-091",
+            "BT25-093",
+            "BT25-100",
+            "BT25-101",
+            "BT25-101",
+            "BT25-101",
+            "BT25-101",
+            "BT25-102",
+            "BT25-102",
+            "BT25-102",
+            "BT8-097",
+            "BT8-097",
+            "P-198"
+          ],
+          "egg_deck": [
+            "BT25-001",
+            "BT25-001",
+            "BT25-001"
+          ],
+          "field": [],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "hand": [
+            "AD1-015",
+            "AD1-015",
+            "AD1-015",
+            "AD1-015",
+            "AD1-023"
+          ],
+          "security": [
+            "AD1-023",
+            "AD1-023",
+            "AD1-023",
+            "BT16-082",
+            "BT16-082"
+          ],
+          "deck_top": [
+            "BT16-082",
+            "BT16-082",
+            "BT17-020",
+            "BT17-023",
+            "BT17-023",
+            "BT17-023",
+            "BT17-023",
+            "BT18-037",
+            "BT18-042",
+            "BT18-042",
+            "BT18-042",
+            "BT18-063",
+            "BT18-067",
+            "BT18-067",
+            "BT18-076",
+            "BT18-076",
+            "BT18-076",
+            "BT18-077",
+            "BT18-077",
+            "BT18-077",
+            "BT18-081",
+            "BT18-081",
+            "BT18-088",
+            "BT18-088",
+            "BT18-088",
+            "BT18-094",
+            "BT18-094",
+            "BT18-094",
+            "BT18-097",
+            "BT18-097",
+            "BT18-097",
+            "BT6-022",
+            "BT6-022",
+            "BT7-038",
+            "P-153",
+            "P-153",
+            "P-249",
+            "P-249",
+            "P-249",
+            "P-249"
+          ],
+          "egg_deck": [
+            "EX7-002",
+            "EX7-002",
+            "EX7-002",
+            "EX7-002"
+          ],
+          "field": [],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Pass (action 62) to choke opponent to 3 memory"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Pass receives >=50% root visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT raw-play Play Marsmon from hand 0"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT raw-play Play Marsmon from hand 1"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT raw-play Play Vulcanusmon from hand 2"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT raw-play Play Vulcanusmon from hand 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        4
+      ],
+      "label": "Do NOT raw-play Play Gravity Crush from hand 4"
+    }
+  ],
+  "lines": {
+    "choke_pass_to_3": [
+      62
+    ],
+    "avoid_dump_0": [
+      0
+    ],
+    "avoid_dump_1": [
+      1
+    ],
+    "avoid_dump_2": [
+      2
+    ],
+    "avoid_dump_3": [
+      3
+    ],
+    "avoid_dump_4": [
+      4
+    ]
+  },
+  "refutation_triggers": []
+}

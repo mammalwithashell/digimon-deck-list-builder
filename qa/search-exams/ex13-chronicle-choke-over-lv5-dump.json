@@ -1,0 +1,361 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-chronicle-choke-over-lv5-dump",
+  "title": "Chronicle: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Metal Empire board",
+  "verified": false,
+  "why": "Chronicle (Seat 1) opens Turn 1 Main at 0 memory against an empty Metal Empire board with a brick hand of only unreduced Lv.5/Lv.6 Digimon (BT20-018, BT20-018, BT20-053, BT20-053, BT20-060). Passing (action 62) chokes the opponent to 3 memory and preserves the high-level stack pieces; hard-playing any Lv.5/Lv.6 dumps 7-13 memory into an empty board.",
+  "source": {
+    "kind": "audit-50-games",
+    "matchup": "Chronicle vs Metal Empire",
+    "turn_count": 1
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "P-176",
+        "P-176",
+        "P-176",
+        "P-176",
+        "BT20-010",
+        "BT20-010",
+        "BT20-010",
+        "BT20-010",
+        "BT20-018",
+        "BT20-018",
+        "BT20-018",
+        "BT20-018",
+        "BT20-048",
+        "BT20-048",
+        "BT20-048",
+        "BT20-048",
+        "BT20-051",
+        "BT20-051",
+        "BT20-051",
+        "BT20-051",
+        "BT20-053",
+        "BT20-053",
+        "BT20-053",
+        "BT20-053",
+        "BT20-060",
+        "BT20-060",
+        "BT20-060",
+        "BT20-087",
+        "BT20-087",
+        "EX13-049",
+        "EX13-049",
+        "EX13-049",
+        "EX13-049",
+        "EX13-055",
+        "EX13-055",
+        "EX13-055",
+        "EX13-055",
+        "EX13-057",
+        "EX13-057",
+        "EX13-057",
+        "EX13-057",
+        "EX13-060",
+        "EX13-060",
+        "EX13-060",
+        "EX13-060",
+        "EX13-072",
+        "EX13-072",
+        "EX13-072",
+        "EX5-070",
+        "EX5-070",
+        "P-204",
+        "P-204",
+        "P-204",
+        "P-204"
+      ],
+      [
+        "EX12-003",
+        "EX12-003",
+        "EX12-003",
+        "EX12-003",
+        "EX12-008",
+        "EX12-008",
+        "EX12-008",
+        "EX12-008",
+        "EX12-010",
+        "EX12-010",
+        "EX12-010",
+        "EX12-016",
+        "EX12-016",
+        "EX12-017",
+        "EX12-017",
+        "EX12-035",
+        "EX12-038",
+        "EX12-038",
+        "EX12-041",
+        "EX12-041",
+        "EX12-041",
+        "EX12-041",
+        "EX12-053",
+        "EX12-053",
+        "EX12-053",
+        "EX12-053",
+        "EX12-054",
+        "EX12-054",
+        "EX12-054",
+        "EX12-055",
+        "EX12-055",
+        "EX12-055",
+        "EX12-055",
+        "EX12-058",
+        "EX12-058",
+        "EX12-059",
+        "EX12-059",
+        "EX12-059",
+        "EX12-059",
+        "EX12-060",
+        "EX12-060",
+        "EX12-060",
+        "EX12-064",
+        "EX12-064",
+        "EX12-064",
+        "EX12-064",
+        "EX12-072",
+        "EX12-072",
+        "EX12-072",
+        "EX12-073",
+        "EX12-073",
+        "EX12-073",
+        "EX9-068",
+        "EX9-068"
+      ]
+    ],
+    "scenario": {
+      "schema_version": 1,
+      "id": "ex13-chronicle-choke-over-lv5-dump",
+      "title": "Chronicle: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Metal Empire board",
+      "state": {
+        "memory": 2,
+        "phase": "Main",
+        "turn": 1,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "P-176"
+          ],
+          "hand": [
+            "BT20-018",
+            "BT20-018",
+            "BT20-053",
+            "BT20-053",
+            "BT20-060"
+          ],
+          "security": [
+            "BT20-010",
+            "BT20-010",
+            "BT20-010",
+            "BT20-010",
+            "BT20-018"
+          ],
+          "deck_top": [
+            "BT20-018",
+            "BT20-048",
+            "BT20-048",
+            "BT20-048",
+            "BT20-048",
+            "BT20-051",
+            "BT20-051",
+            "BT20-051",
+            "BT20-051",
+            "BT20-053",
+            "BT20-053",
+            "BT20-060",
+            "BT20-060",
+            "BT20-087",
+            "BT20-087",
+            "EX13-049",
+            "EX13-049",
+            "EX13-049",
+            "EX13-049",
+            "EX13-055",
+            "EX13-055",
+            "EX13-055",
+            "EX13-055",
+            "EX13-057",
+            "EX13-057",
+            "EX13-057",
+            "EX13-057",
+            "EX13-060",
+            "EX13-060",
+            "EX13-060",
+            "EX13-060",
+            "EX13-072",
+            "EX13-072",
+            "EX13-072",
+            "EX5-070",
+            "EX5-070",
+            "P-204",
+            "P-204",
+            "P-204",
+            "P-204"
+          ],
+          "egg_deck": [
+            "P-176",
+            "P-176",
+            "P-176"
+          ],
+          "field": [],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "hand": [
+            "EX12-008",
+            "EX12-008",
+            "EX12-008",
+            "EX12-008",
+            "EX12-010"
+          ],
+          "security": [
+            "EX12-010",
+            "EX12-010",
+            "EX12-016",
+            "EX12-016",
+            "EX12-017"
+          ],
+          "deck_top": [
+            "EX12-017",
+            "EX12-035",
+            "EX12-038",
+            "EX12-038",
+            "EX12-041",
+            "EX12-041",
+            "EX12-041",
+            "EX12-041",
+            "EX12-053",
+            "EX12-053",
+            "EX12-053",
+            "EX12-053",
+            "EX12-054",
+            "EX12-054",
+            "EX12-054",
+            "EX12-055",
+            "EX12-055",
+            "EX12-055",
+            "EX12-055",
+            "EX12-058",
+            "EX12-058",
+            "EX12-059",
+            "EX12-059",
+            "EX12-059",
+            "EX12-059",
+            "EX12-060",
+            "EX12-060",
+            "EX12-060",
+            "EX12-064",
+            "EX12-064",
+            "EX12-064",
+            "EX12-064",
+            "EX12-072",
+            "EX12-072",
+            "EX12-072",
+            "EX12-073",
+            "EX12-073",
+            "EX12-073",
+            "EX9-068",
+            "EX9-068"
+          ],
+          "egg_deck": [
+            "EX12-003",
+            "EX12-003",
+            "EX12-003",
+            "EX12-003"
+          ],
+          "field": [],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Pass (action 62) to choke opponent to 3 memory"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Pass receives >=50% root visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT raw-play Play Ouryumon from hand 0"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT raw-play Play Ouryumon from hand 1"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT raw-play Play Grademon from hand 2"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT raw-play Play Grademon from hand 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        4
+      ],
+      "label": "Do NOT raw-play Play Alphamon: Ouryuken from hand 4"
+    }
+  ],
+  "lines": {
+    "choke_pass_to_3": [
+      62
+    ],
+    "avoid_dump_0": [
+      0
+    ],
+    "avoid_dump_1": [
+      1
+    ],
+    "avoid_dump_2": [
+      2
+    ],
+    "avoid_dump_3": [
+      3
+    ],
+    "avoid_dump_4": [
+      4
+    ]
+  },
+  "refutation_triggers": []
+}

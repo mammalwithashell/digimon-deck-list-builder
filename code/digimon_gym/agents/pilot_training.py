@@ -4028,6 +4028,12 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="Masked forward KL penalty weight against --kl-anchor-checkpoint.",
     )
     parser.add_argument(
+        "--ent-coef",
+        type=float,
+        default=None,
+        help="Optional PPO entropy coefficient override (e.g. 0.015).",
+    )
+    parser.add_argument(
         "--reward-profile",
         type=str,
         default=None,
@@ -4106,6 +4112,7 @@ def main():
         "record_games_sample_rate": args.record_games_sample_rate,
         "kl_anchor_checkpoint": args.kl_anchor_checkpoint,
         "kl_coef": args.kl_coef,
+        "ent_coef": args.ent_coef,
         "reward_profile_override": args.reward_profile,
     }
     overrides.update({key: value for key, value in legacy_overrides.items() if value is not None})

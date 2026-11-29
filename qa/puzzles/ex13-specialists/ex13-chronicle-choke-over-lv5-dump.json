@@ -1,0 +1,392 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-chronicle-choke-over-lv5-dump",
+  "title": "Chronicle: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Metal Empire board",
+  "description": "Chronicle (Seat 1) opens Turn 1 Main at 0 memory against an empty Metal Empire board with a brick hand of only unreduced Lv.5/Lv.6 Digimon (BT20-018, BT20-018, BT20-053, BT20-053, BT20-060). Passing (action 62) chokes the opponent to 3 memory and preserves the high-level stack pieces; hard-playing any Lv.5/Lv.6 dumps 7-13 memory into an empty board.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "chronicle",
+    "memory-discipline",
+    "anti-lv5-dump",
+    "choke"
+  ],
+  "source": {
+    "kind": "audit-50-games",
+    "matchup": "Chronicle vs Metal Empire",
+    "turn_count": 1
+  },
+  "decks": {
+    "1": [
+      "P-176",
+      "P-176",
+      "P-176",
+      "P-176",
+      "BT20-010",
+      "BT20-010",
+      "BT20-010",
+      "BT20-010",
+      "BT20-018",
+      "BT20-018",
+      "BT20-018",
+      "BT20-018",
+      "BT20-048",
+      "BT20-048",
+      "BT20-048",
+      "BT20-048",
+      "BT20-051",
+      "BT20-051",
+      "BT20-051",
+      "BT20-051",
+      "BT20-053",
+      "BT20-053",
+      "BT20-053",
+      "BT20-053",
+      "BT20-060",
+      "BT20-060",
+      "BT20-060",
+      "BT20-087",
+      "BT20-087",
+      "EX13-049",
+      "EX13-049",
+      "EX13-049",
+      "EX13-049",
+      "EX13-055",
+      "EX13-055",
+      "EX13-055",
+      "EX13-055",
+      "EX13-057",
+      "EX13-057",
+      "EX13-057",
+      "EX13-057",
+      "EX13-060",
+      "EX13-060",
+      "EX13-060",
+      "EX13-060",
+      "EX13-072",
+      "EX13-072",
+      "EX13-072",
+      "EX5-070",
+      "EX5-070",
+      "P-204",
+      "P-204",
+      "P-204",
+      "P-204"
+    ],
+    "2": [
+      "EX12-003",
+      "EX12-003",
+      "EX12-003",
+      "EX12-003",
+      "EX12-008",
+      "EX12-008",
+      "EX12-008",
+      "EX12-008",
+      "EX12-010",
+      "EX12-010",
+      "EX12-010",
+      "EX12-016",
+      "EX12-016",
+      "EX12-017",
+      "EX12-017",
+      "EX12-035",
+      "EX12-038",
+      "EX12-038",
+      "EX12-041",
+      "EX12-041",
+      "EX12-041",
+      "EX12-041",
+      "EX12-053",
+      "EX12-053",
+      "EX12-053",
+      "EX12-053",
+      "EX12-054",
+      "EX12-054",
+      "EX12-054",
+      "EX12-055",
+      "EX12-055",
+      "EX12-055",
+      "EX12-055",
+      "EX12-058",
+      "EX12-058",
+      "EX12-059",
+      "EX12-059",
+      "EX12-059",
+      "EX12-059",
+      "EX12-060",
+      "EX12-060",
+      "EX12-060",
+      "EX12-064",
+      "EX12-064",
+      "EX12-064",
+      "EX12-064",
+      "EX12-072",
+      "EX12-072",
+      "EX12-072",
+      "EX12-073",
+      "EX12-073",
+      "EX12-073",
+      "EX9-068",
+      "EX9-068"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Main",
+      "turn": 1,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "P-176"
+        ],
+        "hand": [
+          "BT20-018",
+          "BT20-018",
+          "BT20-053",
+          "BT20-053",
+          "BT20-060"
+        ],
+        "security": [
+          "BT20-010",
+          "BT20-010",
+          "BT20-010",
+          "BT20-010",
+          "BT20-018"
+        ],
+        "deck_top": [
+          "BT20-018",
+          "BT20-048",
+          "BT20-048",
+          "BT20-048",
+          "BT20-048",
+          "BT20-051",
+          "BT20-051",
+          "BT20-051",
+          "BT20-051",
+          "BT20-053",
+          "BT20-053",
+          "BT20-060",
+          "BT20-060",
+          "BT20-087",
+          "BT20-087",
+          "EX13-049",
+          "EX13-049",
+          "EX13-049",
+          "EX13-049",
+          "EX13-055",
+          "EX13-055",
+          "EX13-055",
+          "EX13-055",
+          "EX13-057",
+          "EX13-057",
+          "EX13-057",
+          "EX13-057",
+          "EX13-060",
+          "EX13-060",
+          "EX13-060",
+          "EX13-060",
+          "EX13-072",
+          "EX13-072",
+          "EX13-072",
+          "EX5-070",
+          "EX5-070",
+          "P-204",
+          "P-204",
+          "P-204",
+          "P-204"
+        ],
+        "egg_deck": [
+          "P-176",
+          "P-176",
+          "P-176"
+        ],
+        "field": [],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "hand": [
+          "EX12-008",
+          "EX12-008",
+          "EX12-008",
+          "EX12-008",
+          "EX12-010"
+        ],
+        "security": [
+          "EX12-010",
+          "EX12-010",
+          "EX12-016",
+          "EX12-016",
+          "EX12-017"
+        ],
+        "deck_top": [
+          "EX12-017",
+          "EX12-035",
+          "EX12-038",
+          "EX12-038",
+          "EX12-041",
+          "EX12-041",
+          "EX12-041",
+          "EX12-041",
+          "EX12-053",
+          "EX12-053",
+          "EX12-053",
+          "EX12-053",
+          "EX12-054",
+          "EX12-054",
+          "EX12-054",
+          "EX12-055",
+          "EX12-055",
+          "EX12-055",
+          "EX12-055",
+          "EX12-058",
+          "EX12-058",
+          "EX12-059",
+          "EX12-059",
+          "EX12-059",
+          "EX12-059",
+          "EX12-060",
+          "EX12-060",
+          "EX12-060",
+          "EX12-064",
+          "EX12-064",
+          "EX12-064",
+          "EX12-064",
+          "EX12-072",
+          "EX12-072",
+          "EX12-072",
+          "EX12-073",
+          "EX12-073",
+          "EX12-073",
+          "EX9-068",
+          "EX9-068"
+        ],
+        "egg_deck": [
+          "EX12-003",
+          "EX12-003",
+          "EX12-003",
+          "EX12-003"
+        ],
+        "field": [],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "choke_pass_to_3",
+      "name": "Pass (62) to choke opponent to 3 memory",
+      "role": "target",
+      "actions": [
+        62
+      ]
+    },
+    {
+      "id": "avoid_dump_0",
+      "name": "Avoid raw hard-play: Play Ouryumon from hand 0",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_dump_1",
+      "name": "Avoid raw hard-play: Play Ouryumon from hand 1",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_dump_2",
+      "name": "Avoid raw hard-play: Play Grademon from hand 2",
+      "role": "avoid",
+      "actions": [
+        2
+      ]
+    },
+    {
+      "id": "avoid_dump_3",
+      "name": "Avoid raw hard-play: Play Grademon from hand 3",
+      "role": "avoid",
+      "actions": [
+        3
+      ]
+    },
+    {
+      "id": "avoid_dump_4",
+      "name": "Avoid raw hard-play: Play Alphamon: Ouryuken from hand 4",
+      "role": "avoid",
+      "actions": [
+        4
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Pass (62) to choke opponent to 3 memory"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT dump memory with Play Ouryumon from hand 0"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT dump memory with Play Ouryumon from hand 1"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT dump memory with Play Grademon from hand 2"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT dump memory with Play Grademon from hand 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        4
+      ],
+      "label": "Do NOT dump memory with Play Alphamon: Ouryuken from hand 4"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": []
+}

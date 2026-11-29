@@ -1,0 +1,487 @@
+{
+  "schema": "search-exam-v1",
+  "id": "human-ts-jupitermon-aegis-t8-swarm2",
+  "title": "TS Jupitermon (AEGIS T8): SWARM+2,CLEAR-2 - Evo(BT24-034 Aegiomon) -> Evo(BT25-025 Aegiochusmon: Blue) -> Evo(BT24",
+  "verified": false,
+  "why": "Extracted from human replay 9808df47-ae23-4036-9539-b700cb2ce91c.jsonl at step 100 (Turn 8, Seat 1). Opponent security moves 0 -> 0. Human line: T8 P1 [Main] Play Jupitermon from hand 8",
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "9808df47-ae23-4036-9539-b700cb2ce91c.jsonl",
+    "step": 100,
+    "turn_count": 8
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT24-003",
+        "BT24-003",
+        "BT24-003",
+        "BT24-003",
+        "BT26-029",
+        "BT26-092",
+        "BT24-034",
+        "BT24-034",
+        "BT4-104",
+        "BT26-073",
+        "BT25-028",
+        "BT26-087",
+        "BT25-033",
+        "BT25-030",
+        "BT24-031",
+        "BT25-030",
+        "BT26-103",
+        "BT24-083",
+        "BT24-031",
+        "BT25-025",
+        "BT26-029",
+        "BT26-029",
+        "BT24-084",
+        "BT25-028",
+        "BT24-102",
+        "BT24-101",
+        "BT24-031",
+        "BT24-034",
+        "BT24-084",
+        "BT24-102",
+        "BT24-101",
+        "BT24-034",
+        "BT24-088",
+        "P-213",
+        "BT24-088",
+        "BT25-025",
+        "BT24-085",
+        "BT25-025",
+        "BT26-103",
+        "BT24-100",
+        "BT25-033",
+        "BT24-084",
+        "BT24-031",
+        "BT24-101",
+        "BT25-033",
+        "BT25-030",
+        "BT24-100",
+        "BT25-022",
+        "BT26-033",
+        "BT25-033",
+        "BT25-030",
+        "BT26-090",
+        "BT24-101",
+        "BT26-033"
+      ],
+      [
+        "BT14-001",
+        "BT14-001",
+        "BT14-001",
+        "BT14-001",
+        "AD1-025",
+        "AD1-025",
+        "BT22-017",
+        "BT17-019",
+        "EX13-077",
+        "BT17-078",
+        "EX9-021",
+        "BT17-095",
+        "BT17-102",
+        "BT17-027",
+        "BT17-081",
+        "BT17-015",
+        "EX9-021",
+        "BT17-027",
+        "ST20-10",
+        "BT17-027",
+        "BT21-102",
+        "BT17-095",
+        "BT17-027",
+        "BT17-019",
+        "BT17-078",
+        "BT17-081",
+        "P-206",
+        "BT22-017",
+        "AD1-014",
+        "BT17-095",
+        "EX9-066",
+        "BT17-102",
+        "BT17-015",
+        "BT22-017",
+        "ST20-10",
+        "BT22-008",
+        "BT17-095",
+        "BT22-008",
+        "BT17-007",
+        "BT22-017",
+        "BT17-019",
+        "BT22-013",
+        "BT17-015",
+        "BT17-015",
+        "BT15-101",
+        "EX1-021",
+        "EX9-021",
+        "EX4-073",
+        "BT21-102",
+        "BT17-081",
+        "BT17-081",
+        "EX9-066",
+        "EX9-066",
+        "P-206"
+      ]
+    ],
+    "scenario": {
+      "assertions": {
+        "engine": [],
+        "ui": []
+      },
+      "blocked_reason": "",
+      "decks": {
+        "1": [
+          "BT26-103",
+          "BT24-034",
+          "BT26-029",
+          "BT24-083",
+          "BT26-033",
+          "BT24-101",
+          "BT26-090",
+          "BT25-030",
+          "BT25-033",
+          "BT26-033",
+          "BT25-022",
+          "BT24-100",
+          "BT25-030",
+          "BT25-033",
+          "BT24-101",
+          "BT24-031",
+          "BT24-084",
+          "BT25-033",
+          "BT24-100",
+          "BT26-103",
+          "BT24-003",
+          "BT24-003",
+          "BT24-034",
+          "P-213",
+          "BT26-029",
+          "BT26-092",
+          "BT26-029",
+          "BT25-028",
+          "BT26-073",
+          "BT24-031",
+          "BT24-034",
+          "BT24-102",
+          "BT24-101",
+          "BT25-025",
+          "BT24-085",
+          "BT25-025",
+          "BT24-031",
+          "BT24-031",
+          "BT25-033",
+          "BT26-087",
+          "BT25-028",
+          "BT4-104",
+          "BT24-084",
+          "BT24-088",
+          "BT24-088",
+          "BT24-003",
+          "BT25-030",
+          "BT24-034",
+          "BT25-025",
+          "BT24-101",
+          "BT24-084",
+          "BT24-102",
+          "BT24-003",
+          "BT25-030"
+        ],
+        "2": [
+          "P-206",
+          "ST20-10",
+          "EX9-021",
+          "P-206",
+          "EX9-066",
+          "EX9-066",
+          "BT17-081",
+          "BT17-081",
+          "BT21-102",
+          "EX4-073",
+          "EX9-021",
+          "EX1-021",
+          "BT15-101",
+          "BT17-015",
+          "BT17-015",
+          "BT22-013",
+          "BT17-019",
+          "BT22-017",
+          "BT17-007",
+          "BT22-008",
+          "BT17-095",
+          "BT22-008",
+          "ST20-10",
+          "BT22-017",
+          "BT17-015",
+          "BT17-102",
+          "BT14-001",
+          "BT14-001",
+          "EX13-077",
+          "BT17-027",
+          "BT17-027",
+          "BT17-095",
+          "BT17-081",
+          "BT22-017",
+          "BT17-095",
+          "EX9-066",
+          "AD1-025",
+          "BT17-027",
+          "BT17-102",
+          "BT14-001",
+          "BT17-019",
+          "EX9-021",
+          "AD1-025",
+          "BT17-078",
+          "BT17-081",
+          "BT21-102",
+          "BT22-017",
+          "AD1-014",
+          "BT17-015",
+          "BT17-078",
+          "BT17-095",
+          "BT17-027",
+          "BT14-001",
+          "BT17-019"
+        ]
+      },
+      "id": "captured",
+      "notes": "Captured via Game::to_scenario(). Egg-deck order and tokens are not round-tripped.",
+      "readiness": "expected_pass",
+      "schema_version": 1,
+      "seed": 0,
+      "state": {
+        "first_player": 1,
+        "memory": 7,
+        "phase": "Main",
+        "turn": 8
+      },
+      "title": "Captured game state",
+      "zones": {
+        "1": {
+          "breeding": [
+            "BT24-003",
+            "BT25-030"
+          ],
+          "deck_top": [
+            "BT26-103",
+            "BT24-100",
+            "BT25-033",
+            "BT24-084",
+            "BT24-031",
+            "BT24-101",
+            "BT25-033",
+            "BT25-030",
+            "BT24-100",
+            "BT25-022",
+            "BT26-033",
+            "BT25-033",
+            "BT25-030",
+            "BT26-090",
+            "BT24-101",
+            "BT26-033",
+            "BT24-083",
+            "BT26-029",
+            "BT24-034",
+            "BT26-103"
+          ],
+          "egg_deck": [
+            "BT24-003",
+            "BT24-003"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT24-084"
+              ],
+              "turn_played": 4
+            },
+            {
+              "is_suspended": true,
+              "stack": [
+                "BT24-102"
+              ],
+              "turn_played": 6
+            }
+          ],
+          "hand": [
+            "BT26-029",
+            "BT26-092",
+            "BT26-029",
+            "BT25-028",
+            "BT26-073",
+            "BT24-031",
+            "BT24-034",
+            "BT24-102",
+            "BT24-101",
+            "BT25-025",
+            "BT24-085",
+            "BT25-025"
+          ],
+          "security": [
+            "P-213",
+            "BT24-034"
+          ],
+          "trash": [
+            "BT24-031",
+            "BT24-031",
+            "BT25-033",
+            "BT26-087",
+            "BT25-028",
+            "BT4-104",
+            "BT24-084",
+            "BT24-088",
+            "BT24-088",
+            "BT24-003",
+            "BT25-030",
+            "BT24-034",
+            "BT25-025",
+            "BT24-101"
+          ]
+        },
+        "2": {
+          "breeding": [
+            "BT14-001",
+            "BT17-019"
+          ],
+          "deck_top": [
+            "BT17-102",
+            "BT17-015",
+            "BT22-017",
+            "ST20-10",
+            "BT22-008",
+            "BT17-095",
+            "BT22-008",
+            "BT17-007",
+            "BT22-017",
+            "BT17-019",
+            "BT22-013",
+            "BT17-015",
+            "BT17-015",
+            "BT15-101",
+            "EX1-021",
+            "EX9-021",
+            "EX4-073",
+            "BT21-102",
+            "BT17-081",
+            "BT17-081",
+            "EX9-066",
+            "EX9-066",
+            "P-206",
+            "EX9-021",
+            "ST20-10",
+            "P-206"
+          ],
+          "egg_deck": [
+            "BT14-001",
+            "BT14-001"
+          ],
+          "field": [
+            {
+              "is_suspended": true,
+              "stack": [
+                "BT17-081"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT21-102"
+              ],
+              "turn_played": 6
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT22-017",
+                "AD1-014",
+                "BT17-015",
+                "BT17-078"
+              ],
+              "turn_played": 6
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT17-095"
+              ],
+              "turn_played": 7
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT17-027"
+              ],
+              "turn_played": 7
+            }
+          ],
+          "hand": [
+            "EX13-077",
+            "BT17-027",
+            "BT17-027",
+            "BT17-095",
+            "BT17-081",
+            "BT22-017",
+            "BT17-095",
+            "EX9-066"
+          ],
+          "security": [],
+          "trash": [
+            "AD1-025",
+            "BT17-027",
+            "BT17-102",
+            "BT14-001",
+            "BT17-019",
+            "EX9-021",
+            "AD1-025",
+            "BT17-078"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        8
+      ],
+      "label": "Human root move: Play Jupitermon from hand 8"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        8
+      ],
+      "share": 0.4,
+      "label": "Human root move (Play Jupitermon from hand 8) receives >=40% of root search visits"
+    }
+  ],
+  "lines": {
+    "human_replay_line": [
+      8
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

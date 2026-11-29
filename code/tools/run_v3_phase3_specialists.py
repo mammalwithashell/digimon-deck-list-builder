@@ -420,6 +420,8 @@ def _train_one_specialist(
         str(Path(args.base_zip).resolve()),
         "--kl-coef",
         str(args.kl_coef),
+        "--ent-coef",
+        str(args.ent_coef),
         "--auto-advance-forced",
         "--reward-profile",
         "terminal_strategic_v1",
@@ -606,6 +608,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--n-epochs", type=int, default=4)
     ap.add_argument("--lr", type=float, default=5e-5)
     ap.add_argument("--kl-coef", type=float, default=0.03)
+    ap.add_argument("--ent-coef", type=float, default=0.01)
     ap.add_argument("--flex-variants", type=int, default=8)
     ap.add_argument("--puzzle-prob", type=float, default=0.10)
     ap.add_argument("--stage-a-games", type=int, default=80)

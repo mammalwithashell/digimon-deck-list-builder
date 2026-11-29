@@ -1,0 +1,392 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-chronomon-choke-over-lv5-dump",
+  "title": "Chronomon: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty TS Gear Forest board",
+  "description": "Chronomon (Seat 1) opens Turn 1 Main at 0 memory against an empty TS Gear Forest board with a brick hand of only unreduced Lv.5/Lv.6 Digimon (BT26-015, BT26-015, BT26-016, BT26-016, BT26-029). Passing (action 62) chokes the opponent to 3 memory and preserves the high-level stack pieces; hard-playing any Lv.5/Lv.6 dumps 7-13 memory into an empty board.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "chronomon",
+    "memory-discipline",
+    "anti-lv5-dump",
+    "choke"
+  ],
+  "source": {
+    "kind": "audit-50-games",
+    "matchup": "Chronomon vs TS Gear Forest",
+    "turn_count": 1
+  },
+  "decks": {
+    "1": [
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT26-009",
+      "BT26-009",
+      "BT26-009",
+      "BT26-009",
+      "BT26-011",
+      "BT26-011",
+      "BT26-011",
+      "BT26-011",
+      "BT26-015",
+      "BT26-015",
+      "BT26-015",
+      "BT26-015",
+      "BT26-016",
+      "BT26-016",
+      "BT26-016",
+      "BT26-016",
+      "BT26-021",
+      "BT26-021",
+      "BT26-021",
+      "BT26-029",
+      "BT26-029",
+      "BT26-060",
+      "BT26-060",
+      "BT26-060",
+      "BT26-060",
+      "BT26-067",
+      "BT26-067",
+      "BT26-067",
+      "BT26-073",
+      "BT26-073",
+      "BT26-078",
+      "BT26-078",
+      "BT26-078",
+      "BT26-085",
+      "BT26-085",
+      "BT26-085",
+      "BT26-085",
+      "BT26-087",
+      "BT26-087",
+      "BT26-092",
+      "BT26-092",
+      "BT26-096",
+      "BT26-096"
+    ],
+    "2": [
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-085",
+      "BT24-094",
+      "BT24-102",
+      "BT24-102",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-028",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-047",
+      "BT25-047",
+      "BT25-047",
+      "BT25-047",
+      "BT25-055",
+      "BT25-055",
+      "BT25-055",
+      "BT25-055",
+      "BT25-059",
+      "BT25-059",
+      "BT25-059",
+      "BT25-059",
+      "BT25-077",
+      "BT25-077",
+      "BT25-077",
+      "BT26-032",
+      "BT26-032",
+      "BT26-032",
+      "BT26-032",
+      "BT26-033",
+      "BT26-033",
+      "BT26-033",
+      "BT26-080",
+      "BT26-090",
+      "BT26-090",
+      "BT26-090",
+      "BT26-090",
+      "BT9-047",
+      "BT9-047",
+      "EX13-077"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Main",
+      "turn": 1,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT26-001"
+        ],
+        "hand": [
+          "BT26-015",
+          "BT26-015",
+          "BT26-016",
+          "BT26-016",
+          "BT26-029"
+        ],
+        "security": [
+          "BT25-008",
+          "BT25-008",
+          "BT25-008",
+          "BT25-008",
+          "BT25-022"
+        ],
+        "deck_top": [
+          "BT25-022",
+          "BT25-022",
+          "BT26-009",
+          "BT26-009",
+          "BT26-009",
+          "BT26-009",
+          "BT26-011",
+          "BT26-011",
+          "BT26-011",
+          "BT26-011",
+          "BT26-015",
+          "BT26-015",
+          "BT26-016",
+          "BT26-016",
+          "BT26-021",
+          "BT26-021",
+          "BT26-021",
+          "BT26-029",
+          "BT26-060",
+          "BT26-060",
+          "BT26-060",
+          "BT26-060",
+          "BT26-067",
+          "BT26-067",
+          "BT26-067",
+          "BT26-073",
+          "BT26-073",
+          "BT26-078",
+          "BT26-078",
+          "BT26-078",
+          "BT26-085",
+          "BT26-085",
+          "BT26-085",
+          "BT26-085",
+          "BT26-087",
+          "BT26-087",
+          "BT26-092",
+          "BT26-092",
+          "BT26-096",
+          "BT26-096"
+        ],
+        "egg_deck": [
+          "BT26-001",
+          "BT26-001",
+          "BT26-001"
+        ],
+        "field": [],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "hand": [
+          "BT24-031",
+          "BT24-031",
+          "BT24-031",
+          "BT24-034",
+          "BT24-034"
+        ],
+        "security": [
+          "BT24-034",
+          "BT24-034",
+          "BT24-085",
+          "BT24-094",
+          "BT24-102"
+        ],
+        "deck_top": [
+          "BT24-102",
+          "BT25-022",
+          "BT25-022",
+          "BT25-022",
+          "BT25-022",
+          "BT25-028",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-047",
+          "BT25-047",
+          "BT25-047",
+          "BT25-047",
+          "BT25-055",
+          "BT25-055",
+          "BT25-055",
+          "BT25-055",
+          "BT25-059",
+          "BT25-059",
+          "BT25-059",
+          "BT25-059",
+          "BT25-077",
+          "BT25-077",
+          "BT25-077",
+          "BT26-032",
+          "BT26-032",
+          "BT26-032",
+          "BT26-032",
+          "BT26-033",
+          "BT26-033",
+          "BT26-033",
+          "BT26-080",
+          "BT26-090",
+          "BT26-090",
+          "BT26-090",
+          "BT26-090",
+          "BT9-047",
+          "BT9-047",
+          "EX13-077"
+        ],
+        "egg_deck": [
+          "BT24-004",
+          "BT24-004",
+          "BT24-004",
+          "BT24-004"
+        ],
+        "field": [],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "choke_pass_to_3",
+      "name": "Pass (62) to choke opponent to 3 memory",
+      "role": "target",
+      "actions": [
+        62
+      ]
+    },
+    {
+      "id": "avoid_dump_0",
+      "name": "Avoid raw hard-play: Play Butenmon from hand 0",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_dump_1",
+      "name": "Avoid raw hard-play: Play Butenmon from hand 1",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_dump_2",
+      "name": "Avoid raw hard-play: Play Chronomon: Holy Mode from hand 2",
+      "role": "avoid",
+      "actions": [
+        2
+      ]
+    },
+    {
+      "id": "avoid_dump_3",
+      "name": "Avoid raw hard-play: Play Chronomon: Holy Mode from hand 3",
+      "role": "avoid",
+      "actions": [
+        3
+      ]
+    },
+    {
+      "id": "avoid_dump_4",
+      "name": "Avoid raw hard-play: Play Aegiochusmon: Holy from hand 4",
+      "role": "avoid",
+      "actions": [
+        4
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Pass (62) to choke opponent to 3 memory"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT dump memory with Play Butenmon from hand 0"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT dump memory with Play Butenmon from hand 1"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT dump memory with Play Chronomon: Holy Mode from hand 2"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT dump memory with Play Chronomon: Holy Mode from hand 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        4
+      ],
+      "label": "Do NOT dump memory with Play Aegiochusmon: Holy from hand 4"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": []
+}
