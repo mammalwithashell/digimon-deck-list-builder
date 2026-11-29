@@ -134,6 +134,12 @@ class CoTrainer:
         initial_pilot_path: str = "greedy",
         output_dir: str = "cotraining_runs",
         extra_cards: Optional[List[str]] = None,
+        *,
+        use_v3_recipe: bool = False,
+        v3_generalist_zip: Optional[str] = None,
+        calibration_shards_dir: Optional[str] = None,
+        freeze_trunk: bool = True,
+        kl_coef: float = 0.03,
     ):
         """
         Args:
@@ -144,6 +150,12 @@ class CoTrainer:
             initial_pilot_path: Pilot model path or ``"greedy"``/``"random"``.
             output_dir: Root directory for co-training artifacts.
             extra_cards: Additional card IDs for the architect candidate pool.
+            use_v3_recipe: Enable PR #818 / Architect v2 cheap KL-PPO specialist
+                re-fork + mandatory ``--calibrate-critic-only`` + SPRT gate.
+            v3_generalist_zip: Optional warm-start ``standard_v3`` generalist ``.zip``.
+            calibration_shards_dir: Optional search shards dir for ``--calibrate-critic-only``.
+            freeze_trunk: Freeze ``SharedCardEncoder`` + attention trunk during specialist fork.
+            kl_coef: KL anchor coefficient for specialist PPO fork (default ``0.03``).
         """
         # Training gate (rule 34; final review I5): the pilot is retrained on
         # this deck, so it must be admissible like any training deck.
@@ -158,6 +170,12 @@ class CoTrainer:
         self.initial_pilot_path = initial_pilot_path
         self.output_dir = output_dir
         self.extra_cards = extra_cards
+        self.use_v3_recipe = bool(use_v3_recipe)
+        self.v3_generalist_zip = v3_generalist_zip
+        self.calibration_shards_dir = calibration_shards_dir
+        self.freeze_trunk = bool(freeze_trunk)
+        self.kl_coef = float(kl_coef)
+        self._last_pilot_zip: Optional[str] = v3_generalist_zip
 
     # ------------------------------------------------------------------
     # Public API
@@ -382,24 +400,16 @@ class CoTrainer:
         timesteps: int,
         seed: Optional[int],
     ) -> Optional[str]:
-        """Train pilot on the given deck via subprocess.
+        """Train pilot on the given deck via subprocess (dispatches to v3 recipe when enabled)."""
+        if self.use_v3_recipe:
+            return self._run_pilot_cycle_v3(
+                cycle=cycle,
+                deck=deck,
+                cycle_dir=cycle_dir,
+                timesteps=timesteps,
+                seed=seed,
+            )
 
-        Returns:
-            Path to the saved pilot model (.zip), or ``None`` if training
-            failed or was skipped.
-
-        Note:
-            pilot_training.py accepts ``--deck1`` for a TTS/text format deck
-            file. For co-training we need to pass a JSON card-ID list. This
-            currently writes a JSON file and passes it via ``--deck1``.
-
-            TODO: pilot_training.py's ``--deck1`` flag uses
-            ``deck_loader.parse_deck()`` which expects TTS text format, not
-            raw JSON card-ID lists. To fully integrate co-training, add a
-            ``--deck-json`` flag to pilot_training.py that accepts a path to a
-            JSON file containing a flat list of card IDs. Until then, the pilot
-            phase logs a warning and returns None, keeping the previous pilot.
-        """
         pilot_dir = cycle_dir / "pilot"
         pilot_dir.mkdir(parents=True, exist_ok=True)
 
@@ -438,14 +448,113 @@ class CoTrainer:
 
         return str(zips[-1])
 
+    def _run_pilot_cycle_v3(
+        self,
+        *,
+        cycle: int,
+        deck: List[str],
+        cycle_dir: Path,
+        timesteps: int,
+        seed: Optional[int],
+    ) -> Optional[str]:
+        """PR #818 / Architect v2 cheap KL-PPO specialist re-fork + mandatory critic calibration."""
+        pilot_dir = cycle_dir / "pilot"
+        pilot_dir.mkdir(parents=True, exist_ok=True)
+        deck_json_path = pilot_dir / "deck.json"
+        deck_json_path.write_text(json.dumps(deck), encoding="utf-8")
+
+        cmd = [
+            sys.executable, "-m", "digimon_gym.agents.pilot_training",
+            "--lstm",
+            "--policy-kind", "entity",
+            "--tensor-profile", "standard_v3",
+            "--timesteps", str(timesteps),
+            "--deck-json", str(deck_json_path),
+            "--save-dir", str(pilot_dir),
+            "--kl-coef", str(self.kl_coef),
+            "--deck-pool",
+        ]
+        if self._last_pilot_zip and Path(self._last_pilot_zip).is_file():
+            cmd.extend(["--resume", str(self._last_pilot_zip)])
+        if self.freeze_trunk:
+            cmd.append("--freeze-trunk")
+        if seed is not None:
+            cmd.extend(["--seed", str(seed)])
+
+        logger.info("Cycle %d v3 KL-PPO specialist fork: %s", cycle, " ".join(cmd))
+        try:
+            subprocess.run(cmd, check=True, timeout=3600)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            logger.error("v3 specialist fork failed: %s", exc)
+            return None
+
+        zips = sorted(pilot_dir.glob("*.zip"), key=lambda p: p.stat().st_mtime)
+        if not zips:
+            return None
+        zip_path = str(zips[-1])
+        self._last_pilot_zip = zip_path
+
+        # Mandatory Critic Calibration Guard pass before ONNX export
+        if self.calibration_shards_dir and Path(self.calibration_shards_dir).exists():
+            calibrated = self._calibrate_critic_only(zip_path, pilot_dir)
+            if calibrated:
+                zip_path = calibrated
+                self._last_pilot_zip = calibrated
+
+        return zip_path
+
+    def _calibrate_critic_only(self, zip_path: str, out_dir: Path) -> Optional[str]:
+        """Run the ~1-min ``--calibrate-critic-only`` pass to remove PPO value inflation."""
+        distill_script = (
+            Path(__file__).resolve().parent.parent.parent / "tools" / "distill_entity_v3.py"
+        )
+        if not distill_script.is_file():
+            logger.warning("distill_entity_v3.py not found; skipping critic calibration")
+            return None
+        out_zip = out_dir / "pilot_calibrated.zip"
+        cmd = [
+            sys.executable, str(distill_script),
+            "--init-from", zip_path,
+            "--shards-dir", str(self.calibration_shards_dir),
+            "--calibrate-critic-only",
+            "--out", str(out_zip),
+        ]
+        logger.info("Running Critic Calibration Guard: %s", " ".join(cmd))
+        try:
+            subprocess.run(cmd, check=True, timeout=600)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            logger.error("Critic calibration failed: %s", exc)
+            return None
+        return str(out_zip) if out_zip.is_file() else None
+
+    @staticmethod
+    def evaluate_sprt_promotion(
+        *,
+        stage_a_wr: Optional[float],
+        challenger_wins: int,
+        champion_wins: int,
+        pairs_played: int,
+        max_pairs: int = 40,
+        stage_a_reject_wr: float = 0.40,
+        promote_diff: float = 0.10,
+        reject_diff: float = -0.075,
+    ) -> dict:
+        """Gate a CoTrainer cycle using PR #818's Adaptive SPRT decision rule."""
+        from tools.run_v3_hybrid_campaign import evaluate_sprt_gate_decision
+
+        return evaluate_sprt_gate_decision(
+            stage_a_wr=stage_a_wr,
+            stage_a_reject_wr=stage_a_reject_wr,
+            challenger_wins=challenger_wins,
+            champion_wins=champion_wins,
+            pairs_played=pairs_played,
+            max_pairs=max_pairs,
+            promote_diff=promote_diff,
+            reject_diff=reject_diff,
+        )
+
     def _export_onnx(self, zip_path: str, onnx_path: str) -> Optional[str]:
-        """Export an SB3 .zip model to ONNX format.
-
-        Uses ``tools/export_onnx.py`` via subprocess.
-
-        Returns:
-            The *onnx_path* on success, or ``None`` on failure.
-        """
+        """Export an SB3 .zip model to ONNX format (stamping critic_calibrated metadata for v3)."""
         export_script = (
             Path(__file__).resolve().parent.parent.parent / "tools" / "export_onnx.py"
         )
@@ -458,7 +567,7 @@ class CoTrainer:
             return None
 
         # Auto-detect model type from filename
-        model_type = "lstm" if "lstm" in Path(zip_path).stem.lower() else "mlp"
+        model_type = "lstm" if (self.use_v3_recipe or "lstm" in Path(zip_path).stem.lower()) else "mlp"
 
         cmd = [
             sys.executable, str(export_script),
@@ -482,6 +591,19 @@ class CoTrainer:
             return None
 
         if Path(onnx_path).exists():
+            # Stamp Critic Calibration Guard sidecar metadata for v3 exports
+            if self.use_v3_recipe:
+                sidecar = Path(f"{onnx_path}.meta.json")
+                meta = {}
+                if sidecar.is_file():
+                    try:
+                        meta = json.loads(sidecar.read_text(encoding="utf-8"))
+                    except Exception:
+                        meta = {}
+                is_cal = "calibrated" in Path(zip_path).stem.lower()
+                meta["critic_calibrated"] = is_cal
+                meta["training_stage"] = "v3_specialist_calibrated" if is_cal else "v3_specialist_ppo"
+                sidecar.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
             return onnx_path
 
         logger.error("ONNX file not found after export: %s", onnx_path)

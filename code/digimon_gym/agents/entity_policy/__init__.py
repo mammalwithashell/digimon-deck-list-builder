@@ -3,7 +3,11 @@
 from .card_metadata import CARD_STATIC_DIM, build_card_static_table
 from .entity_encoder import EntityAttentionTrunk, PreLNAttentionBlock
 from .pointer_head import FactorizedPointerHead
-from .policy import EntityAttentionRecurrentPolicy
+
+try:
+    from .policy import EntityAttentionRecurrentPolicy
+except ImportError:  # pragma: no cover - optional RL training dep (sb3_contrib)
+    EntityAttentionRecurrentPolicy = None  # type: ignore[assignment]
 
 __all__ = [
     "CARD_STATIC_DIM",
