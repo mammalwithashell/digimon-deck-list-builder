@@ -9,20 +9,31 @@ Register in api.py:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import numpy as np
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/deck-optimizer", tags=["deck-optimizer"])
 logger = logging.getLogger(__name__)
 
 ARCHITECT_MODELS_DIR = os.environ.get("ARCHITECT_MODELS_DIR", "architect_runs")
+PILOT_MODELS_DIR = os.environ.get("PILOT_MODELS_DIR", "models")
+ARCHITECT_MAX_CONCURRENT_JOBS = int(os.environ.get("ARCHITECT_MAX_CONCURRENT_JOBS", "2"))
+ARCHITECT_MAX_TIER1_GAMES = int(os.environ.get("ARCHITECT_MAX_TIER1_GAMES", "200"))
+_STORE_CACHE_TTL_SEC = 600.0
+_JOB_TTL_SEC = 1800.0
 
 
 # ---------------------------------------------------------------------------
@@ -372,3 +383,494 @@ def evaluate_deck(request: EvaluateRequest):
         win_rate=win_rate,
         games_played=total_games,
     )
+
+
+# ---------------------------------------------------------------------------
+# Architect v2 Phase 4a schemas & endpoints (sync meta/curve + async eval jobs)
+# ---------------------------------------------------------------------------
+
+
+class RosterConfirmEntryDto(BaseModel):
+    player_name: str
+    archetype: str
+    attendance_prob: float = Field(1.0, ge=0.0, le=1.0)
+    deck_override: Optional[List[str]] = None
+
+
+class RosterOverrideDto(BaseModel):
+    exclude_players: List[str] = Field(default_factory=list)
+    confirm_players: List[RosterConfirmEntryDto] = Field(default_factory=list)
+    archetype_weight_overrides: Dict[str, float] = Field(default_factory=dict)
+    walkin_prior: Optional[float] = Field(None, ge=0.0, le=1.0)
+
+
+class MetaBuildRequest(BaseModel):
+    source: Literal["digilab", "deck_library", "custom"] = "digilab"
+    store_id: Optional[int] = None
+    store_name: Optional[str] = None
+    scene_id: Optional[int] = None
+    since_date: Optional[str] = None
+    event_type: Optional[str] = None
+    half_life_days: float = Field(21.0, gt=0.0)
+    threat_weight: float = Field(0.30, ge=0.0, le=0.5)
+    walkin_prior: float = Field(0.20, ge=0.0, le=1.0)
+    min_plays: int = Field(1, ge=0)
+    exclude_archetypes: List[str] = Field(default_factory=list)
+    roster_override: Optional[RosterOverrideDto] = None
+    custom_opponents: Optional[List[Dict[str, Any]]] = None
+    max_lists_per_archetype: int = Field(5, ge=1, le=20)
+
+
+class CurveRequest(BaseModel):
+    main_deck: List[str]
+    egg_deck: List[str] = Field(default_factory=list)
+    preview_swaps: List[Tuple[str, str]] = Field(default_factory=list)
+
+
+class CurveSwapPreviewDto(BaseModel):
+    removed: str
+    added: str
+    curve_after: Dict[str, Any]
+    delta_summary: Dict[str, float]
+
+
+class CurveResponse(BaseModel):
+    curve: Dict[str, Any]
+    vector: List[float]
+    swap_previews: List[CurveSwapPreviewDto] = Field(default_factory=list)
+
+
+class EvaluateJobRequest(BaseModel):
+    main_deck: List[str]
+    egg_deck: List[str] = Field(default_factory=list)
+    field_snapshot: Dict[str, Any]
+    pilot_id: str = "greedy"
+    opponent_policy: str = "greedy"
+    games: int = Field(50, ge=2, le=1000)
+    seed: int = 42
+    collect_card_telemetry: bool = True
+    adaptive_allocation: bool = False
+
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    kind: str
+    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    games_completed: int = 0
+    games_total: int = 0
+    current_archetype: Optional[str] = None
+    created_at: float
+    updated_at: float
+    error: Optional[str] = None
+    result: Optional[Dict[str, Any]] = None
+
+
+# TTL cache for DigiLab store list
+_store_cache_lock = threading.Lock()
+_store_cache_ts: float = 0.0
+_store_cache_rows: List[Dict[str, Any]] = []
+
+
+class _ArchitectJob:
+    def __init__(self, job_id: str, kind: str, games_total: int):
+        now = time.time()
+        self.job_id = job_id
+        self.kind = kind
+        self.status: Literal["queued", "running", "completed", "failed", "cancelled"] = "queued"
+        self.games_completed = 0
+        self.games_total = games_total
+        self.current_archetype: Optional[str] = None
+        self.created_at = now
+        self.updated_at = now
+        self.error: Optional[str] = None
+        self.result: Optional[Dict[str, Any]] = None
+        self.cancel_event = threading.Event()
+
+    def to_response(self) -> JobStatusResponse:
+        return JobStatusResponse(
+            job_id=self.job_id,
+            kind=self.kind,
+            status=self.status,
+            games_completed=self.games_completed,
+            games_total=self.games_total,
+            current_archetype=self.current_archetype,
+            created_at=self.created_at,
+            updated_at=self.updated_at,
+            error=self.error,
+            result=self.result,
+        )
+
+
+class ArchitectJobManager:
+    """Bounded in-process background job manager for Tier-1 evaluation runs."""
+
+    def __init__(self, max_workers: int = ARCHITECT_MAX_CONCURRENT_JOBS):
+        self._lock = threading.Lock()
+        self._jobs: Dict[str, _ArchitectJob] = {}
+        self._executor = ThreadPoolExecutor(max_workers=max(1, max_workers))
+
+    def _prune_expired(self) -> None:
+        cutoff = time.time() - _JOB_TTL_SEC
+        expired = [
+            jid
+            for jid, job in self._jobs.items()
+            if job.status in ("completed", "failed", "cancelled") and job.updated_at < cutoff
+        ]
+        for jid in expired:
+            self._jobs.pop(jid, None)
+
+    def submit_evaluate(self, req: EvaluateJobRequest) -> JobStatusResponse:
+        from digimon_gym.agents.architect_field import MetaFieldSnapshot
+        from digimon_gym.agents.architect_simulator import DeckSimulator
+
+        snapshot = MetaFieldSnapshot.from_dict(req.field_snapshot)
+        if not snapshot.opponents:
+            raise HTTPException(
+                status_code=422,
+                detail="field_snapshot has no playable opponent slots",
+            )
+
+        capped_games = min(req.games, ARCHITECT_MAX_TIER1_GAMES)
+        job_id = uuid.uuid4().hex[:16]
+        job = _ArchitectJob(job_id=job_id, kind="evaluate", games_total=capped_games)
+
+        with self._lock:
+            self._prune_expired()
+            self._jobs[job_id] = job
+
+        full_deck = list(req.egg_deck) + list(req.main_deck)
+
+        def _worker() -> None:
+            with self._lock:
+                if job.cancel_event.is_set():
+                    job.status = "cancelled"
+                    job.updated_at = time.time()
+                    return
+                job.status = "running"
+                job.updated_at = time.time()
+
+            def _on_progress(done: int, total: int, arch: str) -> None:
+                with self._lock:
+                    job.games_completed = done
+                    job.games_total = total
+                    job.current_archetype = arch
+                    job.updated_at = time.time()
+
+            try:
+                sim = DeckSimulator(
+                    pilot_policy_path=req.pilot_id,
+                    opponent_policy=req.opponent_policy,
+                    games_per_eval=capped_games,
+                    max_turns=200,
+                    n_workers=1,
+                    cache_enabled=False,
+                    seed=req.seed,
+                )
+                report = sim.evaluate_deck_detailed(
+                    full_deck,
+                    snapshot,
+                    collect_card_telemetry=req.collect_card_telemetry,
+                    adaptive_allocation=req.adaptive_allocation,
+                    progress_callback=_on_progress,
+                    cancel_event=job.cancel_event,
+                )
+                with self._lock:
+                    if job.cancel_event.is_set():
+                        job.status = "cancelled"
+                    else:
+                        job.status = "completed"
+                        job.result = report.to_dict()
+                    job.updated_at = time.time()
+            except Exception as exc:
+                logger.exception("Architect evaluation job %s failed", job_id)
+                with self._lock:
+                    job.status = "failed"
+                    job.error = str(exc)
+                    job.updated_at = time.time()
+
+        self._executor.submit(_worker)
+        return job.to_response()
+
+    def get(self, job_id: str) -> Optional[JobStatusResponse]:
+        with self._lock:
+            self._prune_expired()
+            job = self._jobs.get(job_id)
+            return job.to_response() if job is not None else None
+
+    def cancel(self, job_id: str) -> Optional[JobStatusResponse]:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return None
+            job.cancel_event.set()
+            if job.status in ("queued", "running"):
+                job.status = "cancelled"
+                job.updated_at = time.time()
+            return job.to_response()
+
+
+_job_manager = ArchitectJobManager()
+
+
+@router.get("/stores")
+def list_digilab_stores(
+    q: Optional[str] = Query(default=None, description="Optional case-insensitive substring filter"),
+    min_tournaments: int = Query(default=1, ge=0),
+):
+    """List or search DigiLab stores (10-min TTL cache). Returns 503 if DigiLab is offline."""
+    global _store_cache_ts, _store_cache_rows
+    now = time.time()
+
+    with _store_cache_lock:
+        cached_valid = bool(_store_cache_rows) and (now - _store_cache_ts) < _STORE_CACHE_TTL_SEC
+        rows = list(_store_cache_rows) if cached_valid else []
+
+    if not rows:
+        try:
+            from server.digilab_client import list_stores
+
+            raw_stores = list_stores(min_tournaments=0)
+            rows = [
+                {
+                    "store_id": s.store_id,
+                    "name": s.name,
+                    "city": s.city,
+                    "state": s.state,
+                    "scene_id": s.scene_id,
+                    "tournament_count": s.tournament_count,
+                }
+                for s in raw_stores
+            ]
+            with _store_cache_lock:
+                _store_cache_rows = list(rows)
+                _store_cache_ts = now
+        except Exception as exc:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "digilab_available": False,
+                    "stores": [],
+                    "detail": f"DigiLab unavailable: {exc}",
+                },
+            )
+
+    filtered = [r for r in rows if r["tournament_count"] >= min_tournaments]
+    if q:
+        needle = q.strip().lower()
+        filtered = [
+            r
+            for r in filtered
+            if needle in r["name"].lower()
+            or needle in r["city"].lower()
+            or needle in r["state"].lower()
+        ]
+    return {"digilab_available": True, "stores": filtered[:100]}
+
+
+@router.post("/meta/build")
+def build_meta_field(request: MetaBuildRequest):
+    """Build a deterministic MetaFieldSnapshot from DigiLab, deck_library, or custom lists."""
+    from digimon_gym.agents.architect_field import (
+        FieldBuilderConfig,
+        RosterOverride,
+        build_field_from_custom,
+        build_field_from_library,
+        build_store_field,
+    )
+
+    cfg = FieldBuilderConfig(
+        half_life_days=request.half_life_days,
+        threat_weight=request.threat_weight,
+        walkin_prior=request.walkin_prior,
+        min_plays=request.min_plays,
+        max_lists_per_archetype=request.max_lists_per_archetype,
+    )
+    override = (
+        RosterOverride.from_dict(request.roster_override.model_dump())
+        if request.roster_override is not None
+        else None
+    )
+
+    if request.source == "custom":
+        if not request.custom_opponents:
+            raise HTTPException(status_code=422, detail="custom_opponents is required when source='custom'")
+        snapshot = build_field_from_custom(request.custom_opponents, config=cfg)
+    elif request.source == "deck_library":
+        snapshot = build_field_from_library(
+            exclude_archetypes=request.exclude_archetypes,
+            roster_override=override,
+            config=cfg,
+        )
+    else:
+        try:
+            snapshot = build_store_field(
+                store_name=request.store_name,
+                store_id=request.store_id,
+                scene_id=request.scene_id,
+                since_date=request.since_date,
+                event_type=request.event_type,
+                exclude_archetypes=request.exclude_archetypes,
+                roster_override=override,
+                config=cfg,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "digilab_available": False,
+                    "detail": f"DigiLab meta build failed: {exc}",
+                },
+            )
+
+    if not snapshot.opponents:
+        raise HTTPException(
+            status_code=422,
+            detail="No playable opponent slots could be built from the requested meta source.",
+        )
+
+    return snapshot.to_dict()
+
+
+@router.post("/curve", response_model=CurveResponse)
+def compute_deck_curve(request: CurveRequest):
+    """Compute instant exact analytical hypergeometric curve metrics & optional swap deltas."""
+    from collections import Counter
+
+    from digimon_gym.agents.architect_curve import (
+        compute_curve_metrics,
+        compute_swap_delta_curve,
+    )
+
+    main_counts = Counter(request.main_deck)
+    egg_counts = Counter(request.egg_deck)
+    metrics = compute_curve_metrics(main_counts, egg_counts)
+
+    previews: List[CurveSwapPreviewDto] = []
+    for remove_id, add_id in request.preview_swaps[:20]:
+        after, _delta_vec = compute_swap_delta_curve(
+            main_counts, egg_counts, remove_id, add_id, baseline_metrics=metrics
+        )
+        previews.append(
+            CurveSwapPreviewDto(
+                removed=remove_id,
+                added=add_id,
+                curve_after=after.to_dict(),
+                delta_summary={
+                    "p_lv3_mull": round(after.p_lv3_mull - metrics.p_lv3_mull, 4),
+                    "p_egg_matched_lv3_mull": round(
+                        after.p_egg_matched_lv3_mull - metrics.p_egg_matched_lv3_mull, 4
+                    ),
+                    "p_brick_mull": round(after.p_brick_mull - metrics.p_brick_mull, 4),
+                    "p_lv3_and_legal_lv4_t2": round(
+                        after.p_lv3_and_legal_lv4_t2 - metrics.p_lv3_and_legal_lv4_t2, 4
+                    ),
+                    "worst_searcher_whiff_rate": round(
+                        after.worst_searcher_whiff_rate - metrics.worst_searcher_whiff_rate, 4
+                    ),
+                },
+            )
+        )
+
+    return CurveResponse(
+        curve=metrics.to_dict(),
+        vector=[round(float(x), 6) for x in metrics.to_vector().tolist()],
+        swap_previews=previews,
+    )
+
+
+@router.get("/pilots")
+def list_available_pilots():
+    """List built-in and local ONNX/SB3 pilot checkpoints available for Architect evaluation."""
+    pilots: List[Dict[str, Any]] = [
+        {
+            "id": "greedy",
+            "label": "Greedy Heuristic (Built-in)",
+            "kind": "builtin",
+            "observation_profile": None,
+            "critic_calibrated": None,
+        },
+        {
+            "id": "random",
+            "label": "Random Baseline (Built-in)",
+            "kind": "builtin",
+            "observation_profile": None,
+            "critic_calibrated": None,
+        },
+    ]
+
+    models_dir = Path(PILOT_MODELS_DIR)
+    if models_dir.is_dir():
+        for p in sorted(models_dir.rglob("*.onnx")):
+            meta: Dict[str, Any] = {}
+            sidecar = Path(f"{p}.meta.json")
+            if sidecar.is_file():
+                try:
+                    meta = json.loads(sidecar.read_text(encoding="utf-8"))
+                except Exception:
+                    meta = {}
+            pilots.append(
+                {
+                    "id": str(p),
+                    "label": p.stem,
+                    "kind": "onnx",
+                    "observation_profile": meta.get("observation_profile"),
+                    "value_head": meta.get("value_head"),
+                    "critic_calibrated": meta.get("critic_calibrated"),
+                }
+            )
+
+    return {"pilots": pilots}
+
+
+@router.post("/jobs/evaluate", response_model=JobStatusResponse)
+def start_evaluate_job(request: EvaluateJobRequest):
+    """Launch an async Tier-1 DeckSimulator evaluation returning structured diagnostics."""
+    return _job_manager.submit_evaluate(request)
+
+
+@router.get("/jobs/{job_id}", response_model=JobStatusResponse)
+def get_job_status(job_id: str):
+    """Poll status, progress, and completed result of an Architect job."""
+    status = _job_manager.get(job_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail=f"Architect job not found: {job_id}")
+    return status
+
+
+@router.delete("/jobs/{job_id}", response_model=JobStatusResponse)
+def cancel_job(job_id: str):
+    """Cancel a queued or running Architect job."""
+    status = _job_manager.cancel(job_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail=f"Architect job not found: {job_id}")
+    return status
+
+
+@router.get("/jobs/{job_id}/events")
+async def stream_job_events(job_id: str):
+    """Server-Sent Events progress stream for an Architect job."""
+    if _job_manager.get(job_id) is None:
+        raise HTTPException(status_code=404, detail=f"Architect job not found: {job_id}")
+
+    async def _gen():
+        last_key = None
+        while True:
+            st = _job_manager.get(job_id)
+            if st is None:
+                yield f"event: error\ndata: {json.dumps({'detail': 'Job expired'})}\n\n"
+                break
+            key = (st.status, st.games_completed, st.current_archetype)
+            if key != last_key:
+                last_key = key
+                ev_name = "completed" if st.status == "completed" else (
+                    "error" if st.status in ("failed", "cancelled") else "progress"
+                )
+                yield f"event: {ev_name}\ndata: {st.model_dump_json()}\n\n"
+            if st.status in ("completed", "failed", "cancelled"):
+                break
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(_gen(), media_type="text/event-stream")
+

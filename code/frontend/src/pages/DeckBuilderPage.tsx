@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ImportExport } from '@/components/deckbuilder/ImportExport';
+import { ArchitectDrawer } from '@/components/deckbuilder/ArchitectDrawer';
+import { CurveStrip } from '@/components/deckbuilder/CurveStrip';
+import { computeCurve } from '@/api/architectApi';
 import {
   getBuilderDeck,
   saveBuilderDeck,
@@ -19,6 +22,7 @@ import {
 } from '@/features/deck-builder/deckBuilderView';
 import { getCardById, searchCards } from '@/api/digimonCardApi';
 import * as deckApi from '@/api/deckApi';
+import { useArchitectStore } from '@/stores/architectStore';
 import { useDeckBuilderStore } from '@/stores/deckBuilderStore';
 import { useUiStore } from '@/stores/uiStore';
 import type { DigimonCardData } from '@/types/cards';
@@ -180,6 +184,13 @@ export function DeckBuilderWorkbench({
 
   const deckBuilderView = useUiStore((state) => state.deckBuilderView);
   const setDeckBuilderView = useUiStore((state) => state.setDeckBuilderView);
+
+  const archDrawerOpen = useArchitectStore((state) => state.drawerOpen);
+  const setArchDrawerOpen = useArchitectStore((state) => state.setDrawerOpen);
+  const cardConstraints = useArchitectStore((state) => state.cardConstraints);
+  const toggleCardLock = useArchitectStore((state) => state.toggleCardLock);
+  const setLiveCurve = useArchitectStore((state) => state.setLiveCurve);
+  const setCurveLoading = useArchitectStore((state) => state.setCurveLoading);
 
   const [formats, setFormats] = useState<DeckFormat[]>([]);
   const [legality, setLegality] = useState<Record<string, CardLegality>>({});
@@ -358,6 +369,48 @@ export function DeckBuilderWorkbench({
     deckIconCardId && [...mainDeck, ...eggDeck].some((entry) => entry.cardId === deckIconCardId && entry.count > 0),
   );
 
+  // Live analytical hypergeometric curve computation (debounced 250ms, page-mode only).
+  useEffect(() => {
+    if (embedded) return;
+    const mainSlots = deckEntriesToSlotArrays(mainDeck).ids;
+    const eggSlots = deckEntriesToSlotArrays(eggDeck).ids;
+    if (mainSlots.length === 0) {
+      setLiveCurve(null, null);
+      return;
+    }
+    let cancelled = false;
+    setCurveLoading(true);
+    const timer = window.setTimeout(() => {
+      computeCurve(mainSlots, eggSlots)
+        .then((res) => {
+          if (!cancelled) setLiveCurve(res, null);
+        })
+        .catch(() => {
+          if (!cancelled) setLiveCurve(null, 'Curve endpoint unavailable');
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [embedded, mainDeck, eggDeck, setLiveCurve, setCurveLoading]);
+
+  const handleFocusCard = (cardId: string) => {
+    const fromDeck = [...mainDeck, ...eggDeck].find((entry) => entry.cardId === cardId)?.cardData;
+    if (fromDeck) {
+      setPreviewCard(fromDeck);
+      return;
+    }
+    const fromPool = cardPool.find((card) => card.cardnumber === cardId);
+    if (fromPool) {
+      setPreviewCard(fromPool);
+      return;
+    }
+    void getCardById(cardId).then((fetched) => {
+      if (fetched) setPreviewCard(fetched);
+    });
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setNotice('');
@@ -499,6 +552,16 @@ export function DeckBuilderWorkbench({
             </div>
 
             <div className="right">
+              {!embedded && (
+                <button
+                  type="button"
+                  className={`btn ${archDrawerOpen ? 'btn-primary' : 'btn-opp'}`}
+                  aria-pressed={archDrawerOpen}
+                  onClick={() => setArchDrawerOpen(!archDrawerOpen)}
+                >
+                  TUNE FOR META
+                </button>
+              )}
               <button type="button" className="btn btn-good" onClick={handleSave} disabled={saving || !isDirty}>
                 {saving ? 'SAVING...' : 'SAVE'}
               </button>
@@ -733,19 +796,28 @@ export function DeckBuilderWorkbench({
                 <button type="button" className={activeSection === 'main' ? 'on' : ''} onClick={() => setActiveSection('main')}>MAIN <span className="ct">{counts.main}</span></button>
                 <button type="button" className={activeSection === 'egg' ? 'on' : ''} onClick={() => setActiveSection('egg')}>EGG <span className="ct">{counts.egg}</span></button>
               </div>
+              {!embedded && <CurveStrip onFocusCard={handleFocusCard} />}
               <div className="bld-deck-list">
                   <section className="bld-section">
-                    <div className="bld-section-head"><span>{activeSection === 'egg' ? 'EGG DECK' : 'MAIN DECK'}</span><span className="ct">{activeCards.reduce((sum, entry) => sum + entry.count, 0)} / {activeExpected}</span></div>
+                    <div className="bld-section-head">
+                      <span>
+                        {activeSection === 'egg'
+                          ? (!embedded && archDrawerOpen ? 'EGG DECK (LOCKED)' : 'EGG DECK')
+                          : 'MAIN DECK'}
+                      </span>
+                      <span className="ct">{activeCards.reduce((sum, entry) => sum + entry.count, 0)} / {activeExpected}</span>
+                    </div>
                     {visibleSections.map((section) => (
                       <div key={section.label} className="bld-subsection">
                         <div className="bld-subsection-head">{section.label} <span>{section.total}</span></div>
                         {section.entries.map((entry) => {
                           const totalCount = cardCount([...mainDeck, ...eggDeck], entry.cardId);
                           const isDeckIcon = resolvedDeckIconCardId === entry.cardId;
+                          const isLocked = Boolean(cardConstraints[entry.cardId]?.locked);
                           return (
                             <div
                               key={`${entry.cardId}-${entry.isAltArt ? 'alt' : 'base'}`}
-                              className={`bld-row ${isDeckIcon ? 'deck-icon-row' : ''}`}
+                              className={`bld-row ${isDeckIcon ? 'deck-icon-row' : ''} ${isLocked ? 'arch-locked-row' : ''}`}
                               onMouseEnter={() => entry.cardData && setPreviewCard(entry.cardData)}
                             >
                               <span className="ct">x{entry.count}</span>
@@ -759,6 +831,18 @@ export function DeckBuilderWorkbench({
                               <div className="nm">{entry.cardData?.name ?? entry.cardId}<small>{entry.cardId} · {entry.cardData?.type?.toUpperCase() ?? 'CARD'}</small></div>
                               <span className="cost">{entry.cardData?.play_cost ? `C${entry.cardData.play_cost}` : '-'}</span>
                               <span className="lvl">{entry.cardData?.level ? `L${entry.cardData.level}` : entry.cardData?.type === 'Option' ? 'OPT' : 'TMR'}</span>
+                              {!embedded && archDrawerOpen && activeSection === 'main' && (
+                                <button
+                                  type="button"
+                                  className={`arch-lock-btn ${isLocked ? 'on' : ''}`}
+                                  title={isLocked ? `Locked at x${totalCount} (click to unlock)` : 'Lock card count for Architect tuning'}
+                                  aria-label={isLocked ? `Unlock ${entry.cardData?.name ?? entry.cardId}` : `Lock ${entry.cardData?.name ?? entry.cardId}`}
+                                  aria-pressed={isLocked}
+                                  onClick={() => toggleCardLock(entry.cardId, totalCount)}
+                                >
+                                  {isLocked ? '🔒' : '🔓'}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className={`icon-pick ${isDeckIcon ? 'on' : ''}`}
@@ -785,6 +869,13 @@ export function DeckBuilderWorkbench({
           </main>
         </div>
         <ImportExport isOpen={showImport} onClose={() => setShowImport(false)} />
+        {!embedded && (
+          <ArchitectDrawer
+            mainDeck={mainDeck}
+            eggDeck={eggDeck}
+            onFocusCard={handleFocusCard}
+          />
+        )}
     </>
   );
 
