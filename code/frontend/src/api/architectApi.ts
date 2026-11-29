@@ -256,6 +256,104 @@ export interface CardConstraintDto {
   locked_count: number | null;
 }
 
+export interface CurveGuardrailsDto {
+  min_lv3_count?: number | null;
+  max_brick_mull?: number | null;
+  min_egg_matched_lv3_mull?: number | null;
+  min_lv3_lv4_t2?: number | null;
+  max_worst_searcher_whiff?: number | null;
+}
+
+export interface SwapStepDto {
+  step: number;
+  removed: string;
+  added: string;
+  delta_curve_summary?: Record<string, number>;
+}
+
+export interface MatchupDeltaDto {
+  archetype: string;
+  weight: number;
+  wr_before: number;
+  wr_after: number;
+  delta: number;
+}
+
+export interface ProposedSwapPlan {
+  plan_id: string;
+  source: string;
+  swaps: SwapStepDto[];
+  resulting_main_deck: string[];
+  predicted_wr: number;
+  predicted_wr_delta: number;
+  predicted_uncertainty: number;
+  curve_after: CurveMetrics;
+  top_matchup_deltas: MatchupDeltaDto[];
+  rationale_tags: string[];
+}
+
+export interface ProposeRequest {
+  archetype: string;
+  main_deck: string[];
+  egg_deck: string[];
+  field_snapshot: MetaFieldSnapshot;
+  pilot_id?: string;
+  surrogate_model?: string | null;
+  policy_model?: string | null;
+  mode?: 'hybrid' | 'surrogate' | 'policy';
+  max_swaps?: number;
+  top_k?: number;
+  extra_candidates?: string[];
+  card_constraints?: Record<string, CardConstraintDto>;
+  curve_guardrails?: CurveGuardrailsDto | null;
+  use_restricted_list?: boolean;
+  baseline_diagnostics?: DeckEvalReport | null;
+}
+
+export interface ProposeResponse {
+  baseline_predicted_wr: number;
+  baseline_curve: CurveMetrics;
+  plans: ProposedSwapPlan[];
+  elapsed_ms: number;
+}
+
+export interface VerifyJobRequest {
+  variants: Record<string, string[]>;
+  egg_deck: string[];
+  field_snapshot: MetaFieldSnapshot;
+  pilot_id: string;
+  opponent_policy: string;
+  tier1_games?: number;
+  run_tier2?: boolean;
+  tier2_max_pairs?: number;
+  seed?: number;
+}
+
+export interface VerifyResult {
+  tier1_reports: Record<string, DeckEvalReport>;
+  tier1_ranking: string[];
+  tier2_fidelity_report: {
+    schema: string;
+    variants: string[];
+    tier2_ranking: string[];
+    tier2_win_rates: Record<string, number>;
+    pilots: Record<
+      string,
+      {
+        spearman_rho: number;
+        kendall_tau: number;
+        top1_match: boolean;
+        top3_overlap: number;
+        disagreements: Array<{ variant: string; wr_gap: number; needs_targeted_distill: boolean }>;
+      }
+    >;
+  } | null;
+  sprt_decisions: Record<string, { status: string; promote: boolean; reason?: string; diff: number }>;
+  needs_targeted_distill: boolean;
+  disagreed_variants: string[];
+  best_variant: string;
+}
+
 export async function listStores(
   q?: string,
   minTournaments = 1,
@@ -301,8 +399,18 @@ export async function listPilots(): Promise<PilotOption[]> {
   return data.pilots ?? [];
 }
 
+export async function proposeSwaps(request: ProposeRequest): Promise<ProposeResponse> {
+  const { data } = await client.post<ProposeResponse>('/deck-optimizer/propose', request);
+  return data;
+}
+
 export async function startEvaluateJob(request: EvaluateJobRequest): Promise<JobStatusResponse> {
   const { data } = await client.post<JobStatusResponse>('/deck-optimizer/jobs/evaluate', request);
+  return data;
+}
+
+export async function startVerifyJob(request: VerifyJobRequest): Promise<JobStatusResponse> {
+  const { data } = await client.post<JobStatusResponse>('/deck-optimizer/jobs/verify', request);
   return data;
 }
 

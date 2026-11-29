@@ -20,20 +20,50 @@ interface CurveStripProps {
   onFocusCard?: (cardId: string) => void;
 }
 
+function fmtDelta(delta: number, higherIsBetter: boolean): { text: string; cls: string } | null {
+  if (Math.abs(delta) < 0.0005) return null;
+  const sign = delta > 0 ? '+' : '';
+  const good = higherIsBetter ? delta > 0 : delta < 0;
+  return { text: `${sign}${(delta * 100).toFixed(1)}%`, cls: good ? 'good' : 'bad' };
+}
+
 export function CurveStrip({ onFocusCard }: CurveStripProps) {
   const liveCurve = useArchitectStore((s) => s.liveCurve);
   const curveLoading = useArchitectStore((s) => s.curveLoading);
   const curveError = useArchitectStore((s) => s.curveError);
   const curveExpanded = useArchitectStore((s) => s.curveExpanded);
   const setCurveExpanded = useArchitectStore((s) => s.setCurveExpanded);
+  const proposeResponse = useArchitectStore((s) => s.proposeResponse);
+  const activePreviewPlanId = useArchitectStore((s) => s.activePreviewPlanId);
 
   const metrics = liveCurve?.curve ?? null;
+  const previewCurve =
+    activePreviewPlanId && proposeResponse
+      ? proposeResponse.plans.find((p) => p.plan_id === activePreviewPlanId)?.curve_after ?? null
+      : null;
+
+  const dLv3 = metrics && previewCurve ? fmtDelta(previewCurve.p_lv3_mull - metrics.p_lv3_mull, true) : null;
+  const dEgg =
+    metrics && previewCurve
+      ? fmtDelta(previewCurve.p_egg_matched_lv3_mull - metrics.p_egg_matched_lv3_mull, true)
+      : null;
+  const dT2 =
+    metrics && previewCurve
+      ? fmtDelta(previewCurve.p_lv3_and_legal_lv4_t2 - metrics.p_lv3_and_legal_lv4_t2, true)
+      : null;
+  const dBrick =
+    metrics && previewCurve ? fmtDelta(previewCurve.p_brick_mull - metrics.p_brick_mull, false) : null;
+  const dWhiff =
+    metrics && previewCurve && metrics.searcher_count > 0
+      ? fmtDelta(previewCurve.worst_searcher_whiff_rate - metrics.worst_searcher_whiff_rate, false)
+      : null;
 
   return (
     <div className="arch-curve-strip" data-testid="architect-curve-strip">
       <div className="arch-curve-head">
         <span className="arch-curve-title">
           HYPERGEOMETRIC CURVE
+          {previewCurve && <span className="arch-curve-spinner"> · DIFF PREVIEW</span>}
           {curveLoading && <span className="arch-curve-spinner"> · UPDATING</span>}
         </span>
         {metrics && (
@@ -65,6 +95,7 @@ export function CurveStrip({ onFocusCard }: CurveStripProps) {
             >
               <span className="k">LV3 MULL</span>
               <span className="v">{pct(metrics.p_lv3_mull)}</span>
+              {dLv3 && <span className={`d ${dLv3.cls}`}>{dLv3.text}</span>}
             </div>
             <div
               className={`arch-curve-pill ${tierHighGood(metrics.p_egg_matched_lv3_mull, 0.75, 0.62)}`}
@@ -72,6 +103,7 @@ export function CurveStrip({ onFocusCard }: CurveStripProps) {
             >
               <span className="k">EGG-MATCH</span>
               <span className="v">{pct(metrics.p_egg_matched_lv3_mull)}</span>
+              {dEgg && <span className={`d ${dEgg.cls}`}>{dEgg.text}</span>}
             </div>
             <div
               className={`arch-curve-pill ${tierHighGood(metrics.p_lv3_and_legal_lv4_t2, 0.65, 0.52)}`}
@@ -79,6 +111,7 @@ export function CurveStrip({ onFocusCard }: CurveStripProps) {
             >
               <span className="k">3→4 T2</span>
               <span className="v">{pct(metrics.p_lv3_and_legal_lv4_t2)}</span>
+              {dT2 && <span className={`d ${dT2.cls}`}>{dT2.text}</span>}
             </div>
             <div
               className={`arch-curve-pill ${tierLowGood(metrics.p_brick_mull, 0.15, 0.25)}`}
@@ -86,6 +119,7 @@ export function CurveStrip({ onFocusCard }: CurveStripProps) {
             >
               <span className="k">BRICK</span>
               <span className="v">{pct(metrics.p_brick_mull)}</span>
+              {dBrick && <span className={`d ${dBrick.cls}`}>{dBrick.text}</span>}
             </div>
             <div
               className={`arch-curve-pill ${
@@ -99,6 +133,7 @@ export function CurveStrip({ onFocusCard }: CurveStripProps) {
               <span className="v">
                 {metrics.searcher_count > 0 ? pct(metrics.worst_searcher_whiff_rate) : '—'}
               </span>
+              {dWhiff && <span className={`d ${dWhiff.cls}`}>{dWhiff.text}</span>}
             </div>
           </div>
 

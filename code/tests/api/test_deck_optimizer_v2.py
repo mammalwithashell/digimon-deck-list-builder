@@ -286,3 +286,215 @@ def test_async_evaluate_job_poll_sse_and_cancel(client):
         del_resp = client.delete(f"/deck-optimizer/jobs/{job_id}")
         assert del_resp.status_code == 200
         assert client.get("/deck-optimizer/jobs/does-not-exist").status_code == 404
+
+
+def test_pilots_lists_surrogates_policies_and_tier2_flag(client, tmp_path, monkeypatch):
+    (tmp_path / "arch_surrogate_v1.pt").write_bytes(b"fake-surr")
+    (tmp_path / "arch_attention_v2_ep50.pt").write_bytes(b"fake-pol")
+    monkeypatch.setattr(deck_optimizer, "ARCHITECT_MODELS_DIR", str(tmp_path))
+    monkeypatch.setattr(deck_optimizer, "PILOT_MODELS_DIR", str(tmp_path))
+    monkeypatch.setattr(deck_optimizer, "ARCHITECT_ENABLE_TIER2", True)
+
+    resp = client.get("/deck-optimizer/pilots")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["tier2_enabled"] is True
+    assert any("arch_surrogate_v1.pt" in s for s in body["surrogates"])
+    assert any("arch_attention_v2_ep50.pt" in p for p in body["policies"])
+
+
+def test_propose_endpoint_returns_plans_respecting_locks_and_guardrails(client):
+    from digimon_gym.agents.architect_curve import load_cards_db
+
+    db = load_cards_db()
+    lv3s = [cid for cid, c in sorted(db.items()) if c.get("card_kind") == 0 and c.get("level") == 3][:6]
+    lv4s = [cid for cid, c in sorted(db.items()) if c.get("card_kind") == 0 and c.get("level") == 4][:6]
+    lv5s = [cid for cid, c in sorted(db.items()) if c.get("card_kind") == 0 and c.get("level") == 5][:4]
+    lv6s = [cid for cid, c in sorted(db.items()) if c.get("card_kind") == 0 and c.get("level") == 6][:6]
+    eggs = [cid for cid, c in sorted(db.items()) if c.get("card_kind") == 3][:2]
+
+    main_deck = (
+        [lv3s[0]] * 4 + [lv3s[1]] * 4 + [lv3s[2]] * 4
+        + [lv4s[0]] * 4 + [lv4s[1]] * 4 + [lv4s[2]] * 4
+        + [lv5s[0]] * 4 + [lv5s[1]] * 4
+        + [lv6s[0]] * 4 + [lv6s[1]] * 4 + [lv6s[2]] * 4 + [lv6s[3]] * 4 + [lv6s[4]] * 2
+    )
+    opp_deck = [lv3s[3]] * 12 + [lv4s[3]] * 12 + [lv5s[2]] * 12 + [lv6s[5]] * 14
+    field_snap = {
+        "schema_version": "architect-meta-field-v1",
+        "source": "custom",
+        "store_name": "Test",
+        "store_id": None,
+        "since_date": None,
+        "generated_at": "2026-11-28T00:00:00Z",
+        "params": {},
+        "opponents": [
+            {
+                "archetype": "OppA",
+                "weight": 1.0,
+                "raw_attendance_share": 1.0,
+                "threat_adjusted_share": 1.0,
+                "walkin_share": 0.0,
+                "meta_velocity": 0.0,
+                "list_variance": 0.0,
+                "deck_pool": [
+                    {
+                        "deck_id": "d1",
+                        "cards": opp_deck,
+                        "weight": 1.0,
+                        "source": "custom",
+                        "fallback_tier": "custom",
+                    }
+                ],
+                "contributors": [],
+            }
+        ],
+        "coverage": {
+            "total_raw_weight": 1.0,
+            "covered_weight": 1.0,
+            "dropped_meta_share": 0.0,
+            "exact_local_share": 1.0,
+            "fallback_substitutions": [],
+            "dropped_archetypes": [],
+        },
+    }
+
+    resp = client.post(
+        "/deck-optimizer/propose",
+        json={
+            "archetype": "NonExistentArchForApiTest",
+            "main_deck": main_deck,
+            "egg_deck": [eggs[0]] * 4,
+            "field_snapshot": field_snap,
+            "mode": "surrogate",
+            "max_swaps": 2,
+            "top_k": 4,
+            "extra_candidates": [lv3s[4], lv4s[4]],
+            "card_constraints": {
+                lv3s[0]: {"min_count": 4, "max_count": 4, "locked": True, "locked_count": 4}
+            },
+            "curve_guardrails": {"min_lv3_count": 12},
+            "use_restricted_list": False,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert len(body["plans"]) >= 1
+    assert body["elapsed_ms"] >= 0.0
+    for plan in body["plans"]:
+        assert len(plan["resulting_main_deck"]) == 50
+        assert plan["resulting_main_deck"].count(lv3s[0]) == 4
+
+
+def test_verify_job_tier1_and_tier2_403_guard(client, monkeypatch):
+    field_snap = {
+        "schema_version": "architect-meta-field-v1",
+        "source": "custom",
+        "store_name": "Test",
+        "store_id": None,
+        "since_date": None,
+        "generated_at": "2026-11-28T00:00:00Z",
+        "params": {},
+        "opponents": [
+            {
+                "archetype": "Rocks",
+                "weight": 1.0,
+                "raw_attendance_share": 1.0,
+                "threat_adjusted_share": 1.0,
+                "walkin_share": 0.0,
+                "meta_velocity": 0.0,
+                "list_variance": 0.0,
+                "deck_pool": [
+                    {
+                        "deck_id": "d1",
+                        "cards": ["C2"] * 50,
+                        "weight": 1.0,
+                        "source": "custom",
+                        "fallback_tier": "custom",
+                    }
+                ],
+                "contributors": [],
+            }
+        ],
+        "coverage": {
+            "total_raw_weight": 1.0,
+            "covered_weight": 1.0,
+            "dropped_meta_share": 0.0,
+            "exact_local_share": 1.0,
+            "fallback_substitutions": [],
+            "dropped_archetypes": [],
+        },
+    }
+
+    # Tier-2 disabled -> 403
+    monkeypatch.setattr(deck_optimizer, "ARCHITECT_ENABLE_TIER2", False)
+    r_403 = client.post(
+        "/deck-optimizer/jobs/verify",
+        json={
+            "variants": {"base": ["C1"] * 50, "plan_1": ["C1"] * 50},
+            "egg_deck": [],
+            "field_snapshot": field_snap,
+            "pilot_id": "greedy",
+            "opponent_policy": "greedy",
+            "tier1_games": 6,
+            "run_tier2": True,
+        },
+    )
+    assert r_403.status_code == 403
+
+    # Tier-1 verify job completes and returns ranking
+    class _FakeSim:
+        def __init__(self, **kwargs):
+            pass
+
+        def evaluate_deck_detailed(self, deck, snap, *, progress_callback=None, **kwargs):
+            wr = 0.7 if deck[0] == "C3" else 0.5
+            if progress_callback:
+                progress_callback(6, 6, "Rocks")
+            return DeckEvalReport(
+                weighted_wr=wr,
+                weighted_wr_se=0.05,
+                games_played=6,
+                pilot_id="greedy",
+                critic_calibrated=None,
+                value_diagnostics_trusted=False,
+                seed=42,
+                matchups={
+                    "Rocks": MatchupDiagnostics(
+                        archetype="Rocks", weight=1.0, wins=int(wr * 6), losses=int((1 - wr) * 6),
+                        draws=0, wr=wr, loss_mass=1 - wr, wr_first=wr, wr_second=wr,
+                        avg_turns_win=7.0, avg_turns_loss=7.0, avg_sec_margin=0.0,
+                        avg_opp_sec_on_loss=2.0, brick_rate=0.1,
+                        avg_v0=None, avg_min_dv=None, avg_min_dv_turn=None,
+                        opponent_pilot_id="greedy",
+                    )
+                },
+                cards={},
+            )
+
+    with patch("digimon_gym.agents.architect_simulator.DeckSimulator", _FakeSim):
+        r_start = client.post(
+            "/deck-optimizer/jobs/verify",
+            json={
+                "variants": {"base": ["C1"] * 50, "plan_1": ["C3"] * 50},
+                "egg_deck": [],
+                "field_snapshot": field_snap,
+                "pilot_id": "greedy",
+                "opponent_policy": "greedy",
+                "tier1_games": 6,
+                "run_tier2": False,
+            },
+        )
+        assert r_start.status_code == 200
+        jid = r_start.json()["job_id"]
+        final = None
+        for _ in range(30):
+            st = client.get(f"/deck-optimizer/jobs/{jid}").json()
+            if st["status"] == "completed":
+                final = st
+                break
+            time.sleep(0.05)
+        assert final is not None
+        assert final["result"]["best_variant"] == "plan_1"
+        assert final["result"]["tier1_ranking"][0] == "plan_1"
+

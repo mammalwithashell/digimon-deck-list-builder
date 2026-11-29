@@ -240,6 +240,47 @@ const mockCancelJob = vi.fn(
   }),
 );
 
+const mockProposeSwaps = vi.fn(async () => ({
+  baseline_predicted_wr: 0.54,
+  baseline_curve: mockCurveResponse.curve,
+  plans: [
+    {
+      plan_id: 'plan_1',
+      source: 'hybrid',
+      swaps: [{ step: 1, removed: 'BT1-010', added: 'BT1-025' }],
+      resulting_main_deck: ['BT1-010', 'BT1-010', 'BT1-010', 'BT1-025'],
+      predicted_wr: 0.61,
+      predicted_wr_delta: 0.07,
+      predicted_uncertainty: 0.02,
+      curve_after: {
+        ...mockCurveResponse.curve,
+        p_lv3_mull: 0.91,
+        p_brick_mull: 0.05,
+      },
+      top_matchup_deltas: [
+        { archetype: 'Rocks', weight: 0.65, wr_before: 0.55, wr_after: 0.66, delta: 0.11 },
+      ],
+      rationale_tags: ['anti-swarm', 'curve-safe'],
+    },
+  ],
+  elapsed_ms: 42.5,
+}));
+
+const mockStartVerifyJob = vi.fn(
+  async (): Promise<JobStatusResponse> => ({
+    job_id: 'verify-1',
+    kind: 'verify',
+    status: 'completed',
+    games_completed: 20,
+    games_total: 20,
+    current_archetype: 'Rocks',
+    created_at: 1,
+    updated_at: 2,
+    error: null,
+    result: null,
+  }),
+);
+
 vi.mock('@/api/architectApi', () => ({
   listStores: () => mockListStores(),
   buildMetaField: () => mockBuildMetaField(),
@@ -248,6 +289,8 @@ vi.mock('@/api/architectApi', () => ({
   startEvaluateJob: () => mockStartEvaluateJob(),
   getJobStatus: () => mockGetJobStatus(),
   cancelJob: () => mockCancelJob(),
+  proposeSwaps: () => mockProposeSwaps(),
+  startVerifyJob: () => mockStartVerifyJob(),
 }));
 
 const saveBuilderDeck = vi.fn(async () => ({ id: 'saved-x' }));
@@ -283,6 +326,8 @@ beforeEach(() => {
   mockStartEvaluateJob.mockClear();
   mockGetJobStatus.mockClear();
   mockCancelJob.mockClear();
+  mockProposeSwaps.mockClear();
+  mockStartVerifyJob.mockClear();
   useDeckBuilderStore.getState().clearDeck();
   useArchitectStore.getState().resetArchitectState();
   useArchitectStore.setState({ stores: [], digilabAvailable: null, pilots: [] });
@@ -414,7 +459,7 @@ describe('DeckBuilderWorkbench Architect v2 Phase 4a', () => {
     await waitFor(() => expect(mockBuildMetaField).toHaveBeenCalledTimes(2));
 
     // Switch to Tab 2: Pilot Diagnostics & run eval
-    fireEvent.click(screen.getByRole('tab', { name: /2\. PILOT DIAGNOSTICS/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /2\. PILOT DIAG/i }));
     fireEvent.click(screen.getByRole('button', { name: 'RUN PILOT DIAGNOSTICS' }));
 
     await waitFor(() => expect(mockStartEvaluateJob).toHaveBeenCalledTimes(1));
@@ -424,5 +469,60 @@ describe('DeckBuilderWorkbench Architect v2 Phase 4a', () => {
     });
     expect(screen.getByText('MATCHUP LOSS MASS (BIGGEST TOURNAMENT PAIN FIRST)')).toBeInTheDocument();
     expect(screen.getByText('CARD TELEMETRY (CLICK TO INSPECT)')).toBeInTheDocument();
+  });
+
+  it('proposes swaps in Tab 3, previews diff overlay & curve deltas, applies plan, and undoes cleanly', async () => {
+    useDeckBuilderStore.getState().loadDeck(
+      'deck-1',
+      'Red Test',
+      [
+        {
+          cardId: 'BT1-010',
+          count: 4,
+          isAltArt: false,
+          cardData: makeMockCard(),
+        },
+      ],
+      [],
+    );
+
+    renderFullPage();
+    fireEvent.click(screen.getByRole('button', { name: 'TUNE FOR META' }));
+    await waitFor(() => expect(mockListStores).toHaveBeenCalledTimes(1));
+
+    // Build meta field first
+    fireEvent.click(screen.getByRole('button', { name: 'BUILD META FIELD' }));
+    await waitFor(() => expect(mockBuildMetaField).toHaveBeenCalledTimes(1));
+
+    // Switch to Tab 3: Proposals
+    fireEvent.click(screen.getByRole('tab', { name: /3\. PROPOSALS/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'PROPOSE SWAPS' }));
+
+    await waitFor(() => expect(mockProposeSwaps).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText('hybrid')).toBeInTheDocument());
+
+    // Toggle PREVIEW DIFF -> diff badge (-1 on BT1-010) and ghost row (+1 BT1-025) appear
+    fireEvent.click(screen.getByRole('button', { name: 'PREVIEW DIFF' }));
+    expect(screen.getByLabelText('Swap diff -1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Proposed additions')).toBeInTheDocument();
+
+    // Apply plan -> mainDeck updates to 3x BT1-010 + 1x BT1-025 and marks dirty
+    fireEvent.click(screen.getByRole('button', { name: 'APPLY PLAN' }));
+    await waitFor(() => {
+      const main = useDeckBuilderStore.getState().mainDeck;
+      const c10 = main.find((e) => e.cardId === 'BT1-010')?.count ?? 0;
+      const c25 = main.find((e) => e.cardId === 'BT1-025')?.count ?? 0;
+      expect(c10).toBe(3);
+      expect(c25).toBe(1);
+    });
+    expect(useDeckBuilderStore.getState().isDirty).toBe(true);
+
+    // Undo applied plan -> restores 4x BT1-010
+    fireEvent.click(screen.getByRole('button', { name: 'UNDO APPLIED PLAN' }));
+    await waitFor(() => {
+      const main = useDeckBuilderStore.getState().mainDeck;
+      expect(main.find((e) => e.cardId === 'BT1-010')?.count).toBe(4);
+      expect(main.find((e) => e.cardId === 'BT1-025')).toBeUndefined();
+    });
   });
 });

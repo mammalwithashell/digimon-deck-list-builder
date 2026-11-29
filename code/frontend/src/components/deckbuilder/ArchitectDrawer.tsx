@@ -5,9 +5,13 @@ import {
   getJobStatus,
   listPilots,
   listStores,
+  proposeSwaps,
   startEvaluateJob,
+  startVerifyJob,
   type MetaBuildRequest,
+  type ProposedSwapPlan,
   type RosterOverride,
+  type VerifyResult,
 } from '@/api/architectApi';
 import { deckEntriesToSlotArrays } from '@/features/deck-builder/deckBuilderView';
 import { useArchitectStore } from '@/stores/architectStore';
@@ -26,12 +30,22 @@ function signedPct(v: number): string {
 interface ArchitectDrawerProps {
   mainDeck: DeckEntry[];
   eggDeck: DeckEntry[];
+  deckName?: string;
   onFocusCard: (cardId: string) => void;
+  onApplyPlan?: (plan: ProposedSwapPlan) => void;
+  onUndoAppliedPlan?: () => void;
 }
 
 type CardSortKey = 'dead_in_hand_rate' | 'play_conversion' | 'gih_wr_delta' | 'seen_in_hand_rate';
 
-export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDrawerProps) {
+export function ArchitectDrawer({
+  mainDeck,
+  eggDeck,
+  deckName = 'Custom',
+  onFocusCard,
+  onApplyPlan,
+  onUndoAppliedPlan,
+}: ArchitectDrawerProps) {
   const {
     drawerOpen,
     setDrawerOpen,
@@ -48,6 +62,8 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
     rosterOverride,
     setRosterOverride,
     cardConstraints,
+    curveGuardrails,
+    setCurveGuardrails,
     pilots,
     setPilots,
     selectedPilotId,
@@ -61,6 +77,19 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
     evalReport,
     evalError,
     setEvalReport,
+    proposeResponse,
+    proposeLoading,
+    proposeError,
+    setProposeResponse,
+    setProposeLoading,
+    activePreviewPlanId,
+    setActivePreviewPlanId,
+    verifyJob,
+    verifyResult,
+    verifyError,
+    setVerifyJob,
+    setVerifyResult,
+    lastAppliedMainDeck,
   } = useArchitectStore();
 
   const [sourceMode, setSourceMode] = useState<'digilab' | 'deck_library' | 'custom'>('digilab');
@@ -74,8 +103,13 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
   const [showCoverageDetails, setShowCoverageDetails] = useState(false);
   const [cardSort, setCardSort] = useState<CardSortKey>('dead_in_hand_rate');
   const [customJson, setCustomJson] = useState('');
+  const [proposeMode, setProposeMode] = useState<'hybrid' | 'surrogate' | 'policy'>('hybrid');
+  const [maxSwaps, setMaxSwaps] = useState(4);
+  const [extraCandidatesText, setExtraCandidatesText] = useState('');
+  const [selectedPlanIds, setSelectedPlanIds] = useState<string[]>([]);
 
   const pollTimerRef = useRef<number | null>(null);
+  const verifyPollRef = useRef<number | null>(null);
 
   // Load DigiLab stores + pilot catalog on first drawer open.
   useEffect(() => {
@@ -199,8 +233,6 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
     });
   }, [evalReport, cardSort]);
 
-  if (!drawerOpen) return null;
-
   const runBuildField = async (overrideToUse: RosterOverride = rosterOverride) => {
     setFieldLoading(true);
     try {
@@ -287,18 +319,146 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
     }
   };
 
+  // Poll active verification job until terminal.
+  useEffect(() => {
+    if (!verifyJob) return;
+    if (verifyJob.status !== 'queued' && verifyJob.status !== 'running') return;
+
+    let cancelled = false;
+    const jobId = verifyJob.job_id;
+
+    const poll = async () => {
+      try {
+        const next = await getJobStatus(jobId);
+        if (cancelled) return;
+        setVerifyJob(next);
+        if (next.status === 'completed' && next.result) {
+          setVerifyResult(next.result as unknown as VerifyResult, null);
+        } else if (next.status === 'failed') {
+          setVerifyResult(null, next.error ?? 'Verification failed');
+        } else if (next.status === 'queued' || next.status === 'running') {
+          verifyPollRef.current = window.setTimeout(poll, 600);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setVerifyResult(null, err instanceof Error ? err.message : 'Failed to poll verify job');
+        }
+      }
+    };
+
+    verifyPollRef.current = window.setTimeout(poll, 450);
+    return () => {
+      cancelled = true;
+      if (verifyPollRef.current !== null) {
+        window.clearTimeout(verifyPollRef.current);
+        verifyPollRef.current = null;
+      }
+    };
+  }, [verifyJob, setVerifyJob, setVerifyResult]);
+
+  if (!drawerOpen) return null;
+
+  const handleProposeSwaps = async () => {
+    if (!fieldSnapshot) return;
+    const mainSlots = deckEntriesToSlotArrays(mainDeck).ids;
+    const eggSlots = deckEntriesToSlotArrays(eggDeck).ids;
+    if (mainSlots.length === 0) {
+      setProposeResponse(null, 'Add cards to your main deck before proposing swaps.');
+      return;
+    }
+    setProposeLoading(true);
+    try {
+      const extra = extraCandidatesText
+        .split(/[,\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const hasGuardrails = Object.values(curveGuardrails).some(
+        (v) => v !== null && v !== undefined,
+      );
+      const res = await proposeSwaps({
+        archetype: deckName || 'Custom',
+        main_deck: mainSlots,
+        egg_deck: eggSlots,
+        field_snapshot: fieldSnapshot,
+        pilot_id: selectedPilotId,
+        mode: proposeMode,
+        max_swaps: maxSwaps,
+        top_k: 6,
+        extra_candidates: extra,
+        card_constraints: cardConstraints,
+        curve_guardrails: hasGuardrails ? curveGuardrails : null,
+        use_restricted_list: true,
+        baseline_diagnostics: evalReport,
+      });
+      setProposeResponse(res, null);
+      setSelectedPlanIds(res.plans.slice(0, 3).map((p) => p.plan_id));
+    } catch (err) {
+      setProposeResponse(null, err instanceof Error ? err.message : 'Proposal engine failed');
+    }
+  };
+
+  const handleStartVerify = async (runTier2: boolean) => {
+    if (!fieldSnapshot || !proposeResponse) return;
+    const mainSlots = deckEntriesToSlotArrays(mainDeck).ids;
+    const eggSlots = deckEntriesToSlotArrays(eggDeck).ids;
+    const chosen = proposeResponse.plans.filter((p) => selectedPlanIds.includes(p.plan_id));
+    const variants: Record<string, string[]> = { base: mainSlots };
+    for (const p of chosen.length > 0 ? chosen : proposeResponse.plans.slice(0, 2)) {
+      variants[p.plan_id] = p.resulting_main_deck;
+    }
+    setVerifyResult(null, null);
+    try {
+      const job = await startVerifyJob({
+        variants,
+        egg_deck: eggSlots,
+        field_snapshot: fieldSnapshot,
+        pilot_id: selectedPilotId,
+        opponent_policy: selectedOpponentPolicy,
+        tier1_games: Math.min(evalGames, 100),
+        run_tier2: runTier2,
+        tier2_max_pairs: 20,
+        seed: 42,
+      });
+      setVerifyJob(job);
+    } catch (err) {
+      setVerifyResult(null, err instanceof Error ? err.message : 'Could not start verification job');
+    }
+  };
+
+  const handleCancelVerify = async () => {
+    if (!verifyJob) return;
+    try {
+      const updated = await cancelJob(verifyJob.job_id);
+      setVerifyJob(updated);
+    } catch {
+      // Ignore cancel race
+    }
+  };
+
+  const toggleSelectPlan = (planId: string) => {
+    setSelectedPlanIds((prev) =>
+      prev.includes(planId) ? prev.filter((id) => id !== planId) : [...prev, planId],
+    );
+  };
+
   const jobRunning = activeJob?.status === 'queued' || activeJob?.status === 'running';
   const progressPct =
     activeJob && activeJob.games_total > 0
       ? Math.min(100, Math.round((activeJob.games_completed / activeJob.games_total) * 100))
       : 0;
 
+  const verifyRunning = verifyJob?.status === 'queued' || verifyJob?.status === 'running';
+  const verifyProgressPct =
+    verifyJob && verifyJob.games_total > 0
+      ? Math.min(100, Math.round((verifyJob.games_completed / verifyJob.games_total) * 100))
+      : 0;
+
   return (
     <aside className="arch-drawer" aria-label="Architect Meta Tuner" data-testid="architect-drawer">
       <header className="arch-drawer-head">
         <div>
-          <span className="eyebrow">ARCHITECT V2 · PHASE 1</span>
-          <h2>META TUNER &amp; DIAGNOSTICS</h2>
+          <span className="eyebrow">ARCHITECT V2 · HYBRID TUNER</span>
+          <h2>META TUNER &amp; PROPOSALS</h2>
         </div>
         <button
           type="button"
@@ -310,7 +470,7 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
         </button>
       </header>
 
-      <nav className="arch-tabs" role="tablist">
+      <nav className="arch-tabs three" role="tablist">
         <button
           type="button"
           role="tab"
@@ -328,8 +488,18 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
           className={activeTab === 'diagnostics' ? 'on' : ''}
           onClick={() => setActiveTab('diagnostics')}
         >
-          2. PILOT DIAGNOSTICS
+          2. PILOT DIAG
           {evalReport && <span className="badge">{pct(evalReport.weighted_wr)}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'proposals'}
+          className={activeTab === 'proposals' ? 'on' : ''}
+          onClick={() => setActiveTab('proposals')}
+        >
+          3. PROPOSALS
+          {proposeResponse && <span className="badge">{proposeResponse.plans.length}</span>}
         </button>
       </nav>
 
@@ -777,6 +947,318 @@ export function ArchitectDrawer({ mainDeck, eggDeck, onFocusCard }: ArchitectDra
                     </table>
                   </section>
                 )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'proposals' && (
+          <div className="arch-tab-pane">
+            {!fieldSnapshot && (
+              <div className="arch-banner warn">
+                <span>Build a Local Meta field in Tab 1 first to generate meta-targeted swaps.</span>
+                <button
+                  type="button"
+                  className="arch-link-btn"
+                  onClick={() => setActiveTab('meta')}
+                >
+                  Go to Local Meta →
+                </button>
+              </div>
+            )}
+
+            {lastAppliedMainDeck && onUndoAppliedPlan && (
+              <div className="arch-banner good">
+                <span>Swap plan applied to deck (unsaved).</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={onUndoAppliedPlan}
+                >
+                  UNDO APPLIED PLAN
+                </button>
+              </div>
+            )}
+
+            <div className="arch-form-block">
+              <div className="arch-source-switch" role="group" aria-label="Proposal engine mode">
+                {(['hybrid', 'surrogate', 'policy'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={proposeMode === m ? 'on' : ''}
+                    onClick={() => setProposeMode(m)}
+                  >
+                    {m.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+
+              <label className="arch-field">
+                <span>MAX SWAPS: <strong>{maxSwaps}</strong></span>
+                <input
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={maxSwaps}
+                  onChange={(e) => setMaxSwaps(Number(e.target.value))}
+                />
+              </label>
+
+              <label className="arch-field">
+                <span>PERSONAL EXTRA TECH POOL (OPTIONAL CARD IDS)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. EX4-074, BT16-082, P-035"
+                  value={extraCandidatesText}
+                  onChange={(e) => setExtraCandidatesText(e.target.value)}
+                />
+              </label>
+
+              <div className="arch-guardrails">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(curveGuardrails.min_lv3_count)}
+                    onChange={(e) =>
+                      setCurveGuardrails({
+                        ...curveGuardrails,
+                        min_lv3_count: e.target.checked ? 10 : null,
+                      })
+                    }
+                  />
+                  Min Lv.3 ≥ 10
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(curveGuardrails.max_brick_mull)}
+                    onChange={(e) =>
+                      setCurveGuardrails({
+                        ...curveGuardrails,
+                        max_brick_mull: e.target.checked ? 0.12 : null,
+                      })
+                    }
+                  />
+                  Brick ≤ 12%
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(curveGuardrails.min_lv3_lv4_t2)}
+                    onChange={(e) =>
+                      setCurveGuardrails({
+                        ...curveGuardrails,
+                        min_lv3_lv4_t2: e.target.checked ? 0.55 : null,
+                      })
+                    }
+                  />
+                  3→4 T2 ≥ 55%
+                </label>
+              </div>
+            </div>
+
+            <div className="arch-actions-row">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!fieldSnapshot || proposeLoading || mainDeck.length === 0}
+                onClick={() => void handleProposeSwaps()}
+              >
+                {proposeLoading ? 'PROPOSING...' : 'PROPOSE SWAPS'}
+              </button>
+              {proposeResponse && proposeResponse.plans.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-opp"
+                    disabled={verifyRunning}
+                    onClick={() => void handleStartVerify(false)}
+                  >
+                    TIER-1 SIM SELECTED
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={verifyRunning}
+                    onClick={() => void handleStartVerify(true)}
+                  >
+                    TIER-2 MCTS VERIFY
+                  </button>
+                </>
+              )}
+              {verifyRunning && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => void handleCancelVerify()}
+                >
+                  CANCEL VERIFY
+                </button>
+              )}
+            </div>
+
+            {proposeError && <div className="arch-banner bad">{proposeError}</div>}
+            {verifyError && <div className="arch-banner bad">{verifyError}</div>}
+
+            {verifyJob && verifyRunning && (
+              <div className="arch-progress-box">
+                <div className="arch-progress-head">
+                  <span>
+                    VERIFYING · {verifyJob.current_archetype ?? verifyJob.status}
+                  </span>
+                  <span>
+                    {verifyJob.games_completed} / {verifyJob.games_total} ({verifyProgressPct}%)
+                  </span>
+                </div>
+                <div className="arch-bar-track">
+                  <div className="arch-bar-fill" style={{ width: `${verifyProgressPct}%` }} />
+                </div>
+              </div>
+            )}
+
+            {verifyResult && (
+              <div className="arch-verify-summary">
+                <div className="arch-section-title">
+                  <span>VERIFIED RANKING</span>
+                  <small>Best: {verifyResult.best_variant}</small>
+                </div>
+                {verifyResult.needs_targeted_distill && (
+                  <div className="arch-banner warn">
+                    <strong>PILOT DISAGREEMENT ALERT:</strong> Tier-1 and Tier-2 disagreed on{' '}
+                    {verifyResult.disagreed_variants.join(', ')} (needs targeted MCTS distill).
+                  </div>
+                )}
+                {verifyResult.tier2_fidelity_report && (
+                  <div className="arch-meta-note">
+                    Tier-2 Fidelity:{' '}
+                    {Object.entries(verifyResult.tier2_fidelity_report.pilots)
+                      .map(([k, v]) => `${k} ρ=${v.spearman_rho.toFixed(2)}`)
+                      .join(' · ')}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {proposeResponse && (
+              <div className="arch-plans-list">
+                <div className="arch-section-title">
+                  <span>TOP {proposeResponse.plans.length} SWAP PLANS</span>
+                  <small>
+                    Base {pct(proposeResponse.baseline_predicted_wr)} ·{' '}
+                    {Math.round(proposeResponse.elapsed_ms)}ms
+                  </small>
+                </div>
+
+                {proposeResponse.plans.length === 0 && (
+                  <div className="arch-meta-note">
+                    No legal swap plans improved over the baseline under current locks/guardrails.
+                  </div>
+                )}
+
+                {proposeResponse.plans.map((plan) => {
+                  const isPreview = activePreviewPlanId === plan.plan_id;
+                  const isSelected = selectedPlanIds.includes(plan.plan_id);
+                  const t1Rep = verifyResult?.tier1_reports?.[plan.plan_id];
+                  const sprt = verifyResult?.sprt_decisions?.[plan.plan_id];
+                  return (
+                    <article
+                      key={plan.plan_id}
+                      className={`arch-plan-card ${isPreview ? 'previewing' : ''}`}
+                    >
+                      <header className="arch-plan-head">
+                        <label className="arch-plan-check">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectPlan(plan.plan_id)}
+                          />
+                          <strong>{plan.plan_id}</strong>
+                          <span className="src">{plan.source}</span>
+                        </label>
+                        <span className={plan.predicted_wr_delta >= 0 ? 'good' : 'bad'}>
+                          {signedPct(plan.predicted_wr_delta)} ± {pct(plan.predicted_uncertainty)}
+                        </span>
+                      </header>
+
+                      <div className="arch-plan-swaps">
+                        {plan.swaps.map((sw, idx) => (
+                          <div key={`${plan.plan_id}-sw-${idx}`} className="arch-swap-chip-row">
+                            <button
+                              type="button"
+                              className="arch-chip-rem"
+                              onClick={() => onFocusCard(sw.removed)}
+                            >
+                              -1 {sw.removed}
+                            </button>
+                            <span>→</span>
+                            <button
+                              type="button"
+                              className="arch-chip-add"
+                              onClick={() => onFocusCard(sw.added)}
+                            >
+                              +1 {sw.added}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {plan.top_matchup_deltas.length > 0 && (
+                        <div className="arch-plan-matchups">
+                          {plan.top_matchup_deltas.slice(0, 3).map((m) => (
+                            <span
+                              key={m.archetype}
+                              className={m.delta >= 0 ? 'good' : 'bad'}
+                            >
+                              {m.archetype} {signedPct(m.delta)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {plan.rationale_tags.length > 0 && (
+                        <div className="arch-plan-tags">
+                          {plan.rationale_tags.map((t) => (
+                            <span key={t} className="tag">{t}</span>
+                          ))}
+                        </div>
+                      )}
+
+                      {t1Rep && (
+                        <div className="arch-plan-verified">
+                          <span>Tier-1 WR: <strong>{pct(t1Rep.weighted_wr)}</strong></span>
+                          {sprt && (
+                            <span className={sprt.promote ? 'good' : 'warn'}>
+                              SPRT: {sprt.promote ? 'PROMOTE' : 'HOLD'} ({signedPct(sprt.diff)})
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="arch-plan-actions">
+                        <button
+                          type="button"
+                          className={`btn ${isPreview ? 'btn-primary' : 'btn-ghost'}`}
+                          onClick={() =>
+                            setActivePreviewPlanId(isPreview ? null : plan.plan_id)
+                          }
+                        >
+                          {isPreview ? 'HIDE DIFF' : 'PREVIEW DIFF'}
+                        </button>
+                        {onApplyPlan && (
+                          <button
+                            type="button"
+                            className="btn btn-good"
+                            onClick={() => onApplyPlan(plan)}
+                          >
+                            APPLY PLAN
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>

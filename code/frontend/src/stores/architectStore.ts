@@ -1,16 +1,20 @@
 import { create } from 'zustand';
 import type {
   CardConstraintDto,
+  CurveGuardrailsDto,
   CurveResponse,
   DeckEvalReport,
   DigiLabStoreInfo,
   JobStatusResponse,
   MetaFieldSnapshot,
   PilotOption,
+  ProposeResponse,
   RosterOverride,
+  VerifyResult,
 } from '@/api/architectApi';
+import type { DeckEntry } from '@/types/deck';
 
-export type ArchitectTab = 'meta' | 'diagnostics';
+export type ArchitectTab = 'meta' | 'diagnostics' | 'proposals';
 
 const EMPTY_ROSTER_OVERRIDE: RosterOverride = {
   exclude_players: [],
@@ -37,8 +41,9 @@ interface ArchitectStore {
   fieldError: string | null;
   rosterOverride: RosterOverride;
 
-  // Per-card lock / min-max constraints
+  // Per-card lock / min-max constraints & curve guardrails
   cardConstraints: Record<string, CardConstraintDto>;
+  curveGuardrails: CurveGuardrailsDto;
 
   // Pilot evaluation state
   pilots: PilotOption[];
@@ -48,6 +53,16 @@ interface ArchitectStore {
   activeJob: JobStatusResponse | null;
   evalReport: DeckEvalReport | null;
   evalError: string | null;
+
+  // Proposals, diff preview, verification & 1-click undo
+  proposeResponse: ProposeResponse | null;
+  proposeLoading: boolean;
+  proposeError: string | null;
+  activePreviewPlanId: string | null;
+  verifyJob: JobStatusResponse | null;
+  verifyResult: VerifyResult | null;
+  verifyError: string | null;
+  lastAppliedMainDeck: DeckEntry[] | null;
 
   // Actions
   setDrawerOpen: (open: boolean) => void;
@@ -66,6 +81,7 @@ interface ArchitectStore {
   toggleCardLock: (cardId: string, currentCount: number) => void;
   setCardConstraint: (cardId: string, constraint: CardConstraintDto | null) => void;
   clearConstraints: () => void;
+  setCurveGuardrails: (guardrails: CurveGuardrailsDto) => void;
 
   setPilots: (pilots: PilotOption[]) => void;
   setSelectedPilotId: (id: string) => void;
@@ -73,6 +89,13 @@ interface ArchitectStore {
   setEvalGames: (games: number) => void;
   setActiveJob: (job: JobStatusResponse | null) => void;
   setEvalReport: (report: DeckEvalReport | null, error?: string | null) => void;
+
+  setProposeResponse: (res: ProposeResponse | null, error?: string | null) => void;
+  setProposeLoading: (loading: boolean) => void;
+  setActivePreviewPlanId: (planId: string | null) => void;
+  setVerifyJob: (job: JobStatusResponse | null) => void;
+  setVerifyResult: (res: VerifyResult | null, error?: string | null) => void;
+  setLastAppliedMainDeck: (entries: DeckEntry[] | null) => void;
   resetArchitectState: () => void;
 }
 
@@ -93,6 +116,7 @@ export const useArchitectStore = create<ArchitectStore>((set) => ({
   rosterOverride: { ...EMPTY_ROSTER_OVERRIDE },
 
   cardConstraints: {},
+  curveGuardrails: {},
 
   pilots: [],
   selectedPilotId: 'greedy',
@@ -101,6 +125,15 @@ export const useArchitectStore = create<ArchitectStore>((set) => ({
   activeJob: null,
   evalReport: null,
   evalError: null,
+
+  proposeResponse: null,
+  proposeLoading: false,
+  proposeError: null,
+  activePreviewPlanId: null,
+  verifyJob: null,
+  verifyResult: null,
+  verifyError: null,
+  lastAppliedMainDeck: null,
 
   setDrawerOpen: (open) => set({ drawerOpen: open }),
   setActiveTab: (tab) => set({ activeTab: tab }),
@@ -145,6 +178,7 @@ export const useArchitectStore = create<ArchitectStore>((set) => ({
     }),
 
   clearConstraints: () => set({ cardConstraints: {} }),
+  setCurveGuardrails: (guardrails) => set({ curveGuardrails: guardrails }),
 
   setPilots: (pilots) => set({ pilots }),
   setSelectedPilotId: (id) => set({ selectedPilotId: id }),
@@ -152,6 +186,14 @@ export const useArchitectStore = create<ArchitectStore>((set) => ({
   setEvalGames: (games) => set({ evalGames: games }),
   setActiveJob: (job) => set({ activeJob: job }),
   setEvalReport: (report, error = null) => set({ evalReport: report, evalError: error }),
+
+  setProposeResponse: (res, error = null) =>
+    set({ proposeResponse: res, proposeError: error, proposeLoading: false, activePreviewPlanId: null }),
+  setProposeLoading: (loading) => set({ proposeLoading: loading }),
+  setActivePreviewPlanId: (planId) => set({ activePreviewPlanId: planId }),
+  setVerifyJob: (job) => set({ verifyJob: job }),
+  setVerifyResult: (res, error = null) => set({ verifyResult: res, verifyError: error }),
+  setLastAppliedMainDeck: (entries) => set({ lastAppliedMainDeck: entries }),
 
   resetArchitectState: () =>
     set({
@@ -166,8 +208,17 @@ export const useArchitectStore = create<ArchitectStore>((set) => ({
       fieldError: null,
       rosterOverride: { ...EMPTY_ROSTER_OVERRIDE },
       cardConstraints: {},
+      curveGuardrails: {},
       activeJob: null,
       evalReport: null,
       evalError: null,
+      proposeResponse: null,
+      proposeLoading: false,
+      proposeError: null,
+      activePreviewPlanId: null,
+      verifyJob: null,
+      verifyResult: null,
+      verifyError: null,
+      lastAppliedMainDeck: null,
     }),
 }));

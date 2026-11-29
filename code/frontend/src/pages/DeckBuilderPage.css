@@ -2706,3 +2706,195 @@
   width: 90px;
 }
 
+/* Phase 4b: Tab 3 Proposals, Plan Cards, Diff Badges & Ghost Rows */
+.deck-builder-page .arch-tabs.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.deck-builder-page .arch-banner.good {
+  border-color: var(--bld-good);
+  color: var(--bld-good);
+}
+
+.deck-builder-page .arch-curve-pill .d {
+  margin-left: 4px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.deck-builder-page .arch-curve-pill .d.good {
+  color: var(--bld-good);
+}
+
+.deck-builder-page .arch-curve-pill .d.bad {
+  color: var(--bld-bad);
+}
+
+.deck-builder-page .arch-guardrails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--bld-line);
+  background: var(--bld-bg-0);
+  font-family: var(--bld-mono);
+  font-size: 10px;
+  color: var(--bld-ink-2);
+}
+
+.deck-builder-page .arch-guardrails label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.deck-builder-page .arch-plans-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deck-builder-page .arch-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--bld-line-2);
+  background: var(--bld-bg-0);
+  font-family: var(--bld-mono);
+  font-size: 10px;
+}
+
+.deck-builder-page .arch-plan-card.previewing {
+  border-color: var(--bld-player);
+  box-shadow: 0 0 0 1px rgba(255, 122, 24, 0.35);
+}
+
+.deck-builder-page .arch-plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.deck-builder-page .arch-plan-head .src {
+  padding: 1px 5px;
+  border: 1px solid var(--bld-line-2);
+  color: var(--bld-ink-2);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.deck-builder-page .arch-plan-head .delta {
+  font-weight: 700;
+  color: var(--bld-ink-0);
+}
+
+.deck-builder-page .arch-plan-head .delta.good {
+  color: var(--bld-good);
+}
+
+.deck-builder-page .arch-plan-head .delta.bad {
+  color: var(--bld-bad);
+}
+
+.deck-builder-page .arch-plan-swaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.deck-builder-page .arch-chip-rem,
+.deck-builder-page .arch-chip-add {
+  padding: 2px 6px;
+  border: 1px solid var(--bld-line-2);
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--bld-mono);
+  font-size: 9px;
+}
+
+.deck-builder-page .arch-chip-rem {
+  border-color: rgba(255, 91, 91, 0.55);
+  color: var(--bld-bad);
+}
+
+.deck-builder-page .arch-chip-add {
+  border-color: rgba(76, 212, 151, 0.55);
+  color: var(--bld-good);
+}
+
+.deck-builder-page .arch-plan-matchups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--bld-ink-2);
+  font-size: 9px;
+}
+
+.deck-builder-page .arch-plan-matchups .good {
+  color: var(--bld-good);
+}
+
+.deck-builder-page .arch-plan-matchups .bad {
+  color: var(--bld-bad);
+}
+
+.deck-builder-page .arch-plan-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.deck-builder-page .arch-plan-tags span {
+  padding: 1px 5px;
+  background: var(--bld-bg-2);
+  color: var(--bld-ink-2);
+  font-size: 8px;
+}
+
+.deck-builder-page .arch-plan-verified {
+  padding: 4px 6px;
+  border-left: 2px solid var(--bld-opp-2);
+  background: var(--bld-bg-1);
+  color: var(--bld-ink-1);
+  font-size: 9px;
+}
+
+.deck-builder-page .arch-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.deck-builder-page .arch-diff-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-family: var(--bld-mono);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.deck-builder-page .arch-diff-badge.add {
+  background: rgba(76, 212, 151, 0.18);
+  color: var(--bld-good);
+  border: 1px solid rgba(76, 212, 151, 0.45);
+}
+
+.deck-builder-page .arch-diff-badge.rem {
+  background: rgba(255, 91, 91, 0.18);
+  color: var(--bld-bad);
+  border: 1px solid rgba(255, 91, 91, 0.45);
+}
+
+.deck-builder-page .bld-row.arch-ghost-row {
+  background: rgba(76, 212, 151, 0.08);
+  border-left: 2px solid var(--bld-good);
+}
+
+

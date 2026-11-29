@@ -32,6 +32,7 @@ ARCHITECT_MODELS_DIR = os.environ.get("ARCHITECT_MODELS_DIR", "architect_runs")
 PILOT_MODELS_DIR = os.environ.get("PILOT_MODELS_DIR", "models")
 ARCHITECT_MAX_CONCURRENT_JOBS = int(os.environ.get("ARCHITECT_MAX_CONCURRENT_JOBS", "2"))
 ARCHITECT_MAX_TIER1_GAMES = int(os.environ.get("ARCHITECT_MAX_TIER1_GAMES", "200"))
+ARCHITECT_ENABLE_TIER2 = os.environ.get("ARCHITECT_ENABLE_TIER2", "1") != "0"
 _STORE_CACHE_TTL_SEC = 600.0
 _JOB_TTL_SEC = 1800.0
 
@@ -452,6 +453,71 @@ class EvaluateJobRequest(BaseModel):
     adaptive_allocation: bool = False
 
 
+class CurveGuardrailsDto(BaseModel):
+    min_lv3_count: Optional[int] = None
+    max_brick_mull: Optional[float] = None
+    min_egg_matched_lv3_mull: Optional[float] = None
+    min_lv3_lv4_t2: Optional[float] = None
+    max_worst_searcher_whiff: Optional[float] = None
+
+
+class CardConstraintDto(BaseModel):
+    min_count: int = 0
+    max_count: Optional[int] = None
+    locked: bool = False
+    locked_count: Optional[int] = None
+
+
+class ProposeRequest(BaseModel):
+    archetype: str = "Custom"
+    main_deck: List[str]
+    egg_deck: List[str] = Field(default_factory=list)
+    field_snapshot: Dict[str, Any]
+    pilot_id: str = "greedy"
+    surrogate_model: Optional[str] = "latest"
+    policy_model: Optional[str] = "latest"
+    mode: Literal["hybrid", "surrogate", "policy"] = "hybrid"
+    max_swaps: int = Field(6, ge=1, le=12)
+    top_k: int = Field(6, ge=1, le=12)
+    extra_candidates: List[str] = Field(default_factory=list)
+    card_constraints: Dict[str, CardConstraintDto] = Field(default_factory=dict)
+    curve_guardrails: Optional[CurveGuardrailsDto] = None
+    use_restricted_list: bool = True
+    baseline_diagnostics: Optional[Dict[str, Any]] = None
+
+
+class ProposedSwapPlanDto(BaseModel):
+    plan_id: str
+    source: str
+    swaps: List[Dict[str, Any]]
+    resulting_main_deck: List[str]
+    predicted_wr: float
+    predicted_wr_delta: float
+    predicted_uncertainty: float
+    curve_after: Dict[str, Any]
+    top_matchup_deltas: List[Dict[str, Any]] = Field(default_factory=list)
+    rationale_tags: List[str] = Field(default_factory=list)
+
+
+class ProposeResponse(BaseModel):
+    baseline_predicted_wr: float
+    baseline_curve: Dict[str, Any]
+    plans: List[ProposedSwapPlanDto]
+    elapsed_ms: float
+
+
+class VerifyJobRequest(BaseModel):
+    variants: Dict[str, List[str]]  # {"base": [...], "plan_1": [...]}
+    egg_deck: List[str] = Field(default_factory=list)
+    field_snapshot: Dict[str, Any]
+    pilot_id: str = "greedy"
+    opponent_policy: str = "greedy"
+    tier1_games: int = Field(40, ge=4, le=400)
+    run_tier2: bool = False
+    tier2_max_pairs: int = Field(20, ge=4, le=80)
+    seed: int = 42
+
+
 class JobStatusResponse(BaseModel):
     job_id: str
     kind: str
@@ -502,7 +568,7 @@ class _ArchitectJob:
 
 
 class ArchitectJobManager:
-    """Bounded in-process background job manager for Tier-1 evaluation runs."""
+    """Bounded in-process background job manager for Tier-1 & Tier-2 verification runs."""
 
     def __init__(self, max_workers: int = ARCHITECT_MAX_CONCURRENT_JOBS):
         self._lock = threading.Lock()
@@ -583,6 +649,128 @@ class ArchitectJobManager:
                     job.updated_at = time.time()
             except Exception as exc:
                 logger.exception("Architect evaluation job %s failed", job_id)
+                with self._lock:
+                    job.status = "failed"
+                    job.error = str(exc)
+                    job.updated_at = time.time()
+
+        self._executor.submit(_worker)
+        return job.to_response()
+
+    def submit_verify(self, req: VerifyJobRequest) -> JobStatusResponse:
+        from digimon_gym.agents.architect_field import MetaFieldSnapshot
+        from digimon_gym.agents.architect_search import MultiFidelityVerifier
+        from digimon_gym.agents.architect_simulator import DeckSimulator
+
+        if req.run_tier2 and not ARCHITECT_ENABLE_TIER2:
+            raise HTTPException(
+                status_code=403,
+                detail="Tier-2 verification is disabled on this server (ARCHITECT_ENABLE_TIER2=0).",
+            )
+
+        snapshot = MetaFieldSnapshot.from_dict(req.field_snapshot)
+        if not snapshot.opponents or not req.variants:
+            raise HTTPException(
+                status_code=422,
+                detail="Both variants and field_snapshot opponents are required",
+            )
+
+        capped_t1 = min(req.tier1_games, ARCHITECT_MAX_TIER1_GAMES)
+        est_total = capped_t1 * len(req.variants)
+        job_id = uuid.uuid4().hex[:16]
+        job = _ArchitectJob(job_id=job_id, kind="verify", games_total=est_total)
+
+        with self._lock:
+            self._prune_expired()
+            self._jobs[job_id] = job
+
+        full_variants = {
+            name: list(req.egg_deck) + list(cards) for name, cards in req.variants.items()
+        }
+
+        def _worker() -> None:
+            with self._lock:
+                if job.cancel_event.is_set():
+                    job.status = "cancelled"
+                    job.updated_at = time.time()
+                    return
+                job.status = "running"
+                job.updated_at = time.time()
+
+            def _on_progress(done: int, total: int, label: str) -> None:
+                with self._lock:
+                    job.games_completed = done
+                    job.games_total = max(total, 1)
+                    job.current_archetype = label
+                    job.updated_at = time.time()
+
+            try:
+                sim = DeckSimulator(
+                    pilot_policy_path=req.pilot_id,
+                    opponent_policy=req.opponent_policy,
+                    games_per_eval=capped_t1,
+                    max_turns=200,
+                    n_workers=1,
+                    cache_enabled=False,
+                    seed=req.seed,
+                )
+                verifier = MultiFidelityVerifier(simulator=sim, field_snapshot=snapshot)
+                t1_reports, t1_ranking = verifier.verify_tier1(
+                    full_variants,
+                    collect_card_telemetry=True,
+                    progress_callback=_on_progress,
+                    cancel_event=job.cancel_event,
+                )
+
+                if req.run_tier2 and not job.cancel_event.is_set():
+                    def _t2_batch(deck: List[str], fsnap: MetaFieldSnapshot, n_games: int, b_seed: int):
+                        t2_sim = DeckSimulator(
+                            pilot_policy_path=req.pilot_id,
+                            opponent_policy=req.opponent_policy,
+                            games_per_eval=max(4, n_games),
+                            max_turns=200,
+                            n_workers=1,
+                            cache_enabled=False,
+                            seed=b_seed,
+                        )
+                        rep = t2_sim.evaluate_deck_detailed(
+                            deck, fsnap, collect_card_telemetry=False, cancel_event=job.cancel_event
+                        )
+                        w = sum(m.wins for m in rep.matchups.values())
+                        l = sum(m.losses for m in rep.matchups.values())
+                        return w, l
+
+                    ver = verifier.verify_tier2_sprt(
+                        full_variants,
+                        t1_reports,
+                        tier2_batch_eval_fn=_t2_batch,
+                        batch_pairs=min(10, req.tier2_max_pairs),
+                        max_pairs=req.tier2_max_pairs,
+                        seed=req.seed + 7777,
+                        progress_callback=_on_progress,
+                        cancel_event=job.cancel_event,
+                    )
+                    payload = ver.to_dict()
+                else:
+                    payload = {
+                        "tier1_reports": {k: v.to_dict() for k, v in t1_reports.items()},
+                        "tier1_ranking": t1_ranking,
+                        "tier2_fidelity_report": None,
+                        "sprt_decisions": {},
+                        "needs_targeted_distill": False,
+                        "disagreed_variants": [],
+                        "best_variant": t1_ranking[0] if t1_ranking else "base",
+                    }
+
+                with self._lock:
+                    if job.cancel_event.is_set():
+                        job.status = "cancelled"
+                    else:
+                        job.status = "completed"
+                        job.result = payload
+                    job.updated_at = time.time()
+            except Exception as exc:
+                logger.exception("Architect verify job %s failed", job_id)
                 with self._lock:
                     job.status = "failed"
                     job.error = str(exc)
@@ -780,9 +968,18 @@ def compute_deck_curve(request: CurveRequest):
     )
 
 
+def _find_latest_checkpoint(pattern: str) -> Optional[Path]:
+    for root in (Path(ARCHITECT_MODELS_DIR), Path(PILOT_MODELS_DIR)):
+        if root.is_dir():
+            matches = sorted(root.rglob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+            if matches:
+                return matches[0]
+    return None
+
+
 @router.get("/pilots")
 def list_available_pilots():
-    """List built-in and local ONNX/SB3 pilot checkpoints available for Architect evaluation."""
+    """List built-in and local ONNX/SB3 pilot checkpoints plus Architect v2 models."""
     pilots: List[Dict[str, Any]] = [
         {
             "id": "greedy",
@@ -821,13 +1018,142 @@ def list_available_pilots():
                 }
             )
 
-    return {"pilots": pilots}
+    surrogates: List[str] = []
+    policies: List[str] = []
+    for root in (Path(ARCHITECT_MODELS_DIR), Path(PILOT_MODELS_DIR)):
+        if root.is_dir():
+            for p in sorted(root.rglob("*surrogate*.pt")):
+                surrogates.append(str(p))
+            for p in sorted(root.rglob("*attention_v2*.pt")):
+                policies.append(str(p))
+
+    return {
+        "pilots": pilots,
+        "surrogates": surrogates,
+        "policies": policies,
+        "tier2_enabled": ARCHITECT_ENABLE_TIER2,
+    }
+
+
+@router.post("/propose", response_model=ProposeResponse)
+def propose_deck_swaps(request: ProposeRequest):
+    """Run Hybrid Surrogate + Attention Policy proposal engine (< 500 ms on CPU)."""
+    from digimon_gym.agents.architect_card_features import CardFeatureBank
+    from digimon_gym.agents.architect_curve import CurveGuardrails
+    from digimon_gym.agents.architect_field import MetaFieldSnapshot
+    from digimon_gym.agents.architect_policy import MetaAttentionSwapPolicy
+    from digimon_gym.agents.architect_pool import CandidatePool, CardConstraint
+    from digimon_gym.agents.architect_proposer import HybridProposer
+    from digimon_gym.agents.architect_simulator import DeckEvalReport
+    from digimon_gym.agents.architect_surrogate import PairwiseMatchupSurrogate
+
+    if not request.main_deck:
+        raise HTTPException(status_code=422, detail="main_deck must not be empty")
+
+    snapshot = MetaFieldSnapshot.from_dict(request.field_snapshot)
+    if not snapshot.opponents:
+        raise HTTPException(status_code=422, detail="field_snapshot has no opponent slots")
+
+    constraints: Dict[str, CardConstraint] = {}
+    for cid, dto in request.card_constraints.items():
+        constraints[cid] = CardConstraint(
+            min_count=dto.min_count,
+            max_count=dto.max_count,
+            locked=dto.locked,
+            locked_count=dto.locked_count,
+        )
+
+    full_base = list(request.egg_deck) + list(request.main_deck)
+    extra = list(request.extra_candidates)
+    # Seed candidate pool with cards from opponent deck pools if archetype not in library
+    pool = CandidatePool(
+        base_deck=full_base,
+        archetype_name=request.archetype,
+        extra_cards=extra if extra else None,
+        card_constraints=constraints if constraints else None,
+        use_restricted_list=request.use_restricted_list,
+    )
+
+    surrogate_obj = None
+    if request.surrogate_model and request.surrogate_model != "none":
+        s_path = (
+            _find_latest_checkpoint("*surrogate*.pt")
+            if request.surrogate_model == "latest"
+            else Path(request.surrogate_model)
+        )
+        if s_path is not None and s_path.is_file():
+            try:
+                surrogate_obj = PairwiseMatchupSurrogate.load(s_path)
+            except Exception:
+                logger.warning("Failed to load surrogate %s; using zero-shot scorer", s_path)
+
+    policy_obj = None
+    if request.policy_model and request.policy_model != "none":
+        p_path = (
+            _find_latest_checkpoint("*attention_v2*.pt")
+            if request.policy_model == "latest"
+            else Path(request.policy_model)
+        )
+        if p_path is not None and p_path.is_file():
+            try:
+                policy_obj = MetaAttentionSwapPolicy.load(p_path)
+            except Exception:
+                logger.warning("Failed to load policy %s; continuing with surrogate beam", p_path)
+
+    guardrails = None
+    if request.curve_guardrails is not None:
+        g = request.curve_guardrails
+        guardrails = CurveGuardrails(
+            min_lv3_count=g.min_lv3_count,
+            max_brick_mull=g.max_brick_mull,
+            min_egg_matched_lv3_mull=g.min_egg_matched_lv3_mull,
+            min_lv3_lv4_t2=g.min_lv3_lv4_t2,
+            max_worst_searcher_whiff=g.max_worst_searcher_whiff,
+        )
+
+    baseline_diag = (
+        DeckEvalReport.from_dict(request.baseline_diagnostics)
+        if request.baseline_diagnostics is not None
+        else None
+    )
+
+    pilot_enc = request.pilot_id if request.pilot_id.endswith((".onnx", ".pt", ".zip")) else None
+    bank = CardFeatureBank(pilot_model_path=pilot_enc)
+    proposer = HybridProposer(
+        pool=pool,
+        feature_bank=bank,
+        field_snapshot=snapshot,
+        surrogate=surrogate_obj,
+        policy=policy_obj,
+        pilot_id=request.pilot_id,
+        baseline_diagnostics=baseline_diag,
+        guardrails=guardrails,
+    )
+    res = proposer.propose(
+        request.main_deck,
+        request.egg_deck,
+        mode=request.mode,
+        max_swaps=request.max_swaps,
+        top_k=request.top_k,
+    )
+    return ProposeResponse(
+        baseline_predicted_wr=res.baseline_predicted_wr,
+        baseline_curve=res.baseline_curve.to_dict(),
+        plans=[ProposedSwapPlanDto(**p.to_dict()) for p in res.plans],
+        elapsed_ms=res.elapsed_ms,
+    )
 
 
 @router.post("/jobs/evaluate", response_model=JobStatusResponse)
 def start_evaluate_job(request: EvaluateJobRequest):
     """Launch an async Tier-1 DeckSimulator evaluation returning structured diagnostics."""
     return _job_manager.submit_evaluate(request)
+
+
+@router.post("/jobs/verify", response_model=JobStatusResponse)
+def start_verify_job(request: VerifyJobRequest):
+    """Launch an async multi-variant Tier-1 + optional Tier-2 Adaptive SPRT verification job."""
+    return _job_manager.submit_verify(request)
 
 
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse)
