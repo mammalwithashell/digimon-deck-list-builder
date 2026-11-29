@@ -203,14 +203,69 @@ class EntityAttentionRecurrentPolicy(RecurrentActorCriticPolicy):
     def forward_sequence_with_aux(
         self,
         obs_seq: th.Tensor,
+        seq_mask: Optional[th.Tensor] = None,
     ) -> tuple[th.Tensor, th.Tensor, dict[str, th.Tensor]]:
-        """Evaluate padded `(T, B, obs_dim)` sequences for `azero_lstm_distill.py`."""
+        """Evaluate padded `(T, B, obs_dim)` sequences for `azero_lstm_distill.py`.
+
+        When `seq_mask` (`(T, B)` bool) is provided, `entity_trunk`, `pointer_head`,
+        and `entity_value_head` run ONLY on valid (non-padded) timesteps, avoiding
+        wasted Transformer/pointer compute on zero-padded tail rows while keeping
+        LSTM outputs and gradients on every valid step mathematically identical.
+        """
         t_steps, bsz, obs_dim = obs_seq.shape
-        flat_obs = obs_seq.reshape(t_steps * bsz, obs_dim)
+        total_n = t_steps * bsz
+        flat_obs = obs_seq.reshape(total_n, obs_dim)
+
+        if seq_mask is not None and not bool(seq_mask.all()):
+            valid_idx = seq_mask.reshape(-1).nonzero(as_tuple=False).squeeze(-1)
+            if valid_idx.numel() == 0:
+                action_dim = int(self.action_space.n)
+                zeros_l = obs_seq.new_zeros((t_steps, bsz, action_dim))
+                zeros_v = obs_seq.new_zeros((t_steps, bsz))
+                aux = {
+                    "sec_margin": zeros_v,
+                    "turns_remaining": zeros_v,
+                    "opp_archetype_logits": obs_seq.new_zeros((t_steps, bsz, self.num_archetypes)),
+                }
+                return zeros_l, zeros_v, aux
+
+            enc = self.entity_trunk(flat_obs.index_select(0, valid_idx))
+            lstm_in_valid = enc["lstm_in"]
+            lstm_in_flat = lstm_in_valid.new_zeros((total_n, lstm_in_valid.shape[-1])).index_copy(
+                0, valid_idx, lstm_in_valid
+            )
+            lstm_out_seq, _ = self.lstm_actor(lstm_in_flat.reshape(t_steps, bsz, -1))
+            lstm_out_valid = lstm_out_seq.reshape(total_n, -1).index_select(0, valid_idx)
+
+            logits_valid = self.pointer_head(enc, lstm_out_valid)
+            values_valid = self.entity_value_head(
+                th.cat([lstm_out_valid, enc["global_out"]], dim=-1)
+            ).squeeze(-1)
+
+            logits_flat = logits_valid.new_zeros((total_n, logits_valid.shape[-1])).index_copy(
+                0, valid_idx, logits_valid
+            )
+            values_flat = values_valid.new_zeros((total_n,)).index_copy(0, valid_idx, values_valid)
+            sec_m_v = th.tanh(self.aux_margin_head(lstm_out_valid)).squeeze(-1)
+            turns_r_v = th.sigmoid(self.aux_turns_head(lstm_out_valid)).squeeze(-1)
+            opp_a_v = self.aux_belief_head(lstm_out_valid)
+            aux = {
+                "sec_margin": sec_m_v.new_zeros((total_n,)).index_copy(0, valid_idx, sec_m_v).reshape(t_steps, bsz),
+                "turns_remaining": turns_r_v.new_zeros((total_n,)).index_copy(0, valid_idx, turns_r_v).reshape(t_steps, bsz),
+                "opp_archetype_logits": opp_a_v.new_zeros((total_n, self.num_archetypes)).index_copy(0, valid_idx, opp_a_v).reshape(
+                    t_steps, bsz, self.num_archetypes
+                ),
+            }
+            return (
+                logits_flat.reshape(t_steps, bsz, -1),
+                values_flat.reshape(t_steps, bsz),
+                aux,
+            )
+
         enc = self.entity_trunk(flat_obs)
         lstm_in = enc["lstm_in"].reshape(t_steps, bsz, -1)
         lstm_out_seq, _ = self.lstm_actor(lstm_in)
-        lstm_out_flat = lstm_out_seq.reshape(t_steps * bsz, -1)
+        lstm_out_flat = lstm_out_seq.reshape(total_n, -1)
 
         logits_flat = self.pointer_head(enc, lstm_out_flat)
         values_flat = self.entity_value_head(th.cat([lstm_out_flat, enc["global_out"]], dim=-1)).squeeze(-1)

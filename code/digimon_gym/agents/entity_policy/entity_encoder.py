@@ -256,6 +256,16 @@ class SharedCardEncoder(nn.Module):
         ids = card_ids_f32.long().clamp(0, self.vocab_size - 1)
         if self._export_baked_table is not None:
             return F.embedding(ids, self._export_baked_table)
+        # During batched training, observations contain hundreds of repeated/zero
+        # card IDs per step (e.g. N * 727 lookups). Projecting only the unique
+        # IDs present in the tensor is mathematically identical and differentiable,
+        # while avoiding millions of redundant Linear+LayerNorm+GELU evaluations.
+        if not torch.onnx.is_in_onnx_export() and ids.numel() > 512:
+            uniq_ids, inv = torch.unique(ids, return_inverse=True)
+            static_feat = F.embedding(uniq_ids, self.card_static_table)
+            id_feat = self.id_embedding(uniq_ids)
+            uniq_emb = self.proj(torch.cat([static_feat, id_feat], dim=-1))
+            return uniq_emb[inv]
         static_feat = F.embedding(ids, self.card_static_table)
         id_feat = self.id_embedding(ids)
         return self.proj(torch.cat([static_feat, id_feat], dim=-1))
@@ -432,6 +442,35 @@ class EntityAttentionTrunk(nn.Module):
         m = mask.unsqueeze(-1)
         return (x * m).sum(dim=1) / m.sum(dim=1).clamp(min=1.0)
 
+    @staticmethod
+    def _apply_sparse_mlp(
+        module: nn.Module,
+        x: torch.Tensor,
+        present: torch.Tensor,
+        out_dim: int,
+    ) -> torch.Tensor:
+        """Apply `module` only to occupied slots (`present > 0.5`) during batched training.
+
+        Mathematically identical to `module(x) * present.unsqueeze(-1)` (zero gradient
+        on empty slots), while avoiding 80-97% wasted MLP/LayerNorm compute on empty
+        permanents, digivolution sources, hand, trash, and pending-choice slots.
+        Skipped during ONNX export to keep exported graphs completely static.
+        """
+        if torch.onnx.is_in_onnx_export() or x.shape[0] <= 4:
+            return module(x) * present.unsqueeze(-1)
+        lead_shape = present.shape
+        flat_pres = present.reshape(-1) > 0.5
+        idx = flat_pres.nonzero(as_tuple=False).squeeze(-1)
+        total_n = flat_pres.shape[0]
+        if idx.numel() == 0:
+            return x.new_zeros((*lead_shape, out_dim))
+        if idx.numel() * 4 >= total_n * 3:
+            return module(x) * present.unsqueeze(-1)
+        flat_x = x.reshape(total_n, x.shape[-1]).index_select(0, idx)
+        out_valid = module(flat_x)
+        out_flat = out_valid.new_zeros((total_n, out_dim)).index_copy(0, idx, out_valid)
+        return out_flat.reshape(*lead_shape, out_dim)
+
     def forward(self, obs: torch.Tensor) -> dict[str, torch.Tensor]:
         s = self.slices
         bsz = obs.shape[0]
@@ -461,8 +500,12 @@ class EntityAttentionTrunk(nn.Module):
         src_present = (src_ids > 0.5).to(dtype=obs.dtype)  # (B, 30, 12)
         src_card_emb = self.card_encoder(src_ids)  # (B, 30, 12, C)
         src_pos = self.source_pos_norm.expand(bsz, s.perm_rows, -1, -1)
-        src_feat = self.source_encoder(torch.cat([src_card_emb, src_raw[:, :, :, 1:3], src_pos], dim=-1))
-        src_feat = src_feat * src_present.unsqueeze(-1)
+        src_feat = self._apply_sparse_mlp(
+            self.source_encoder,
+            torch.cat([src_card_emb, src_raw[:, :, :, 1:3], src_pos], dim=-1),
+            src_present,
+            self.card_dim,
+        )
 
         src_flat = src_feat.reshape(bsz * s.perm_rows, s.perm_max_sources, self.card_dim)
         src_mask_flat = src_present.reshape(bsz * s.perm_rows, s.perm_max_sources)
@@ -482,7 +525,7 @@ class EntityAttentionTrunk(nn.Module):
         else:
             perm_cat = torch.cat([perm_hdr, perm_top_emb, src_pool], dim=-1)
 
-        perm_tok = self.perm_encoder(perm_cat) * perm_present.unsqueeze(-1)  # (B, 30, D)
+        perm_tok = self._apply_sparse_mlp(self.perm_encoder, perm_cat, perm_present, self.d_model)  # (B, 30, D)
 
         # Source embeddings for SOURCE_SELECT (2000..2168) and BREEDING_SOURCE_SELECT (2168..2192)
         my_battle_src = src_feat[:, :14, :, :].reshape(bsz, 168, self.card_dim)
@@ -497,7 +540,12 @@ class EntityAttentionTrunk(nn.Module):
         hand_present = (hand_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
         hand_card_emb = self.card_encoder(hand_raw[:, :, 1])
         hand_scalars = hand_raw * self.hand_scalar_mask
-        hand_tok = self.hand_encoder(torch.cat([hand_scalars, hand_card_emb], dim=-1)) * hand_present.unsqueeze(-1)
+        hand_tok = self._apply_sparse_mlp(
+            self.hand_encoder,
+            torch.cat([hand_scalars, hand_card_emb], dim=-1),
+            hand_present,
+            self.d_model,
+        )
 
         # 4. Known zones -> 5 zone summary tokens + own_trash_tokens (45) for TRASH_EFFECT
         kz_raw = obs[:, s.off_known_zones : s.off_known_zones + s.known_rows * s.known_row_size].reshape(
@@ -506,7 +554,12 @@ class EntityAttentionTrunk(nn.Module):
         kz_present = (kz_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
         kz_card_emb = self.card_encoder(kz_raw[:, :, 1])
         kz_scalars = kz_raw * self.kz_scalar_mask
-        kz_tok = self.zone_card_encoder(torch.cat([kz_scalars, kz_card_emb], dim=-1)) * kz_present.unsqueeze(-1)
+        kz_tok = self._apply_sparse_mlp(
+            self.zone_card_encoder,
+            torch.cat([kz_scalars, kz_card_emb], dim=-1),
+            kz_present,
+            self.card_dim,
+        )
         own_trash_toks = kz_tok[:, 0:45, :]  # (B, 45, C)
 
         z0 = self._masked_mean_max(kz_tok[:, 0:45, :], kz_present[:, 0:45])
@@ -522,7 +575,12 @@ class EntityAttentionTrunk(nn.Module):
             dl_present = (dl_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
             dl_emb = self.card_encoder(dl_raw[:, :, 1])
             dl_scalars = dl_raw * self.dl_scalar_mask
-            dl_tok = self.deck_card_encoder(torch.cat([dl_scalars, dl_emb], dim=-1)) * dl_present.unsqueeze(-1)
+            dl_tok = self._apply_sparse_mlp(
+                self.deck_card_encoder,
+                torch.cat([dl_scalars, dl_emb], dim=-1),
+                dl_present,
+                self.card_dim,
+            )
             z5 = self._masked_mean_max(dl_tok, dl_present)
             z5_valid = (dl_present.sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype)
         else:
@@ -536,7 +594,12 @@ class EntityAttentionTrunk(nn.Module):
             lg_present = (lg_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
             lg_emb = self.card_encoder(lg_raw[:, :, 1])
             lg_scalars = lg_raw * self.lg_scalar_mask
-            lg_tok = self.lingering_encoder(torch.cat([lg_scalars, lg_emb], dim=-1)) * lg_present.unsqueeze(-1)
+            lg_tok = self._apply_sparse_mlp(
+                self.lingering_encoder,
+                torch.cat([lg_scalars, lg_emb], dim=-1),
+                lg_present,
+                self.card_dim,
+            )
             z6 = self._masked_mean_max(lg_tok, lg_present)
             z6_valid = (lg_present.sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype)
         else:
@@ -578,9 +641,28 @@ class EntityAttentionTrunk(nn.Module):
         choice_src_emb = self.card_encoder(pc_raw[:, :, s.pending_src_card_offset])
         choice_page_emb = self.card_encoder(pc_raw[:, :, s.pending_page_card_offset])
         pc_scalars = pc_raw * self.pc_scalar_mask
-        choice_tok = self.choice_encoder(torch.cat([pc_scalars, choice_src_emb, choice_page_emb], dim=-1))
-        choice_tok = choice_tok * choice_present.unsqueeze(-1)
-        choice_tok = self.choice_cross_attn(choice_tok, choice_present, core_tokens, core_valid)
+        choice_tok = self._apply_sparse_mlp(
+            self.choice_encoder,
+            torch.cat([pc_scalars, choice_src_emb, choice_page_emb], dim=-1),
+            choice_present,
+            self.d_model,
+        )
+        if not torch.onnx.is_in_onnx_export() and bsz > 4:
+            has_choice_rows = (choice_present.sum(dim=1) > 0.5).nonzero(as_tuple=False).squeeze(-1)
+            if has_choice_rows.numel() == 0:
+                choice_tok = choice_tok.new_zeros(choice_tok.shape)
+            elif has_choice_rows.numel() * 4 < bsz * 3:
+                c_sub = self.choice_cross_attn(
+                    choice_tok.index_select(0, has_choice_rows),
+                    choice_present.index_select(0, has_choice_rows),
+                    core_tokens.index_select(0, has_choice_rows),
+                    core_valid.index_select(0, has_choice_rows),
+                )
+                choice_tok = c_sub.new_zeros(choice_tok.shape).index_copy(0, has_choice_rows, c_sub)
+            else:
+                choice_tok = self.choice_cross_attn(choice_tok, choice_present, core_tokens, core_valid)
+        else:
+            choice_tok = self.choice_cross_attn(choice_tok, choice_present, core_tokens, core_valid)
 
         if s.use_raw_pending_action_id:
             choice_action_ids = pc_raw[:, :, 5].round().long().clamp(0, 2191)

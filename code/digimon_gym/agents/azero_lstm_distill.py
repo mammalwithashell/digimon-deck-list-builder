@@ -645,11 +645,11 @@ def _collate_batch(
 
 
 def _forward_sequences_with_aux(
-    policy, obs_tb: torch.Tensor
+    policy, obs_tb: torch.Tensor, seq_mask: Optional[torch.Tensor] = None
 ) -> tuple[torch.Tensor, torch.Tensor, Optional[dict[str, torch.Tensor]]]:
     """Run sequence forward for either EntityAttentionRecurrentPolicy or MaskableMlpLstmPolicy."""
     if hasattr(policy, "forward_sequence_with_aux"):
-        return policy.forward_sequence_with_aux(obs_tb)
+        return policy.forward_sequence_with_aux(obs_tb, seq_mask=seq_mask)
 
     t_max, batch_size, obs_dim = obs_tb.shape
     flat_obs = obs_tb.reshape(t_max * batch_size, obs_dim)
@@ -689,9 +689,11 @@ def _forward_sequences_with_aux(
     return logits, values, None
 
 
-def _forward_sequences(policy, obs_tb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+def _forward_sequences(
+    policy, obs_tb: torch.Tensor, seq_mask: Optional[torch.Tensor] = None
+) -> tuple[torch.Tensor, torch.Tensor]:
     """Run shared/split feature extractor + actor/critic LSTMs over (T, B, obs_dim)."""
-    logits, values, _ = _forward_sequences_with_aux(policy, obs_tb)
+    logits, values, _ = _forward_sequences_with_aux(policy, obs_tb, seq_mask=seq_mask)
     return logits, values
 
 
@@ -741,13 +743,14 @@ def _evaluate_sequences(
     sq_err: list[float] = []
     base_err: list[float] = []
 
+    eval_seqs = sorted(seqs, key=lambda s: s.length)
     with torch.no_grad():
-        for start in range(0, len(seqs), seq_batch_size):
-            batch = seqs[start : start + seq_batch_size]
+        for start in range(0, len(eval_seqs), seq_batch_size):
+            batch = eval_seqs[start : start + seq_batch_size]
             obs_t, pi_t, legal_t, seq_mask_t, weight_t, z_t, term_t = _collate_batch(
                 batch, action_dim, dev
             )
-            logits, values = _forward_sequences(policy, obs_t)
+            logits, values = _forward_sequences(policy, obs_t, seq_mask=seq_mask_t)
             values_clamped = values.clamp(-1.0, 1.0)
             masked_logits = logits.masked_fill(~legal_t, torch.finfo(logits.dtype).min)
             logp = torch.log_softmax(masked_logits, dim=-1)
@@ -1173,14 +1176,24 @@ def distill_lstm(
 
     for epoch in range(epochs):
         policy.set_training_mode(True)
-        order = rng.permutation(len(fit_seqs))
-        # Sort within coarse buckets or shuffle directly; shuffling preserves unbiased gradients.
+        # Coarse length-bucketed batching: keeps short puzzle trajectories and
+        # long self-play games from inflating batch T_max while randomizing
+        # within buckets and shuffling batch order every epoch.
+        bucket_width = max(seq_batch_size * 4, 128)
+        shuffled = rng.permutation(len(fit_seqs))
+        batch_slices: list[list[int]] = []
+        for b_start in range(0, len(shuffled), bucket_width):
+            chunk = shuffled[b_start : b_start + bucket_width].tolist()
+            chunk.sort(key=lambda idx: fit_seqs[idx].length)
+            for s_i in range(0, len(chunk), seq_batch_size):
+                batch_slices.append(chunk[s_i : s_i + seq_batch_size])
+        batch_order = rng.permutation(len(batch_slices))
         pol_sum = val_sum = av_sum = cc_sum = kl_sum = aux_sum = 0.0
         batches = 0
-        for start in range(0, len(order), seq_batch_size):
+        for bi in batch_order.tolist():
             _set_step_lr(global_step)
             global_step += 1
-            batch = [fit_seqs[int(i)] for i in order[start : start + seq_batch_size]]
+            batch = [fit_seqs[idx] for idx in batch_slices[bi]]
             obs_t, pi_t, legal_t, seq_mask_t, weight_t, z_t, term_t = _collate_batch(
                 batch, ds.action_dim, dev
             )
@@ -1195,7 +1208,7 @@ def distill_lstm(
             else:
                 v_target_t = z_t
 
-            logits, values, aux_out = _forward_sequences_with_aux(policy, obs_t)
+            logits, values, aux_out = _forward_sequences_with_aux(policy, obs_t, seq_mask=seq_mask_t)
             masked_logits = logits.masked_fill(~legal_t, torch.finfo(logits.dtype).min)
             logp = torch.log_softmax(masked_logits, dim=-1)
             step_ce = -(pi_t * logp.masked_fill(~legal_t, 0.0)).sum(dim=-1)
@@ -1245,7 +1258,7 @@ def distill_lstm(
                     kl_mask = seq_mask_t & non_extra_seq & (legal_t.sum(dim=-1) > 1)
                     if kl_mask.any():
                         with torch.no_grad():
-                            anchor_logits, _ = _forward_sequences(anchor_policy, obs_t)
+                            anchor_logits, _ = _forward_sequences(anchor_policy, obs_t, seq_mask=seq_mask_t)
                             anchor_masked = anchor_logits.masked_fill(
                                 ~legal_t, torch.finfo(anchor_logits.dtype).min
                             )
