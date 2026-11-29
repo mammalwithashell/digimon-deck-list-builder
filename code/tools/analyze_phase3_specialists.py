@@ -222,13 +222,12 @@ def _run_one_search_exam(
         return {"exam": exam_json.stem, "error": (res.stderr or res.stdout)[-300:], "passed": 0, "total": seeds}
     data = json.loads(out_json.read_text(encoding="utf-8"))
     passes = data.get("passes") or []
+    total = int(data.get("seeds", seeds))
     if isinstance(passes, list) and passes:
-        # Each expectation has passed/total seeds; exam passes a seed if all expectations pass,
-        # or take min passed across expectations.
-        passed = min(int(p.get("passed", 0)) for p in passes)
-        total = max(int(p.get("total", seeds)) for p in passes)
+        vals = [int(p["passed"]) if isinstance(p, dict) else int(p) for p in passes]
+        passed = min(vals)
     else:
-        passed, total = 0, seeds
+        passed = 0
     return {"exam": exam_json.stem, "passed": passed, "total": total}
 
 
@@ -268,67 +267,71 @@ def main() -> int:
     # PART A: Policy-only Showdown + Behavioral Telemetry (vs base.onnx)
     # ------------------------------------------------------------------
     base_onnx = args.v2_dir / "base.onnx"
-    policy_tasks = []
-    for idx, (arch, slug, spec_p) in enumerate(specs):
-        v2_label, v2_p = _find_v2_champion(args.v2_dir, slug)
-        opp_lists = [d for a, dlist in sorted(heldout.items()) if a != arch for d in dlist]
-        policy_tasks.append(
-            {
-                "arch": arch,
-                "slug": slug,
-                "arch_lists": heldout[arch],
-                "opp_lists": opp_lists,
-                "games": args.policy_games,
-                "seed": 20261201 + idx * 997,
-                "v3_spec_onnx": str(spec_p.resolve()),
-                "v3_gen6_onnx": str(args.v3_gen6.resolve()),
-                "v2_champ_onnx": str(v2_p.resolve()),
-                "v2_champ_label": v2_label,
-                "base_onnx": str(base_onnx.resolve()),
-            }
-        )
-
-    print(f"\n=== PART A: Policy-Only Showdown ({args.policy_games} unseen games/arch x 3 pilots) ===", flush=True)
-    t_a = time.monotonic()
-    policy_rows: list[dict[str, Any]] = []
-    with ProcessPoolExecutor(max_workers=min(args.workers, len(policy_tasks) or 1)) as ex:
-        futs = [ex.submit(_eval_one_policy_arch, t) for t in policy_tasks]
-        for fut in as_completed(futs):
-            r = fut.result()
-            policy_rows.append(r)
-            print(
-                f"  [policy] {r['archetype']:24s} | v3_spec={r['v3_spec']['wr']*100:5.1f}% "
-                f"v3_gen6={r['v3_gen6']['wr']*100:5.1f}% {r['v2_champ_label']}={r['v2_champ']['wr']*100:5.1f}% | "
-                f"vs_v2={r['diff_vs_v2champ']*100:+5.1f}% | evo={r['v3_spec']['digivolves_per_game']:.1f} "
-                f"prom={r['v3_spec']['promote_rate']*100:4.0f}% (gen6:{r['v3_gen6']['promote_rate']*100:4.0f}%)",
-                flush=True,
+    policy_out = out_dir / "policy_showdown.json"
+    if policy_out.is_file() and len(json.loads(policy_out.read_text(encoding="utf-8")).get("rows", [])) == len(specs):
+        print(f"\n=== PART A: reusing existing {policy_out} ({len(specs)} archetypes) ===", flush=True)
+    else:
+        policy_tasks = []
+        for idx, (arch, slug, spec_p) in enumerate(specs):
+            v2_label, v2_p = _find_v2_champion(args.v2_dir, slug)
+            opp_lists = [d for a, dlist in sorted(heldout.items()) if a != arch for d in dlist]
+            policy_tasks.append(
+                {
+                    "arch": arch,
+                    "slug": slug,
+                    "arch_lists": heldout[arch],
+                    "opp_lists": opp_lists,
+                    "games": args.policy_games,
+                    "seed": 20261201 + idx * 997,
+                    "v3_spec_onnx": str(spec_p.resolve()),
+                    "v3_gen6_onnx": str(args.v3_gen6.resolve()),
+                    "v2_champ_onnx": str(v2_p.resolve()),
+                    "v2_champ_label": v2_label,
+                    "base_onnx": str(base_onnx.resolve()),
+                }
             )
-    policy_rows.sort(key=lambda r: r["archetype"])
-    mean_v3s = float(np.mean([r["v3_spec"]["wr"] for r in policy_rows])) if policy_rows else 0.0
-    mean_v3g = float(np.mean([r["v3_gen6"]["wr"] for r in policy_rows])) if policy_rows else 0.0
-    mean_v2c = float(np.mean([r["v2_champ"]["wr"] for r in policy_rows])) if policy_rows else 0.0
-    beat_v2 = sum(1 for r in policy_rows if r["v3_spec"]["wr"] > r["v2_champ"]["wr"])
-    tie_v2 = sum(1 for r in policy_rows if r["v3_spec"]["wr"] == r["v2_champ"]["wr"])
-    _atomic_json(
-        out_dir / "policy_showdown.json",
-        {
-            "elapsed_s": round(time.monotonic() - t_a, 1),
-            "games_per_arch": args.policy_games,
-            "mean_v3_spec_wr": round(mean_v3s, 4),
-            "mean_v3_gen6_wr": round(mean_v3g, 4),
-            "mean_v2_champ_wr": round(mean_v2c, 4),
-            "beat_v2_champ": beat_v2,
-            "tie_v2_champ": tie_v2,
-            "total": len(policy_rows),
-            "rows": policy_rows,
-        },
-    )
-    print(
-        f"[PART A DONE in {time.monotonic()-t_a:.1f}s] MEAN WR vs base.onnx field: "
-        f"v3_spec={mean_v3s*100:.1f}% vs v2_champ={mean_v2c*100:.1f}% vs v3_gen6={mean_v3g*100:.1f}% "
-        f"(v3_spec beat/tied v2_champ on {beat_v2}+{tie_v2}/{len(policy_rows)} decks)",
-        flush=True,
-    )
+
+        print(f"\n=== PART A: Policy-Only Showdown ({args.policy_games} unseen games/arch x 3 pilots) ===", flush=True)
+        t_a = time.monotonic()
+        policy_rows: list[dict[str, Any]] = []
+        with ProcessPoolExecutor(max_workers=min(args.workers, len(policy_tasks) or 1)) as ex:
+            futs = [ex.submit(_eval_one_policy_arch, t) for t in policy_tasks]
+            for fut in as_completed(futs):
+                r = fut.result()
+                policy_rows.append(r)
+                print(
+                    f"  [policy] {r['archetype']:24s} | v3_spec={r['v3_spec']['wr']*100:5.1f}% "
+                    f"v3_gen6={r['v3_gen6']['wr']*100:5.1f}% {r['v2_champ_label']}={r['v2_champ']['wr']*100:5.1f}% | "
+                    f"vs_v2={r['diff_vs_v2champ']*100:+5.1f}% | evo={r['v3_spec']['digivolves_per_game']:.1f} "
+                    f"prom={r['v3_spec']['promote_rate']*100:4.0f}% (gen6:{r['v3_gen6']['promote_rate']*100:4.0f}%)",
+                    flush=True,
+                )
+        policy_rows.sort(key=lambda r: r["archetype"])
+        mean_v3s = float(np.mean([r["v3_spec"]["wr"] for r in policy_rows])) if policy_rows else 0.0
+        mean_v3g = float(np.mean([r["v3_gen6"]["wr"] for r in policy_rows])) if policy_rows else 0.0
+        mean_v2c = float(np.mean([r["v2_champ"]["wr"] for r in policy_rows])) if policy_rows else 0.0
+        beat_v2 = sum(1 for r in policy_rows if r["v3_spec"]["wr"] > r["v2_champ"]["wr"])
+        tie_v2 = sum(1 for r in policy_rows if r["v3_spec"]["wr"] == r["v2_champ"]["wr"])
+        _atomic_json(
+            policy_out,
+            {
+                "elapsed_s": round(time.monotonic() - t_a, 1),
+                "games_per_arch": args.policy_games,
+                "mean_v3_spec_wr": round(mean_v3s, 4),
+                "mean_v3_gen6_wr": round(mean_v3g, 4),
+                "mean_v2_champ_wr": round(mean_v2c, 4),
+                "beat_v2_champ": beat_v2,
+                "tie_v2_champ": tie_v2,
+                "total": len(policy_rows),
+                "rows": policy_rows,
+            },
+        )
+        print(
+            f"[PART A DONE in {time.monotonic()-t_a:.1f}s] MEAN WR vs base.onnx field: "
+            f"v3_spec={mean_v3s*100:.1f}% vs v2_champ={mean_v2c*100:.1f}% vs v3_gen6={mean_v3g*100:.1f}% "
+            f"(v3_spec beat/tied v2_champ on {beat_v2}+{tie_v2}/{len(policy_rows)} decks)",
+            flush=True,
+        )
 
     # ------------------------------------------------------------------
     # PART B: Tactical search_exam Audit (v3_spec vs v3_gen6 vs base)
