@@ -325,6 +325,7 @@ def quarantine_truncations(proc_dirs: list[Path]) -> list[dict]:
     Capped games are engine/search pathologies to investigate, never data;
     the list is returned so the caller can record it next to the summary."""
     import hashlib
+    import numpy as np
     from tools.selfplay_scheduler import atomic_json
     out = []
     for directory in proc_dirs:
@@ -333,6 +334,20 @@ def quarantine_truncations(proc_dirs: list[Path]) -> list[dict]:
         if not manifest["truncated_games"]:
             continue
         ids = [r["game_id"] for r in manifest.get("opponent_games", []) if r["truncated"]]
+        if len(ids) != manifest["truncated_games"]:
+            # Pure self-play (no --opponent-pool) omits `opponent_games`; identify
+            # decision-capped games directly from `terminated.npy == 0` + `game_id.npy`.
+            found: set[int] = set()
+            for shard in manifest.get("shards", []):
+                sdir = directory / shard["dir"]
+                term_p = sdir / "terminated.npy"
+                gid_p = sdir / "game_id.npy"
+                if term_p.is_file() and gid_p.is_file():
+                    term = np.load(term_p)
+                    gids = np.load(gid_p)
+                    for gid in np.unique(gids[term == 0]).tolist():
+                        found.add(int(gid))
+            ids = sorted(found)
         if len(ids) != manifest["truncated_games"]:
             raise ValueError(f"{directory}: cannot identify capped games for quarantine")
         target = directory / "training_exclusions.json"
@@ -343,9 +358,17 @@ def quarantine_truncations(proc_dirs: list[Path]) -> list[dict]:
         if target.exists() and json.loads(target.read_text()) != entry:
             raise ValueError(f"{target}: existing exclusions differ")
         atomic_json(target, entry)
-        names = manifest["deck_names"]
-        decks = dict(zip((r["game_id"] for r in manifest["opponent_games"]), manifest["game_decks"]))
-        out.extend(dict(directory=str(directory), game_id=i, decks=[names[d] for d in decks[i]]) for i in ids)
+        names = manifest.get("deck_names") or []
+        game_start = int(manifest.get("game_start", 0))
+        game_decks = manifest.get("game_decks") or []
+        if manifest.get("opponent_games"):
+            decks = dict(zip((r["game_id"] for r in manifest["opponent_games"]), game_decks))
+        else:
+            decks = {game_start + idx: pair for idx, pair in enumerate(game_decks)}
+        for i in ids:
+            pair = decks.get(i)
+            deck_pair = [names[d] for d in pair] if (pair and names) else []
+            out.append(dict(directory=str(directory), game_id=i, decks=deck_pair))
     return out
 
 
