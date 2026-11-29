@@ -29,6 +29,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -57,6 +58,8 @@ class V3CampaignConfig:
     lstm_hidden_size: int = 192
     # Phase counts & game budgets
     bootstrap_games: int = 400
+    bootstrap_sims: int = 64
+    bootstrap_worlds: int = 2
     phase1_gens: int = 3
     total_gens: int = 6
     games_per_gen: int = 1500
@@ -68,14 +71,19 @@ class V3CampaignConfig:
     eval_batch_size: int = 4
     macro_substeps: int = 16
     macro_substep_min_prior: float = 0.85
+    decision_cap: int = 1200
     workers: int = 8
+    chunk_games: int = 4
+    worker_timeout_seconds: float = 7200.0
     replay_window: int = 3
+    puzzle_permutations: int = 16
     # Distillation hyperparameters (PR #817 empirical defaults)
     gen0_epochs: int = 8
     gen0_lr: float = 3e-4
     finetune_epochs: int = 4
     finetune_lr: float = 4e-5
     seq_batch_size: int = 32
+    holdout_fraction: float = 0.20
     weight_decay: float = 3e-4
     value_label_smoothing: float = 0.05
     consistency_coef: float = 0.25
@@ -100,9 +108,12 @@ class V3CampaignConfig:
     stage_b_promote_diff: float = 0.10
     stage_b_reject_diff: float = -0.075
     warm_start_revert_threshold: float = -0.075
+    eval_games: int = 40
     device: str = "cpu"
     seed: int = 2026
     cli_bin: Optional[Path] = None
+    cards_json: Optional[Path] = None
+    resume: bool = False
     skip_fuzz_gate: bool = False
     dry_run: bool = False
 
@@ -129,6 +140,7 @@ def build_cross_profile_opponent_manifest(
     frozen_v2_league: list[tuple[str, Path, str, float]],
     legacy_share: float,
     learner_decks: Optional[list[str]] = None,
+    exclude_sha256: Optional[str] = None,
 ) -> Path:
     """Build a `search-opponent-pool-v1` manifest mixing `v3` and frozen `v2` opponents.
 
@@ -138,6 +150,9 @@ def build_cross_profile_opponent_manifest(
     builds Seat-B tensors in `v2` while Seat A trains strictly in `standard_v3`.
     """
     entries: list[dict[str, Any]] = []
+    seen_hashes: set[str] = set()
+    if exclude_sha256:
+        seen_hashes.add(exclude_sha256)
 
     def _detect_profile(onnx_path: Path) -> str:
         meta_path = Path(f"{onnx_path}.meta.json")
@@ -148,31 +163,49 @@ def build_cross_profile_opponent_manifest(
                 return prof.strip()
         return "standard_lite_v2"
 
-    def _add_group(group: list[tuple[str, Path, str, float]], target_mass: float) -> None:
+    def _filter_group(
+        group: list[tuple[str, Path, str, float]],
+    ) -> list[tuple[str, Path, str, float, str, str]]:
+        kept: list[tuple[str, Path, str, float, str, str]] = []
+        for opp_id, onnx_path, mode, raw_w in group:
+            if onnx_path.name.endswith(".value.onnx") or not onnx_path.is_file():
+                continue
+            meta_path = Path(f"{onnx_path}.meta.json")
+            if not meta_path.is_file():
+                continue
+            digest = _sha256_file(onnx_path)
+            if digest in seen_hashes:
+                continue
+            seen_hashes.add(digest)
+            kept.append((opp_id, onnx_path, mode, raw_w, digest, _sha256_file(meta_path)))
+        return kept
+
+    def _add_group(group: list[tuple[str, Path, str, float, str, str]], target_mass: float) -> None:
         if not group or target_mass <= 0.0:
             return
-        total_raw = sum(max(1e-6, w) for _, _, _, w in group)
-        for opp_id, onnx_path, mode, raw_w in group:
-            meta_path = Path(f"{onnx_path}.meta.json")
+        total_raw = sum(max(1e-6, w) for _, _, _, w, _, _ in group)
+        for opp_id, onnx_path, mode, raw_w, digest, meta_digest in group:
             entry: dict[str, Any] = {
                 "id": opp_id,
                 "path": str(onnx_path.resolve()),
-                "sha256": _sha256_file(onnx_path),
-                "metadata_sha256": _sha256_file(meta_path),
+                "sha256": digest,
+                "metadata_sha256": meta_digest,
                 "weight": float(target_mass * max(1e-6, raw_w) / total_raw),
                 "mode": mode,
                 "observation_profile": _detect_profile(onnx_path),
             }
             entries.append(entry)
 
-    has_legacy = bool(frozen_v2_league) and legacy_share > 0.0
-    if has_legacy and v3_history:
-        _add_group(v3_history, 1.0 - legacy_share)
-        _add_group(frozen_v2_league, legacy_share)
+    v3_kept = _filter_group(v3_history)
+    v2_kept = _filter_group(frozen_v2_league) if legacy_share > 0.0 else []
+    has_legacy = bool(v2_kept) and legacy_share > 0.0
+    if has_legacy and v3_kept:
+        _add_group(v3_kept, 1.0 - legacy_share)
+        _add_group(v2_kept, legacy_share)
     elif has_legacy:
-        _add_group(frozen_v2_league, 1.0)
+        _add_group(v2_kept, 1.0)
     else:
-        _add_group(v3_history, 1.0)
+        _add_group(v3_kept, 1.0)
 
     payload: dict[str, Any] = {
         "schema": "search-opponent-pool-v1",
@@ -245,13 +278,42 @@ def evaluate_sprt_gate_decision(
     }
 
 
-def _run_cmd(cmd: list[str], *, dry_run: bool, log_label: str) -> None:
+def _python_env(*, threads: Optional[int] = None) -> dict[str, str]:
+    env = dict(os.environ)
+    code_str = str(CODE_ROOT)
+    cur_pp = env.get("PYTHONPATH", "")
+    sep = ";" if os.name == "nt" else ":"
+    parts = [p for p in cur_pp.split(sep) if p]
+    if code_str not in parts:
+        env["PYTHONPATH"] = sep.join([code_str] + parts)
+    if threads is not None:
+        t = str(max(1, int(threads)))
+        env["OMP_NUM_THREADS"] = t
+        env["MKL_NUM_THREADS"] = t
+        env["OPENBLAS_NUM_THREADS"] = t
+        env["ORT_INTRA_OP_NUM_THREADS"] = t
+        env["ORT_INTER_OP_NUM_THREADS"] = "1"
+        env["RAYON_NUM_THREADS"] = t
+    return env
+
+
+def _run_cmd(
+    cmd: list[str],
+    *,
+    dry_run: bool,
+    log_label: str,
+    env: Optional[dict[str, str]] = None,
+) -> float:
     print(f"[{log_label}] $ {' '.join(cmd)}", flush=True)
     if dry_run:
-        return
-    res = subprocess.run(cmd)
+        return 0.0
+    t0 = time.monotonic()
+    res = subprocess.run(cmd, env=env)
+    elapsed = time.monotonic() - t0
     if res.returncode != 0:
         raise RuntimeError(f"[{log_label}] command exited with code {res.returncode}")
+    print(f"[{log_label}] completed in {elapsed:.1f}s", flush=True)
+    return elapsed
 
 
 def _resolve_cli_bin(cfg: V3CampaignConfig) -> Path:
@@ -275,6 +337,12 @@ def _resolve_cli_bin(cfg: V3CampaignConfig) -> Path:
     return Path("digimon-engine-cli")
 
 
+def _resolve_cards_json(cfg: V3CampaignConfig) -> Path:
+    if cfg.cards_json is not None:
+        return cfg.cards_json
+    return REPO_ROOT / "data" / "cards.json"
+
+
 def run_preflight_fuzzer_gate(cfg: V3CampaignConfig) -> None:
     if cfg.skip_fuzz_gate:
         print("[preflight] skipping fuzz-tensor gate (--skip-fuzz-gate)", flush=True)
@@ -288,7 +356,7 @@ def run_preflight_fuzzer_gate(cfg: V3CampaignConfig) -> None:
         cfg.tensor_profile,
         "--fail-on-collision",
     ]
-    _run_cmd(cmd, dry_run=cfg.dry_run, log_label="preflight:fuzz-tensor")
+    _run_cmd(cmd, dry_run=cfg.dry_run, log_label="preflight:fuzz-tensor", env=_python_env())
 
 
 def build_distill_command(
@@ -304,6 +372,7 @@ def build_distill_command(
     kl_anchor_coef: float,
     q_mix: float,
     calibrate_critic_only: bool = False,
+    summary_out: Optional[Path] = None,
     seed: int,
 ) -> list[str]:
     cmd = [
@@ -334,6 +403,8 @@ def build_distill_command(
         str(epochs),
         "--seq-batch-size",
         str(cfg.seq_batch_size),
+        "--holdout-fraction",
+        str(cfg.holdout_fraction),
         "--lr",
         str(lr),
         "--cosine-lr",
@@ -363,7 +434,594 @@ def build_distill_command(
         ]
     if calibrate_critic_only:
         cmd.append("--calibrate-critic-only")
+    if summary_out is not None:
+        cmd += ["--summary-out", str(summary_out)]
     return cmd
+
+
+def _quick_policy_vs_greedy_eval(
+    onnx_path: Path,
+    decks_json: Path,
+    *,
+    profile: str,
+    games: int,
+    seed: int,
+    max_decisions: int = 800,
+) -> dict[str, Any]:
+    """Fast policy-only ONNX vs built-in greedy sanity check (seat-balanced)."""
+    if games <= 0:
+        return {"skipped": True}
+    import numpy as np
+    from digimon_engine import RustHeadlessGame
+    from digimon_gym.inference.onnx_policy import OnnxLstmPolicy
+
+    raw_decks = json.loads(decks_json.read_text(encoding="utf-8"))
+    decks: list[list[str]] = [
+        list(d["cards"] if isinstance(d, dict) else d) for d in raw_decks
+    ]
+    if not decks:
+        return {"skipped": True, "reason": "empty_decks"}
+
+    policy = OnnxLstmPolicy(str(onnx_path))
+    rng = np.random.default_rng(seed)
+    wins = 0
+    losses = 0
+    draws = 0
+    t0 = time.monotonic()
+
+    for g_idx in range(games):
+        d1 = decks[int(rng.integers(0, len(decks)))]
+        d2 = decks[int(rng.integers(0, len(decks)))]
+        model_seat = 1 if (g_idx % 2 == 0) else 2
+        game = RustHeadlessGame(
+            d1, d2, seed=int(seed + g_idx), observation_profile=profile
+        )
+        policy.reset()
+        decisions = 0
+        while not game.is_game_over and decisions < max_decisions:
+            pid = int(game.current_player_id)
+            if pid == model_seat:
+                obs = np.asarray(game.get_board_tensor(pid), dtype=np.float32)
+                mask = (np.asarray(game.get_action_mask()) > 0.5).astype(np.int8)
+                action = int(policy.predict(obs, mask))
+            else:
+                action = int(game.greedy_action())
+            game.step(action)
+            decisions += 1
+        if game.is_game_over and game.winner_id is not None:
+            if int(game.winner_id) == model_seat:
+                wins += 1
+            else:
+                losses += 1
+        else:
+            draws += 1
+
+    elapsed = time.monotonic() - t0
+    wr = (wins + 0.5 * draws) / max(1, games)
+    return {
+        "games": int(games),
+        "wins": int(wins),
+        "losses": int(losses),
+        "draws": int(draws),
+        "win_rate": round(float(wr), 4),
+        "elapsed_seconds": round(elapsed, 2),
+    }
+
+
+def _run_scheduled_selfplay(
+    cfg: V3CampaignConfig,
+    *,
+    gen_dir: Path,
+    games: int,
+    sims: int,
+    worlds: int,
+    reduced_sims: int,
+    cheap_sims: int,
+    full_search_fraction: float,
+    seed: int,
+    model_onnx: Optional[Path],
+    uniform: bool,
+    opponent_pool: Optional[Path] = None,
+    include_forced_selection_value: bool = True,
+) -> tuple[list[Path], dict[str, Any]]:
+    """Run multi-core bounded dynamic self-play via `selfplay_scheduler.run_queue`."""
+    from tools.run_selfplay_generation import quarantine_truncations
+    from tools.selfplay_scheduler import atomic_json, run_queue, sha256
+
+    cli = _resolve_cli_bin(cfg)
+    cards = _resolve_cards_json(cfg)
+    cmd = [
+        str(cli),
+        "--pool",
+        "implemented",
+        "--cards-json",
+        str(cards),
+        "selfplay",
+        "--decks",
+        str(cfg.decks_json),
+        "--tensor-profile",
+        cfg.tensor_profile,
+        "--sims",
+        str(sims),
+        "--worlds",
+        str(worlds),
+        "--eval-batch-size",
+        str(cfg.eval_batch_size),
+        "--mode",
+        "pimc",
+        "--temperature-decisions",
+        "16",
+        "--decision-cap",
+        str(cfg.decision_cap),
+        "--shard-rows",
+        "4096",
+        "--information-regime",
+        "open_decklist",
+    ]
+    if reduced_sims > 0:
+        cmd += ["--reduced-sims", str(reduced_sims)]
+    if full_search_fraction < 1.0:
+        cmd += [
+            "--full-search-fraction",
+            str(full_search_fraction),
+            "--cheap-sims",
+            str(cheap_sims),
+        ]
+    if cfg.macro_substeps > 0 and not uniform:
+        cmd += ["--macro-substeps", str(cfg.macro_substeps)]
+        if cfg.macro_substep_min_prior > 0.0:
+            cmd += ["--macro-substep-min-prior", str(cfg.macro_substep_min_prior)]
+    if include_forced_selection_value:
+        cmd.append("--include-forced-selection-value")
+    if uniform:
+        cmd.append("--uniform")
+    else:
+        assert model_onnx is not None
+        cmd += ["--model", str(model_onnx)]
+    if opponent_pool is not None:
+        cmd += ["--opponent-pool", str(opponent_pool)]
+
+    assets: dict[str, Path] = {
+        "engine": cli,
+        "decks": cfg.decks_json,
+        "cards": cards,
+        "mechanics": cards.parent / "mechanics_readiness.json",
+        "admissibility": cards.parent / "card_admissibility.json",
+    }
+    if model_onnx is not None and not uniform:
+        assets["model"] = model_onnx
+        assets["model_meta"] = Path(f"{model_onnx}.meta.json")
+    if opponent_pool is not None:
+        assets["opponent_pool"] = opponent_pool
+
+    identity = {
+        "assets": {k: sha256(p) if p.is_file() else None for k, p in assets.items()},
+        "search": {
+            "tensor_profile": cfg.tensor_profile,
+            "sims": sims,
+            "reduced_sims": reduced_sims,
+            "cheap_sims": cheap_sims,
+            "full_search_fraction": full_search_fraction,
+            "worlds": worlds,
+            "eval_batch_size": cfg.eval_batch_size,
+            "decision_cap": cfg.decision_cap,
+            "macro_substeps": 0 if uniform else cfg.macro_substeps,
+            "macro_substep_min_prior": 0.0 if uniform else cfg.macro_substep_min_prior,
+            "include_forced_selection_value": include_forced_selection_value,
+            "uniform": uniform,
+        },
+    }
+    resume_queue = (gen_dir / "schedule.json").exists()
+    t0 = time.monotonic()
+    proc_dirs = run_queue(
+        command=cmd,
+        gen_dir=gen_dir,
+        games=games,
+        workers=cfg.workers,
+        chunk_games=cfg.chunk_games,
+        seed=seed,
+        identity=identity,
+        resume=resume_queue,
+        max_retries=1,
+        worker_timeout_seconds=cfg.worker_timeout_seconds,
+        env=_python_env(threads=1),
+    )
+    elapsed = time.monotonic() - t0
+
+    quarantined = quarantine_truncations(proc_dirs)
+    if quarantined:
+        atomic_json(gen_dir / "quarantined_truncations.json", {"games": quarantined})
+        print(
+            f"[selfplay] quarantined {len(quarantined)} decision-capped game(s) in {gen_dir.name}",
+            flush=True,
+        )
+
+    total_rows = 0
+    total_truncated = 0
+    total_decisions = 0
+    for pdir in proc_dirs:
+        m = json.loads((pdir / "manifest.json").read_text(encoding="utf-8"))
+        total_rows += int(m.get("rows", 0))
+        total_truncated += int(m.get("truncated_games", 0))
+        total_decisions += int(m.get("decisions_total", 0))
+
+    stats = {
+        "games": int(games),
+        "rows": int(total_rows),
+        "decisions_total": int(total_decisions),
+        "truncated_games": int(total_truncated),
+        "quarantined_games": int(len(quarantined)),
+        "elapsed_seconds": round(elapsed, 2),
+        "games_per_hour": round((games / max(1e-6, elapsed)) * 3600.0, 2),
+        "rows_per_second": round(total_rows / max(1e-6, elapsed), 2),
+        "proc_dirs": len(proc_dirs),
+    }
+    return proc_dirs, stats
+
+
+def execute_campaign(cfg: V3CampaignConfig) -> dict[str, Any]:
+    """Run the phased `standard_v3` Entity-Attention campaign live on N workers."""
+    from tools.emit_puzzle_shards import emit_puzzle_shards
+    from tools.selfplay_scheduler import atomic_json
+
+    work = cfg.work_dir
+    models_dir = work / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
+    state_path = work / "campaign_state.json"
+
+    campaign_t0 = time.monotonic()
+    state: dict[str, Any] = {
+        "schema": "v3-hybrid-campaign-state-v1",
+        "status": "running",
+        "started_unix": time.time(),
+        "tensor_profile": cfg.tensor_profile,
+        "workers": cfg.workers,
+        "phase1_gens": cfg.phase1_gens,
+        "total_gens": cfg.total_gens,
+        "games_per_gen": cfg.games_per_gen,
+        "completed_generations": [],
+        "phase0": None,
+        "generations": {},
+    }
+    atomic_json(state_path, state)
+
+    # ------------------------------------------------------------------
+    # Phase 0A: Compile teaching puzzles -> extra_shards_v3 (standard_v3)
+    # ------------------------------------------------------------------
+    extra_shards_dir = work / "extra_shards_v3"
+    extra_list: list[Path] = []
+    puzzle_summary: Optional[dict[str, Any]] = None
+    if cfg.puzzle_dir is not None:
+        extra_manifest = extra_shards_dir / "manifest.json"
+        if extra_manifest.is_file():
+            puzzle_summary = json.loads(extra_manifest.read_text(encoding="utf-8"))
+            print(
+                f"[phase0:puzzles] reusing existing {extra_shards_dir} "
+                f"({puzzle_summary.get('puzzles')} puzzles, {puzzle_summary.get('rows')} rows)",
+                flush=True,
+            )
+        else:
+            print(
+                f"[phase0:puzzles] compiling {cfg.puzzle_dir} -> {extra_shards_dir} "
+                f"(profile={cfg.tensor_profile}, perms={cfg.puzzle_permutations})",
+                flush=True,
+            )
+            t_puz = time.monotonic()
+            puzzle_summary = emit_puzzle_shards(
+                puzzles_or_exams=[cfg.puzzle_dir],
+                out_dir=extra_shards_dir,
+                permutations_per_puzzle=cfg.puzzle_permutations,
+                observation_profile=cfg.tensor_profile,
+                seed=cfg.seed,
+                skip_invalid=True,
+            )
+            print(
+                f"[phase0:puzzles] emitted {puzzle_summary['rows']} rows from "
+                f"{puzzle_summary['puzzles']} puzzles ({puzzle_summary['avoid_edges']} avoid edges, "
+                f"skipped={len(puzzle_summary.get('skipped_puzzles', []))}) in "
+                f"{time.monotonic() - t_puz:.1f}s",
+                flush=True,
+            )
+        extra_list = [extra_shards_dir]
+
+    # ------------------------------------------------------------------
+    # Phase 0B: Clean bootstrap self-play + optional human warm-start -> v3_gen0
+    # ------------------------------------------------------------------
+    gen0_dir = work / "gen0_bootstrap"
+    gen0_zip = models_dir / "v3_gen0.zip"
+    gen0_onnx = models_dir / "v3_gen0.onnx"
+    gen0_summary_path = gen0_dir / "summary.json"
+    distill_threads = min(max(1, cfg.workers), 16)
+
+    if gen0_summary_path.is_file() and gen0_onnx.is_file() and gen0_zip.is_file():
+        phase0_summary = json.loads(gen0_summary_path.read_text(encoding="utf-8"))
+        print(f"[phase0] resuming past completed clean_bootstrap ({gen0_onnx})", flush=True)
+    else:
+        print(
+            f"=== PHASE 0: Clean Bootstrap ({cfg.bootstrap_games} uniform games, "
+            f"{len(cfg.warmstart_shards)} warm-start shard dir(s), {cfg.workers} workers) ===",
+            flush=True,
+        )
+        proc_dirs_0, sp0_stats = _run_scheduled_selfplay(
+            cfg,
+            gen_dir=gen0_dir,
+            games=cfg.bootstrap_games,
+            sims=cfg.bootstrap_sims,
+            worlds=cfg.bootstrap_worlds,
+            reduced_sims=min(32, cfg.bootstrap_sims),
+            cheap_sims=min(32, cfg.bootstrap_sims),
+            full_search_fraction=0.5,
+            seed=cfg.seed,
+            model_onnx=None,
+            uniform=True,
+            opponent_pool=None,
+            include_forced_selection_value=True,
+        )
+        print(
+            f"[phase0:selfplay] {sp0_stats['games']} games, {sp0_stats['rows']} rows in "
+            f"{sp0_stats['elapsed_seconds']}s ({sp0_stats['games_per_hour']:.1f} games/hr)",
+            flush=True,
+        )
+
+        # Human warm-start shards are pooled ONLY here in Phase 0, never in Phase 1+!
+        valid_ws = [p for p in cfg.warmstart_shards if (p / "manifest.json").is_file()]
+        gen0_shards = valid_ws + proc_dirs_0
+        distill0_summary_path = gen0_dir / "distill_summary.json"
+        distill0_cmd = build_distill_command(
+            cfg,
+            shards=gen0_shards,
+            extra_shards=extra_list,
+            out_zip=gen0_zip,
+            out_onnx=gen0_onnx,
+            init_from=None,
+            epochs=cfg.gen0_epochs,
+            lr=cfg.gen0_lr,
+            kl_anchor_coef=0.0,
+            q_mix=0.0,
+            summary_out=distill0_summary_path,
+            seed=cfg.seed,
+        )
+        distill0_s = _run_cmd(
+            distill0_cmd,
+            dry_run=False,
+            log_label="phase0:distill",
+            env=_python_env(threads=distill_threads),
+        )
+        eval0 = _quick_policy_vs_greedy_eval(
+            gen0_onnx,
+            cfg.decks_json,
+            profile=cfg.tensor_profile,
+            games=cfg.eval_games,
+            seed=cfg.seed + 777,
+        )
+        print(f"[phase0:eval] vs greedy: {eval0}", flush=True)
+        phase0_summary = {
+            "phase": 0,
+            "name": "clean_bootstrap",
+            "selfplay": sp0_stats,
+            "warmstart_shards": [str(p) for p in valid_ws],
+            "puzzles": (
+                {
+                    "puzzles": puzzle_summary.get("puzzles"),
+                    "rows": puzzle_summary.get("rows"),
+                    "avoid_edges": puzzle_summary.get("avoid_edges"),
+                }
+                if puzzle_summary
+                else None
+            ),
+            "distill_seconds": round(distill0_s, 2),
+            "distill_summary": (
+                json.loads(distill0_summary_path.read_text(encoding="utf-8"))
+                if distill0_summary_path.is_file()
+                else None
+            ),
+            "eval_vs_greedy": eval0,
+            "model_zip": str(gen0_zip),
+            "model_onnx": str(gen0_onnx),
+            "completed_unix": time.time(),
+        }
+        atomic_json(gen0_summary_path, phase0_summary)
+
+    state["phase0"] = phase0_summary
+    atomic_json(state_path, state)
+
+    # ------------------------------------------------------------------
+    # Phase 1 (Pure v3) & Phase 2 (Delayed Frozen v2 League)
+    # ------------------------------------------------------------------
+    frozen_v2_primary = [
+        p
+        for p in cfg.frozen_v2_models
+        if p.is_file() and not p.name.endswith(".value.onnx") and Path(f"{p}.meta.json").is_file()
+    ]
+    v3_checkpoints: list[tuple[str, Path]] = [("v3_gen0", gen0_onnx)]
+    prev_zip, prev_onnx = gen0_zip, gen0_onnx
+    gen_shard_dirs: dict[int, list[Path]] = {}
+    observed_gen_durations: list[float] = []
+
+    for gen in range(1, cfg.total_gens + 1):
+        in_phase2 = gen > cfg.phase1_gens
+        legacy_share = 0.0
+        if in_phase2 and frozen_v2_primary:
+            legacy_share = (
+                cfg.legacy_share_initial
+                if gen == cfg.phase1_gens + 1
+                else cfg.legacy_share_mature
+            )
+        gen_dir = work / f"gen{gen}"
+        gen_zip = models_dir / f"v3_gen{gen}.zip"
+        gen_onnx = models_dir / f"v3_gen{gen}.onnx"
+        gen_summary_path = gen_dir / "summary.json"
+
+        if gen_summary_path.is_file() and gen_onnx.is_file() and gen_zip.is_file():
+            existing_sum = json.loads(gen_summary_path.read_text(encoding="utf-8"))
+            gen_shard_dirs[gen] = sorted((gen_dir / "shards").glob("proc*"))
+            v3_checkpoints.append((f"v3_gen{gen}", gen_onnx))
+            prev_zip, prev_onnx = gen_zip, gen_onnx
+            state["generations"][f"gen{gen}"] = existing_sum
+            if gen not in state["completed_generations"]:
+                state["completed_generations"].append(gen)
+            if "total_seconds" in existing_sum:
+                observed_gen_durations.append(float(existing_sum["total_seconds"]))
+            print(f"[gen{gen}] resuming past completed generation ({gen_onnx})", flush=True)
+            continue
+
+        gen_t0 = time.monotonic()
+        phase_num = 2 if in_phase2 else 1
+        print(
+            f"=== PHASE {phase_num} / GEN {gen}/{cfg.total_gens} "
+            f"(games={cfg.games_per_gen}, workers={cfg.workers}, legacy_share={legacy_share:.2f}) ===",
+            flush=True,
+        )
+
+        # Build opponent pool manifest:
+        #   - Phase 1 Gen 1: pure selfplay (no legacy v2, no prior search gens yet)
+        #   - Phase 1 Gen 2+: 60% selfplay + 40% rolling v3 history
+        #   - Phase 2: selfplay_probability + rolling v3 history + delayed frozen v2 league
+        opp_pool_path: Optional[Path] = None
+        current_sha = _sha256_file(prev_onnx)
+        v3_hist_entries = [
+            (cid, cpath, "search", 1.0)
+            for cid, cpath in v3_checkpoints[-5:]
+            if cpath.resolve() != prev_onnx.resolve()
+        ]
+        v2_entries = (
+            [(p.stem, p, "search", 1.0) for p in frozen_v2_primary]
+            if legacy_share > 0.0
+            else []
+        )
+        if v3_hist_entries or v2_entries:
+            sp_prob = cfg.selfplay_probability if in_phase2 else 0.60
+            opp_pool_path = gen_dir / "opponent_pool.json"
+            build_cross_profile_opponent_manifest(
+                out_path=opp_pool_path,
+                selfplay_probability=sp_prob,
+                v3_history=v3_hist_entries,
+                frozen_v2_league=v2_entries,
+                legacy_share=legacy_share,
+                exclude_sha256=current_sha,
+            )
+            loaded_pool = json.loads(opp_pool_path.read_text(encoding="utf-8"))
+            if not loaded_pool.get("opponents"):
+                opp_pool_path = None
+            else:
+                print(
+                    f"[gen{gen}:opponents] {len(loaded_pool['opponents'])} opponent(s), "
+                    f"selfplay_prob={sp_prob:.2f}, legacy_share={legacy_share:.2f}",
+                    flush=True,
+                )
+
+        proc_dirs, sp_stats = _run_scheduled_selfplay(
+            cfg,
+            gen_dir=gen_dir,
+            games=cfg.games_per_gen,
+            sims=cfg.sims,
+            worlds=cfg.worlds,
+            reduced_sims=cfg.reduced_sims,
+            cheap_sims=cfg.cheap_sims,
+            full_search_fraction=cfg.full_search_fraction,
+            seed=cfg.seed + gen * 100_000,
+            model_onnx=prev_onnx,
+            uniform=False,
+            opponent_pool=opp_pool_path,
+            include_forced_selection_value=True,
+        )
+        gen_shard_dirs[gen] = proc_dirs
+        print(
+            f"[gen{gen}:selfplay] {sp_stats['games']} games, {sp_stats['rows']} rows, "
+            f"trunc={sp_stats['truncated_games']} in {sp_stats['elapsed_seconds']}s "
+            f"({sp_stats['games_per_hour']:.1f} games/hr)",
+            flush=True,
+        )
+
+        # Sliding window strictly over Phase 1+ MCTS search gens (never Phase 0 warmstart!)
+        win_start = max(1, gen - cfg.replay_window + 1)
+        window_proc_dirs: list[Path] = []
+        for g_w in range(win_start, gen + 1):
+            window_proc_dirs.extend(gen_shard_dirs.get(g_w, []))
+
+        distill_summary_path = gen_dir / "distill_summary.json"
+        distill_cmd = build_distill_command(
+            cfg,
+            shards=window_proc_dirs,
+            extra_shards=extra_list,
+            out_zip=gen_zip,
+            out_onnx=gen_onnx,
+            init_from=prev_zip,
+            epochs=cfg.finetune_epochs,
+            lr=cfg.finetune_lr,
+            kl_anchor_coef=cfg.kl_anchor_coef,
+            q_mix=cfg.q_mix,
+            summary_out=distill_summary_path,
+            seed=cfg.seed + gen,
+        )
+        distill_s = _run_cmd(
+            distill_cmd,
+            dry_run=False,
+            log_label=f"gen{gen}:distill",
+            env=_python_env(threads=distill_threads),
+        )
+        eval_res = _quick_policy_vs_greedy_eval(
+            gen_onnx,
+            cfg.decks_json,
+            profile=cfg.tensor_profile,
+            games=cfg.eval_games,
+            seed=cfg.seed + gen * 1000 + 777,
+        )
+        print(f"[gen{gen}:eval] vs greedy: {eval_res}", flush=True)
+
+        gen_elapsed = time.monotonic() - gen_t0
+        observed_gen_durations.append(gen_elapsed)
+        avg_gen_s = sum(observed_gen_durations) / len(observed_gen_durations)
+        remaining_gens = cfg.total_gens - gen
+        eta_rem_s = avg_gen_s * remaining_gens
+
+        gen_summary = {
+            "phase": phase_num,
+            "generation": gen,
+            "legacy_opponents_enabled": bool(in_phase2 and frozen_v2_primary),
+            "legacy_opponent_share": legacy_share,
+            "replay_window_gens": list(range(win_start, gen + 1)),
+            "replay_proc_dirs": len(window_proc_dirs),
+            "selfplay": sp_stats,
+            "distill_seconds": round(distill_s, 2),
+            "distill_summary": (
+                json.loads(distill_summary_path.read_text(encoding="utf-8"))
+                if distill_summary_path.is_file()
+                else None
+            ),
+            "eval_vs_greedy": eval_res,
+            "total_seconds": round(gen_elapsed, 2),
+            "eta_remaining_seconds": round(eta_rem_s, 1),
+            "model_zip": str(gen_zip),
+            "model_onnx": str(gen_onnx),
+            "completed_unix": time.time(),
+        }
+        atomic_json(gen_summary_path, gen_summary)
+
+        v3_checkpoints.append((f"v3_gen{gen}", gen_onnx))
+        prev_zip, prev_onnx = gen_zip, gen_onnx
+        state["generations"][f"gen{gen}"] = gen_summary
+        state["completed_generations"].append(gen)
+        state["latest_model_zip"] = str(gen_zip)
+        state["latest_model_onnx"] = str(gen_onnx)
+        state["eta_remaining_seconds"] = round(eta_rem_s, 1)
+        atomic_json(state_path, state)
+        print(
+            f"[gen{gen}] COMPLETE in {gen_elapsed/60.0:.1f} min | "
+            f"ETA remaining ({remaining_gens} gens): {eta_rem_s/3600.0:.2f} hr",
+            flush=True,
+        )
+
+    state["status"] = "completed"
+    state["total_elapsed_seconds"] = round(time.monotonic() - campaign_t0, 2)
+    state["completed_unix"] = time.time()
+    atomic_json(state_path, state)
+    print(
+        f"[v3-campaign] ALL {cfg.total_gens} GENERATIONS COMPLETE in "
+        f"{state['total_elapsed_seconds']/3600.0:.2f} hr -> {prev_onnx}",
+        flush=True,
+    )
+    return state
 
 
 def generate_campaign_plan(cfg: V3CampaignConfig) -> dict[str, Any]:
@@ -522,6 +1180,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--decks", type=Path, required=True)
     p.add_argument("--heldout-decks", type=Path, default=None)
     p.add_argument("--puzzle-dir", type=Path, default=None)
+    p.add_argument("--puzzle-permutations", type=int, default=16)
     p.add_argument(
         "--warmstart-shards",
         type=Path,
@@ -533,12 +1192,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--d-model", type=int, default=128)
     p.add_argument("--n-attn-layers", type=int, default=1)
     p.add_argument("--lstm-hidden-size", type=int, default=192)
+    p.add_argument("--bootstrap-games", type=int, default=400)
+    p.add_argument("--bootstrap-sims", type=int, default=64)
+    p.add_argument("--bootstrap-worlds", type=int, default=2)
     p.add_argument("--phase1-gens", type=int, default=3)
     p.add_argument("--total-gens", type=int, default=6)
     p.add_argument("--games-per-gen", type=int, default=1500)
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--chunk-games", type=int, default=4)
+    p.add_argument("--decision-cap", type=int, default=1200)
+    p.add_argument("--eval-games", type=int, default=40)
     p.add_argument("--phase1-ppo-steps", type=int, default=300_000)
+    p.add_argument("--cli-bin", type=Path, default=None)
+    p.add_argument("--cards-json", type=Path, default=None)
     p.add_argument("--device", default="cpu")
     p.add_argument("--seed", type=int, default=2026)
+    p.add_argument("--resume", action="store_true", default=False)
     p.add_argument("--skip-fuzz-gate", action="store_true", default=False)
     p.add_argument("--dry-run", action="store_true", default=False)
     return p
@@ -551,17 +1220,28 @@ def main(argv: list[str] | None = None) -> int:
         decks_json=args.decks,
         heldout_decks_json=args.heldout_decks,
         puzzle_dir=args.puzzle_dir,
+        puzzle_permutations=args.puzzle_permutations,
         warmstart_shards=list(args.warmstart_shards),
         frozen_v2_models=list(args.frozen_v2_league),
         d_model=args.d_model,
         n_attn_layers=args.n_attn_layers,
         lstm_hidden_size=args.lstm_hidden_size,
+        bootstrap_games=args.bootstrap_games,
+        bootstrap_sims=args.bootstrap_sims,
+        bootstrap_worlds=args.bootstrap_worlds,
         phase1_gens=args.phase1_gens,
         total_gens=args.total_gens,
         games_per_gen=args.games_per_gen,
+        workers=args.workers,
+        chunk_games=args.chunk_games,
+        decision_cap=args.decision_cap,
+        eval_games=args.eval_games,
         phase1_ppo_steps=args.phase1_ppo_steps,
+        cli_bin=args.cli_bin,
+        cards_json=args.cards_json,
         device=args.device,
         seed=args.seed,
+        resume=args.resume,
         skip_fuzz_gate=args.skip_fuzz_gate,
         dry_run=args.dry_run,
     )
@@ -573,10 +1253,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[v3-campaign] wrote plan ({len(plan['phases'])} phases) -> {plan_path}", flush=True)
     if cfg.dry_run:
         return 0
-    print(
-        "[v3-campaign] plan validated and written; execute phases via generated commands or cloud runner.",
-        flush=True,
-    )
+    execute_campaign(cfg)
     return 0
 
 
