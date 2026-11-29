@@ -12,8 +12,6 @@
 //! - Strict permutation equivariance (no `slot / 14.0` index leak),
 //! - Fair-information remaining unseen / hand / trash decklist counts.
 
-use std::collections::HashMap;
-
 use crate::action::space::{
     ACTION_SPACE_SIZE, ATTACK_START, BREEDING_TARGET, DIGIVOLVE_START, DNA_DIGIVOLVE_START,
     EFFECTS_PER_PERMANENT, FIELDS_PER_HAND, FIELD_EFFECT_SLOT_FOR_LINK, FIELD_EFFECT_SLOT_FOR_MAIN,
@@ -1092,6 +1090,75 @@ fn write_pending_choice_features(
 
 /// Fair-information remaining unseen card counts per unique card in observer's
 /// original decklist: subtracts ONLY copies visibly located in observer's own
+#[derive(Clone, Copy)]
+struct DecklistRow<'a> {
+    card_id: &'a str,
+    reg_idx: u16,
+    orig_count: u16,
+    visible: u32,
+    in_hand: u32,
+    in_trash: u32,
+}
+
+#[inline]
+fn bump_deck_row(rows: &mut [DecklistRow<'_>], cid: &str, hand: bool, trash: bool) {
+    for row in rows.iter_mut() {
+        if row.card_id == cid {
+            row.visible += 1;
+            if hand {
+                row.in_hand += 1;
+            }
+            if trash {
+                row.in_trash += 1;
+            }
+            return;
+        }
+    }
+}
+
+fn fill_decklist_rows(
+    t: &mut [f32],
+    game: &Game,
+    player: &Player,
+    player_id: PlayerId,
+    rows: &mut [DecklistRow<'_>],
+) {
+    for card in &player.hand {
+        bump_deck_row(rows, card.card_id(&game.card_data), true, false);
+    }
+    for card in &player.trash {
+        bump_deck_row(rows, card.card_id(&game.card_data), false, true);
+    }
+    for perm in &player.battle_area {
+        count_visible_perm_cards(perm, &game.card_data, rows);
+    }
+    if let Some(perm) = player.breeding_area.as_ref() {
+        count_visible_perm_cards(perm, &game.card_data, rows);
+    }
+    for card in &player.security {
+        if player.face_up_security.contains(&card.card_index) {
+            bump_deck_row(rows, card.card_id(&game.card_data), false, false);
+        }
+    }
+    for card in &game.revealed_cards {
+        if card.owner == player_id {
+            bump_deck_row(rows, card.card_id(&game.card_data), false, false);
+        }
+    }
+
+    for (row_index, row) in rows.iter().take(layout::DECKLIST_ROWS).enumerate() {
+        let base = layout::OFF_OWN_ORIGINAL_DECKLIST + row_index * layout::DECKLIST_ROW_SIZE;
+        let rem = (row.orig_count as u32).saturating_sub(row.visible);
+
+        t[base + layout::DECKLIST_PRESENT_OFFSET] = 1.0;
+        t[base + layout::DECKLIST_CARD_ID_OFFSET] = row.reg_idx as f32;
+        t[base + layout::DECKLIST_ORIGINAL_COUNT_OFFSET] = row.orig_count as f32 / 4.0;
+        t[base + layout::DECKLIST_REMAINING_UNSEEN_OFFSET] = rem as f32 / 4.0;
+        t[base + layout::DECKLIST_IN_HAND_OFFSET] = row.in_hand as f32 / 4.0;
+        t[base + layout::DECKLIST_IN_TRASH_OFFSET] = row.in_trash as f32 / 4.0;
+    }
+}
+
 /// hand, own trash, own non-facedown battle/breeding stacks & linked cards,
 /// own face-up security, and observer-owned revealed cards.
 fn write_own_original_decklist(
@@ -1101,74 +1168,61 @@ fn write_own_original_decklist(
     registry: &CardRegistry,
 ) {
     let player = game.player(player_id);
-    if player.original_deck.is_empty() {
+    let n = player.original_deck.len();
+    if n == 0 {
         return;
     }
-    let mut hand_counts: HashMap<&str, u32> = HashMap::new();
-    let mut trash_counts: HashMap<&str, u32> = HashMap::new();
-    let mut visible_counts: HashMap<&str, u32> = HashMap::new();
-
-    for card in &player.hand {
-        let cid = card.card_id(&game.card_data);
-        *hand_counts.entry(cid).or_insert(0) += 1;
-        *visible_counts.entry(cid).or_insert(0) += 1;
-    }
-    for card in &player.trash {
-        let cid = card.card_id(&game.card_data);
-        *trash_counts.entry(cid).or_insert(0) += 1;
-        *visible_counts.entry(cid).or_insert(0) += 1;
-    }
-    for perm in &player.battle_area {
-        count_visible_perm_cards(perm, &game.card_data, &mut visible_counts);
-    }
-    if let Some(perm) = player.breeding_area.as_ref() {
-        count_visible_perm_cards(perm, &game.card_data, &mut visible_counts);
-    }
-    for card in &player.security {
-        if player.face_up_security.contains(&card.card_index) {
-            let cid = card.card_id(&game.card_data);
-            *visible_counts.entry(cid).or_insert(0) += 1;
+    // Zero-allocation fast path for all legal Digimon decks (<= 55 unique card IDs).
+    if n <= layout::DECKLIST_ROWS {
+        let mut stack_rows = [DecklistRow {
+            card_id: "",
+            reg_idx: 0,
+            orig_count: 0,
+            visible: 0,
+            in_hand: 0,
+            in_trash: 0,
+        }; layout::DECKLIST_ROWS];
+        for (dst, entry) in stack_rows.iter_mut().zip(player.original_deck.iter()) {
+            dst.card_id = entry.card_id.as_str();
+            dst.reg_idx = registry.get_index(&entry.card_id);
+            dst.orig_count = entry.count;
         }
-    }
-    for card in &game.revealed_cards {
-        if card.owner == player_id {
-            let cid = card.card_id(&game.card_data);
-            *visible_counts.entry(cid).or_insert(0) += 1;
-        }
+        let active = &mut stack_rows[..n];
+        active.sort_unstable_by(|a, b| a.reg_idx.cmp(&b.reg_idx).then_with(|| a.card_id.cmp(b.card_id)));
+        fill_decklist_rows(t, game, player, player_id, active);
+        return;
     }
 
-    let mut rows = player.original_deck.clone();
-    rows.sort_by_key(|row| (registry.get_index(&row.card_id), row.card_id.clone()));
-
-    for (row_index, row) in rows.into_iter().take(layout::DECKLIST_ROWS).enumerate() {
-        let base = layout::OFF_OWN_ORIGINAL_DECKLIST + row_index * layout::DECKLIST_ROW_SIZE;
-        let vis = visible_counts.get(row.card_id.as_str()).copied().unwrap_or(0);
-        let rem = (row.count as u32).saturating_sub(vis);
-        let in_hand = hand_counts.get(row.card_id.as_str()).copied().unwrap_or(0);
-        let in_trash = trash_counts.get(row.card_id.as_str()).copied().unwrap_or(0);
-
-        t[base + layout::DECKLIST_PRESENT_OFFSET] = 1.0;
-        t[base + layout::DECKLIST_CARD_ID_OFFSET] = registry.get_index(&row.card_id) as f32;
-        t[base + layout::DECKLIST_ORIGINAL_COUNT_OFFSET] = row.count as f32 / 4.0;
-        t[base + layout::DECKLIST_REMAINING_UNSEEN_OFFSET] = rem as f32 / 4.0;
-        t[base + layout::DECKLIST_IN_HAND_OFFSET] = in_hand as f32 / 4.0;
-        t[base + layout::DECKLIST_IN_TRASH_OFFSET] = in_trash as f32 / 4.0;
-    }
+    let mut heap_rows: Vec<DecklistRow<'_>> = player
+        .original_deck
+        .iter()
+        .map(|entry| DecklistRow {
+            card_id: entry.card_id.as_str(),
+            reg_idx: registry.get_index(&entry.card_id),
+            orig_count: entry.count,
+            visible: 0,
+            in_hand: 0,
+            in_trash: 0,
+        })
+        .collect();
+    heap_rows.sort_unstable_by(|a, b| a.reg_idx.cmp(&b.reg_idx).then_with(|| a.card_id.cmp(b.card_id)));
+    heap_rows.truncate(layout::DECKLIST_ROWS);
+    fill_decklist_rows(t, game, player, player_id, &mut heap_rows);
 }
 
-fn count_visible_perm_cards<'a>(
+fn count_visible_perm_cards(
     perm: &Permanent,
-    card_data: &'a [CardData],
-    counts: &mut HashMap<&'a str, u32>,
+    card_data: &[CardData],
+    rows: &mut [DecklistRow<'_>],
 ) {
     for src in &perm.card_sources {
         if !src.face_down {
-            *counts.entry(src.card_id(card_data)).or_insert(0) += 1;
+            bump_deck_row(rows, src.card_id(card_data), false, false);
         }
     }
     for linked in &perm.linked_cards {
         if !linked.face_down {
-            *counts.entry(linked.card_id(card_data)).or_insert(0) += 1;
+            bump_deck_row(rows, linked.card_id(card_data), false, false);
         }
     }
 }

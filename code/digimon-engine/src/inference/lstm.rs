@@ -1,4 +1,5 @@
 use ndarray::{Array2, Array3};
+use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
 use ort::value::Value;
 
@@ -21,7 +22,13 @@ impl OnnxLstmPolicy {
         let layout = crate::observation::observation_layout(profile);
         let session = Session::builder()
             .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+            .with_optimization_level(GraphOptimizationLevel::Level3)
+            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
             .with_intra_threads(1)
+            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+            .with_inter_threads(1)
+            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+            .with_parallel_execution(false)
             .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
             .commit_from_file(path)
             .map_err(|e| InferenceError::LoadFailed(e.to_string()))?;

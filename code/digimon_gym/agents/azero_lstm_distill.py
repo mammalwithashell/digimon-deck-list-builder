@@ -782,6 +782,97 @@ def _evaluate_sequences(
     }
 
 
+def _precompute_anchor_kl_cache(
+    anchor_policy,
+    fit_seqs: list[SeatSequence],
+    action_dim: int,
+    seq_batch_size: int,
+    device: torch.device,
+) -> dict[int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]]:
+    """Run the frozen anchor policy ONCE over non-extra fit sequences and cache
+    sparse legal `(t, action, p, logp, n_kl_rows)` tuples in CSR-like flat arrays.
+
+    Mathematically identical to evaluating `anchor_policy` every epoch while
+    eliminating `(epochs - 1) / epochs` of redundant anchor forward passes and
+    allowing `anchor_policy` to be freed before gradient updates begin.
+    """
+    non_extra = [s for s in fit_seqs if not s.is_extra]
+    cache: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]] = {}
+    if not non_extra:
+        return cache
+
+    ordered = sorted(non_extra, key=lambda s: s.length)
+    was_training = anchor_policy.training
+    anchor_policy.set_training_mode(False)
+    with torch.no_grad():
+        for start in range(0, len(ordered), seq_batch_size):
+            batch = ordered[start : start + seq_batch_size]
+            obs_t, _, legal_t, seq_mask_t, _, _, _ = _collate_batch(batch, action_dim, device)
+            anchor_logits, _ = _forward_sequences(anchor_policy, obs_t, seq_mask=seq_mask_t)
+            anchor_masked = anchor_logits.masked_fill(
+                ~legal_t, torch.finfo(anchor_logits.dtype).min
+            )
+            anchor_logp = torch.log_softmax(anchor_masked, dim=-1)
+            anchor_p = torch.softmax(anchor_masked, dim=-1)
+            for b, seq in enumerate(batch):
+                counts = np.diff(seq.offsets[: seq.length + 1])
+                valid_row_mask = counts > 1
+                n_kl_rows = int(valid_row_mask.sum())
+                if n_kl_rows == 0:
+                    empty_i = np.zeros(0, dtype=np.int32)
+                    empty_f = np.zeros(0, dtype=np.float32)
+                    cache[id(seq)] = (empty_i, empty_i, empty_f, empty_f, 0)
+                    continue
+                row_t = np.repeat(np.arange(seq.length, dtype=np.int32), counts)
+                edge_keep = np.repeat(valid_row_mask, counts)
+                edge_t = row_t[edge_keep]
+                edge_a = seq.actions[: len(row_t)][edge_keep].astype(np.int32, copy=False)
+                t_dev = torch.as_tensor(edge_t, dtype=torch.long, device=device)
+                a_dev = torch.as_tensor(edge_a, dtype=torch.long, device=device)
+                p_edges = anchor_p[t_dev, b, a_dev].detach().cpu().numpy().astype(np.float32, copy=False)
+                lp_edges = anchor_logp[t_dev, b, a_dev].detach().cpu().numpy().astype(np.float32, copy=False)
+                cache[id(seq)] = (edge_t, edge_a, p_edges, lp_edges, n_kl_rows)
+    anchor_policy.set_training_mode(was_training)
+    return cache
+
+
+def _cached_anchor_kl_loss(
+    logp: torch.Tensor,
+    batch: list[SeatSequence],
+    anchor_cache: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]],
+    device: torch.device,
+) -> torch.Tensor:
+    """Compute exact masked forward KL over non-extra rows with >1 legal action."""
+    t_parts: list[np.ndarray] = []
+    b_parts: list[np.ndarray] = []
+    a_parts: list[np.ndarray] = []
+    p_parts: list[np.ndarray] = []
+    lp_parts: list[np.ndarray] = []
+    total_rows = 0
+    for b, seq in enumerate(batch):
+        if seq.is_extra:
+            continue
+        entry = anchor_cache.get(id(seq))
+        if entry is None or entry[4] == 0:
+            continue
+        et, ea, ep, elp, nrows = entry
+        t_parts.append(et)
+        b_parts.append(np.full(len(et), b, dtype=np.int32))
+        a_parts.append(ea)
+        p_parts.append(ep)
+        lp_parts.append(elp)
+        total_rows += nrows
+    if total_rows == 0 or not t_parts:
+        return logp.sum() * 0.0
+    t_t = torch.as_tensor(np.concatenate(t_parts), dtype=torch.long, device=device)
+    b_t = torch.as_tensor(np.concatenate(b_parts), dtype=torch.long, device=device)
+    a_t = torch.as_tensor(np.concatenate(a_parts), dtype=torch.long, device=device)
+    p_t = torch.as_tensor(np.concatenate(p_parts), dtype=torch.float32, device=device)
+    lp_t = torch.as_tensor(np.concatenate(lp_parts), dtype=torch.float32, device=device)
+    cur_lp = logp[t_t, b_t, a_t]
+    return (p_t * (lp_t - cur_lp)).sum() / float(total_rows)
+
+
 def _consistency_loss_sequences(
     values: torch.Tensor,
     seqs: list[SeatSequence],
@@ -1096,16 +1187,32 @@ def distill_lstm(
         for param in anchor_policy.parameters():
             param.requires_grad_(False)
 
-    seq_game_ids = np.asarray([s.game_id for s in ds.sequences], dtype=np.int64)
-    if holdout_fraction > 0.0 and len(np.unique(seq_game_ids)) >= 2:
-        heldout_mask = split_games(seq_game_ids, holdout_fraction, seed + 7919)
+    # Keep held-out validation strictly on primary (non-extra) self-play games
+    # so teaching puzzles (z=+1.0) never leak into heldout_seqs or skew epoch selection.
+    primary_indices = [i for i, s in enumerate(ds.sequences) if not s.is_extra]
+    extra_indices = [i for i, s in enumerate(ds.sequences) if s.is_extra]
+    prim_game_ids = np.asarray([ds.sequences[i].game_id for i in primary_indices], dtype=np.int64)
+    if holdout_fraction > 0.0 and len(np.unique(prim_game_ids)) >= 2:
+        prim_heldout = split_games(prim_game_ids, holdout_fraction, seed + 7919)
     else:
-        heldout_mask = np.zeros(len(ds.sequences), dtype=bool)
+        prim_heldout = np.zeros(len(primary_indices), dtype=bool)
 
-    fit_seqs = [s for s, is_h in zip(ds.sequences, heldout_mask) if not is_h]
-    heldout_seqs = [s for s, is_h in zip(ds.sequences, heldout_mask) if is_h]
+    fit_seqs = [ds.sequences[i] for i, is_h in zip(primary_indices, prim_heldout) if not is_h] + [
+        ds.sequences[i] for i in extra_indices
+    ]
+    heldout_seqs = [ds.sequences[i] for i, is_h in zip(primary_indices, prim_heldout) if is_h]
     if not fit_seqs:
         raise ValueError("No sequences in fit split")
+
+    # Precompute frozen anchor legal-action distributions once before epochs so we
+    # never re-run the full Transformer forward pass on every fine-tuning epoch.
+    anchor_cache: Optional[dict[int, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]]] = None
+    has_kl_anchor = anchor_policy is not None and kl_anchor_coef > 0.0 and not calibrate_critic_only
+    if has_kl_anchor:
+        anchor_cache = _precompute_anchor_kl_cache(
+            anchor_policy, fit_seqs, ds.action_dim, seq_batch_size, policy.device
+        )
+        anchor_policy = None
 
     fit_term_z = np.concatenate([s.z[s.terminated] for s in fit_seqs if s.terminated.any()])
     if len(fit_term_z) == 0:
@@ -1251,24 +1358,9 @@ def distill_lstm(
                 else:
                     avoid_loss = logits.sum() * 0.0
 
-                if anchor_policy is not None and kl_anchor_coef > 0.0:
-                    non_extra_seq = torch.tensor(
-                        [not s.is_extra for s in batch], dtype=torch.bool, device=dev
-                    ).unsqueeze(0)
-                    kl_mask = seq_mask_t & non_extra_seq & (legal_t.sum(dim=-1) > 1)
-                    if kl_mask.any():
-                        with torch.no_grad():
-                            anchor_logits, _ = _forward_sequences(anchor_policy, obs_t, seq_mask=seq_mask_t)
-                            anchor_masked = anchor_logits.masked_fill(
-                                ~legal_t, torch.finfo(anchor_logits.dtype).min
-                            )
-                            anchor_logp = torch.log_softmax(anchor_masked, dim=-1)
-                            anchor_p = torch.softmax(anchor_masked, dim=-1)
-                        step_kl = (anchor_p * (anchor_logp - logp).masked_fill(~legal_t, 0.0)).sum(dim=-1)
-                        kl_loss = step_kl[kl_mask].mean()
-                        loss = loss + float(kl_anchor_coef) * kl_loss
-                    else:
-                        kl_loss = logits.sum() * 0.0
+                if anchor_cache is not None and kl_anchor_coef > 0.0:
+                    kl_loss = _cached_anchor_kl_loss(logp, batch, anchor_cache, dev)
+                    loss = loss + float(kl_anchor_coef) * kl_loss
                 else:
                     kl_loss = logits.sum() * 0.0
 
@@ -1316,7 +1408,7 @@ def distill_lstm(
         }
         if eff_avoid_coef > 0.0 and not calibrate_critic_only:
             epoch_stats["avoid_loss"] = av_sum / max(batches, 1)
-        if anchor_policy is not None and kl_anchor_coef > 0.0 and not calibrate_critic_only:
+        if has_kl_anchor:
             epoch_stats["kl_anchor_loss"] = kl_sum / max(batches, 1)
         if aux_sum > 0.0:
             epoch_stats["aux_loss"] = aux_sum / max(batches, 1)
@@ -1433,7 +1525,7 @@ def distill_lstm(
         "include_forced_selection": bool(include_forced_selection),
         "consistency_coef": float(consistency_coef),
         "kl_anchor_coef": float(kl_anchor_coef),
-        "kl_anchor_from": str(anchor_source_path) if (anchor_policy is not None and anchor_source_path is not None) else None,
+        "kl_anchor_from": str(anchor_source_path) if (has_kl_anchor and anchor_source_path is not None) else None,
         "lstm_hidden_size": actual_hidden,
         "excluded_games": sum(len(q["games"]) for q in ds.exclusions),
         "weight_decay": float(weight_decay),

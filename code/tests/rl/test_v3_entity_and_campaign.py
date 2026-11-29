@@ -499,3 +499,106 @@ def test_digilab_deck_completer_avoids_starter_filler():
         assert main_counts[cid] >= cnt
     assert Counter(comp.egg_deck)["EX3-001"] >= 1
     assert comp.completed_main_added == 50 - sum(obs_main.values())
+
+
+def test_sparse_sdpa_attention_and_cached_anchor_kl_exact_equivalence(tmp_path: Path):
+    import gymnasium as gym
+    import torch.nn.functional as F
+    from digimon_gym.agents.azero_lstm_distill import (
+        _cached_anchor_kl_loss,
+        _collate_batch,
+        _forward_sequences,
+        _load_sequence_shards_single_pool,
+        _precompute_anchor_kl_cache,
+        distill_lstm,
+    )
+    from digimon_gym.agents.entity_policy import EntityAttentionRecurrentPolicy
+    from digimon_gym.agents.entity_policy.entity_encoder import CrossAttentionBlock, PreLNAttentionBlock
+    from digimon_gym.tensor_profiles import get_tensor_profile
+
+    # 1. PreLNAttentionBlock sparse+SDPA (bsz=8) matches dense manual path (bsz=1 loop) bit-accurately
+    torch.manual_seed(13)
+    blk = PreLNAttentionBlock(d_model=64, n_heads=4, ffn_dim=128)
+    blk.eval()
+    x = torch.randn(8, 24, 64)
+    mask = torch.zeros(8, 24)
+    for b in range(8):
+        n_occ = 3 + (b % 5)
+        mask[b, :n_occ] = 1.0
+    x = x * mask.unsqueeze(-1)
+    out_sparse = blk(x, mask)
+    out_dense = torch.cat([blk(x[b : b + 1], mask[b : b + 1]) for b in range(8)], dim=0)
+    assert float((out_sparse - out_dense).abs().max().item()) < 1e-5
+
+    # 2. CrossAttentionBlock sparse+SDPA matches dense manual path
+    cblk = CrossAttentionBlock(d_model=64, n_heads=4)
+    cblk.eval()
+    q = torch.randn(8, 12, 64)
+    qm = torch.zeros(8, 12)
+    for b in range(8):
+        if b % 2 == 0:
+            qm[b, :3] = 1.0
+    q = q * qm.unsqueeze(-1)
+    c_sparse = cblk(q, qm, out_sparse, mask)
+    c_dense = torch.cat(
+        [cblk(q[b : b + 1], qm[b : b + 1], out_dense[b : b + 1], mask[b : b + 1]) for b in range(8)],
+        dim=0,
+    )
+    assert float((c_sparse - c_dense).abs().max().item()) < 1e-5
+
+    # 3. Cached sparse CSR KL-anchor loss matches live anchor_policy KL loss (< 1e-5)
+    shards = _write_synthetic_v3_shard(tmp_path / "kl_shards", n_games=4, steps_per_seat=4, seed=5)
+    ds = _load_sequence_shards_single_pool([shards])
+    prof = get_tensor_profile("standard_v3")
+    obs_space = gym.spaces.Box(-10.0, 20001.0, (prof.tensor_size,), np.float32)
+    act_space = gym.spaces.Discrete(ACTION_SPACE_SIZE)
+    torch.manual_seed(21)
+    anchor = EntityAttentionRecurrentPolicy(
+        obs_space, act_space, lr_schedule=lambda _: 1e-4,
+        tensor_profile_id="standard_v3", d_model=64, card_dim=32,
+        n_heads=4, n_attn_layers=1, ffn_dim=128, lstm_hidden_size=64,
+    )
+    torch.manual_seed(22)
+    student = EntityAttentionRecurrentPolicy(
+        obs_space, act_space, lr_schedule=lambda _: 1e-4,
+        tensor_profile_id="standard_v3", d_model=64, card_dim=32,
+        n_heads=4, n_attn_layers=1, ffn_dim=128, lstm_hidden_size=64,
+    )
+    cache = _precompute_anchor_kl_cache(anchor, ds.sequences, ACTION_SPACE_SIZE, 4, torch.device("cpu"))
+    obs_t, _, legal_t, seq_mask_t, _, _, _ = _collate_batch(ds.sequences, ACTION_SPACE_SIZE, torch.device("cpu"))
+    stu_logits, _ = _forward_sequences(student, obs_t, seq_mask=seq_mask_t)
+    stu_logp = torch.log_softmax(stu_logits.masked_fill(~legal_t, torch.finfo(stu_logits.dtype).min), dim=-1)
+    kl_cached = _cached_anchor_kl_loss(stu_logp, ds.sequences, cache, torch.device("cpu"))
+    with torch.no_grad():
+        anc_logits, _ = _forward_sequences(anchor, obs_t, seq_mask=seq_mask_t)
+        anc_masked = anc_logits.masked_fill(~legal_t, torch.finfo(anc_logits.dtype).min)
+        anc_logp = torch.log_softmax(anc_masked, dim=-1)
+        anc_p = torch.softmax(anc_masked, dim=-1)
+    kl_mask = seq_mask_t & (legal_t.sum(dim=-1) > 1)
+    kl_live = (anc_p * (anc_logp - stu_logp).masked_fill(~legal_t, 0.0)).sum(dim=-1)[kl_mask].mean()
+    assert abs(float(kl_cached.item()) - float(kl_live.item())) < 1e-5
+
+    # 4. Primary-only holdout split keeps extra puzzle shards strictly out of heldout_seqs
+    extra = _write_synthetic_v3_shard(tmp_path / "extra_puzzles", n_games=6, steps_per_seat=2, seed=9)
+    out_zip = tmp_path / "distilled.zip"
+    summary = distill_lstm(
+        shard_dirs=[shards],
+        extra_shards=[extra],
+        max_extra_shard_share=0.5,
+        out=out_zip,
+        policy_kind="entity",
+        d_model=64,
+        card_dim=32,
+        n_heads=4,
+        n_attn_layers=1,
+        ffn_dim=128,
+        lstm_hidden_size=64,
+        epochs=1,
+        seq_batch_size=4,
+        holdout_fraction=0.25,
+        device="cpu",
+        seed=7,
+    )
+    # 4 primary games * 2 seats * 4 steps = 32 rows; 25% holdout = 1 primary game = 8 value rows (no extra rows!)
+    assert summary["epochs"][0]["heldout"]["value_rows"] == 8
+    assert summary["heldout_sequences"] == 2

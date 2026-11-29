@@ -165,6 +165,27 @@ class PreLNAttentionBlock(nn.Module):
 
     def forward(self, x: torch.Tensor, valid_mask: torch.Tensor) -> torch.Tensor:
         bsz, n_tok, d = x.shape
+        if not torch.onnx.is_in_onnx_export() and bsz > 4:
+            flat_valid = valid_mask.reshape(-1) > 0.5
+            idx = flat_valid.nonzero(as_tuple=False).squeeze(-1)
+            total_n = bsz * n_tok
+            if idx.numel() == 0:
+                return x.new_zeros(x.shape)
+            x_occ = x.reshape(total_n, d).index_select(0, idx)
+            qkv_occ = self.qkv(self.norm1(x_occ))
+            qkv_flat = qkv_occ.new_zeros((total_n, 3 * d)).index_copy(0, idx, qkv_occ)
+            qkv = qkv_flat.reshape(bsz, n_tok, 3, self.n_heads, self.head_dim)
+            q = qkv[:, :, 0].permute(0, 2, 1, 3)  # (B, H, N, Dh)
+            k = qkv[:, :, 1].permute(0, 2, 1, 3)
+            v = qkv[:, :, 2].permute(0, 2, 1, 3)
+
+            key_bias = (1.0 - valid_mask).unsqueeze(1).unsqueeze(2) * (-1e4)
+            attn_out = F.scaled_dot_product_attention(q, k, v, attn_mask=key_bias, scale=self.scale)
+            out_occ = attn_out.permute(0, 2, 1, 3).reshape(total_n, d).index_select(0, idx)
+            x_occ = x_occ + self.out_proj(out_occ)
+            x_occ = x_occ + self.ffn(self.norm2(x_occ))
+            return x_occ.new_zeros((total_n, d)).index_copy(0, idx, x_occ).reshape(bsz, n_tok, d)
+
         h = self.norm1(x)
         qkv = self.qkv(h).reshape(bsz, n_tok, 3, self.n_heads, self.head_dim)
         q = qkv[:, :, 0].permute(0, 2, 1, 3)  # (B, H, N, Dh)
@@ -205,6 +226,35 @@ class CrossAttentionBlock(nn.Module):
     ) -> torch.Tensor:
         bsz, n_q, d = queries.shape
         n_k = context.shape[1]
+        if not torch.onnx.is_in_onnx_export() and bsz > 4:
+            q_idx = (query_mask.reshape(-1) > 0.5).nonzero(as_tuple=False).squeeze(-1)
+            if q_idx.numel() == 0:
+                return queries.new_zeros(queries.shape)
+            k_idx = (context_mask.reshape(-1) > 0.5).nonzero(as_tuple=False).squeeze(-1)
+            q_occ = queries.reshape(bsz * n_q, d).index_select(0, q_idx)
+            q_proj_occ = self.q_proj(self.q_norm(q_occ))
+            q = (
+                q_proj_occ.new_zeros((bsz * n_q, d))
+                .index_copy(0, q_idx, q_proj_occ)
+                .reshape(bsz, n_q, self.n_heads, self.head_dim)
+                .permute(0, 2, 1, 3)
+            )
+            c_occ = context.reshape(bsz * n_k, d).index_select(0, k_idx)
+            kv_occ = self.kv_proj(self.kv_norm(c_occ))
+            kv = (
+                kv_occ.new_zeros((bsz * n_k, 2 * d))
+                .index_copy(0, k_idx, kv_occ)
+                .reshape(bsz, n_k, 2, self.n_heads, self.head_dim)
+            )
+            k = kv[:, :, 0].permute(0, 2, 1, 3)
+            v = kv[:, :, 1].permute(0, 2, 1, 3)
+
+            key_bias = (1.0 - context_mask).unsqueeze(1).unsqueeze(2) * (-1e4)
+            attn_out = F.scaled_dot_product_attention(q, k, v, attn_mask=key_bias, scale=self.scale)
+            out_occ = attn_out.permute(0, 2, 1, 3).reshape(bsz * n_q, d).index_select(0, q_idx)
+            res_occ = q_occ + self.out_proj(out_occ)
+            return res_occ.new_zeros((bsz * n_q, d)).index_copy(0, q_idx, res_occ).reshape(bsz, n_q, d)
+
         q = self.q_proj(self.q_norm(queries)).reshape(bsz, n_q, self.n_heads, self.head_dim).permute(0, 2, 1, 3)
         kv = self.kv_proj(self.kv_norm(context)).reshape(bsz, n_k, 2, self.n_heads, self.head_dim)
         k = kv[:, :, 0].permute(0, 2, 1, 3)

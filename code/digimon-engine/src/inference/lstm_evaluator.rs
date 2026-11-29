@@ -7,15 +7,30 @@
 
 use std::path::{Path, PathBuf};
 
-use ndarray::{Array2, Array3};
+use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
-use ort::value::Value;
+use ort::value::TensorRef;
 
 use crate::enums::PlayerId;
 use crate::search::RecurrentState;
 
 use super::evaluator::{masked_softmax, EvalResult};
 use super::InferenceError;
+
+fn build_inference_session(path: &Path) -> Result<Session, InferenceError> {
+    Session::builder()
+        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+        .with_optimization_level(GraphOptimizationLevel::Level3)
+        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+        .with_intra_threads(1)
+        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+        .with_inter_threads(1)
+        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+        .with_parallel_execution(false)
+        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
+        .commit_from_file(path)
+        .map_err(|e| InferenceError::LoadFailed(e.to_string()))
+}
 
 pub struct BatchedLstmPolicyValueEvaluator {
     actor_session: Session,
@@ -28,6 +43,12 @@ pub struct BatchedLstmPolicyValueEvaluator {
     supports_dynamic_batch: bool,
     terminal_value: bool,
     root_states: [Option<RecurrentState>; 2],
+    // Reusable leaf-batch scratch buffers (zero per-leaf heap allocs via TensorRef).
+    scratch_obs: Vec<f32>,
+    scratch_h_pi: Vec<f32>,
+    scratch_c_pi: Vec<f32>,
+    scratch_h_vf: Vec<f32>,
+    scratch_c_vf: Vec<f32>,
 }
 
 impl BatchedLstmPolicyValueEvaluator {
@@ -37,12 +58,7 @@ impl BatchedLstmPolicyValueEvaluator {
     ) -> Result<Self, InferenceError> {
         let layout = crate::observation::observation_layout(profile);
 
-        let actor_session = Session::builder()
-            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
-            .with_intra_threads(1)
-            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
-            .commit_from_file(actor_path)
-            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?;
+        let actor_session = build_inference_session(actor_path)?;
         super::contract::validate_session_contract(&actor_session, &layout)?;
 
         let actor_outputs: Vec<String> = actor_session
@@ -89,21 +105,21 @@ impl BatchedLstmPolicyValueEvaluator {
                 supports_dynamic_batch: actor_dyn,
                 terminal_value,
                 root_states: [None, None],
+                scratch_obs: Vec::new(),
+                scratch_h_pi: Vec::new(),
+                scratch_c_pi: Vec::new(),
+                scratch_h_vf: Vec::new(),
+                scratch_c_vf: Vec::new(),
             });
         }
 
         let critic_path = resolve_companion_value_path(actor_path)?;
-        let critic_session = Session::builder()
-            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
-            .with_intra_threads(1)
-            .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
-            .commit_from_file(&critic_path)
-            .map_err(|e| {
-                InferenceError::LoadFailed(format!(
-                    "companion LSTM value graph {}: {e}",
-                    critic_path.display()
-                ))
-            })?;
+        let critic_session = build_inference_session(&critic_path).map_err(|e| {
+            InferenceError::LoadFailed(format!(
+                "companion LSTM value graph {}: {e}",
+                critic_path.display()
+            ))
+        })?;
         super::contract::validate_value_session_contract(&critic_session, &layout)?;
 
         let critic_outputs: Vec<String> = critic_session
@@ -135,6 +151,11 @@ impl BatchedLstmPolicyValueEvaluator {
             supports_dynamic_batch: actor_dyn && critic_dyn,
             terminal_value,
             root_states: [None, None],
+            scratch_obs: Vec::new(),
+            scratch_h_pi: Vec::new(),
+            scratch_c_pi: Vec::new(),
+            scratch_h_vf: Vec::new(),
+            scratch_c_vf: Vec::new(),
         })
     }
 
@@ -226,7 +247,8 @@ impl BatchedLstmPolicyValueEvaluator {
             )));
         }
 
-        let mut flat_obs = Vec::with_capacity(batch * width);
+        self.scratch_obs.clear();
+        self.scratch_obs.reserve(batch * width);
         for row in obs {
             if row.len() != width {
                 return Err(InferenceError::ShapeMismatch(format!(
@@ -234,65 +256,72 @@ impl BatchedLstmPolicyValueEvaluator {
                     row.len()
                 )));
             }
-            flat_obs.extend_from_slice(row);
+            self.scratch_obs.extend_from_slice(row);
         }
 
         let h_dim = self.hidden_size;
-        let mut flat_h_pi = vec![0.0f32; batch * h_dim];
-        let mut flat_c_pi = vec![0.0f32; batch * h_dim];
-        let mut flat_h_vf = vec![0.0f32; batch * h_dim];
-        let mut flat_c_vf = vec![0.0f32; batch * h_dim];
+        let has_critic = self.critic_session.is_some();
+        self.scratch_h_pi.clear();
+        self.scratch_h_pi.resize(batch * h_dim, 0.0);
+        self.scratch_c_pi.clear();
+        self.scratch_c_pi.resize(batch * h_dim, 0.0);
+        if has_critic {
+            self.scratch_h_vf.clear();
+            self.scratch_h_vf.resize(batch * h_dim, 0.0);
+            self.scratch_c_vf.clear();
+            self.scratch_c_vf.resize(batch * h_dim, 0.0);
+        }
         for (i, st) in states_in.iter().enumerate() {
             if let Some(s) = st {
                 if s.h_pi.len() != h_dim
                     || s.c_pi.len() != h_dim
-                    || s.h_vf.len() != h_dim
-                    || s.c_vf.len() != h_dim
+                    || (has_critic && (s.h_vf.len() != h_dim || s.c_vf.len() != h_dim))
                 {
                     return Err(InferenceError::ShapeMismatch(format!(
                         "recurrent state width mismatch (expected {h_dim})"
                     )));
                 }
                 let off = i * h_dim;
-                flat_h_pi[off..off + h_dim].copy_from_slice(&s.h_pi);
-                flat_c_pi[off..off + h_dim].copy_from_slice(&s.c_pi);
-                flat_h_vf[off..off + h_dim].copy_from_slice(&s.h_vf);
-                flat_c_vf[off..off + h_dim].copy_from_slice(&s.c_vf);
+                self.scratch_h_pi[off..off + h_dim].copy_from_slice(&s.h_pi);
+                self.scratch_c_pi[off..off + h_dim].copy_from_slice(&s.c_pi);
+                if has_critic {
+                    self.scratch_h_vf[off..off + h_dim].copy_from_slice(&s.h_vf);
+                    self.scratch_c_vf[off..off + h_dim].copy_from_slice(&s.c_vf);
+                }
             }
         }
 
-        let flat_obs_vf = self.critic_session.is_some().then(|| flat_obs.clone());
-        let obs_arr_pi = Array2::from_shape_vec((batch, width), flat_obs)
-            .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-        let h_pi_arr = Array3::from_shape_vec((1, batch, h_dim), flat_h_pi)
-            .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-        let c_pi_arr = Array3::from_shape_vec((1, batch, h_dim), flat_c_pi)
-            .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-
+        let obs_shape = [batch, width];
+        let h_shape = [1usize, batch, h_dim];
         let onnx_span = crate::search::profiling::span("onnx_run");
+        let obs_ref_pi = TensorRef::from_array_view((obs_shape, self.scratch_obs.as_slice()))
+            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+        let h_ref_pi = TensorRef::from_array_view((h_shape, self.scratch_h_pi.as_slice()))
+            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+        let c_ref_pi = TensorRef::from_array_view((h_shape, self.scratch_c_pi.as_slice()))
+            .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
         let actor_out = self
             .actor_session
             .run(ort::inputs![
-                "obs" => Value::from_array(obs_arr_pi).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-                "h_in" => Value::from_array(h_pi_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-                "c_in" => Value::from_array(c_pi_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
+                "obs" => obs_ref_pi,
+                "h_in" => h_ref_pi,
+                "c_in" => c_ref_pi,
             ])
             .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
 
         let critic_out = if let Some(critic_session) = &mut self.critic_session {
-            let obs_arr_vf =
-                Array2::from_shape_vec((batch, width), flat_obs_vf.expect("critic flat_obs"))
-                    .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-            let h_vf_arr = Array3::from_shape_vec((1, batch, h_dim), flat_h_vf)
-                .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
-            let c_vf_arr = Array3::from_shape_vec((1, batch, h_dim), flat_c_vf)
-                .map_err(|e| InferenceError::ShapeMismatch(e.to_string()))?;
+            let obs_ref_vf = TensorRef::from_array_view((obs_shape, self.scratch_obs.as_slice()))
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+            let h_ref_vf = TensorRef::from_array_view((h_shape, self.scratch_h_vf.as_slice()))
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
+            let c_ref_vf = TensorRef::from_array_view((h_shape, self.scratch_c_vf.as_slice()))
+                .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?;
             Some(
                 critic_session
                     .run(ort::inputs![
-                        "obs" => Value::from_array(obs_arr_vf).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-                        "h_in" => Value::from_array(h_vf_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
-                        "c_in" => Value::from_array(c_vf_arr).map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
+                        "obs" => obs_ref_vf,
+                        "h_in" => h_ref_vf,
+                        "c_in" => c_ref_vf,
                     ])
                     .map_err(|e| InferenceError::RuntimeFailed(e.to_string()))?,
             )
@@ -377,19 +406,29 @@ impl BatchedLstmPolicyValueEvaluator {
         for i in 0..batch {
             let row_logits = &logits[i * action_size..(i + 1) * action_size];
             let policy = masked_softmax(row_logits, masks[i])?;
-            let value = values[i];
-            if !value.is_finite() {
+            let raw_value = values[i];
+            if !raw_value.is_finite() {
                 return Err(InferenceError::RuntimeFailed(
                     "non-finite LSTM value output".into(),
                 ));
             }
+            // Clamp value to [-1, 1] so linear-head OOD states never skew PUCT Q+U.
+            let value = raw_value.clamp(-1.0, 1.0);
             results.push(EvalResult { policy, value });
             let off = i * h_dim;
             states_out.push(Some(RecurrentState {
                 h_pi: h_pi_out[off..off + h_dim].to_vec(),
                 c_pi: c_pi_out[off..off + h_dim].to_vec(),
-                h_vf: h_vf_out[off..off + h_dim].to_vec(),
-                c_vf: c_vf_out[off..off + h_dim].to_vec(),
+                h_vf: if has_critic {
+                    h_vf_out[off..off + h_dim].to_vec()
+                } else {
+                    Vec::new()
+                },
+                c_vf: if has_critic {
+                    c_vf_out[off..off + h_dim].to_vec()
+                } else {
+                    Vec::new()
+                },
             }));
         }
         Ok((results, states_out))
@@ -453,12 +492,7 @@ fn inspect_h_in(session: &Session) -> Result<(usize, bool), InferenceError> {
 /// Inspect an ONNX file to determine whether it is a recurrent LSTM graph
 /// (carries `h_in` + `c_in` inputs) or a stateless MLP graph.
 pub fn is_lstm_onnx(path: &Path) -> Result<bool, InferenceError> {
-    let session = Session::builder()
-        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
-        .with_intra_threads(1)
-        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
-        .commit_from_file(path)
-        .map_err(|e| InferenceError::LoadFailed(e.to_string()))?;
+    let session = build_inference_session(path)?;
     let has_h = session.inputs().iter().any(|i| i.name() == "h_in");
     let has_c = session.inputs().iter().any(|i| i.name() == "c_in");
     Ok(has_h && has_c)
