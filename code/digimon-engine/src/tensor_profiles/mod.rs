@@ -17,6 +17,7 @@ pub enum TensorSectionKind {
     CardIds,
     PermanentSlots,
     StandardLiteV2Rows,
+    StandardV3Rows,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -133,6 +134,13 @@ impl TensorProfile {
                         &mut scalar_positions,
                     );
                 }
+                TensorSectionKind::StandardV3Rows => {
+                    standard::v3::positions_for_section(
+                        section,
+                        &mut card_positions,
+                        &mut scalar_positions,
+                    );
+                }
             }
         }
 
@@ -201,6 +209,7 @@ fn section_kind_label(kind: TensorSectionKind) -> &'static str {
         TensorSectionKind::CardIds => "card_ids",
         TensorSectionKind::PermanentSlots => "permanent_slots",
         TensorSectionKind::StandardLiteV2Rows => "standard_lite_v2_rows",
+        TensorSectionKind::StandardV3Rows => "standard_v3_rows",
     }
 }
 

@@ -119,7 +119,7 @@ class EntityAttentionRecurrentPolicy(RecurrentActorCriticPolicy):
             lstm_kwargs=lstm_kwargs,
         )
 
-        # Replace parent's flat 9746-input LSTM with our compact entity-summary LSTM.
+        # Replace parent's flat obs-input LSTM with our compact entity-summary LSTM.
         self.entity_trunk = EntityAttentionTrunk(
             tensor_profile_id=self.tensor_profile_id,
             vocab_size=vocab_size,

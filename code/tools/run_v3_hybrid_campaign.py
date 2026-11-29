@@ -26,6 +26,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
@@ -44,6 +45,7 @@ class V3CampaignConfig:
     decks_json: Path
     heldout_decks_json: Optional[Path] = None
     puzzle_dir: Optional[Path] = None
+    warmstart_shards: list[Path] = field(default_factory=list)
     frozen_v2_models: list[Path] = field(default_factory=list)
     tensor_profile: str = "standard_v3"
     # EntityAttentionRecurrentPolicy sizing (cache-resident CPU speed target)
@@ -255,15 +257,21 @@ def _run_cmd(cmd: list[str], *, dry_run: bool, log_label: str) -> None:
 def _resolve_cli_bin(cfg: V3CampaignConfig) -> Path:
     if cfg.cli_bin is not None:
         return cfg.cli_bin
-    for rel in (
-        "target/release/digimon-engine-cli.exe",
-        "target/release/digimon-engine-cli",
-        "target/debug/digimon-engine-cli.exe",
-        "target/debug/digimon-engine-cli",
-    ):
-        cand = REPO_ROOT / rel
-        if cand.is_file():
-            return cand
+    roots: list[Path] = []
+    cargo_target = os.environ.get("CARGO_TARGET_DIR")
+    if cargo_target:
+        roots.append(Path(cargo_target))
+    roots.append(REPO_ROOT / "target")
+    for troot in roots:
+        for rel in (
+            "release/digimon-engine-cli.exe",
+            "release/digimon-engine-cli",
+            "debug/digimon-engine-cli.exe",
+            "debug/digimon-engine-cli",
+        ):
+            cand = troot / rel
+            if cand.is_file():
+                return cand
     return Path("digimon-engine-cli")
 
 
@@ -368,10 +376,13 @@ def generate_campaign_plan(cfg: V3CampaignConfig) -> dict[str, Any]:
         "phases": [],
     }
 
-    # Phase 0: Clean bootstrap (puzzles + heuristic teacher -> v3_gen0)
+    # Phase 0: Clean bootstrap (optional human Aegis/DCGO warm-start shards +
+    # puzzles + heuristic teacher -> v3_gen0). Human warm-start shards are ONLY
+    # used in Phase 0 and NEVER pooled into Phase 1+ MCTS replay windows.
     extra_shards_dir = work / "extra_shards_v3"
     extra_list = [extra_shards_dir] if cfg.puzzle_dir is not None else []
     gen0_shards = work / "shards" / "gen0_bootstrap"
+    gen0_input_shards = list(cfg.warmstart_shards) + [gen0_shards]
     gen0_zip = work / "models" / "v3_gen0.zip"
     gen0_onnx = work / "models" / "v3_gen0.onnx"
     plan["phases"].append(
@@ -379,10 +390,11 @@ def generate_campaign_plan(cfg: V3CampaignConfig) -> dict[str, Any]:
             "phase": 0,
             "name": "clean_bootstrap",
             "legacy_opponents_enabled": False,
+            "warmstart_shards": [str(p) for p in cfg.warmstart_shards],
             "outputs": {"zip": str(gen0_zip), "onnx": str(gen0_onnx), "shards": str(gen0_shards)},
             "distill_cmd": build_distill_command(
                 cfg,
-                shards=[gen0_shards],
+                shards=gen0_input_shards,
                 extra_shards=extra_list,
                 out_zip=gen0_zip,
                 out_onnx=gen0_onnx,
@@ -510,6 +522,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--decks", type=Path, required=True)
     p.add_argument("--heldout-decks", type=Path, default=None)
     p.add_argument("--puzzle-dir", type=Path, default=None)
+    p.add_argument(
+        "--warmstart-shards",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="Optional Phase-0 human Aegis/DCGO standard_v3 shard dirs (never pooled into Phase 1+ search replay)",
+    )
     p.add_argument("--frozen-v2-league", type=Path, nargs="*", default=[])
     p.add_argument("--d-model", type=int, default=128)
     p.add_argument("--n-attn-layers", type=int, default=1)
@@ -532,6 +551,7 @@ def main(argv: list[str] | None = None) -> int:
         decks_json=args.decks,
         heldout_decks_json=args.heldout_decks,
         puzzle_dir=args.puzzle_dir,
+        warmstart_shards=list(args.warmstart_shards),
         frozen_v2_models=list(args.frozen_v2_league),
         d_model=args.d_model,
         n_attn_layers=args.n_attn_layers,

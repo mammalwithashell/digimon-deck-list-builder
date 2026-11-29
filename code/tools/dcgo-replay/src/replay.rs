@@ -22,8 +22,12 @@
 //! will replay all the way to game-end.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use digimon_engine::card_data::CardData;
+use digimon_engine::card_registry::CardRegistry;
+use digimon_engine::game::CapturedDecision;
+use digimon_engine::observation::ObservationProfileId;
 use digimon_engine::runners::replay::{Divergence, DivergenceKind, ReplaySession};
 
 use crate::recording::{RecordingV1, Row};
@@ -186,16 +190,25 @@ pub fn replay_recording(
     card_data: &HashMap<String, CardData>,
     config: &ReplayConfig,
 ) -> ReplayOutcome {
+    replay_recording_with_capture(recording, card_data, config, None).0
+}
+
+/// Replay one recording and, when `capture` is `Some((registry, profile))`,
+/// collect non-forced `(obs, legal_actions, chosen_action, mover)` decisions
+/// for shard emission. Captured decisions are returned ONLY on `ReplayOutcome::Pass`.
+pub fn replay_recording_with_capture(
+    recording: &RecordingV1,
+    card_data: &HashMap<String, CardData>,
+    config: &ReplayConfig,
+    capture: Option<(Arc<CardRegistry>, ObservationProfileId)>,
+) -> (ReplayOutcome, Vec<Arc<CapturedDecision>>) {
     let is_opaque = recording.start.opp_deck_post_shuffle.is_none();
 
     let mut session = match ReplaySession::from_dcgo(recording.clone(), card_data, false) {
         Ok(s) => s,
         Err(e) => {
-            // Opaque construction failures (missing/short decklist, bad reveal
-            // tag) keep the prior OpaqueRevealError contract; otherwise it's a
-            // deck-data / engine construction error.
             let message = e.to_string();
-            return if is_opaque {
+            let outcome = if is_opaque {
                 ReplayOutcome::Fail(ReplayFail::OpaqueRevealError {
                     step: None,
                     message,
@@ -206,8 +219,13 @@ pub fn replay_recording(
                     message,
                 })
             };
+            return (outcome, Vec::new());
         }
     };
+
+    if let Some((registry, profile)) = capture {
+        session.enable_decision_capture(registry, profile);
+    }
 
     session.run_to_completion();
 
@@ -218,39 +236,37 @@ pub fn replay_recording(
             session.total_steps(),
             session.divergences().len()
         );
-        // Non-halting notes: rows consumed with no engine prompt to apply them to.
         for note in session.replay_notes() {
             eprintln!("note: {note}");
         }
     }
 
-    // A pausing differential divergence → the matching batch failure.
     if let Some(div) = session.divergences().first() {
         let mut fail = map_divergence(div);
         if let ReplayFail::MemoryMismatch(mm) = &mut fail {
             mm.digivolve_operand_fallbacks = session.digivolve_operand_fallbacks().to_vec();
         }
-        return ReplayOutcome::Fail(fail);
+        return (ReplayOutcome::Fail(fail), Vec::new());
     }
 
-    // An encoder_failure truncated the replayable prefix — the engine is
-    // waiting on an unencoded selection. Halt cleanly (not a parity failure).
     if let Some(ef) = recording.rows.iter().find_map(|r| match r {
         Row::EncoderFailure(ef) => Some(ef),
         _ => None,
     }) {
-        return ReplayOutcome::PartialPass {
-            steps_consumed: session.current_step(),
-            stop_reason: format!(
-                "hit encoder_failure row at step {} ({}; raw={}). The engine cannot \
-                 advance without the corresponding selection encoded.",
-                ef.step, ef.reason, ef.raw_value
-            ),
-            skipped_actions: session.skipped_incomplete_plays(),
-        };
+        return (
+            ReplayOutcome::PartialPass {
+                steps_consumed: session.current_step(),
+                stop_reason: format!(
+                    "hit encoder_failure row at step {} ({}; raw={}). The engine cannot \
+                     advance without the corresponding selection encoded.",
+                    ef.step, ef.reason, ef.raw_value
+                ),
+                skipped_actions: session.skipped_incomplete_plays(),
+            },
+            Vec::new(),
+        );
     }
 
-    // Terminal winner check.
     let engine_winner_raw: u8 = session.winner_id().unwrap_or(u8::MAX);
     let engine_winner_i8: i8 = if engine_winner_raw == u8::MAX {
         -1
@@ -258,18 +274,25 @@ pub fn replay_recording(
         engine_winner_raw as i8
     };
     if engine_winner_i8 != recording.end.winner {
-        return ReplayOutcome::Fail(ReplayFail::WinnerMismatch(WinnerMismatch {
-            expected_winner: recording.end.winner,
-            engine_winner: engine_winner_i8,
-            steps_consumed: session.current_step(),
-        }));
+        return (
+            ReplayOutcome::Fail(ReplayFail::WinnerMismatch(WinnerMismatch {
+                expected_winner: recording.end.winner,
+                engine_winner: engine_winner_i8,
+                steps_consumed: session.current_step(),
+            })),
+            Vec::new(),
+        );
     }
 
-    ReplayOutcome::Pass {
-        steps_consumed: session.current_step(),
-        winner: engine_winner_raw,
-        skipped_actions: session.skipped_incomplete_plays(),
-    }
+    let decisions = session.take_captured_decisions();
+    (
+        ReplayOutcome::Pass {
+            steps_consumed: session.current_step(),
+            winner: engine_winner_raw,
+            skipped_actions: session.skipped_incomplete_plays(),
+        },
+        decisions,
+    )
 }
 
 /// Map a `ReplaySession` differential [`Divergence`] to the batch

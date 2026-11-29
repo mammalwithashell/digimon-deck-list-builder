@@ -2042,6 +2042,10 @@ impl ModifierRegistry {
             .unwrap_or_default()
     }
 
+    pub fn granted_triggered_count(&self, carrier: PermanentHandle) -> usize {
+        self.granted_triggered.get(&carrier).map_or(0, Vec::len)
+    }
+
     pub fn contains_granted_triggered_body_id(&self, body_id: u64) -> bool {
         self.dynamic_triggered.iter().any(|e| e.grant.body_id == body_id)
             || self.granted_triggered

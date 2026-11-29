@@ -36,8 +36,8 @@ This spec defines a clean-slate **`standard_v3` + Entity-Attention/Pointer LSTM 
 A new registered profile in `code/digimon-engine/src/tensor_profiles/standard/v3.rs` and `code/digimon-engine/src/observation/tensor_v3.rs`:
 
 - `PROFILE_ID = "standard_v3"`
-- `TENSOR_VERSION = 3`, `FEATURE_SCHEMA_VERSION = "standard_v3.0"`, `LAYOUT_HASH = "sha256:a2485a6ba260a4774e3d46eb3024c972ef0d3612235cb90f5a26f69eedbecfef"`
-- **Same clean section footprint `0..9618` as `standard_lite_deck_v2` with `reserved[128]` (`TENSOR_SIZE = 9746`, strictly unique across all profiles so shape-based profile lookup never collides)** — reusing existing reserved offsets inside each entity row so layout tooling, `card_id_positions` (`659`), and `scalar_positions` (`9087`) stay uniform while eliminating every known blind spot.
+- `TENSOR_VERSION = 3`, `FEATURE_SCHEMA_VERSION = "standard_v3.0"`, `LAYOUT_HASH = "sha256:605585e672149a748e818a42808786cad3d12dbe79de01e3b3b08d695a95ef2a"`
+- **Compact native layout (`TENSOR_SIZE = 5,890`, strictly unique across all profiles — 38–40% smaller than `standard_lite_v2` `9,434` / `standard_lite_deck_v2` `9,874`)** with `727` card-ID slots and `5,163` scalar slots, dropping redundant static card features (already baked into `SharedCardEncoder`), duplicated `decision_context`, opaque 4-limb `u64` internal IDs, `reserved` zeros, and `slot / 14.0` index leaks while adding active combat context, 19 player-level floodgates + lingering DP sum, `active_lingering_effects[8][8]` (`FloatingMassModifier` & `DynamicTriggeredGrant` with `source_card_id` — Ruin Mode, Ceresmon, Ice Wall!), non-Lv.3 permanent effect-suppression flags (Venusmon), and `<Succession>`-aware deduplicated OPT tracking on both players' permanents (Bacchusmon).
 
 ### 3.1 New / Upgraded Fields (Allocated Inside Existing Row Budgets)
 
@@ -219,12 +219,13 @@ Once `v3` has clean, self-discovered habits:
 
 ## 9. Implementation & Verification Status (2026-11-28)
 
-All five milestones (**M1–M5**) are implemented on branch `mlp_lstm_model_distillation` (merged with `origin/main` `ca41fe1a9` and PR #817 `bd7b4c2da`):
+All five milestones (**M1–M5**) — plus compact native `standard_v3` (`5,890` floats), board-wide lingering blankets / non-Lv.3 floodgates / `<Succession>` OPT tracking, DigiLab partial-deck Aegis warm-start shards, lossless `SharedCardEncoder` ONNX table-baking, and the EX4-074 Ruin Mode Stay-in-Raising teaching exam — are implemented on branch `mlp_lstm_model_distillation` (merged with `origin/main` `ca41fe1a9` and PR #817 `bd7b4c2da`):
 
-- **`standard_v3` Fuzzer Gate:** `python -m tools.puzzle_lab fuzz-tensor --profile standard_v3 --fail-on-collision` passed with **`5/5` distinguished, `0` collisions** (vs. `2` collisions on `standard_lite_v2`: `delay_armed_vs_placing_turn` and `modifier_active_vs_absent`).
-- **Model Footprint & 1-Thread CPU ONNX Benchmark:** Default `EntityAttentionRecurrentPolicy(d_model=128, n_attn_layers=1, card_dim=48, lstm_hidden_size=192)` has **`1,236,729` inference parameters** (`1,249,467` total including training-only aux heads), exports as a **`7.36 MB`** single-graph combined policy+value `.onnx` (`"value_head": "inline"`, no `.value.onnx` companion), and benchmarks at **`417.9 dec/s`** on 1-thread CPU for combined policy+value evaluation (~2× faster MCTS evaluation than the `59.2 MB` dual-graph flat `384`-LSTM).
-- **Automated Verification:**
-  - Rust: `216/216` tests passed (`mask_and_tensor` `198/198`, `onnx_parity` `8/8`, `selfplay` `10/10` including cross-profile `v3`-vs-`v2` + sidecars).
-  - Python: `54/54` tests passed (`test_v3_entity_and_campaign.py`, `test_tensor_profiles.py`, `test_hybrid_search_lstm_ppo.py`, `test_tensor_fuzzer_and_curriculum.py`).
-  - Live CLI Smoke: `digimon-engine-cli selfplay` ran `entity_v3.onnx` (`standard_v3`) vs. a frozen `standard_lite_v2` `policy_lstm` opponent on `data/training_pools/ex13-small3/decks.json` (`0` truncations, all 4 sidecars verified, round-trip distilled into `EntityAttentionRecurrentPolicy`, and `run_v3_hybrid_campaign.py --dry-run` passed the live `fuzz-tensor` gate).
+- **`standard_v3` Fuzzer Gate:** `python -m tools.puzzle_lab fuzz-tensor --profile standard_v3 --fail-on-collision` passed **`5/5` core families + `lingering_blanket_ruin_mode` (`6/6` distinguished, `0` collisions)** vs. `3` collisions on `standard_lite_v2` (`delay_armed_vs_placing_turn`, `modifier_active_vs_absent`, and `lingering_blanket_ruin_mode` with `L1 = 0.0` on `v2` vs. `L1 = 5803.7` on `v3`).
+- **Model Footprint, Throughput & Time-Saved Benchmark (`code/tools/benchmark_v3_throughput.py`):**
+  - Default `EntityAttentionRecurrentPolicy(d_model=128, n_attn_layers=1, card_dim=48, lstm_hidden_size=192)` on compact `standard_v3` (`5,890` floats, hash `sha256:605585e6...`) has **`1,221,609` inference parameters**, exports as a **`7.28 MB`** single-graph baked policy+value `.onnx` (`7.7×` smaller than `55.90 MB` dual-graph `v2` `384`-LSTM), and shrinks shard disk/RAM by **`-37.6%`** (`23.7 KB/row` vs. `37.9 KB/row`).
+  - **1-Thread CPU ONNX:** `376.9 dec/s` (`B=1` policy-only, `+19.8%` vs. `384`-LSTM) and **`366.9 dec/s` (`B=1` MCTS policy+value, `2.11×` faster than `384`-LSTM `173.7 dec/s` and `+6%` faster than `192`-LSTM `346.1 dec/s`)**; `616.7 dec/s` at `B=4` (`+4.5%` vs. `384`-LSTM).
+  - **Distillation (2k rows):** `0.71 s/epoch` on CUDA (`-20.2%` faster than `384`-LSTM `0.89 s/epoch`).
+  - **Live Release Rust MCTS (`320/64/4`, `ex13-small3`):** **`31.26 s/game` (`0.166 s/row`)** vs. `v2` `384`-LSTM's `40.54 s/game` (`0.245 s/row`) — **`-22.9%` wall-time per game (`-32.3%` per decision row, `+29.7%` projected 16-core `ccx43` games/hr: `1,843` vs. `1,421`)**.
+- **Ruin Mode Blanket Exam:** Committed engine-verified [`qa/puzzles/ex4-ruin-mode-stay-in-raising-under-dp-blanket.json`](../../../qa/puzzles/ex4-ruin-mode-stay-in-raising-under-dp-blanket.json) teaching Stay-in-Raising (`action 62`) over promoting a `<5000 DP` body (`avoid: [61]`) while EX4-074's lingering `-DP` blanket persists even after Ruin Mode leaves the field.
 - **Operational Runbook:** See [`docs/runbooks/v3-entity-hybrid-campaign.md`](../../runbooks/v3-entity-hybrid-campaign.md).

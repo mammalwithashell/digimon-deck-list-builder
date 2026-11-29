@@ -1,17 +1,17 @@
 """Shared per-entity encoders and ONNX-safe Pre-LN self-attention trunk.
 
 Replaces `CardEmbeddingExtractor`'s flat `Linear(18494, features_dim)` with
-permutation-equivariant entity encoders over `standard_v3` (and `standard_lite_v2`
-/ `standard_lite_deck_v2`) sections, plus explicit opset-17-safe Multi-Head
-Self-Attention (no PyTorch nested-tensor or SDPA ops that fail legacy ONNX
-export).
+permutation-equivariant entity encoders over compact native `standard_v3`
+(`5,890` floats) as well as legacy `standard_lite_v2` / `standard_lite_deck_v2`,
+plus explicit opset-17-safe Multi-Head Self-Attention (no nested-tensor or SDPA
+ops that fail legacy ONNX export).
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional
 
 import torch
 import torch.nn as nn
@@ -22,9 +22,10 @@ from .card_metadata import CARD_STATIC_DIM, build_card_static_table
 
 @dataclass(frozen=True)
 class LayoutSlices:
-    """Resolved section offsets from `get_observation_layout(profile_id)`."""
+    """Resolved section offsets from `get_tensor_profile(profile_id)`."""
 
     profile_id: str
+    tensor_version: int
     tensor_size: int
     off_global: int
     len_global: int
@@ -33,6 +34,10 @@ class LayoutSlices:
     off_permanents: int
     perm_rows: int
     perm_slot_size: int
+    perm_header_size: int
+    perm_top_card_offset: int
+    perm_slot_index_offset: Optional[int]  # zeroed for strict permutation equivariance on v2
+    perm_linked_id_offsets: tuple[int, ...]
     perm_max_sources: int
     perm_source_start: int
     perm_source_stride: int
@@ -42,14 +47,19 @@ class LayoutSlices:
     off_known_zones: int
     known_rows: int
     known_row_size: int
-    off_decision_ctx: int
+    off_decision_ctx: Optional[int]
     len_decision_ctx: int
     off_pending_choices: int
     pending_rows: int
     pending_row_size: int
+    pending_src_card_offset: int
+    pending_page_card_offset: int
     off_decklist: Optional[int]
     decklist_rows: int
     decklist_row_size: int
+    off_lingering: Optional[int]
+    lingering_rows: int
+    lingering_row_size: int
     use_raw_pending_action_id: bool
 
 
@@ -69,20 +79,29 @@ def resolve_layout_slices(profile_id: str) -> LayoutSlices:
     pm = _req("permanent_slots")
     hd = _req("own_hand")
     kz = _req("known_zone_cards")
-    dc = _req("decision_context")
+    dc = sec_map.get("decision_context")
     pc = _req("pending_choice_features")
     dl = sec_map.get("own_original_decklist")
+    lg = sec_map.get("active_lingering_effects")
 
+    is_v3 = int(prof.tensor_version) >= 3
     perm_slot_size = int(prof.slot_size)
     perm_rows = int(pm.size // perm_slot_size)
+    perm_max_sources = int(prof.max_sources)
+    perm_source_stride = 3
+    perm_source_start = perm_slot_size - perm_max_sources * perm_source_stride
+
     hand_rows, hand_row_size = int(hd.shape[0]), int(hd.shape[1])
     known_rows, known_row_size = int(kz.shape[0]), int(kz.shape[1])
     pending_rows, pending_row_size = int(pc.shape[0]), int(pc.shape[1])
     decklist_rows = int(dl.shape[0]) if dl is not None else 0
     decklist_row_size = int(dl.shape[1]) if dl is not None else 0
+    lingering_rows = int(lg.shape[0]) if lg is not None else 0
+    lingering_row_size = int(lg.shape[1]) if lg is not None else 0
 
     return LayoutSlices(
         profile_id=prof.id,
+        tensor_version=int(prof.tensor_version),
         tensor_size=int(prof.tensor_size),
         off_global=int(g.offset),
         len_global=int(g.size),
@@ -91,24 +110,33 @@ def resolve_layout_slices(profile_id: str) -> LayoutSlices:
         off_permanents=int(pm.offset),
         perm_rows=perm_rows,
         perm_slot_size=perm_slot_size,
-        perm_max_sources=int(prof.max_sources),
-        perm_source_start=63,
-        perm_source_stride=3,
+        perm_header_size=perm_source_start,
+        perm_top_card_offset=4 if is_v3 else 8,
+        perm_slot_index_offset=None if is_v3 else 2,
+        perm_linked_id_offsets=(13, 14) if is_v3 else (),
+        perm_max_sources=perm_max_sources,
+        perm_source_start=perm_source_start,
+        perm_source_stride=perm_source_stride,
         off_own_hand=int(hd.offset),
         hand_rows=hand_rows,
         hand_row_size=hand_row_size,
         off_known_zones=int(kz.offset),
         known_rows=known_rows,
         known_row_size=known_row_size,
-        off_decision_ctx=int(dc.offset),
-        len_decision_ctx=int(dc.size),
+        off_decision_ctx=int(dc.offset) if dc is not None else None,
+        len_decision_ctx=int(dc.size) if dc is not None else 0,
         off_pending_choices=int(pc.offset),
         pending_rows=pending_rows,
         pending_row_size=pending_row_size,
+        pending_src_card_offset=7 if is_v3 else 44,
+        pending_page_card_offset=55 if is_v3 else 93,
         off_decklist=int(dl.offset) if dl is not None else None,
         decklist_rows=decklist_rows,
         decklist_row_size=decklist_row_size,
-        use_raw_pending_action_id=(int(prof.tensor_version) >= 3),
+        off_lingering=int(lg.offset) if lg is not None else None,
+        lingering_rows=lingering_rows,
+        lingering_row_size=lingering_row_size,
+        use_raw_pending_action_id=is_v3,
     )
 
 
@@ -136,11 +164,6 @@ class PreLNAttentionBlock(nn.Module):
         )
 
     def forward(self, x: torch.Tensor, valid_mask: torch.Tensor) -> torch.Tensor:
-        """
-        Args:
-            x: (B, N, D)
-            valid_mask: (B, N) float32 in {0.0, 1.0}; position 0 (global) must be 1.0.
-        """
         bsz, n_tok, d = x.shape
         h = self.norm1(x)
         qkv = self.qkv(h).reshape(bsz, n_tok, 3, self.n_heads, self.head_dim)
@@ -148,8 +171,7 @@ class PreLNAttentionBlock(nn.Module):
         k = qkv[:, :, 1].permute(0, 2, 1, 3)
         v = qkv[:, :, 2].permute(0, 2, 1, 3)
 
-        scores = torch.matmul(q, k.transpose(-2, -1)) * self.scale  # (B, H, N, N)
-        # Mask absent keys using arithmetic additive bias (cleanest ONNX graph).
+        scores = torch.matmul(q, k.transpose(-2, -1)) * self.scale
         key_bias = (1.0 - valid_mask).unsqueeze(1).unsqueeze(2) * (-1e4)
         attn = torch.softmax(scores + key_bias, dim=-1)
         out = torch.matmul(attn, v).permute(0, 2, 1, 3).reshape(bsz, n_tok, d)
@@ -218,20 +240,29 @@ class SharedCardEncoder(nn.Module):
             nn.LayerNorm(card_dim),
             nn.GELU(),
         )
+        # Transient precomputed table for lossless ONNX export (one Gather instead of
+        # re-running Linear+LayerNorm+GELU across all 719 card slots on every leaf).
+        self.register_buffer("_export_baked_table", None, persistent=False)
+
+    @torch.no_grad()
+    def bake_for_export(self) -> None:
+        baked = self.proj(torch.cat([self.card_static_table, self.id_embedding.weight], dim=-1)).detach()
+        self.register_buffer("_export_baked_table", baked, persistent=False)
+
+    def unbake_for_export(self) -> None:
+        self.register_buffer("_export_baked_table", None, persistent=False)
 
     def forward(self, card_ids_f32: torch.Tensor) -> torch.Tensor:
         ids = card_ids_f32.long().clamp(0, self.vocab_size - 1)
+        if self._export_baked_table is not None:
+            return F.embedding(ids, self._export_baked_table)
         static_feat = F.embedding(ids, self.card_static_table)
         id_feat = self.id_embedding(ids)
         return self.proj(torch.cat([static_feat, id_feat], dim=-1))
 
 
 class EntityAttentionTrunk(nn.Module):
-    """Parses flat observation tensors into structured entity representations.
-
-    Emits all entity tensors needed by the recurrent core, pointer action head,
-    and critic head.
-    """
+    """Parses flat observation tensors into structured entity representations."""
 
     def __init__(
         self,
@@ -258,7 +289,7 @@ class EntityAttentionTrunk(nn.Module):
             id_embed_dim=id_embed_dim,
         )
 
-        # Global token: global[64] + player_summary[64] + decision_context[64]
+        # Global token: global + player_summary (+ decision_context on v2)
         global_in = self.slices.len_global + self.slices.len_player_summary + self.slices.len_decision_ctx
         self.global_encoder = nn.Sequential(
             nn.Linear(global_in, d_model),
@@ -272,45 +303,91 @@ class EntityAttentionTrunk(nn.Module):
             nn.LayerNorm(card_dim),
             nn.GELU(),
         )
-        # Permanent encoder: 63 header floats (card_id slot zeroed) + top_card + mean/max source pool
+        # Permanent encoder: header scalars (with card-id & v2 slot-index zeroed)
+        # + top_card_emb + linked_card_pool (when profile exposes linked card IDs) + mean/max source pool
+        self.has_linked_ids = len(self.slices.perm_linked_id_offsets) > 0
+        perm_in = self.slices.perm_header_size + card_dim * (4 if self.has_linked_ids else 3)
         self.perm_encoder = nn.Sequential(
-            nn.Linear(63 + card_dim + 2 * card_dim, d_model),
+            nn.Linear(perm_in, d_model),
             nn.LayerNorm(d_model),
             nn.GELU(),
         )
-        # Own hand encoder: 32 hand floats (card_id slot zeroed) + card_dim
+        # Precomputed constant mask to zero integer card-id (and v2 slot-index) floats in headers
+        perm_hdr_mask = torch.ones(self.slices.perm_header_size, dtype=torch.float32)
+        perm_hdr_mask[self.slices.perm_top_card_offset] = 0.0
+        for loff in self.slices.perm_linked_id_offsets:
+            perm_hdr_mask[loff] = 0.0
+        if self.slices.perm_slot_index_offset is not None:
+            perm_hdr_mask[self.slices.perm_slot_index_offset] = 0.0
+        self.register_buffer("perm_hdr_scalar_mask", perm_hdr_mask.view(1, 1, -1))
+
+        hand_mask = torch.ones(self.slices.hand_row_size, dtype=torch.float32)
+        hand_mask[1] = 0.0
+        self.register_buffer("hand_scalar_mask", hand_mask.view(1, 1, -1))
+
+        kz_mask = torch.ones(self.slices.known_row_size, dtype=torch.float32)
+        kz_mask[1] = 0.0
+        self.register_buffer("kz_scalar_mask", kz_mask.view(1, 1, -1))
+
+        pc_mask = torch.ones(self.slices.pending_row_size, dtype=torch.float32)
+        pc_mask[self.slices.pending_src_card_offset] = 0.0
+        pc_mask[self.slices.pending_page_card_offset] = 0.0
+        if self.slices.use_raw_pending_action_id:
+            # Keep normalized action_id at offset 2; zero huge unnormalized integer action_id at offset 5
+            pc_mask[5] = 0.0
+        self.register_buffer("pc_scalar_mask", pc_mask.view(1, 1, -1))
+
+        dl_row_size = self.slices.decklist_row_size if self.slices.decklist_row_size > 0 else 6
+        dl_mask = torch.ones(dl_row_size, dtype=torch.float32)
+        dl_mask[1] = 0.0
+        self.register_buffer("dl_scalar_mask", dl_mask.view(1, 1, -1))
+
+        lg_row_size = self.slices.lingering_row_size if self.slices.lingering_row_size > 0 else 8
+        lg_mask = torch.ones(lg_row_size, dtype=torch.float32)
+        lg_mask[1] = 0.0
+        self.register_buffer("lg_scalar_mask", lg_mask.view(1, 1, -1))
+
+        # Own hand encoder
         self.hand_encoder = nn.Sequential(
             nn.Linear(self.slices.hand_row_size + card_dim, d_model),
             nn.LayerNorm(d_model),
             nn.GELU(),
         )
-        # Known zone card encoder (trash, face-up security, revealed): 8 floats + card_dim
+        # Known zone card encoder (trash, face-up security, revealed)
         self.zone_card_encoder = nn.Sequential(
             nn.Linear(self.slices.known_row_size + card_dim, card_dim),
             nn.LayerNorm(card_dim),
             nn.GELU(),
         )
-        # Decklist card encoder: 8 floats + card_dim
+        # Decklist card encoder
         self.deck_card_encoder = nn.Sequential(
-            nn.Linear(8 + card_dim, card_dim),
+            nn.Linear(dl_row_size + card_dim, card_dim),
             nn.LayerNorm(card_dim),
             nn.GELU(),
         )
-        # Zone pool projector: mean + max pool (2 * card_dim) + zone-id one-hot (6) -> d_model
+        # Active lingering / global blanket effect encoder (Ruin Mode, Ceresmon, Ice Wall!)
+        self.lingering_encoder = nn.Sequential(
+            nn.Linear(lg_row_size + card_dim, card_dim),
+            nn.LayerNorm(card_dim),
+            nn.GELU(),
+        )
+        # Zone pool projector: mean + max pool (2 * card_dim) + zone-id one-hot (7) -> d_model
+        # (own_trash, opp_trash, own_sec, opp_sec, revealed, decklist, active_lingering_effects)
+        self.n_zone_tokens = 7
         self.zone_pool_proj = nn.Sequential(
-            nn.Linear(2 * card_dim + 6, d_model),
+            nn.Linear(2 * card_dim + self.n_zone_tokens, d_model),
             nn.LayerNorm(d_model),
             nn.GELU(),
         )
-        # Pending choice encoder: 128 floats + source_card_embed + page_card_embed
+        # Pending choice encoder: pending row scalars + source_card_embed + page_card_embed
         self.choice_encoder = nn.Sequential(
             nn.Linear(self.slices.pending_row_size + 2 * card_dim, d_model),
             nn.LayerNorm(d_model),
             nn.GELU(),
         )
 
-        # Learned role embeddings for the 67 core tokens:
-        # 0=global, 1=my_battle, 2=my_breeding, 3=opp_battle, 4=opp_breeding, 5=hand, 6=zone
+        # Learned role embeddings for the 68 core tokens:
+        # 0=global, 1=my_battle, 2=my_breeding, 3=opp_battle, 4=opp_breeding, 5=hand, 6=zone/lingering
         self.role_embedding = nn.Embedding(7, d_model)
         role_ids = (
             [0]
@@ -319,14 +396,14 @@ class EntityAttentionTrunk(nn.Module):
             + [3] * 14
             + [4]
             + [5] * self.slices.hand_rows
-            + [6] * 6
+            + [6] * self.n_zone_tokens
         )
         self.register_buffer("core_role_ids", torch.tensor(role_ids, dtype=torch.long))
         self.register_buffer(
             "source_pos_norm",
             torch.linspace(0.0, 1.0, self.slices.perm_max_sources, dtype=torch.float32).view(1, 1, -1, 1),
         )
-        self.register_buffer("zone_eye", torch.eye(6, dtype=torch.float32))
+        self.register_buffer("zone_eye", torch.eye(self.n_zone_tokens, dtype=torch.float32))
 
         self.attn_blocks = nn.ModuleList(
             [PreLNAttentionBlock(d_model=d_model, n_heads=n_heads, ffn_dim=ffn_dim) for _ in range(n_attn_layers)]
@@ -342,7 +419,6 @@ class EntityAttentionTrunk(nn.Module):
 
     @staticmethod
     def _masked_mean_max(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        """x: (B, K, C), mask: (B, K) in {0, 1} -> (B, 2*C)."""
         m = mask.unsqueeze(-1)
         denom = m.sum(dim=1).clamp(min=1.0)
         mean_v = (x * m).sum(dim=1) / denom
@@ -362,33 +438,25 @@ class EntityAttentionTrunk(nn.Module):
         dev = obs.device
 
         # 1. Global token
-        g_raw = torch.cat(
-            [
-                obs[:, s.off_global : s.off_global + s.len_global],
-                obs[:, s.off_player_summary : s.off_player_summary + s.len_player_summary],
-                obs[:, s.off_decision_ctx : s.off_decision_ctx + s.len_decision_ctx],
-            ],
-            dim=-1,
-        )
-        global_tok = self.global_encoder(g_raw).unsqueeze(1)  # (B, 1, D)
+        g_parts = [
+            obs[:, s.off_global : s.off_global + s.len_global],
+            obs[:, s.off_player_summary : s.off_player_summary + s.len_player_summary],
+        ]
+        if s.off_decision_ctx is not None and s.len_decision_ctx > 0:
+            g_parts.append(obs[:, s.off_decision_ctx : s.off_decision_ctx + s.len_decision_ctx])
+        global_tok = self.global_encoder(torch.cat(g_parts, dim=-1)).unsqueeze(1)  # (B, 1, D)
 
         # 2. Permanent tokens (30 = 15 own + 15 opp)
         perm_raw = obs[:, s.off_permanents : s.off_permanents + s.perm_rows * s.perm_slot_size].reshape(
             bsz, s.perm_rows, s.perm_slot_size
         )
         perm_present = (perm_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)  # (B, 30)
-        perm_top_ids = perm_raw[:, :, 8]
-        perm_top_emb = self.card_encoder(perm_top_ids)  # (B, 30, C)
+        perm_top_emb = self.card_encoder(perm_raw[:, :, s.perm_top_card_offset])  # (B, 30, C)
+        perm_hdr = perm_raw[:, :, : s.perm_header_size] * self.perm_hdr_scalar_mask
 
-        # Zero out the raw integer card-id float before linear projection so
-        # scale stays clean (card identity flows through `perm_top_emb`).
-        perm_hdr = torch.cat(
-            [perm_raw[:, :, :8], torch.zeros_like(perm_raw[:, :, 8:9]), perm_raw[:, :, 9:63]],
-            dim=-1,
-        )  # (B, 30, 63)
-
-        src_raw = perm_raw[:, :, s.perm_source_start : s.perm_source_start + s.perm_max_sources * s.perm_source_stride]
-        src_raw = src_raw.reshape(bsz, s.perm_rows, s.perm_max_sources, s.perm_source_stride)
+        src_raw = perm_raw[
+            :, :, s.perm_source_start : s.perm_source_start + s.perm_max_sources * s.perm_source_stride
+        ].reshape(bsz, s.perm_rows, s.perm_max_sources, s.perm_source_stride)
         src_ids = src_raw[:, :, :, 0]
         src_present = (src_ids > 0.5).to(dtype=obs.dtype)  # (B, 30, 12)
         src_card_emb = self.card_encoder(src_ids)  # (B, 30, 12, C)
@@ -400,11 +468,23 @@ class EntityAttentionTrunk(nn.Module):
         src_mask_flat = src_present.reshape(bsz * s.perm_rows, s.perm_max_sources)
         src_pool = self._masked_mean_max(src_flat, src_mask_flat).reshape(bsz, s.perm_rows, 2 * self.card_dim)
 
-        perm_tok = self.perm_encoder(torch.cat([perm_hdr, perm_top_emb, src_pool], dim=-1))
-        perm_tok = perm_tok * perm_present.unsqueeze(-1)  # (B, 30, D)
+        if self.has_linked_ids:
+            # Permutation-invariant sum pool over visible linked card IDs
+            linked_terms = []
+            for loff in s.perm_linked_id_offsets:
+                l_ids = perm_raw[:, :, loff]
+                l_pres = (l_ids > 0.5).to(dtype=obs.dtype).unsqueeze(-1)
+                linked_terms.append(self.card_encoder(l_ids) * l_pres)
+            linked_emb = linked_terms[0]
+            for term in linked_terms[1:]:
+                linked_emb = linked_emb + term
+            perm_cat = torch.cat([perm_hdr, perm_top_emb, linked_emb, src_pool], dim=-1)
+        else:
+            perm_cat = torch.cat([perm_hdr, perm_top_emb, src_pool], dim=-1)
 
-        # Source embeddings for `SOURCE_SELECT` (2000..2168: own 14 battle × 12)
-        # and `BREEDING_SOURCE_SELECT` (2168..2192: own breeding 12 + opp breeding 12).
+        perm_tok = self.perm_encoder(perm_cat) * perm_present.unsqueeze(-1)  # (B, 30, D)
+
+        # Source embeddings for SOURCE_SELECT (2000..2168) and BREEDING_SOURCE_SELECT (2168..2192)
         my_battle_src = src_feat[:, :14, :, :].reshape(bsz, 168, self.card_dim)
         my_breed_src = src_feat[:, 14:15, :, :].reshape(bsz, 12, self.card_dim)
         opp_breed_src = src_feat[:, 29:30, :, :].reshape(bsz, 12, self.card_dim)
@@ -415,14 +495,9 @@ class EntityAttentionTrunk(nn.Module):
             bsz, s.hand_rows, s.hand_row_size
         )
         hand_present = (hand_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
-        hand_ids = hand_raw[:, :, 1]
-        hand_card_emb = self.card_encoder(hand_ids)
-        hand_scalars = torch.cat(
-            [hand_raw[:, :, :1], torch.zeros_like(hand_raw[:, :, 1:2]), hand_raw[:, :, 2:]],
-            dim=-1,
-        )
-        hand_tok = self.hand_encoder(torch.cat([hand_scalars, hand_card_emb], dim=-1))
-        hand_tok = hand_tok * hand_present.unsqueeze(-1)  # (B, 30, D)
+        hand_card_emb = self.card_encoder(hand_raw[:, :, 1])
+        hand_scalars = hand_raw * self.hand_scalar_mask
+        hand_tok = self.hand_encoder(torch.cat([hand_scalars, hand_card_emb], dim=-1)) * hand_present.unsqueeze(-1)
 
         # 4. Known zones -> 5 zone summary tokens + own_trash_tokens (45) for TRASH_EFFECT
         kz_raw = obs[:, s.off_known_zones : s.off_known_zones + s.known_rows * s.known_row_size].reshape(
@@ -430,10 +505,7 @@ class EntityAttentionTrunk(nn.Module):
         )
         kz_present = (kz_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
         kz_card_emb = self.card_encoder(kz_raw[:, :, 1])
-        kz_scalars = torch.cat(
-            [kz_raw[:, :, :1], torch.zeros_like(kz_raw[:, :, 1:2]), kz_raw[:, :, 2:]],
-            dim=-1,
-        )
+        kz_scalars = kz_raw * self.kz_scalar_mask
         kz_tok = self.zone_card_encoder(torch.cat([kz_scalars, kz_card_emb], dim=-1)) * kz_present.unsqueeze(-1)
         own_trash_toks = kz_tok[:, 0:45, :]  # (B, 45, C)
 
@@ -443,17 +515,13 @@ class EntityAttentionTrunk(nn.Module):
         z3 = self._masked_mean_max(kz_tok[:, 100:110, :], kz_present[:, 100:110])
         z4 = self._masked_mean_max(kz_tok[:, 110:120, :], kz_present[:, 110:120])
 
-        # Decklist summary token (z5): weighted by remaining unseen count in v3 (or copy count in v2)
         if s.off_decklist is not None and s.decklist_rows > 0:
             dl_raw = obs[
                 :, s.off_decklist : s.off_decklist + s.decklist_rows * s.decklist_row_size
             ].reshape(bsz, s.decklist_rows, s.decklist_row_size)
             dl_present = (dl_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
             dl_emb = self.card_encoder(dl_raw[:, :, 1])
-            dl_scalars = torch.cat(
-                [dl_raw[:, :, :1], torch.zeros_like(dl_raw[:, :, 1:2]), dl_raw[:, :, 2:]],
-                dim=-1,
-            )
+            dl_scalars = dl_raw * self.dl_scalar_mask
             dl_tok = self.deck_card_encoder(torch.cat([dl_scalars, dl_emb], dim=-1)) * dl_present.unsqueeze(-1)
             z5 = self._masked_mean_max(dl_tok, dl_present)
             z5_valid = (dl_present.sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype)
@@ -461,9 +529,23 @@ class EntityAttentionTrunk(nn.Module):
             z5 = torch.zeros((bsz, 2 * self.card_dim), dtype=obs.dtype, device=dev)
             z5_valid = torch.zeros((bsz, 1), dtype=obs.dtype, device=dev)
 
-        zone_pools = torch.stack([z0, z1, z2, z3, z4, z5], dim=1)  # (B, 6, 2*C)
+        if s.off_lingering is not None and s.lingering_rows > 0:
+            lg_raw = obs[
+                :, s.off_lingering : s.off_lingering + s.lingering_rows * s.lingering_row_size
+            ].reshape(bsz, s.lingering_rows, s.lingering_row_size)
+            lg_present = (lg_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
+            lg_emb = self.card_encoder(lg_raw[:, :, 1])
+            lg_scalars = lg_raw * self.lg_scalar_mask
+            lg_tok = self.lingering_encoder(torch.cat([lg_scalars, lg_emb], dim=-1)) * lg_present.unsqueeze(-1)
+            z6 = self._masked_mean_max(lg_tok, lg_present)
+            z6_valid = (lg_present.sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype)
+        else:
+            z6 = torch.zeros((bsz, 2 * self.card_dim), dtype=obs.dtype, device=dev)
+            z6_valid = torch.zeros((bsz, 1), dtype=obs.dtype, device=dev)
+
+        zone_pools = torch.stack([z0, z1, z2, z3, z4, z5, z6], dim=1)  # (B, 7, 2*C)
         zone_eye = self.zone_eye.unsqueeze(0).expand(bsz, -1, -1)
-        zone_tok = self.zone_pool_proj(torch.cat([zone_pools, zone_eye], dim=-1))  # (B, 6, D)
+        zone_tok = self.zone_pool_proj(torch.cat([zone_pools, zone_eye], dim=-1))  # (B, 7, D)
         zone_valid = torch.cat(
             [
                 (kz_present[:, 0:45].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
@@ -472,13 +554,14 @@ class EntityAttentionTrunk(nn.Module):
                 (kz_present[:, 100:110].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
                 (kz_present[:, 110:120].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
                 z5_valid,
+                z6_valid,
             ],
             dim=1,
         )
         zone_tok = zone_tok * zone_valid.unsqueeze(-1)
 
-        # 5. Core Self-Attention over 67 tokens (1 global + 30 perms + 30 hand + 6 zones)
-        core_tokens = torch.cat([global_tok, perm_tok, hand_tok, zone_tok], dim=1)  # (B, 67, D)
+        # 5. Core Self-Attention over 68 tokens (1 global + 30 perms + 30 hand + 7 zones/lingering)
+        core_tokens = torch.cat([global_tok, perm_tok, hand_tok, zone_tok], dim=1)  # (B, 68, D)
         core_valid = torch.cat(
             [torch.ones((bsz, 1), dtype=obs.dtype, device=dev), perm_present, hand_present, zone_valid],
             dim=1,
@@ -492,18 +575,9 @@ class EntityAttentionTrunk(nn.Module):
             :, s.off_pending_choices : s.off_pending_choices + s.pending_rows * s.pending_row_size
         ].reshape(bsz, s.pending_rows, s.pending_row_size)
         choice_present = (pc_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
-        choice_src_emb = self.card_encoder(pc_raw[:, :, 44])
-        choice_page_emb = self.card_encoder(pc_raw[:, :, 93])
-        pc_scalars = torch.cat(
-            [
-                pc_raw[:, :, :44],
-                torch.zeros_like(pc_raw[:, :, 44:45]),
-                pc_raw[:, :, 45:93],
-                torch.zeros_like(pc_raw[:, :, 93:94]),
-                pc_raw[:, :, 94:],
-            ],
-            dim=-1,
-        )
+        choice_src_emb = self.card_encoder(pc_raw[:, :, s.pending_src_card_offset])
+        choice_page_emb = self.card_encoder(pc_raw[:, :, s.pending_page_card_offset])
+        pc_scalars = pc_raw * self.pc_scalar_mask
         choice_tok = self.choice_encoder(torch.cat([pc_scalars, choice_src_emb, choice_page_emb], dim=-1))
         choice_tok = choice_tok * choice_present.unsqueeze(-1)
         choice_tok = self.choice_cross_attn(choice_tok, choice_present, core_tokens, core_valid)

@@ -376,24 +376,34 @@ def export_lstm(sb3_zip_path: str, output_path: str, observation_layout=None) ->
                 f"Entity LSTM checkpoint produces logits shape {logits_shape}, expected "
                 f"(1, {ACTION_SPACE_SIZE})."
             )
-        torch.onnx.export(
-            combined_wrapper,
-            (dummy_obs, dummy_h, dummy_c),
-            output_path,
-            input_names=["obs", "h_in", "c_in"],
-            output_names=["logits", "value", "h_out", "c_out"],
-            dynamic_axes={
-                "obs": {0: "batch"},
-                "h_in": {1: "batch"},
-                "c_in": {1: "batch"},
-                "logits": {0: "batch"},
-                "value": {0: "batch"},
-                "h_out": {1: "batch"},
-                "c_out": {1: "batch"},
-            },
-            opset_version=17,
-            dynamo=False,
-        )
+        # Pre-bake SharedCardEncoder (static_table + id_embedding + proj) into a single
+        # lossless lookup initializer for ONNX runtime speed, then unbake so parity
+        # verification checks unbaked PyTorch against the baked ONNX graph.
+        card_enc = getattr(getattr(policy, "entity_trunk", None), "card_encoder", None)
+        if card_enc is not None and hasattr(card_enc, "bake_for_export"):
+            card_enc.bake_for_export()
+        try:
+            torch.onnx.export(
+                combined_wrapper,
+                (dummy_obs, dummy_h, dummy_c),
+                output_path,
+                input_names=["obs", "h_in", "c_in"],
+                output_names=["logits", "value", "h_out", "c_out"],
+                dynamic_axes={
+                    "obs": {0: "batch"},
+                    "h_in": {1: "batch"},
+                    "c_in": {1: "batch"},
+                    "logits": {0: "batch"},
+                    "value": {0: "batch"},
+                    "h_out": {1: "batch"},
+                    "c_out": {1: "batch"},
+                },
+                opset_version=17,
+                dynamo=False,
+            )
+        finally:
+            if card_enc is not None and hasattr(card_enc, "unbake_for_export"):
+                card_enc.unbake_for_export()
         print(f"Exported combined Entity LSTM (policy+value) model to {output_path}")
         write_export_metadata(
             output_path,

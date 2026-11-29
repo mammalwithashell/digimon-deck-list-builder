@@ -362,3 +362,52 @@ def test_fetch_skips_404_pocket_and_caches_unavailable_ids(tmp_path, monkeypatch
     assert s2["cached"] == 2
     assert s2["skipped_unavailable"] == 4
     assert len(calls) == 1  # listing page only
+
+
+def test_extract_aegis_trace_deck_override_replaces_starter_filler(tmp_path):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node_bin = shutil.which("node")
+    if not node_bin:
+        return
+
+    payload = decode_aegis_replay_bytes(_sample_patch_archive())
+    payload["format"] = "aegis-replay"
+    replay_path = tmp_path / "sample.aegis-replay"
+    replay_path.write_bytes(gzip.compress(json.dumps(payload).encode("utf-8")))
+
+    override_path = tmp_path / "override.json"
+    override_path.write_text(
+        json.dumps([
+            {
+                "mainDeck": ["EX13-075"] * 4 + ["ST12-15"] * 4 + ["ST12-10"] * 42,
+                "eggDeck": ["BT27-001"] * 4,
+            },
+            None,
+        ]),
+        encoding="utf-8",
+    )
+    out_trace = tmp_path / "trace.jsonl"
+    script = Path("code/tools/aegis-replay/extract/extract_aegis_trace.mjs")
+    res = subprocess.run(
+        [node_bin, str(script), str(replay_path), "--out", str(out_trace), "--deck-override", str(override_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert res.returncode == 0
+    header = json.loads(out_trace.read_text(encoding="utf-8").splitlines()[0])
+    assert header["type"] == "match_start"
+    seat0_main = header["p0_deck_post_shuffle"]
+    seat0_eggs = header["p0_egg_deck"]
+    assert len(seat0_main) == 50
+    assert len(seat0_eggs) == 4
+    assert "BT1-010" not in seat0_main
+    assert "BT1-001" not in seat0_eggs
+    assert "EX13-075" in seat0_main
+    assert "ST12-15" in seat0_main
+    assert "ST12-10" in seat0_main
+    assert "BT27-001" in seat0_eggs
+

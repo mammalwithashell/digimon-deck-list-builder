@@ -16,13 +16,17 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use clap::Parser;
 
 use dcgo_replay::{
-    aggregate_triaged, collect_recording_paths, load_card_data, parse_jsonl, replay_recording, triage_failure,
-    ParityReport, RecordingV1, ReplayConfig, ReplayFail, ReplayOutcome,
+    aggregate_triaged, collect_recording_paths, load_card_data, parse_jsonl,
+    replay_recording_with_capture, triage_failure, InformationRegime, ParityReport, RecordingV1,
+    ReplayConfig, ReplayFail, ReplayOutcome, SeatFilter, ShardEmitConfig, ShardEmitter,
 };
+use digimon_engine::card_registry::CardRegistry;
+use digimon_engine::observation::parse_observation_profile;
 
 #[derive(Parser, Debug)]
 #[command(about = "Replay DCGO recordings through digimon-engine and report parity.")]
@@ -45,6 +49,43 @@ struct Args {
     /// Trace each step to stderr while replaying. Off in batch mode.
     #[arg(long, default_value_t = false)]
     verbose: bool,
+
+    /// Emit `selfplay-shards-v1` training shards into this directory from
+    /// clean `Pass` recordings (non-truncated, zero parity divergences).
+    #[arg(long)]
+    emit_shards: Option<PathBuf>,
+
+    /// Observation profile used when `--emit-shards` is set.
+    #[arg(long, default_value = "standard_v3")]
+    profile: String,
+
+    /// Which seat(s)' decisions to include in emitted shards.
+    #[arg(long, value_enum, default_value_t = SeatFilter::Both)]
+    seats: SeatFilter,
+
+    /// Per-row `policy_weight` written for winning-seat (or all) rows.
+    #[arg(long, default_value_t = 1.0)]
+    policy_weight: f32,
+
+    /// Optional separate `policy_weight` for losing-seat rows (e.g. `0.35`).
+    #[arg(long)]
+    loser_policy_weight: Option<f32>,
+
+    /// Uniform label smoothing epsilon (`0.0..=0.5`) across legal actions on human moves.
+    #[arg(long, default_value_t = 0.0)]
+    policy_label_smoothing: f32,
+
+    /// Manifest information-provenance block written when `--emit-shards` is set.
+    #[arg(long, value_enum, default_value_t = InformationRegime::OpenDecklist)]
+    information_regime: InformationRegime,
+
+    /// Allow `Pass` recordings with `skipped_actions > 0` to emit shards.
+    #[arg(long, default_value_t = false)]
+    allow_skipped_plays: bool,
+
+    /// Flush buffered rows into a new `shard-NNN` directory once this many rows accumulate.
+    #[arg(long, default_value_t = 4096)]
+    shard_rows: usize,
 }
 
 fn main() -> ExitCode {
@@ -94,6 +135,37 @@ fn run(args: Args) -> ExitCode {
 
     eprintln!("Replaying {} recording(s)...", recording_paths.len());
 
+    let mut shard_ctx = if let Some(ref out_dir) = args.emit_shards {
+        let profile = match parse_observation_profile(&args.profile) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let cfg = ShardEmitConfig {
+            profile,
+            seats: args.seats,
+            policy_weight: args.policy_weight,
+            loser_policy_weight: args.loser_policy_weight,
+            policy_label_smoothing: args.policy_label_smoothing,
+            information_regime: args.information_regime,
+            shard_rows: args.shard_rows,
+            allow_skipped_plays: args.allow_skipped_plays,
+        };
+        let emitter = match ShardEmitter::new(out_dir, cfg) {
+            Ok(e) => e,
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let registry = Arc::new(CardRegistry::from_cards(&card_data));
+        Some((emitter, registry, profile))
+    } else {
+        None
+    };
+
     let mut recordings: Vec<RecordingV1> = Vec::with_capacity(recording_paths.len());
     let mut outcomes: Vec<ReplayOutcome> = Vec::with_capacity(recording_paths.len());
     let cfg = ReplayConfig {
@@ -138,7 +210,12 @@ fn run(args: Args) -> ExitCode {
                 continue;
             }
         };
-        let mut outcome = replay_recording(&recording, &card_data, &cfg);
+        let capture = shard_ctx
+            .as_ref()
+            .filter(|_| !truncated)
+            .map(|(_, reg, prof)| (Arc::clone(reg), *prof));
+        let (mut outcome, decisions) =
+            replay_recording_with_capture(&recording, &card_data, &cfg, capture);
         if truncated {
             // A clean replay of a cut-off game verifies its prefix only.
             if let ReplayOutcome::Pass { steps_consumed, skipped_actions, .. } = outcome {
@@ -148,6 +225,30 @@ fn run(args: Args) -> ExitCode {
                     skipped_actions,
                 };
             }
+        } else if let (
+            Some((emitter, _, _)),
+            ReplayOutcome::Pass {
+                steps_consumed,
+                winner,
+                skipped_actions,
+            },
+        ) = (shard_ctx.as_mut(), &outcome)
+        {
+            let source_file = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("unknown.jsonl");
+            if let Err(e) = emitter.push_game(
+                &recording,
+                source_file,
+                *winner,
+                *steps_consumed,
+                *skipped_actions,
+                decisions,
+            ) {
+                eprintln!("error: shard emission failed for {}: {e}", path.display());
+                return ExitCode::from(2);
+            }
         }
         if args.verbose {
             eprintln!("  {} → {}", path.display(), summary(&outcome));
@@ -155,6 +256,26 @@ fn run(args: Args) -> ExitCode {
         }
         recordings.push(recording);
         outcomes.push(outcome);
+    }
+
+    if let Some((emitter, _, _)) = shard_ctx {
+        match emitter.finish() {
+            Ok(s) => eprintln!(
+                "Emitted {} row(s) across {} game(s) into {} ({} shard(s), wins P0={} P1={}, skipped_with_unconfirmed_plays={}, skipped_empty={}).",
+                s.rows,
+                s.games,
+                s.out_dir.display(),
+                s.shards,
+                s.wins[0],
+                s.wins[1],
+                s.skipped_games_due_to_skipped_plays,
+                s.skipped_empty_games,
+            ),
+            Err(e) => {
+                eprintln!("error: finalizing shards failed: {e}");
+                return ExitCode::from(2);
+            }
+        }
     }
 
     let entries: Vec<(&RecordingV1, &ReplayOutcome)> =

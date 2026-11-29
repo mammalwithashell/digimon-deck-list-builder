@@ -43,8 +43,9 @@ def _write_synthetic_v3_shard(
     sec_map = {s.name: s.offset for s in layout.sections}
     perm_off = sec_map["permanent_slots"]
     hand_off = sec_map["own_hand"]
+    top_card_off = 4 if int(layout.tensor_version) >= 3 else 8
     obs[:, perm_off] = 1.0
-    obs[:, perm_off + 8] = 3.0  # card index 3
+    obs[:, perm_off + top_card_off] = 3.0  # card index 3
     obs[:, hand_off] = 1.0
     obs[:, hand_off + 1] = 5.0  # card index 5
 
@@ -117,29 +118,62 @@ def test_standard_v3_profile_and_cross_profile_tensor_getter():
     p3 = get_tensor_profile("standard_v3")
     assert p3.id == "standard_v3"
     assert p3.tensor_version == 3
-    assert p3.tensor_size == 9746
-    assert get_tensor_profile_for_observation_shape((9746,)).id == "standard_v3"
+    assert p3.tensor_size == 5890
+    assert get_tensor_profile_for_observation_shape((5890,)).id == "standard_v3"
     assert get_tensor_profile_for_observation_shape((9874,)).id == "standard_lite_deck_v2"
 
     deck = _basic_deck()
     runner = RustHeadlessGame(deck, deck, seed=11, observation_profile="standard_v3")
     obs_v3 = np.asarray(runner.get_board_tensor(1), dtype=np.float32)
     obs_v2 = np.asarray(runner.get_board_tensor_for_profile(2, "standard_lite_v2"), dtype=np.float32)
-    assert obs_v3.shape == (9746,)
+    assert obs_v3.shape == (5890,)
     assert obs_v2.shape == (9434,)
     assert obs_v3[0] == 3.0
     assert obs_v2[0] == 2.0
 
 
 def test_fuzz_tensor_standard_v3_zero_collisions():
-    from tools.puzzle_lab.tensor_fuzzer import CORE_RULE_FAMILIES, run_tensor_completeness_fuzz
+    from tools.puzzle_lab.tensor_fuzzer import (
+        CORE_RULE_FAMILIES,
+        EXTRA_RULE_FAMILIES,
+        run_tensor_completeness_fuzz,
+    )
 
+    all_families = list(CORE_RULE_FAMILIES) + list(EXTRA_RULE_FAMILIES)
     report = run_tensor_completeness_fuzz(
         profile="standard_v3",
-        families=list(CORE_RULE_FAMILIES),
+        families=all_families,
     )
     collisions = [r.family for r in report.results if r.status != "distinguished"]
     assert not collisions, f"standard_v3 still has tensor collisions: {collisions}"
+
+    # Verify lingering_blanket_ruin_mode is a real collision on v2 (L1 == 0.0) and distinguished on v3
+    v2_ruin = run_tensor_completeness_fuzz(
+        profile="standard_lite_v2",
+        families=["lingering_blanket_ruin_mode"],
+    )
+    assert v2_ruin.results[0].semantic_divergence_verified is True
+    assert v2_ruin.results[0].status == "collision"
+    assert v2_ruin.results[0].l1_diff == 0.0
+
+    # Verify the committed Ruin Mode teaching exam loads, validates, and replays cleanly to winner == 1
+    from digimon_gym.agents.studio_puzzles import load_studio_puzzle
+    from tools.puzzle_lab import validate_studio_puzzle_doc
+
+    exam_path = Path("qa/puzzles/ex4-ruin-mode-stay-in-raising-under-dp-blanket.json")
+    raw_doc = json.loads(exam_path.read_text(encoding="utf-8"))
+    validate_studio_puzzle_doc(raw_doc)
+    puzzle = load_studio_puzzle(exam_path)
+    assert puzzle.id == "ex4-ruin-mode-stay-in-raising-under-dp-blanket"
+    g = RustHeadlessGame(raw_doc["decks"]["1"], raw_doc["decks"]["2"], seed=0, observation_profile="standard_v3")
+    g.skip_mulligan()
+    g.apply_scenario(json.dumps({"state": raw_doc["setup"]["state"], "zones": raw_doc["setup"]["zones"]}))
+    for a in raw_doc["setup"]["prefix_actions"]:
+        g.step(int(a))
+    target_actions = next(l["actions"] for l in raw_doc["lines"] if l["role"] == "target")
+    for a in target_actions:
+        g.step(int(a))
+    assert g.is_game_over and g.winner_id == 1
 
 
 def test_entity_policy_permutation_equivariance():
@@ -172,40 +206,43 @@ def test_entity_policy_permutation_equivariance():
     hand_off = sec["own_hand"]
     perm_off = sec["permanent_slots"]
 
-    # Hand slot 0 vs Hand slot 5
-    h0 = torch.zeros(32)
+    # Hand slot 0 vs Hand slot 5 (compact standard_v3 row_size = 12)
+    h0 = torch.zeros(12)
     h0[0] = 1.0
     h0[1] = 10.0
-    h0[3] = 0.5
-    h5 = torch.zeros(32)
+    h0[6] = 0.5
+    h5 = torch.zeros(12)
     h5[0] = 1.0
     h5[1] = 25.0
-    h5[3] = 0.8
-    obs_a[0, hand_off : hand_off + 32] = h0
-    obs_a[0, hand_off + 5 * 32 : hand_off + 6 * 32] = h5
+    h5[6] = 0.8
+    obs_a[0, hand_off : hand_off + 12] = h0
+    obs_a[0, hand_off + 5 * 12 : hand_off + 6 * 12] = h5
 
-    # Battle slot 0 vs Battle slot 3 (keep slot index float = 0 to test pure content equivariance)
-    p0 = torch.zeros(99)
+    # Battle slot 0 vs Battle slot 3 (layout-driven slot_size = 92, top_card_id at 4, linked_id at 13)
+    slot_size = int(prof.slot_size)
+    p0 = torch.zeros(slot_size)
     p0[0] = 1.0
     p0[1] = 1.0
-    p0[3] = 1.0
-    p0[8] = 12.0
-    p0[21] = 0.4
-    p3 = torch.zeros(99)
+    p0[2] = 1.0
+    p0[4] = 12.0
+    p0[6] = 0.4
+    p0[13] = 7.0
+    p3 = torch.zeros(slot_size)
     p3[0] = 1.0
     p3[1] = 1.0
-    p3[3] = 1.0
-    p3[8] = 44.0
-    p3[21] = 0.9
-    obs_a[0, perm_off : perm_off + 99] = p0
-    obs_a[0, perm_off + 3 * 99 : perm_off + 4 * 99] = p3
+    p3[2] = 1.0
+    p3[4] = 44.0
+    p3[6] = 0.9
+    p3[13] = 19.0
+    obs_a[0, perm_off : perm_off + slot_size] = p0
+    obs_a[0, perm_off + 3 * slot_size : perm_off + 4 * slot_size] = p3
 
     # Permuted observation: swap hand 0 <-> 5 and battle 0 <-> 3
     obs_b = obs_a.clone()
-    obs_b[0, hand_off : hand_off + 32] = h5
-    obs_b[0, hand_off + 5 * 32 : hand_off + 6 * 32] = h0
-    obs_b[0, perm_off : perm_off + 99] = p3
-    obs_b[0, perm_off + 3 * 99 : perm_off + 4 * 99] = p0
+    obs_b[0, hand_off : hand_off + 12] = h5
+    obs_b[0, hand_off + 5 * 12 : hand_off + 6 * 12] = h0
+    obs_b[0, perm_off : perm_off + slot_size] = p3
+    obs_b[0, perm_off + 3 * slot_size : perm_off + 4 * slot_size] = p0
 
     h0_in = torch.zeros((1, 1, 64))
     c0_in = torch.zeros((1, 1, 64))
@@ -270,7 +307,7 @@ def test_entity_distill_export_onnx_and_critic_calibration(tmp_path: Path):
     # OnnxLstmPolicy auto-detects hidden_size=192 and works seamlessly on combined graph
     pol = OnnxLstmPolicy(str(out_onnx))
     assert pol.hidden_size == 192
-    dummy_obs = np.zeros((9746,), dtype=np.float32)
+    dummy_obs = np.zeros((5890,), dtype=np.float32)
     mask = np.zeros((ACTION_SPACE_SIZE,), dtype=np.int8)
     mask[62] = 1
     assert pol.predict(dummy_obs, mask) == 62
@@ -280,7 +317,7 @@ def test_entity_distill_export_onnx_and_critic_calibration(tmp_path: Path):
     so.intra_op_num_threads = 1
     so.inter_op_num_threads = 1
     sess = ort.InferenceSession(str(out_onnx), sess_options=so, providers=["CPUExecutionProvider"])
-    obs_b = np.zeros((1, 9746), dtype=np.float32)
+    obs_b = np.zeros((1, 5890), dtype=np.float32)
     h_b = np.zeros((1, 1, 192), dtype=np.float32)
     c_b = np.zeros((1, 1, 192), dtype=np.float32)
     for _ in range(5):
@@ -365,7 +402,7 @@ def test_cross_profile_python_opponent_v3_env_vs_v2_onnx(tmp_path: Path):
     deck = _basic_deck()
     env = DigimonEnv(deck1=deck, deck2=deck, tensor_profile="standard_v3")
     obs, info = env.reset(seed=5)
-    assert obs.shape == (9746,)
+    assert obs.shape == (5890,)
 
     opp_fn = make_agent_opponent_fn(str(v2_onnx), algorithm="lstm")
     action = opp_fn(env)
@@ -383,15 +420,20 @@ def test_v3_campaign_plan_sprt_and_architect_fidelity(tmp_path: Path):
     )
 
     # Campaign plan enforces delayed frozen v2 introduction (off in Phase 0 & 1, ramped in Phase 2)
+    # and keeps Phase-0 human warm-start shards strictly out of Phase 1+ MCTS replay windows.
+    ws_dir = tmp_path / "aegis_v3_shards"
     cfg = V3CampaignConfig(
         work_dir=tmp_path / "run",
         decks_json=tmp_path / "decks.json",
+        warmstart_shards=[ws_dir],
         frozen_v2_models=[tmp_path / "v2_champ.onnx"],
         phase1_gens=2,
         total_gens=4,
         dry_run=True,
     )
     plan = generate_campaign_plan(cfg)
+    assert str(ws_dir) in plan["phases"][0]["distill_cmd"]
+    assert str(ws_dir) not in plan["phases"][1]["distill_cmd"]
     assert plan["phases"][0]["legacy_opponents_enabled"] is False
     assert plan["phases"][1]["legacy_opponents_enabled"] is False
     assert plan["phases"][2]["legacy_opponents_enabled"] is False
@@ -430,3 +472,30 @@ def test_v3_campaign_plan_sprt_and_architect_fidelity(tmp_path: Path):
     assert len(rep["pilots"]["v3_entity"]["disagreements"]) == 0
     assert rep["pilots"]["greedy"]["top1_match"] is False
     assert len(rep["pilots"]["greedy"]["disagreements"]) >= 1
+
+
+def test_digilab_deck_completer_avoids_starter_filler():
+    from collections import Counter
+    from tools.aegis_corpus import DigiLabDeckCompleter
+
+    completer = DigiLabDeckCompleter.from_files()
+    # Partial Examon observation (only 9 main cards + 1 egg observed)
+    obs_main = Counter({"EX3-074": 2, "EX3-020": 2, "BT20-042": 2, "P-105": 3})
+    obs_eggs = Counter({"EX3-001": 1})
+    comp = completer.complete_seat_deck(
+        obs_main,
+        obs_eggs,
+        archetype_hint="Examon",
+        deck_icon="EX3-074",
+    )
+    assert len(comp.main_deck) == 50
+    assert len(comp.egg_deck) == 4
+    assert comp.used_starter_filler is False
+    assert "BT1-010" not in comp.main_deck
+    assert "BT1-001" not in comp.egg_deck
+    # Observed cards preserved verbatim
+    main_counts = Counter(comp.main_deck)
+    for cid, cnt in obs_main.items():
+        assert main_counts[cid] >= cnt
+    assert Counter(comp.egg_deck)["EX3-001"] >= 1
+    assert comp.completed_main_added == 50 - sum(obs_main.values())

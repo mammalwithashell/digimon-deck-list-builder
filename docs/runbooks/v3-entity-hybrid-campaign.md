@@ -15,16 +15,17 @@ Legacy `v2` models (`MaskableMlpLstmPolicy` + `CardEmbeddingExtractor`) concaten
 The `v3` stack replaces both ends with a compact, permutation-equivariant entity architecture:
 
 ```text
-standard_v3 flat tensor (9,746 floats)
-  ├─ SharedCardEncoder (frozen 32-dim printed card features from data/cards.json + 16-dim learned ID residual -> card_dim=48)
-  ├─ Entity Encoders (shared weights across slots)
-  │    ├─ global_tok (1):       global[64] + player_summary[64] + decision_context[64] -> d_model=128
-  │    ├─ perm_tok (30):        15 own + 15 opp permanents (header + top_card + mean/max pooled 12 sources) -> d_model=128
-  │    ├─ hand_tok (30):        30 own hand cards (scalars + card_emb) -> d_model=128
-  │    └─ zone_tok (6):         mean/max pools over own/opp trash, own/opp face-up sec, revealed, own decklist -> d_model=128
-  ├─ Core Pre-LN Self-Attention (1 layer, 4 heads, ffn=256 over 67 tokens with key-padding mask)
-  ├─ Pending-Choice Cross-Attention (32 pending rows attending onto the 67 core tokens)
-  ├─ Shared LSTM Core (H=192, shared_lstm=True) over pooled [global, my_perms, opp_perms, hand, zones]
+standard_v3 flat tensor (5,890 floats — 38–40% smaller than v2 9,434 / 9,874)
+  ├─ SharedCardEncoder (frozen 32-dim printed card features from data/cards.json + 16-dim learned ID residual -> card_dim=48;
+  │                     pre-baked into a single lossless lookup initializer at ONNX export)
+  ├─ Entity Encoders (shared weights across slots; strict permutation equivariance)
+  │    ├─ global_tok (1):       global[48] (incl. 13-float active combat context) + player_summary[2][28] (incl. 19 floodgates & lingering DP sum) -> d_model=128
+  │    ├─ perm_tok (30):        15 own + 15 opp permanents (56-float header + top_card + sum-pooled 2 linked_card_ids + mean/max pooled 12 sources) -> d_model=128
+  │    ├─ hand_tok (30):        30 own hand cards (12 scalars + card_emb) -> d_model=128
+  │    └─ zone_tok (7):         mean/max pools over own/opp trash, own/opp face-up sec, revealed, own decklist, and active_lingering_effects[8][8] -> d_model=128
+  ├─ Core Pre-LN Self-Attention (1 layer, 4 heads, ffn=256 over 68 tokens with key-padding mask)
+  ├─ Pending-Choice Cross-Attention (32 pending rows [56 floats] attending onto the 68 core tokens)
+  ├─ Shared LSTM Core (H=192, shared_lstm=True) over pooled [global, my_perms, opp_perms, hand, zones/lingering]
   ├─ FactorizedPointerHead (exact static (B, 2192) logits):
   │    ├─ PLAY_HAND (0..30), HAND_EFFECT (30..60), DNA (63..93) from conditioned hand_tok
   │    ├─ ATTACK (100..310) via bilinear Q(my_perm[0..14]) · K([opp_perm[0..14], sec_target])
@@ -36,15 +37,23 @@ standard_v3 flat tensor (9,746 floats)
   └─ Training-Only Auxiliary Heads (dropped at ONNX export): sec_margin, turns_remaining, opp_archetype_logits
 ```
 
-### Measured Footprint & CPU ONNX Speed vs. Legacy `v2`
+### Measured Footprint, Throughput & Time-Saved Benchmark vs. Legacy `v2`
 
-| Model | Observation Profile | ONNX Graphs | Inference Params | Total ONNX Size | 1-Thread CPU ONNX Speed |
-|---|---|---|---:|---:|---:|
-| Legacy flat `384`-LSTM | `standard_lite_v2` (9,434) | 2 (`actor` + `.value`) | ~14.8M combined | `59.2 MB` (`29.6 × 2`) | `407–435 dec/s` actor only (~`215 dec/s` MCTS) |
-| Legacy flat `192`-LSTM | `standard_lite_v2` (9,434) | 2 (`actor` + `.value`) | ~6.8M combined | `27.4 MB` (`13.7 × 2`) | `1,004–1,603 dec/s` actor only (~`550 dec/s` MCTS) |
-| **`EntityAttention(d=128,1L,H=192)`** | **`standard_v3` (9,746)** | **1 (`value_head: "inline"`)** | **`1,236,729`** | **`7.36 MB`** | **`417.9 dec/s` combined policy + value** |
+Measured apples-to-apples on idle local CPU + CUDA (`code/tools/benchmark_v3_throughput.py`, release `digimon-engine-cli selfplay` with production `320` sims / `64` reduced / `25%` full / `4` worlds / `B=4` / `macro-substeps 16` on `data/training_pools/ex13-small3/decks.json`):
 
-Because policy and value share one ONNX graph (`(obs, h_in, c_in) -> (logits, value, h_out, c_out)`), Rust `BatchedLstmPolicyValueEvaluator` runs a single forward pass per MCTS leaf batch (`critic_session: None`), while policy-only `OnnxLstmPolicy` consumers fetch `["logits", "h_out", "c_out"]` by name unchanged.
+| Metric | Legacy `v2` Flat `384`-LSTM (`standard_lite_v2`, 9,434) | Legacy `v2` Flat `192`-LSTM (`standard_lite_v2`, 9,434) | **`v3` Entity-Attention (`standard_v3`, 5,890)** | **`v3` vs. `v2` `384`-LSTM (Current `ccx43` Prod)** |
+|---|---:|---:|---:|---:|
+| ONNX Graphs | 2 (`actor` + `.value`) | 2 (`actor` + `.value`) | **1 (`value_head: "inline"`, baked `SharedCardEncoder`)** | **Half the graph passes** |
+| Inference Params / Total ONNX Size | `9.21M` / `55.90 MB` | `3.95M` / `25.83 MB` | **`1.22M` / `7.28 MB`** | **`7.7×` smaller ONNX** |
+| Shard Footprint (`MB / 100k rows` / live `B/row`) | `3,598.8 MB` / `37.9 KB` | `3,598.8 MB` / `37.9 KB` | **`2,246.9 MB` / `23.7 KB`** | **`-37.6%` disk & RAM** |
+| 1-Thread CPU ONNX `B=1` Policy-Only (Architect Tier-1) | `314.7 dec/s` | `701.0 dec/s` | **`376.9 dec/s`** | **`+19.8%` faster** |
+| 1-Thread CPU ONNX `B=1` MCTS Policy+Value | `173.7 dec/s` | `346.1 dec/s` | **`366.9 dec/s`** | **`2.11×` faster** (`+6%` vs `192`) |
+| 1-Thread CPU ONNX `B=4` MCTS Policy+Value | `590.1 dec/s` | `1,373.6 dec/s` | **`616.7 dec/s`** | **`+4.5%` faster** |
+| Distillation (`s/epoch`, 2k rows, CUDA / CPU) | `0.89s` / `8.49s` | `0.41s` / `5.92s` | **`0.71s` / `12.63s`** | **`20.2%` faster on GPU** |
+| Live Release Rust MCTS `320/64/4` (`s/game`, 1 core) | `40.54 s/game` (`0.245 s/row`) | `23.53 s/game` (`0.160 s/row`) | **`31.26 s/game` (`0.166 s/row`)** | **`-22.9%` wall-time/game (`-32.3%` per row)** |
+| Projected 16-Core `ccx43` (`games/hr` / `hr per 1,500g`) | `1,421 g/hr` / `1.06 hr` | `2,448 g/hr` / `0.61 hr` | **`1,843 g/hr` / `0.81 hr`** | **`+29.7%` higher throughput** |
+
+Because policy and value share one ONNX graph (`(obs, h_in, c_in) -> (logits, value, h_out, c_out)`) and `SharedCardEncoder` (`static_table + id_embedding + proj`) is losslessly pre-baked into a single lookup initializer at ONNX export (`code/tools/export_onnx.py`), Rust `BatchedLstmPolicyValueEvaluator` runs a single forward pass per MCTS leaf batch (`critic_session: None`) while policy-only `OnnxLstmPolicy` consumers fetch `["logits", "h_out", "c_out"]` by name unchanged.
 
 ---
 
@@ -62,13 +71,16 @@ Verified results across the 5 core single-frame rule families:
 
 | Rule Family | `standard_lite_v2` | `standard_v3` | Surfacing Fields in `standard_v3` |
 |---|---|---|---|
-| `opt_spent_vs_unspent` | Distinguished | **Distinguished** | `opt_total`, `opt_used`, per-source `opt_state` |
-| `delay_armed_vs_placing_turn` | **COLLISION** (`L1=0`) | **Distinguished** (`L1=2.40`) | `turn_played_delta` (`27`), `placed_this_turn` (`28`), `delay_armed` (`29`) |
-| `modifier_active_vs_absent` | **COLLISION** (`L1=0`) | **Distinguished** (`L1=1.00`) | 16 permanent modifier/keyword bits (`38..53`, incl. `CannotUnsuspend`) |
-| `facedown_vs_faceup_source` | Distinguished | **Distinguished** | Source redaction + `has_facedown_source` (`54`) + remaining deck counts |
-| `linked_vs_unlinked` | Distinguished | **Distinguished** | `linked_count` |
+| `opt_spent_vs_unspent` | Distinguished | **Distinguished** | `<Succession>`-aware & linked-card deduplicated `opt_total`, `opt_used`, per-source `opt_state` (both own & opp permanents) |
+| `delay_armed_vs_placing_turn` | **COLLISION** (`L1=0`) | **Distinguished** (`L1=2.40`) | `turn_played_delta` (`17`), `placed_this_turn` (`18`), `delay_armed` (`19`) |
+| `modifier_active_vs_absent` | **COLLISION** (`L1=0`) | **Distinguished** (`L1=1.00`) | 24 permanent modifier/suppression/keyword bits (`29..55`, incl. `CannotUnsuspend`, Venusmon `CannotActivateWhenDigivolving/WhenAttacking`, `CannotSuspend`, `CannotBeAttackedBySecurityAttackChanged`) |
+| `facedown_vs_faceup_source` | Distinguished | **Distinguished** | Source redaction + `facedown_source_count` (`10`) + `has_facedown_source` (`11`) + remaining deck counts |
+| `linked_vs_unlinked` | Distinguished | **Distinguished** | `linked_count` (`12`) + **2 visible `linked_card_id`s** (`13..14`) |
 
-`standard_v3` also surfaces `effective_dp`, `dp_modifier_delta`, `effective_sa_delta`, `summoning_sick`, per-hand effective play cost / min legal digivolve cost / breeding & battle evo flags, exact raw pending-choice `action_id`, multi-hot `DigimonAndTamer`/`DigiEgg` source kinds, and fair-information `remaining_unseen` / `in_hand` / `in_trash` counts in `own_original_decklist`.
+`standard_v3` also surfaces:
+- **Board-wide lingering blankets (`active_lingering_effects[8][8]` + `player_summary[27]`):** `FloatingMassModifier`s (EX4-074 ShineGreymon: Ruin Mode `-5000 DP`, BT25-059 / BT26-032 Ceresmon) and `DynamicTriggeredGrant`s (EX1-068 Ice Wall!) with `source_card_id` embedded by `SharedCardEncoder`, visible even after the source leaves the field or on an empty board.
+- **19 player-level floodgates (`player_summary[8..26]`):** `cannot_gain_memory`, `cannot_play_digimon_by_effect`, `cannot_use_option_cards`, `cannot_activate_{on_play,when_digivolving,when_attacking,main_or_sec}`, `cannot_unsuspend_phase`, normalized `cannot_play_digimon_dp_cap / DP_NORM`, etc.
+- **Active combat context (`global_features[35..48]` + `is_current_attacker`/`is_current_defender`),** `effective_dp`/`dp_modifier_delta`/`effective_sa_delta`/`effective_level`/`is_digimon_now`/`cannot_be_blocked`, per-hand effective play cost / min legal digivolve cost / breeding & battle evo flags, exact raw pending-choice `action_id`, multi-hot `DigimonAndTamer`/`DigiEgg` source kinds, and fair-information `remaining_unseen` / `in_hand` / `in_trash` counts in `own_original_decklist`.
 
 ---
 
@@ -76,7 +88,7 @@ Verified results across the 5 core single-frame rule families:
 
 Because `ACTION_SPACE_SIZE = 2192` (`SCHEMA_VERSION = 2`) is unchanged across `v2` and `v3`, a `standard_v3` learner can spar directly against frozen `standard_lite_v2` champions without re-training or converting legacy checkpoints:
 
-- **Rust self-play (`digimon-engine-cli selfplay`):** Each opponent entry in `search-opponent-pool-v1` supports an optional `"observation_profile"` field (or auto-resolves it from `<model>.onnx.meta.json`). Seat A builds `standard_v3` observations (`9746`) and emits only learner rows; Seat B builds `standard_lite_v2` (`9434`) observations for its frozen opponent (`mode: "policy_lstm"` or `"search"`).
+- **Rust self-play (`digimon-engine-cli selfplay`):** Each opponent entry in `search-opponent-pool-v1` supports an optional `"observation_profile"` field (or auto-resolves it from `<model>.onnx.meta.json`). Seat A builds `standard_v3` observations (`5,890`) and emits only learner rows; Seat B builds `standard_lite_v2` (`9,434`) observations for its frozen opponent (`mode: "policy_lstm"` or `"search"`).
 - **Python PPO (`pilot_training.py`):** `make_agent_opponent_fn` reads the opponent's `.onnx` contract metadata and fetches Seat 2 observations via `game.get_board_tensor_for_profile(2, opp_profile)`.
 - **Delayed introduction:** `run_v3_hybrid_campaign.py` keeps frozen `v2` models **off** during Phase 0 and Phase 1 so the fresh `v3` policy learns clean `v3`-grounded habits first, then ramps frozen `v2` opponents in Phase 2 (`15% -> 30%` via PFSP weighting) strictly as **sparring opponents** (never teacher-distilled).
 
@@ -136,13 +148,28 @@ PYTHONPATH=code python code/tools/run_v3_hybrid_campaign.py \
   --dry-run
 ```
 
-### Live Campaign Launch
+### Live Campaign Launch (with Optional Phase-0 Aegis Human Warm-Start Shards)
+
+First, optionally harvest & emit `standard_v3` Phase-0 warm-start shards from public Aegis replays with DigiLab partial decklist completion (avoiding `BT1-010` / `BT1-001` starter-deck filler):
+
+```bash
+PYTHONPATH=code python code/tools/aegis_corpus.py convert \
+  --out-dir runs/aegis_replays \
+  --sets EX13,BT27 \
+  --use-digilab-api \
+  --emit-shards runs/aegis_v3_shards \
+  --tensor-profile standard_v3 \
+  --policy-weight 1.0 --loser-policy-weight 0.35 --policy-label-smoothing 0.05
+```
+
+Then launch the phased campaign (`--warmstart-shards` is pooled into **Phase 0 only** and never leaks into Phase 1+ MCTS replay windows):
 
 ```bash
 PYTHONPATH=code python code/tools/run_v3_hybrid_campaign.py \
   --work-dir runs/v3_ex13_entity_g0 \
   --decks data/training_pools/ex13-superwide-20261127/decks.json \
   --heldout-decks data/training_pools/ex13-superwide-20261127/heldout_decks.json \
+  --warmstart-shards runs/aegis_v3_shards \
   --frozen-v2-league path/to/v2_r2.onnx path/to/v2_spec1.onnx \
   --phase1-gens 2 --total-gens 6 --games-per-gen 1500 --device cuda
 ```

@@ -15,12 +15,14 @@ Tables, and the local/W&B dashboard, see [Card evaluation](CARD_EVALUATION.md).
 ## Owned source/security choices: current contract
 
 `support-complete-digivolution-source-choices` uses action semantic schema **2**
-with **2192** actions. Pending card pages carry 128-float rows; active profile
-sizes are `standard_lite_v2` **9434**, `standard_v3` **9746** (collision-free
-entity-centric profile; see [v3 Entity-Hybrid Runbook](runbooks/v3-entity-hybrid-campaign.md)),
-`standard_lite_deck_v2` **9874**, and `standard_full_v2` **44506**. Resolve
-sizes, positions, schemas and hashes from `digimon_engine.get_observation_layout()`;
-the older migration numbers below record earlier allocations.
+with **2192** actions. Pending card pages carry 128-float rows in `v2` profiles
+and compact 56-float rows in `standard_v3`; active profile sizes are
+`standard_v3` **5890** (compact collision-free entity-native profile; see
+[v3 Entity-Hybrid Runbook](runbooks/v3-entity-hybrid-campaign.md)),
+`standard_lite_v2` **9434**, `standard_lite_deck_v2` **9874**, and
+`standard_full_v2` **44506**. Resolve sizes, positions, schemas and hashes from
+`digimon_engine.get_observation_layout()`; the older migration numbers below
+record earlier allocations.
 
 Rebuild the optimized PyO3 wheel before training. Old checkpoints and exports
 must fail the seven-field model contract, including `action_schema_version`,

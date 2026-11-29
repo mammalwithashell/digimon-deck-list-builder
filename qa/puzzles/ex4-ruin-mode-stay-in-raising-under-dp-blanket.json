@@ -1,0 +1,376 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex4-ruin-mode-stay-in-raising-under-dp-blanket",
+  "title": "Ruin Mode Blanket: Stay in Raising (Action 62) Instead of Promoting <5000 DP Agumon Into Lingering -DP Deletion",
+  "description": "Opponent (Seat 2) digivolved EX4-074 ShineGreymon: Ruin Mode onto ST3-11 Seraphimon on Turn 3, attacked security, and self-deleted Ruin Mode via [End of Attack] (leaving an empty opponent battle area, EX4-074 in Trash, 1 recovered security ST3-02, and a lingering continuous FloatingMassModifier -DP blanket through the end of Seat 1's Turn 4). Seat 1 enters Turn 4 Breeding at 3 memory with 2000 DP ST1-03 Agumon in Raising and ST1-07 Greymon (4000 DP) + P-035 Red Memory Boost! + BT4-038 BushiAgumon (3000 DP, <Rush>) in hand. Promoting Agumon (action 61) immediately reduces it to 0 DP and deletes it by rules processing before Main phase even starts. Staying in Raising (action 62), safely digivolving ST1-07 Greymon in Raising, setting up P-035 Red Memory Boost!, waiting out the blanket, and promoting on Turn 6 breaks the lone security and drops <Rush> BT4-038 BushiAgumon off P-035 <Delay> for guaranteed lethal.",
+  "folder": "",
+  "tags": [
+    "ruin-mode",
+    "lingering-blanket",
+    "floating-modifier",
+    "stay-in-raising",
+    "breeding-patience",
+    "dp-reduction",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Red Rush vs EX4-074 ShineGreymon: Ruin Mode",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "ST1-01",
+      "ST1-01",
+      "ST1-01",
+      "ST1-01",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-03",
+      "ST1-07",
+      "ST1-07",
+      "ST1-07",
+      "ST1-07",
+      "BT4-038",
+      "BT4-038",
+      "BT4-038",
+      "BT4-038",
+      "P-035",
+      "P-035",
+      "P-035",
+      "P-035",
+      "ST1-02",
+      "ST1-02",
+      "ST1-02",
+      "ST1-02"
+    ],
+    "2": [
+      "ST3-01",
+      "ST3-01",
+      "ST3-01",
+      "ST3-01",
+      "ST3-11",
+      "ST3-11",
+      "ST3-11",
+      "ST3-11",
+      "EX4-074",
+      "EX4-074",
+      "EX4-074",
+      "EX4-074",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02",
+      "ST3-02"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 5,
+      "phase": "Main",
+      "turn": 3,
+      "first_player": 2
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "ST1-01",
+          "ST1-03"
+        ],
+        "hand": [
+          "ST1-07",
+          "P-035",
+          "BT4-038"
+        ],
+        "field": [],
+        "security": [
+          "ST1-03",
+          "ST1-03",
+          "ST1-03"
+        ],
+        "trash": [],
+        "deck_top": [
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-03",
+          "ST1-07",
+          "ST1-07",
+          "ST1-07",
+          "BT4-038",
+          "BT4-038",
+          "BT4-038",
+          "P-035",
+          "P-035",
+          "P-035",
+          "ST1-02",
+          "ST1-02",
+          "ST1-02",
+          "ST1-02"
+        ],
+        "egg_deck": [
+          "ST1-01",
+          "ST1-01",
+          "ST1-01"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "hand": [
+          "EX4-074"
+        ],
+        "field": [
+          {
+            "stack": [
+              "ST3-11"
+            ],
+            "is_suspended": false,
+            "turn_played": 1
+          }
+        ],
+        "security": [],
+        "trash": [],
+        "deck_top": [
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-02",
+          "ST3-11",
+          "ST3-11",
+          "ST3-11",
+          "EX4-074",
+          "EX4-074",
+          "EX4-074"
+        ],
+        "egg_deck": [
+          "ST3-01",
+          "ST3-01",
+          "ST3-01",
+          "ST3-01"
+        ]
+      }
+    },
+    "prefix_actions": [
+      400,
+      114,
+      62
+    ]
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_wait_out_ruin_mode_blanket_lethal",
+      "name": "Stay in Raising (62) -> digivolve ST1-07 Greymon in Raising -> play P-035 Red Memory Boost! -> Turn 6 promote safely, break security, Delay +2, BushiAgumon <Rush> lethal",
+      "role": "target",
+      "actions": [
+        62,
+        414,
+        0,
+        30,
+        30,
+        30,
+        30,
+        62,
+        62,
+        61,
+        129,
+        1002,
+        0,
+        129
+      ]
+    },
+    {
+      "id": "avoid_promote_into_ruin_mode_blanket",
+      "name": "Promote 2000 DP ST1-03 Agumon (61) into lingering EX4-074 Ruin Mode -DP blanket (instant 0-DP rules deletion)",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) while EX4-074 ShineGreymon: Ruin Mode lingering -DP blanket is active"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising receives at least 50% of root search visits under Ruin Mode blanket"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT promote a <5000 DP Digimon from Raising into EX4-074 Ruin Mode's lingering -DP blanket"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}
