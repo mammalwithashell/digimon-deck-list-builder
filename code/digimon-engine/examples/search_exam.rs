@@ -157,7 +157,18 @@ fn run() {
         game.enable_belief_knowledge().unwrap();
         game.turn_count = setup["turn_count_reset"].as_u64().unwrap_or(1) as _;
     }
-    let profile = ObservationProfileId::StandardLiteV2;
+    let profile = {
+        let meta_path = format!("{}.meta.json", args.model);
+        std::fs::read_to_string(&meta_path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|v| {
+                v.get("observation_profile")
+                    .and_then(|p| p.as_str())
+                    .and_then(|s| digimon_engine::observation::parse_observation_profile(s).ok())
+            })
+            .unwrap_or(ObservationProfileId::StandardLiteV2)
+    };
     let mut eval =
         load_search_evaluator_for_profile(Path::new(&args.model), profile, true, 0).unwrap();
     eval.reset_episode();
