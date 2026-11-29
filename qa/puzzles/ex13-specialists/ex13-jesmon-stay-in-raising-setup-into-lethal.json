@@ -1,0 +1,378 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-jesmon-stay-in-raising-setup-into-lethal",
+  "title": "Jesmon: Stay in Raising (62) with BaoHuckmon, Set Up EX13-075 Mon Searcher, Absorb Hit at 5 Security, and Promote Next Turn for Double-Swing Lethal",
+  "description": "Jesmon (Seat 1) enters Turn 3 Breeding at 1 memory with BT13-013 BaoHuckmon (over EX13-009 Huckmon / BT8-001 Gurimon) in Breeding, 5 security, and only EX13-075 Mon + BT6-084 Sistermon Ciel in hand. Opponent (Rose Rave) controls unsuspended BT25-104 ShineGreymon: Burst Mode (15000 DP Raid/Blocker, [When Attacking] -15000 DP) and 1 non-bomb security (BT26-036 Lalamon). Prematurely promoting (61) cannot climb or break through 15000 DP on 1 memory and exposes BaoHuckmon to be wiped on Turn 4. Staying in Raising (62) and playing EX13-075 Mon searches BT6-015 SaviorHuckmon, safely absorbs Burst Mode's Turn 4 swing with 5 -> 3 security, sets Turn 5 memory to 3, and promotes BaoHuckmon into BT6-015 SaviorHuckmon (free Sistermon Ciel refunding +3 memory) -> EX13-014 Jesmon with BT6-015 inherited unsuspend for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "jesmon",
+    "stay-in-raising",
+    "breeding-patience",
+    "setup-into-lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Jesmon vs Rose Rave",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "BT8-001",
+      "BT8-001",
+      "BT8-001",
+      "BT8-001",
+      "BT10-112",
+      "BT10-112",
+      "BT13-013",
+      "BT13-013",
+      "BT13-013",
+      "BT13-013",
+      "BT20-014",
+      "BT20-014",
+      "BT20-014",
+      "BT20-021",
+      "BT23-006",
+      "BT23-006",
+      "BT23-006",
+      "BT23-006",
+      "BT23-076",
+      "BT23-076",
+      "BT6-015",
+      "BT6-084",
+      "BT6-084",
+      "EX13-009",
+      "EX13-009",
+      "EX13-009",
+      "EX13-009",
+      "EX13-011",
+      "EX13-011",
+      "EX13-011",
+      "EX13-011",
+      "EX13-012",
+      "EX13-012",
+      "EX13-012",
+      "EX13-012",
+      "EX13-014",
+      "EX13-014",
+      "EX13-014",
+      "EX13-014",
+      "EX13-061",
+      "EX13-061",
+      "EX13-061",
+      "EX13-061",
+      "EX13-065",
+      "EX13-065",
+      "EX13-066",
+      "EX13-066",
+      "EX13-075",
+      "EX13-075",
+      "ST12-13",
+      "ST12-13",
+      "ST12-15",
+      "ST12-15",
+      "ST12-15"
+    ],
+    "2": [
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "BT25-104",
+      "BT26-036",
+      "BT26-036",
+      "BT26-036",
+      "BT26-036",
+      "BT26-039",
+      "BT26-039",
+      "BT26-039",
+      "BT26-039",
+      "BT26-044",
+      "BT26-044",
+      "BT26-044",
+      "BT26-049",
+      "BT26-049",
+      "BT26-049",
+      "BT26-049",
+      "BT26-050",
+      "BT26-050",
+      "BT26-050",
+      "BT26-091",
+      "BT26-091",
+      "BT26-091",
+      "BT26-091",
+      "BT26-098",
+      "P-235",
+      "ST24-04",
+      "ST24-04",
+      "ST24-04",
+      "ST24-04",
+      "ST24-08",
+      "ST24-09",
+      "ST24-09",
+      "ST24-09",
+      "ST24-09",
+      "ST24-10",
+      "ST24-10",
+      "ST24-10",
+      "ST24-10",
+      "ST24-11",
+      "ST24-11",
+      "ST24-12",
+      "ST24-12",
+      "ST24-14",
+      "ST24-14",
+      "ST24-14",
+      "ST24-14",
+      "ST24-15",
+      "ST24-15",
+      "ST24-15",
+      "ST24-15"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 1,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT8-001",
+          "EX13-009",
+          "BT13-013"
+        ],
+        "deck_top": [
+          "BT6-015",
+          "ST12-13",
+          "ST12-13",
+          "EX13-014",
+          "BT20-014",
+          "BT20-014",
+          "BT10-112",
+          "BT10-112",
+          "BT13-013",
+          "BT13-013",
+          "BT13-013",
+          "BT20-014",
+          "BT20-021",
+          "BT23-076",
+          "BT6-084",
+          "EX13-009",
+          "EX13-009",
+          "EX13-009",
+          "EX13-011",
+          "EX13-011",
+          "EX13-011",
+          "EX13-011",
+          "EX13-012",
+          "EX13-012",
+          "EX13-012",
+          "EX13-012",
+          "EX13-014",
+          "EX13-014",
+          "EX13-014",
+          "EX13-061",
+          "EX13-061",
+          "EX13-061",
+          "EX13-061",
+          "EX13-075"
+        ],
+        "egg_deck": [
+          "BT8-001",
+          "BT8-001",
+          "BT8-001"
+        ],
+        "field": [],
+        "hand": [
+          "EX13-075",
+          "BT6-084"
+        ],
+        "security": [
+          "BT23-006",
+          "BT23-006",
+          "BT23-006",
+          "BT23-006",
+          "BT23-076"
+        ],
+        "trash": [
+          "ST12-15",
+          "ST12-15",
+          "ST12-15",
+          "EX13-065",
+          "EX13-065",
+          "EX13-066",
+          "EX13-066"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "BT26-098",
+          "BT26-050",
+          "BT26-050",
+          "BT26-050",
+          "BT26-036",
+          "BT26-036",
+          "BT26-036",
+          "BT26-039",
+          "BT26-039",
+          "BT26-039",
+          "BT26-039",
+          "BT26-044",
+          "BT26-044",
+          "BT26-044",
+          "BT26-049",
+          "BT26-049",
+          "BT26-049",
+          "BT26-049",
+          "BT26-091",
+          "BT26-091",
+          "BT26-091",
+          "BT26-091",
+          "P-235",
+          "ST24-04",
+          "ST24-04",
+          "ST24-04",
+          "ST24-04",
+          "ST24-08",
+          "ST24-09",
+          "ST24-09",
+          "ST24-09",
+          "ST24-09",
+          "ST24-10",
+          "ST24-10",
+          "ST24-10",
+          "ST24-10",
+          "ST24-11",
+          "ST24-11",
+          "ST24-12",
+          "ST24-12",
+          "ST24-14",
+          "ST24-14",
+          "ST24-14",
+          "ST24-14",
+          "ST24-15",
+          "ST24-15",
+          "ST24-15",
+          "ST24-15"
+        ],
+        "egg_deck": [],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-104"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "BT26-036"
+        ],
+        "trash": [
+          "ST24-01",
+          "ST24-01",
+          "ST24-01",
+          "ST24-01"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_play_mon_next_turn_jesmon_lethal",
+      "name": "Stay in Raising (62) -> play EX13-075 Mon (search BT6-015) -> survive Turn 4 -> promote Turn 5 into BT6-015 (free Sistermon Ciel +3 mem) -> EX13-014 Jesmon double-swing lethal",
+      "role": "target",
+      "actions": [
+        62,
+        0,
+        30,
+        30,
+        30,
+        61,
+        416,
+        0,
+        30,
+        31,
+        401,
+        129,
+        30,
+        129
+      ]
+    },
+    {
+      "id": "avoid_premature_promote",
+      "name": "Prematurely promote BaoHuckmon (61) at 1 memory into 15000 DP Raid/-15k Burst Mode",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect BaoHuckmon and set up EX13-075 Mon"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising (62) receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote BaoHuckmon (action 61) before Mon setup"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": "BT25-104",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks"
+    }
+  ]
+}

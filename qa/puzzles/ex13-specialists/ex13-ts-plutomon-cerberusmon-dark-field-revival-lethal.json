@@ -1,0 +1,423 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-ts-plutomon-cerberusmon-dark-field-revival-lethal",
+  "title": "TS Plutomon: Attack First with Cerberusmon to Cast Dark Field from Trash, Mid-Attack Trash-Digivolve Plutomon to Wipe Dual Blockers & Revive Titamon + SkullBaluchimon for <Execute> Lethal",
+  "description": "TS Plutomon (Seat 1) enters Turn 4 Main at 3 memory with unsuspended BT26-074 Cerberusmon (over BT24-009 Shamanmon + BT24-013 Fugamon), BT26-100 Dark Field in trash, and BT26-059 Plutomon + BT24-081 Titamon + SkullBaluchimon in hand against two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 1 non-bomb security (ST20-02). Alt-digivolving Plutomon onto Cerberusmon first (cost 4 -> -1 memory) passes turn before Cerberusmon can attack, leaving only 1 <Execute> check and losing on Turn 5; hard-playing Plutomon for 13 memory hits -10 with 0 attacks. Declaring an attack on security with Cerberusmon FIRST (action 114) trashes Plutomon to cast Dark Field from trash for 1 memory, triggers Shamanmon's inherited trash-digivolve into Plutomon mid-attack, trashes & revives Titamon + SkullBaluchimon while Plutomon's [All Turns] wipes both 12000 DP Blockers before BlockTiming, clears security (1 -> 0), and finishes via <Execute>.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "ts-plutomon",
+    "plutomon",
+    "cerberusmon",
+    "dark-field",
+    "mid-attack-digivolve",
+    "blocker-wipe",
+    "execute",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Plutomon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "BT6-006",
+      "BT6-006",
+      "BT6-006",
+      "BT6-006",
+      "BT24-009",
+      "BT24-009",
+      "BT24-009",
+      "BT24-009",
+      "BT24-013",
+      "BT24-013",
+      "BT24-013",
+      "BT24-021",
+      "BT24-021",
+      "BT24-021",
+      "BT24-021",
+      "BT24-026",
+      "BT24-026",
+      "BT24-026",
+      "BT24-042",
+      "BT24-042",
+      "BT24-042",
+      "BT24-045",
+      "BT24-045",
+      "BT24-045",
+      "BT24-045",
+      "BT24-075",
+      "BT24-075",
+      "BT24-075",
+      "BT24-081",
+      "BT24-081",
+      "BT24-081",
+      "BT24-098",
+      "BT24-098",
+      "BT24-098",
+      "BT25-084",
+      "BT25-084",
+      "BT25-084",
+      "BT26-047",
+      "BT26-056",
+      "BT26-056",
+      "BT26-059",
+      "BT26-059",
+      "BT26-059",
+      "BT26-074",
+      "BT26-074",
+      "BT26-074",
+      "BT26-078",
+      "BT26-079",
+      "BT26-079",
+      "BT26-092",
+      "BT26-092",
+      "BT26-092",
+      "BT26-100",
+      "BT26-100"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT26-059",
+          "BT26-059",
+          "BT26-079",
+          "BT26-079",
+          "BT24-075",
+          "BT24-075",
+          "BT24-075",
+          "BT26-074",
+          "BT26-074",
+          "BT24-009",
+          "BT24-009",
+          "BT24-009",
+          "BT24-013",
+          "BT24-013",
+          "BT24-021",
+          "BT24-021",
+          "BT24-021",
+          "BT24-026",
+          "BT24-026",
+          "BT24-026",
+          "BT24-042",
+          "BT24-042",
+          "BT24-045",
+          "BT24-045",
+          "BT24-045",
+          "BT24-045",
+          "BT24-081",
+          "BT24-081",
+          "BT24-098",
+          "BT24-098",
+          "BT24-098",
+          "BT25-084",
+          "BT25-084",
+          "BT25-084",
+          "BT26-047",
+          "BT26-056",
+          "BT26-056",
+          "BT26-078",
+          "BT26-092",
+          "BT26-092",
+          "BT26-092",
+          "BT26-100"
+        ],
+        "egg_deck": [
+          "BT6-006",
+          "BT6-006",
+          "BT6-006"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT6-006",
+              "BT24-009",
+              "BT24-013",
+              "BT26-074"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT26-059",
+          "BT24-081",
+          "BT24-021"
+        ],
+        "security": [
+          "BT24-042"
+        ],
+        "trash": [
+          "BT26-100"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "ST21-01",
+          "AD1-014"
+        ],
+        "deck_top": [
+          "AD1-014",
+          "AD1-014",
+          "EX13-077",
+          "EX13-077",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX13-077"
+        ],
+        "security": [
+          "ST20-02"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "cerberusmon_attack_dark_field_into_plutomon_revival_lethal",
+      "name": "Attack security with BT26-074 Cerberusmon (114) -> trash Plutomon to cast Dark Field from trash -> mid-attack trash-digivolve Plutomon -> wipe both Blockers & revive BT24-081 -> clear security & <Execute> lethal",
+      "role": "target",
+      "actions": [
+        114,
+        0,
+        1150,
+        62,
+        31,
+        30,
+        30,
+        0,
+        1150,
+        31,
+        59,
+        32,
+        30,
+        62,
+        129,
+        62
+      ]
+    },
+    {
+      "id": "avoid_premature_plutomon_digivolve",
+      "name": "Alt-digivolve BT26-059 Plutomon onto Cerberusmon first for cost 4 (passes turn at -1 memory, 1 attack short of lethal)",
+      "role": "avoid",
+      "actions": [
+        400
+      ]
+    },
+    {
+      "id": "avoid_hard_play_plutomon",
+      "name": "Hard-play BT26-059 Plutomon for 13 memory (hits -10 memory with no revival or attack)",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_play_snowgoblimon",
+      "name": "Play BT24-021 SnowGoblimon for 3 memory instead of attacking with Cerberusmon",
+      "role": "avoid",
+      "actions": [
+        2
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of executing Cerberusmon mid-attack Plutomon lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        114
+      ],
+      "label": "Declare attack with BT26-074 Cerberusmon first (root action 114) to chain Dark Field + mid-attack Plutomon digivolve"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        114
+      ],
+      "min_share": 0.5,
+      "label": "Cerberusmon attack-first Plutomon revival lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        400
+      ],
+      "label": "Do NOT alt-digivolve Plutomon before attacking with Cerberusmon (action 400)"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Plutomon for 13 memory (action 0)"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

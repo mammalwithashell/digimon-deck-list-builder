@@ -1,0 +1,382 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-sw-stay-in-raising-invitation-into-lethal",
+  "title": "SW: Stay in Raising (62) with Hakubamon, Stage EX12-071 Saneiketsu Invitation, Absorb Hit at 5 Security, and Promote Next Turn into Free Nezhamon Double-Swing Lethal",
+  "description": "Saiyu Warriors (Seat 1) enters Turn 3 Breeding at 2 memory with EX12-043 Hakubamon (over EX12-006 Kakamon / EX12-002 Mococomon) in Breeding, 5 security, and EX12-071 Saneiketsu Invitation + EX12-048 SeitenGokuumon in hand. Opponent (Rose Rave) controls unsuspended BT25-104 ShineGreymon: Burst Mode (15000 DP Raid/Blocker, [When Attacking] -15000 DP) and 1 non-bomb security (BT26-036 Lalamon). Prematurely promoting Hakubamon (61) cannot reach lethal on Turn 3 (Delay can't fire on the placing turn) and gets Hakubamon deleted on Turn 4. Staying in Raising (62) and using Saneiketsu Invitation trashes SeitenGokuumon to draw EX12-045 Sanzomon + EX12-019 Nezhamon and arm Delay, absorbs Burst Mode's Turn 4 swing at 5 -> 3 security, and promotes on Turn 5: Hakubamon plays Takinmon (-2 cost) to chain Mococomon inherited (-> Sanzomon) + Saneiketsu Invitation Delay (-> free Nezhamon), checking security to unsuspend Nezhamon and win.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "sw",
+    "saiyu-warriors",
+    "stay-in-raising",
+    "saneiketsu-invitation",
+    "delay",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "SW vs Rose Rave",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "BT26-104",
+      "BT26-104",
+      "BT26-104",
+      "BT26-104",
+      "EX12-006",
+      "EX12-006",
+      "EX12-006",
+      "EX12-006",
+      "EX12-012",
+      "EX12-012",
+      "EX12-012",
+      "EX12-012",
+      "EX12-015",
+      "EX12-015",
+      "EX12-019",
+      "EX12-022",
+      "EX12-022",
+      "EX12-029",
+      "EX12-029",
+      "EX12-029",
+      "EX12-034",
+      "EX12-034",
+      "EX12-034",
+      "EX12-039",
+      "EX12-039",
+      "EX12-039",
+      "EX12-039",
+      "EX12-043",
+      "EX12-043",
+      "EX12-043",
+      "EX12-043",
+      "EX12-045",
+      "EX12-045",
+      "EX12-045",
+      "EX12-045",
+      "EX12-048",
+      "EX12-048",
+      "EX12-048",
+      "EX12-056",
+      "EX12-056",
+      "EX12-056",
+      "EX12-057",
+      "EX12-071",
+      "EX12-071",
+      "EX12-071",
+      "EX12-071",
+      "EX12-074",
+      "EX12-074",
+      "EX12-075",
+      "EX12-076"
+    ],
+    "2": [
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "BT25-104",
+      "BT26-036",
+      "BT26-036",
+      "BT26-036",
+      "BT26-036",
+      "BT26-039",
+      "BT26-039",
+      "BT26-039",
+      "BT26-039",
+      "BT26-044",
+      "BT26-044",
+      "BT26-044",
+      "BT26-049",
+      "BT26-049",
+      "BT26-049",
+      "BT26-049",
+      "BT26-050",
+      "BT26-050",
+      "BT26-050",
+      "BT26-091",
+      "BT26-091",
+      "BT26-091",
+      "BT26-091",
+      "BT26-098",
+      "P-235",
+      "ST24-04",
+      "ST24-04",
+      "ST24-04",
+      "ST24-04",
+      "ST24-08",
+      "ST24-09",
+      "ST24-09",
+      "ST24-09",
+      "ST24-09",
+      "ST24-10",
+      "ST24-10",
+      "ST24-10",
+      "ST24-10",
+      "ST24-11",
+      "ST24-11",
+      "ST24-12",
+      "ST24-12",
+      "ST24-14",
+      "ST24-14",
+      "ST24-14",
+      "ST24-14",
+      "ST24-15",
+      "ST24-15",
+      "ST24-15",
+      "ST24-15"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX12-002",
+          "EX12-006",
+          "EX12-043"
+        ],
+        "deck_top": [
+          "EX12-045",
+          "EX12-019",
+          "EX12-039",
+          "EX12-006",
+          "BT26-104",
+          "BT26-104",
+          "BT26-104",
+          "BT26-104",
+          "EX12-006",
+          "EX12-006",
+          "EX12-012",
+          "EX12-012",
+          "EX12-012",
+          "EX12-012",
+          "EX12-015",
+          "EX12-015",
+          "EX12-029",
+          "EX12-029",
+          "EX12-029",
+          "EX12-034",
+          "EX12-034",
+          "EX12-034",
+          "EX12-043",
+          "EX12-043",
+          "EX12-043",
+          "EX12-045",
+          "EX12-045",
+          "EX12-045",
+          "EX12-048",
+          "EX12-048",
+          "EX12-056",
+          "EX12-056",
+          "EX12-056",
+          "EX12-057",
+          "EX12-071",
+          "EX12-071",
+          "EX12-071",
+          "EX12-074",
+          "EX12-074",
+          "EX12-075",
+          "EX12-076"
+        ],
+        "egg_deck": [
+          "EX12-002",
+          "EX12-002",
+          "EX12-002"
+        ],
+        "field": [],
+        "hand": [
+          "EX12-071",
+          "EX12-048"
+        ],
+        "security": [
+          "EX12-039",
+          "EX12-039",
+          "EX12-039",
+          "EX12-022",
+          "EX12-022"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "BT26-098",
+          "BT26-050",
+          "BT26-050",
+          "BT26-050",
+          "BT26-036",
+          "BT26-036",
+          "BT26-036",
+          "BT26-039",
+          "BT26-039",
+          "BT26-039",
+          "BT26-039",
+          "BT26-044",
+          "BT26-044",
+          "BT26-044",
+          "BT26-049",
+          "BT26-049",
+          "BT26-049",
+          "BT26-049",
+          "BT26-091",
+          "BT26-091",
+          "BT26-091",
+          "BT26-091",
+          "P-235",
+          "ST24-04",
+          "ST24-04",
+          "ST24-04",
+          "ST24-04",
+          "ST24-08",
+          "ST24-09",
+          "ST24-09",
+          "ST24-09",
+          "ST24-09",
+          "ST24-10",
+          "ST24-10",
+          "ST24-10",
+          "ST24-10",
+          "ST24-11",
+          "ST24-11",
+          "ST24-12",
+          "ST24-12",
+          "ST24-14",
+          "ST24-14",
+          "ST24-14",
+          "ST24-14",
+          "ST24-15",
+          "ST24-15",
+          "ST24-15",
+          "ST24-15"
+        ],
+        "egg_deck": [],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-104"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "BT26-036"
+        ],
+        "trash": [
+          "ST24-01",
+          "ST24-01",
+          "ST24-01",
+          "ST24-01"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_invitation_next_turn_nezhamon_lethal",
+      "name": "Stay in Raising (62) -> use EX12-071 Saneiketsu Invitation (draw Sanzomon + Nezhamon) -> survive Turn 4 -> promote Turn 5 -> Hakubamon play Takinmon -> Mococomon into Sanzomon -> Invitation Delay free Nezhamon double-swing lethal",
+      "role": "target",
+      "actions": [
+        62,
+        0,
+        0,
+        61,
+        1012,
+        2,
+        30,
+        59,
+        0,
+        62,
+        59,
+        100,
+        0,
+        114,
+        100,
+        59,
+        114
+      ]
+    },
+    {
+      "id": "avoid_premature_promote",
+      "name": "Prematurely promote EX12-043 Hakubamon (61) before Saneiketsu Invitation Delay is armed",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect Hakubamon and arm Saneiketsu Invitation"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising (62) receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Hakubamon (action 61) into Burst Mode"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": "BT25-104",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks"
+    }
+  ]
+}

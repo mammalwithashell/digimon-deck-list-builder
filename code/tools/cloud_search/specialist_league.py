@@ -318,12 +318,26 @@ def run_gate(root: Path, plan: dict, arch: str, gen: int, index: int) -> dict:
 
 def warm_start_from_champion(root: Path, arch: str, gen: int):
     """After the gate on generation ``gen``, the next generation warm-starts
-    from the champion (idempotent; only while ``gen`` is the latest trained)."""
+    from the champion (idempotent; only while ``gen`` is the latest trained).
+    If ``plan['gate']['warm_start_revert_threshold']`` is negative (e.g. -0.075),
+    ties and minor gate noise keep the challenger as the next warm-start while
+    leaving the promoted champion pool unchanged."""
     from tools.selfplay_scheduler import atomic_json
     run_dir = specialist_dir(root, arch)
     state = json.loads((run_dir / 'state.json').read_text())
     if state['next_gen'] != gen + 1:
         return
+    plan = json.loads((root / 'league-plan.json').read_text())
+    revert_thresh = float((plan.get('gate') or {}).get('warm_start_revert_threshold', 0.0))
+    record_path = gate_path(root, arch, gen)
+    if revert_thresh < 0.0 and record_path.exists():
+        rec = json.loads(record_path.read_text())
+        if float(rec.get('difference', -1.0)) > revert_thresh:
+            cand = rec['challenger']
+            prev = dict(model_zip=cand['zip'], model_onnx=cand['onnx'])
+            if state.get('prev') != prev:
+                atomic_json(run_dir / 'state.json', dict(state, prev=prev))
+            return
     champ = champion(root, arch, gen)
     prev = dict(model_zip=champ['zip'], model_onnx=champ['onnx'])
     if state.get('prev') != prev:
@@ -400,6 +414,8 @@ def generation_command(root: Path, plan: dict, arch: str, pool: Path, index: int
         cmd += ['--weight-decay', str(t['weight_decay'])]
     if t.get('value_label_smoothing', 0.0):
         cmd += ['--value-label-smoothing', str(t['value_label_smoothing'])]
+    if t.get('kl_anchor_coef', 0.0):
+        cmd += ['--kl-anchor-coef', str(t['kl_anchor_coef'])]
     extra_dirs = _resolve_specialist_extra_shards(root, t, arch)
     if extra_dirs:
         max_share = float(t.get('max_extra_shard_share', 0.10))

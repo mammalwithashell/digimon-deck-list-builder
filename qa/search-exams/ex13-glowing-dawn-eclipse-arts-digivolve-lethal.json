@@ -1,0 +1,376 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-glowing-dawn-eclipse-arts-digivolve-lethal",
+  "title": "Glowing Dawn: Swing BT25-041 Murasamemon to Load Tomoro Tenma, Cast Cost-Reduced ST23-09 Eclipse Impact + <Arts Digivolve> Atratusmon to Wipe Both Blockers, Unsuspend & Lethal",
+  "why": "Glowing Dawn (Seat 1) enters Turn 4 Main at 2 memory with unsuspended BT25-041 Murasamemon (7000 DP) and unsuspended BT25-090 Tomoro Tenma (0 face-down cards) on field, and DUAL card ST23-09 Atratusmon / Eclipse Impact in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 2 non-bomb security (ST20-02, ST21-10). Raw-casting Eclipse Impact for 5 memory (2 -> -3) or digivolving Atratusmon directly for 3 memory (2 -> -1) passes the turn before a second attack can finish. Declaring an attack on security with Murasamemon (114) suspends it to trigger Tomoro Tenma first (placing 2 face-down cards under Tomoro), then trashes 1 face-down card for Murasamemon's [When Attacking] -3 cost play/use to cast Eclipse Impact for 2 memory (2 -> 0, declining Tomoro's -1 reducer to save the 2nd face-down card): Eclipse Impact suspends and deck-bottoms BlitzGreymon #1, <Arts Digivolve>s Murasamemon into ST23-09 Atratusmon mid-attack for free so [When Digivolving] deletes BlitzGreymon #2, checks both security with <Security A. +1>, trashes the saved face-down card at [End of Attack] via inherited Murasamemon to unsuspend, and swings directly for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Glowing Dawn vs Adventure Omni",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST23-01",
+        "ST23-01",
+        "ST23-01",
+        "ST23-01",
+        "BT25-032",
+        "BT25-032",
+        "BT25-035",
+        "BT25-035",
+        "BT25-041",
+        "BT25-041",
+        "BT25-043",
+        "BT25-043",
+        "BT25-046",
+        "BT25-046",
+        "BT25-046",
+        "BT25-046",
+        "BT25-049",
+        "BT25-049",
+        "BT25-049",
+        "BT25-057",
+        "BT25-057",
+        "BT25-057",
+        "BT25-090",
+        "BT25-090",
+        "BT26-089",
+        "BT26-089",
+        "P-236",
+        "P-236",
+        "ST23-03",
+        "ST23-03",
+        "ST23-03",
+        "ST23-03",
+        "ST23-04",
+        "ST23-04",
+        "ST23-06",
+        "ST23-06",
+        "ST23-06",
+        "ST23-06",
+        "ST23-08",
+        "ST23-08",
+        "ST23-09",
+        "ST23-09",
+        "ST23-09",
+        "ST23-09",
+        "ST23-12",
+        "ST23-13",
+        "ST23-13",
+        "ST23-13",
+        "ST23-13",
+        "ST23-14",
+        "ST23-15",
+        "ST23-15",
+        "ST23-15",
+        "ST23-15"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-009",
+        "AD1-009",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "BT21-075",
+        "BT21-075",
+        "BT21-102",
+        "BT21-102",
+        "EX1-066",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-06",
+        "ST20-06",
+        "ST20-06",
+        "ST21-05",
+        "ST21-05",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "ST23-03",
+            "ST23-03",
+            "ST23-03",
+            "BT25-032",
+            "BT25-032",
+            "BT25-035",
+            "BT25-035",
+            "BT25-041",
+            "BT25-043",
+            "BT25-043",
+            "BT25-046",
+            "BT25-046",
+            "BT25-049",
+            "BT25-049",
+            "BT25-057",
+            "BT25-057",
+            "BT25-057",
+            "BT25-090",
+            "BT26-089",
+            "BT26-089",
+            "P-236",
+            "P-236",
+            "ST23-03",
+            "ST23-04",
+            "ST23-04",
+            "ST23-06",
+            "ST23-06",
+            "ST23-08",
+            "ST23-08",
+            "ST23-09",
+            "ST23-09",
+            "ST23-09",
+            "ST23-12",
+            "ST23-13",
+            "ST23-13",
+            "ST23-13",
+            "ST23-13",
+            "ST23-14",
+            "ST23-15",
+            "ST23-15",
+            "ST23-15",
+            "ST23-15"
+          ],
+          "egg_deck": [
+            "ST23-01",
+            "ST23-01",
+            "ST23-01",
+            "ST23-01"
+          ],
+          "field": [
+            {
+              "stack": [
+                "BT25-046",
+                "BT25-049",
+                "BT25-041"
+              ],
+              "is_suspended": false,
+              "turn_played": 2
+            },
+            {
+              "stack": [
+                "BT25-090"
+              ],
+              "is_suspended": false,
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "ST23-09"
+          ],
+          "security": [
+            "BT25-046",
+            "ST23-06",
+            "ST23-06"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "BT21-075",
+            "BT21-075",
+            "BT21-102",
+            "BT21-102",
+            "EX1-066",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "EX13-077",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-06",
+            "ST20-06",
+            "ST20-06",
+            "ST21-05",
+            "ST21-05",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "stack": [
+                "AD1-009"
+              ],
+              "is_suspended": false,
+              "turn_played": 2
+            },
+            {
+              "stack": [
+                "AD1-009"
+              ],
+              "is_suspended": false,
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-02",
+            "ST21-10"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        114
+      ],
+      "label": "Declare attack on security with BT25-041 Murasamemon (root action 114) to trigger Tomoro Tenma + mid-attack Eclipse Impact <Arts Digivolve>"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        114
+      ],
+      "share": 0.5,
+      "label": "Murasamemon mid-attack <Arts Digivolve> lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        400
+      ],
+      "label": "Do NOT digivolve ST23-09 Atratusmon directly for 3 memory (passes turn)"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT raw-cast ST23-09 Eclipse Impact for 5 memory (passes turn)"
+    }
+  ],
+  "lines": {
+    "murasamemon_attack_tomoro_load_eclipse_arts_evo_lethal": [
+      114,
+      30,
+      30,
+      31,
+      101,
+      0,
+      62,
+      100,
+      100,
+      100,
+      100,
+      59,
+      101,
+      114
+    ],
+    "avoid_direct_digivolve_atratusmon": [
+      400
+    ],
+    "avoid_raw_cast_eclipse_impact": [
+      0
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -1,0 +1,380 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-rose-rave-stay-in-raising-tamer-into-burst-lethal",
+  "title": "Rose Rave: Stay in Raising (62) with Lalamon, Play BT26-091 Yoshino Fujieda, Absorb Hit (5->4), and Promote Next Turn into Sunflowmon -> Lilamon -> Rosemon -> Burst Mode Lethal",
+  "why": "Rose Rave (Seat 1) enters Turn 3 Breeding at 2 memory with ST24-08 Lalamon over ST24-01 Koromon in Breeding, 5 security, and BT26-091 Yoshino Fujieda + ST24-09 Sunflowmon + ST24-10 Lilamon + ST24-11 Rosemon + BT26-050 Rosemon: Burst Mode + BT26-036 Lalamon in hand. Opponent (Gallantmon) controls AD1-008 Gallantmon (12000 DP, [When Attacking] delete lowest-DP Digimon) + EX13-007 Guilmon and 2 non-bomb security. Prematurely promoting ST24-08 Lalamon (61) before Yoshino is on board gets Lalamon/Sunflowmon/Lilamon deleted by AD1-008 on Turn 4 without Tamer sources or Burst Mode access. Staying in Raising (62) and playing BT26-091 Yoshino Fujieda safely absorbs 1 security hit (5 -> 4), then promotes on Turn 5 where Yoshino tucks a DATA SQUAD card (+1 memory to 4), ST24-09 Sunflowmon tucks a 2nd source and suspends EX13-007 to trigger Yoshino into ST24-10 Lilamon, Lilamon trashes both Tamer sources to free-digivolve ST24-11 Rosemon, and BT26-050 Rosemon: Burst Mode Burst Digivolves for 0 to bottom-deck both suspended opponent Digimon (trashing both security, 2 -> 0) and connect for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Rose Rave vs Gallantmon",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "BT25-104",
+        "BT26-036",
+        "BT26-036",
+        "BT26-036",
+        "BT26-036",
+        "BT26-039",
+        "BT26-039",
+        "BT26-039",
+        "BT26-039",
+        "BT26-044",
+        "BT26-044",
+        "BT26-044",
+        "BT26-049",
+        "BT26-049",
+        "BT26-049",
+        "BT26-049",
+        "BT26-050",
+        "BT26-050",
+        "BT26-050",
+        "BT26-091",
+        "BT26-091",
+        "BT26-091",
+        "BT26-091",
+        "BT26-098",
+        "P-235",
+        "ST24-04",
+        "ST24-04",
+        "ST24-04",
+        "ST24-04",
+        "ST24-08",
+        "ST24-09",
+        "ST24-09",
+        "ST24-09",
+        "ST24-09",
+        "ST24-10",
+        "ST24-10",
+        "ST24-10",
+        "ST24-10",
+        "ST24-11",
+        "ST24-11",
+        "ST24-12",
+        "ST24-12",
+        "ST24-14",
+        "ST24-14",
+        "ST24-14",
+        "ST24-14",
+        "ST24-15",
+        "ST24-15",
+        "ST24-15",
+        "ST24-15"
+      ],
+      [
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-008",
+        "AD1-008",
+        "BT12-016",
+        "BT17-080",
+        "BT17-080",
+        "BT17-080",
+        "BT19-009",
+        "BT19-009",
+        "BT21-064",
+        "BT21-064",
+        "BT8-097",
+        "EX13-007",
+        "EX13-007",
+        "EX13-007",
+        "EX13-007",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-013",
+        "EX13-013",
+        "EX13-013",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-068",
+        "EX13-068",
+        "EX13-068",
+        "EX2-008",
+        "EX2-008",
+        "EX2-008",
+        "EX2-056",
+        "EX2-056",
+        "EX4-008",
+        "EX8-009",
+        "EX8-009",
+        "EX8-009",
+        "EX8-012",
+        "EX8-073",
+        "LM-055",
+        "LM-057",
+        "LM-059",
+        "LM-061",
+        "ST7-05",
+        "ST7-05"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "ST24-01",
+            "ST24-08"
+          ],
+          "deck_top": [
+            "ST24-15",
+            "ST24-15",
+            "ST24-15",
+            "P-235",
+            "BT26-036",
+            "BT26-036",
+            "BT25-104",
+            "BT26-036",
+            "BT26-039",
+            "BT26-039",
+            "BT26-039",
+            "BT26-039",
+            "BT26-044",
+            "BT26-044",
+            "BT26-044",
+            "BT26-049",
+            "BT26-049",
+            "BT26-049",
+            "BT26-049",
+            "BT26-050",
+            "BT26-050",
+            "BT26-091",
+            "BT26-091",
+            "BT26-091",
+            "BT26-098",
+            "ST24-09",
+            "ST24-09",
+            "ST24-09",
+            "ST24-10",
+            "ST24-10",
+            "ST24-10",
+            "ST24-11",
+            "ST24-12",
+            "ST24-14",
+            "ST24-14",
+            "ST24-14",
+            "ST24-14",
+            "ST24-15"
+          ],
+          "egg_deck": [
+            "ST24-01",
+            "ST24-01",
+            "ST24-01"
+          ],
+          "field": [],
+          "hand": [
+            "BT26-091",
+            "ST24-09",
+            "ST24-10",
+            "ST24-11",
+            "BT26-050",
+            "BT26-036"
+          ],
+          "security": [
+            "ST24-04",
+            "ST24-04",
+            "ST24-04",
+            "ST24-04",
+            "ST24-12"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-008",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "BT12-016",
+            "BT17-080",
+            "BT17-080",
+            "BT17-080",
+            "BT19-009",
+            "BT19-009",
+            "BT21-064",
+            "BT21-064",
+            "BT8-097",
+            "EX13-007",
+            "EX13-010",
+            "EX13-010",
+            "EX13-010",
+            "EX13-010",
+            "EX13-013",
+            "EX13-013",
+            "EX13-013",
+            "EX13-015",
+            "EX13-015",
+            "EX13-015",
+            "EX13-015",
+            "EX13-068",
+            "EX13-068",
+            "EX13-068",
+            "EX2-008",
+            "EX2-008",
+            "EX2-008",
+            "EX2-056",
+            "EX2-056",
+            "EX4-008",
+            "EX8-009",
+            "EX8-009",
+            "EX8-009",
+            "EX8-012",
+            "EX8-073",
+            "LM-055",
+            "LM-057",
+            "LM-059",
+            "LM-061",
+            "ST7-05",
+            "ST7-05"
+          ],
+          "egg_deck": [
+            "EX13-001",
+            "EX13-001",
+            "EX13-001",
+            "EX13-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-008"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-007"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "EX13-007",
+            "EX13-007"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect Lalamon while setting up BT26-091 Yoshino Fujieda"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising Yoshino setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Lalamon (action 61) before Yoshino Fujieda is on board"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_play_yoshino_next_turn_burst_lethal": [
+      62,
+      0,
+      61,
+      4,
+      401,
+      101,
+      100,
+      30,
+      101,
+      0,
+      100,
+      30,
+      100,
+      100,
+      0,
+      62,
+      401,
+      30,
+      30,
+      62,
+      100,
+      101,
+      115,
+      114,
+      115
+    ],
+    "avoid_premature_promote_lalamon": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "Breeding",
+      "accept_optional": false,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": "AD1-008",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "security"
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

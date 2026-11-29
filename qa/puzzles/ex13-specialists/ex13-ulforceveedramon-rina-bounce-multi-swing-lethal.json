@@ -1,0 +1,443 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-ulforceveedramon-rina-bounce-multi-swing-lethal",
+  "title": "UlforceVeedramon: Chain EX13-023 (Bottom-Deck Blocker #1) -> BT12-029 X-Antibody (Unsuspend Bounce Blocker #2 + Refund 3 Memory) -> Play 3rd Rina for DemiVeemon 3rd-Swing Lethal",
+  "description": "UlforceVeedramon (Seat 1) enters Turn 4 Main at 4 memory with unsuspended EX13-022 AeroVeedramon (EX13-002 / EX13-017 / P-138 / EX13-022) and two unsuspended BT11-112 Rina Shinomiya on field, and EX13-023 UlforceVeedramon + BT12-029 UlforceVeedramon (X Antibody) + 3rd BT11-112 Rina in hand. Opponent (Adventure Omni) controls two unsuspended 12000 DP <Blocker> AD1-009 BlitzGreymon (0 evo cards and 1 evo card) and 2 non-bomb security (ST20-02, ST21-10). Skipping EX13-023 directly into BT12-029 (action 415) leaves two Blockers up and trades into the remaining 12000 DP Blocker; playing Rina early (action 2) wastes DemiVeemon's unsuspend and runs out of memory. Digivolving EX13-023 first (cost 3, 4 -> 1 memory) bottom-decks the 0-source BlitzGreymon, digivolving BT12-029 (cost 1, 1 -> 0 memory) and attacking triggers AeroVeedramon inherited unsuspend -> BT12-029 bounces BlitzGreymon #2 + P-138 & 2x Rina refund +3 memory -> Swing #2 clears last security -> playing 3rd Rina (3 -> 0 memory) triggers DemiVeemon unsuspend for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "ulforceveedramon",
+    "x-antibody",
+    "rina-shinomiya",
+    "blocker-bounce",
+    "multi-swing",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "UlforceVeedramon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "EX13-002",
+      "EX13-002",
+      "EX13-002",
+      "EX13-002",
+      "BT11-023",
+      "BT11-023",
+      "BT11-023",
+      "BT11-023",
+      "BT11-112",
+      "BT11-112",
+      "BT11-112",
+      "BT11-112",
+      "BT12-029",
+      "BT12-029",
+      "BT22-019",
+      "BT22-019",
+      "BT22-019",
+      "BT22-023",
+      "BT22-023",
+      "BT22-085",
+      "EX1-068",
+      "EX13-017",
+      "EX13-017",
+      "EX13-017",
+      "EX13-017",
+      "EX13-019",
+      "EX13-019",
+      "EX13-019",
+      "EX13-019",
+      "EX13-022",
+      "EX13-022",
+      "EX13-022",
+      "EX13-022",
+      "EX13-023",
+      "EX13-023",
+      "EX13-023",
+      "EX13-023",
+      "EX13-069",
+      "EX13-069",
+      "EX13-069",
+      "EX13-069",
+      "LM-056",
+      "LM-057",
+      "LM-058",
+      "LM-064",
+      "P-104",
+      "P-104",
+      "P-104",
+      "P-104",
+      "P-138",
+      "P-138",
+      "P-138",
+      "P-138",
+      "ST2-13"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 4,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT11-023",
+          "BT11-023",
+          "EX13-019",
+          "EX13-019",
+          "BT11-023",
+          "BT11-112",
+          "BT12-029",
+          "BT22-019",
+          "BT22-019",
+          "BT22-019",
+          "BT22-023",
+          "BT22-023",
+          "BT22-085",
+          "EX1-068",
+          "EX13-017",
+          "EX13-019",
+          "EX13-019",
+          "EX13-022",
+          "EX13-022",
+          "EX13-022",
+          "EX13-023",
+          "EX13-023",
+          "EX13-023",
+          "EX13-069",
+          "EX13-069",
+          "EX13-069",
+          "EX13-069",
+          "LM-056",
+          "LM-057",
+          "LM-058",
+          "LM-064",
+          "P-104",
+          "P-104",
+          "P-104",
+          "P-104",
+          "P-138",
+          "P-138",
+          "P-138",
+          "ST2-13"
+        ],
+        "egg_deck": [
+          "EX13-002",
+          "EX13-002",
+          "EX13-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-002",
+              "EX13-017",
+              "P-138",
+              "EX13-022"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT11-112"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT11-112"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX13-023",
+          "BT12-029",
+          "BT11-112"
+        ],
+        "security": [
+          "EX13-017",
+          "EX13-017",
+          "BT11-023"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-077",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT21-061",
+              "AD1-009"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-10"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "ulforce_ex13_into_bt12_x_bounce_blockers_3swing_lethal",
+      "name": "Digivolve EX13-023 (bottom-deck Blocker #1) -> alt-digivolve BT12-029 (cost 1) -> Swing #1 unsuspends via AeroVeedramon, bounces Blocker #2 & refunds +3 mem -> Swing #2 clears 2nd sec -> play 3rd BT11-112 Rina to unsuspend via DemiVeemon -> Swing #3 lethal",
+      "role": "target",
+      "actions": [
+        400,
+        31,
+        59,
+        62,
+        400,
+        100,
+        114,
+        30,
+        59,
+        30,
+        100,
+        30,
+        30,
+        62,
+        114,
+        62,
+        0,
+        31,
+        59,
+        100,
+        114,
+        62
+      ]
+    },
+    {
+      "id": "avoid_skip_ex13_into_bt12_directly",
+      "name": "Digivolve BT12-029 directly onto AeroVeedramon for cost 4 (leaves Blocker #2 alive to trade)",
+      "role": "avoid",
+      "actions": [
+        415
+      ]
+    },
+    {
+      "id": "avoid_premature_rina_play",
+      "name": "Play 3rd BT11-112 Rina before attacking (wastes DemiVeemon unsuspend and leaves 1 memory)",
+      "role": "avoid",
+      "actions": [
+        2
+      ]
+    },
+    {
+      "id": "avoid_aeroveedramon_into_blocker",
+      "name": "Swing EX13-022 AeroVeedramon into 12000 DP BlitzGreymon Blocker",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of executing UlforceVeedramon 3-swing Blocker-clear lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve EX13-023 UlforceVeedramon onto AeroVeedramon first (root action 400)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        400
+      ],
+      "min_share": 0.5,
+      "label": "EX13-023 -> BT12-029 multi-unsuspend lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        415
+      ],
+      "label": "Do NOT skip EX13-023 by digivolving BT12-029 directly onto AeroVeedramon"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT play 3rd BT11-112 Rina before exhausting the first two swings"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing AeroVeedramon into 12000 DP BlitzGreymon Blocker"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

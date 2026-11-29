@@ -1,0 +1,441 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-adventure-omni-warp-omnimon-lethal",
+  "title": "Adventure Omni: Chain BT21-102 Free Play Into AD1-022 6-Color Discounted Warp + Cost-0 DNA AD1-025 Omnimon to Clear Twin 16k Blockers and Win",
+  "description": "Adventure Omni (Seat 1) enters Turn 4 Main choked to 1 memory with unsuspended ST20-10 Agumon, suspended AD1-014 MetalGarurumon, and 4 ADVENTURE Tamers (AD1-019, AD1-022, EX13-073, BT21-102 = 7 Tamer colors) on field, holding ST21-07 Palmon, AD1-004 WarGreymon, and AD1-025 Omnimon. Opponent (Royal Knights) controls TWO unsuspended 16000 DP BT20-102 Omnimon (X Antibody) Blockers and 1 security (BT20-083 Omekamon). Warping Agumon directly (cost 4) or hard-playing Palmon (cost 3) passes turn before DNA digivolution; normal-digivolving Omnimon onto suspended MetalGarurumon (cost 5) stays suspended and passes turn. Activating BT21-102 Tai Kamiya (action 1052) plays Palmon for 0 memory (leaving 6 Tamer colors), triggers AD1-022 Izzy & Tai to warp Agumon into 18000 DP WarGreymon for cost 4 - 3 = 1 (keeping 0 memory!) to delete the first 16k Blocker, then DNA digivolves WarGreymon + suspended MetalGarurumon into unsuspended AD1-025 Omnimon (cost 0) to bottom-deck the second 16k Blocker, trash opponent's last security via Omnimon's [All Turns], and swing directly for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "adventure-omni",
+    "tamer-synergy",
+    "warp-digivolve",
+    "dna-digivolve",
+    "omnimon",
+    "blocker-clear",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Adventure Omni vs Royal Knights",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "AD1-025",
+      "AD1-025",
+      "BT21-102",
+      "BT21-102",
+      "BT21-102",
+      "BT21-102",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-08",
+      "ST20-08",
+      "ST20-10",
+      "ST20-10",
+      "ST20-10",
+      "ST21-05",
+      "ST21-05",
+      "ST21-05",
+      "ST21-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ],
+    "2": [
+      "BT13-007",
+      "BT13-007",
+      "BT13-007",
+      "BT13-007",
+      "AD1-017",
+      "AD1-018",
+      "BT13-093",
+      "BT13-093",
+      "BT13-110",
+      "BT13-112",
+      "BT13-112",
+      "BT13-112",
+      "BT13-112",
+      "BT20-060",
+      "BT20-060",
+      "BT20-060",
+      "BT20-083",
+      "BT20-083",
+      "BT20-091",
+      "BT20-091",
+      "BT20-091",
+      "BT20-091",
+      "BT20-100",
+      "BT20-100",
+      "BT20-100",
+      "BT20-100",
+      "BT20-102",
+      "BT20-102",
+      "BT20-102",
+      "BT20-102",
+      "BT22-052",
+      "BT22-052",
+      "BT22-052",
+      "BT23-054",
+      "BT23-054",
+      "BT8-097",
+      "EX11-053",
+      "EX11-053",
+      "EX11-053",
+      "EX11-053",
+      "EX11-071",
+      "EX11-071",
+      "EX11-071",
+      "EX11-071",
+      "EX13-014",
+      "EX13-014",
+      "EX13-015",
+      "EX13-015",
+      "EX13-015",
+      "EX13-023",
+      "EX13-023",
+      "EX13-036",
+      "EX13-037",
+      "EX13-037"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 1,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "ST20-02",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "AD1-004",
+          "AD1-004",
+          "AD1-004",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "AD1-025",
+          "AD1-025",
+          "BT21-102",
+          "BT21-102",
+          "BT21-102",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX13-077",
+          "EX13-077",
+          "ST20-08",
+          "ST20-08",
+          "ST20-10",
+          "ST20-10",
+          "ST21-05",
+          "ST21-05",
+          "ST21-05",
+          "ST21-05",
+          "ST21-06",
+          "ST21-10",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "ST20-10"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": true,
+            "stack": [
+              "ST21-01",
+              "AD1-014"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-019"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-022"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-073"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT21-102"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "AD1-004",
+          "AD1-025"
+        ],
+        "security": [
+          "ST20-02",
+          "ST20-02",
+          "ST20-02"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-017",
+          "AD1-018",
+          "BT13-093",
+          "BT13-093",
+          "BT13-110",
+          "BT13-112",
+          "BT13-112",
+          "BT13-112",
+          "BT13-112",
+          "BT20-060",
+          "BT20-060",
+          "BT20-060",
+          "BT20-083",
+          "BT20-091",
+          "BT20-091",
+          "BT20-091",
+          "BT20-091",
+          "BT20-100",
+          "BT20-100",
+          "BT20-100",
+          "BT20-100",
+          "BT20-102",
+          "BT20-102",
+          "BT22-052",
+          "BT22-052",
+          "BT22-052",
+          "BT23-054",
+          "BT23-054",
+          "BT8-097",
+          "EX11-053",
+          "EX11-053",
+          "EX11-053",
+          "EX11-053",
+          "EX11-071",
+          "EX11-071",
+          "EX11-071",
+          "EX11-071",
+          "EX13-014",
+          "EX13-014",
+          "EX13-015",
+          "EX13-015",
+          "EX13-015",
+          "EX13-023",
+          "EX13-023",
+          "EX13-036",
+          "EX13-037",
+          "EX13-037"
+        ],
+        "egg_deck": [],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT20-102"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT20-102"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [],
+        "security": [
+          "BT20-083"
+        ],
+        "trash": [
+          "BT13-007",
+          "BT13-007",
+          "BT13-007",
+          "BT13-007"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "tai_free_play_izzy_tai_warp_dna_omnimon_lethal",
+      "name": "Activate BT21-102 free play -> AD1-022 (-3 cost) warp ST20-10 into AD1-004 WarGreymon (delete 1st Blocker at 0 mem) -> DNA AD1-025 Omnimon (bounce 2nd Blocker, trash sec) -> direct lethal",
+      "role": "target",
+      "actions": [
+        1052,
+        0,
+        31,
+        59,
+        100,
+        0,
+        30,
+        100,
+        62,
+        62,
+        63,
+        0,
+        1,
+        30,
+        62,
+        114
+      ]
+    },
+    {
+      "id": "avoid_raw_warp_agumon_passes_turn",
+      "name": "Raw-warp ST20-10 Agumon into AD1-004 WarGreymon for 4 memory (passes turn before DNA, blocked by 2nd 16k Blocker)",
+      "role": "avoid",
+      "actions": [
+        415
+      ]
+    },
+    {
+      "id": "avoid_normal_evo_omnimon_stays_suspended",
+      "name": "Normal-digivolve AD1-025 Omnimon onto suspended AD1-014 MetalGarurumon for 5 memory (stays suspended and passes turn)",
+      "role": "avoid",
+      "actions": [
+        431
+      ]
+    },
+    {
+      "id": "avoid_swing_agumon_into_16k_blocker",
+      "name": "Swing 1000 DP ST20-10 Agumon into 16000 DP BT20-102 Blocker",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        1052
+      ],
+      "label": "Activate BT21-102 Tai Kamiya [Main] free-play (root action 1052) to trigger AD1-022 discounted warp at 0 memory"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        1052
+      ],
+      "min_share": 0.5,
+      "label": "BT21-102 -> AD1-022 warp -> DNA Omnimon lethal chain receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        415
+      ],
+      "label": "Do NOT raw-warp WarGreymon for 4 memory (passes turn before DNA)"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        431
+      ],
+      "label": "Do NOT normal-digivolve Omnimon onto suspended MetalGarurumon"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -1,0 +1,383 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-ts-gear-forest-stay-in-raising-into-lethal",
+  "title": "TS Gear Forest: Stay in Raising (62), Set Up BT24-085 Dan Yuki & Kanan Yuki, Absorb Raid Swing at 5 Security, Promote Next Turn for Merukimon EoT Lethal",
+  "description": "TS Gear Forest (Seat 1) enters Turn 3 Breeding at 3 memory with BT24-034 Aegiomon (over BT25-047 Floramon) in Breeding, an empty battle area, 5 security, and BT24-085 Dan Yuki & Kanan Yuki + BT25-055 Deramon + BT24-051 Merukimon in hand. Opponent (Adventure Omni) controls unsuspended AD1-004 WarGreymon (12000 DP <Raid>) and 1 non-bomb security (ST20-02 Biyomon). Prematurely promoting Aegiomon (61) cannot close Turn 3 without an End-of-Turn attacker and exposes the stack to WarGreymon's 12000 DP <Raid>. Staying in Raising (62), playing Dan Yuki & Kanan Yuki (cost 4 -> -1 memory), absorbing 1 security check (5 -> 4), and promoting on Turn 5 (4 memory) lets Aegiomon clear security, climb Deramon -> Merukimon (unsuspending itself), and swing via Dan & Kanan's [End of Your Turn] trigger for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "ts-gear-forest",
+    "stay-in-raising",
+    "breeding-patience",
+    "tamer-setup",
+    "merukimon",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Gear Forest vs Adventure Omni",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-004",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-031",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-040",
+      "BT24-051",
+      "BT24-085",
+      "BT24-094",
+      "BT24-094",
+      "BT24-100",
+      "BT24-100",
+      "BT24-102",
+      "BT24-102",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-022",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-039",
+      "BT25-047",
+      "BT25-047",
+      "BT25-047",
+      "BT25-047",
+      "BT25-055",
+      "BT25-055",
+      "BT25-055",
+      "BT25-055",
+      "BT25-059",
+      "BT25-059",
+      "BT25-059",
+      "BT25-077",
+      "BT25-077",
+      "BT25-077",
+      "BT26-032",
+      "BT26-032",
+      "BT26-032",
+      "BT26-033",
+      "BT26-033",
+      "BT26-080",
+      "BT26-090",
+      "BT26-090",
+      "BT26-090",
+      "BT26-090",
+      "BT9-047"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT24-004",
+          "BT25-047",
+          "BT24-034"
+        ],
+        "deck_top": [
+          "BT24-102",
+          "BT24-102",
+          "BT24-100",
+          "BT24-100",
+          "BT24-031",
+          "BT24-034",
+          "BT24-034",
+          "BT24-034",
+          "BT24-040",
+          "BT24-094",
+          "BT24-094",
+          "BT25-022",
+          "BT25-022",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-039",
+          "BT25-047",
+          "BT25-047",
+          "BT25-047",
+          "BT25-055",
+          "BT25-055",
+          "BT25-055",
+          "BT25-059",
+          "BT25-059",
+          "BT25-059",
+          "BT25-077",
+          "BT25-077",
+          "BT25-077",
+          "BT26-032",
+          "BT26-032",
+          "BT26-032",
+          "BT26-033",
+          "BT26-033",
+          "BT26-080",
+          "BT26-090",
+          "BT26-090",
+          "BT26-090",
+          "BT26-090",
+          "BT9-047"
+        ],
+        "egg_deck": [
+          "BT24-004",
+          "BT24-004",
+          "BT24-004"
+        ],
+        "field": [],
+        "hand": [
+          "BT24-085",
+          "BT25-055",
+          "BT24-051"
+        ],
+        "security": [
+          "BT24-031",
+          "BT24-031",
+          "BT24-031",
+          "BT25-022",
+          "BT25-022"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "ST21-01"
+        ],
+        "deck_top": [
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "EX13-077",
+          "AD1-004",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "AD1-025",
+          "BT21-061",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX9-019",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-004"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_setup_dan_kanan_next_turn_merukimon_lethal",
+      "name": "Stay in Raising (62) -> play BT24-085 Dan & Kanan -> absorb hit (5->4 sec) -> Turn 5 promote Aegiomon, swing sec, Deramon -> Merukimon unsuspend -> Dan & Kanan EoT lethal",
+      "role": "target",
+      "actions": [
+        62,
+        0,
+        62,
+        61,
+        62,
+        129,
+        401,
+        62,
+        401,
+        30,
+        30,
+        100,
+        62,
+        101,
+        30,
+        101,
+        129
+      ]
+    },
+    {
+      "id": "avoid_premature_promotion",
+      "name": "Prematurely promote BT24-034 Aegiomon (61) into 12000 DP <Raid> WarGreymon without Tamer setup",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect Aegiomon from <Raid> and set up Dan Yuki & Kanan Yuki"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Aegiomon (action 61) before Tamer setup"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "security"
+    }
+  ]
+}

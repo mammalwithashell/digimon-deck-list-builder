@@ -1,0 +1,436 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-dynasmon-witchelny-blocker-wipe-sec-burn-lethal",
+  "title": "Dynasmon: Alt-Digivolve EX13-037 Dynasmon (Cost 3) to -12k Delete Blocker #1 & Burn Security #1, <Raid>+<Piercing> Through Blocker #2, Then Evo BT19-042 Dynasmon X to Unsuspend for Lethal",
+  "description": "Dynasmon (Seat 1) enters Turn 4 Main at 4 memory with unsuspended EX13-033 Mistymon (over EX13-029 FlameWizardmon + EX13-025 Candlemon), 3 own security, and EX13-037 Dynasmon + BT19-042 Dynasmon (X Antibody) in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 2 non-bomb security (ST20-02, ST21-07). Swinging Mistymon first gets blocked and wastes Mistymon's [Once Per Turn] inherited unsuspend; digivolving BT19-042 directly onto Mistymon for cost 4 lacks [Dynasmon]/[X Antibody] in sources so its effect fizzles; hard-playing either Mega passes turn at -8 memory. Alt-digivolving EX13-037 Dynasmon onto Mistymon for cost 3 (4 -> 1 memory) trashes own top security to burn opponent's top security (2 -> 1), deletes BlitzGreymon #1 with -12000 DP while saving Mistymon's optional unsuspend, <Raid>+<Piercing> smashes through BlitzGreymon #2 at 22000 DP to clear the last security (1 -> 0), alt-digivolves BT19-042 Dynasmon (X Antibody) for cost 1 (1 -> 0 memory) to trash own top security and trigger Mistymon's inherited unsuspend, and swings directly for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "dynasmon",
+    "witchelny",
+    "dynasmon-x-antibody",
+    "blocker-bypass",
+    "security-burn",
+    "unsuspend",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Dynasmon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "EX13-004",
+      "EX13-004",
+      "EX13-004",
+      "EX13-004",
+      "BT13-106",
+      "BT13-106",
+      "BT18-030",
+      "BT18-030",
+      "BT18-030",
+      "BT18-030",
+      "BT18-036",
+      "BT18-036",
+      "BT18-036",
+      "BT18-036",
+      "BT18-098",
+      "BT18-098",
+      "BT18-098",
+      "BT18-098",
+      "BT19-036",
+      "BT19-036",
+      "BT19-036",
+      "BT19-042",
+      "BT19-042",
+      "BT23-035",
+      "BT23-035",
+      "BT25-030",
+      "BT25-030",
+      "BT25-030",
+      "BT25-030",
+      "EX13-025",
+      "EX13-025",
+      "EX13-025",
+      "EX13-025",
+      "EX13-029",
+      "EX13-029",
+      "EX13-029",
+      "EX13-033",
+      "EX13-033",
+      "EX13-033",
+      "EX13-033",
+      "EX13-034",
+      "EX13-034",
+      "EX13-034",
+      "EX13-034",
+      "EX13-037",
+      "EX13-037",
+      "EX13-037",
+      "EX13-037",
+      "LM-029",
+      "LM-029",
+      "LM-059",
+      "LM-059",
+      "LM-062",
+      "LM-062"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 4,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-033",
+          "EX13-033",
+          "EX13-034",
+          "EX13-034",
+          "BT13-106",
+          "BT13-106",
+          "BT18-030",
+          "BT18-030",
+          "BT18-036",
+          "BT18-036",
+          "BT18-036",
+          "BT18-036",
+          "BT18-098",
+          "BT18-098",
+          "BT18-098",
+          "BT18-098",
+          "BT19-036",
+          "BT19-036",
+          "BT19-036",
+          "BT19-042",
+          "BT23-035",
+          "BT23-035",
+          "BT25-030",
+          "BT25-030",
+          "BT25-030",
+          "EX13-025",
+          "EX13-025",
+          "EX13-025",
+          "EX13-029",
+          "EX13-029",
+          "EX13-033",
+          "EX13-034",
+          "EX13-034",
+          "EX13-037",
+          "EX13-037",
+          "EX13-037",
+          "LM-029",
+          "LM-029",
+          "LM-059",
+          "LM-059",
+          "LM-062",
+          "LM-062"
+        ],
+        "egg_deck": [
+          "EX13-004",
+          "EX13-004",
+          "EX13-004",
+          "EX13-004"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-025",
+              "EX13-029",
+              "EX13-033"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX13-037",
+          "BT19-042"
+        ],
+        "security": [
+          "BT18-030",
+          "BT18-030",
+          "BT25-030"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX13-077",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-07"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "dynasmon_alt_evo_wipe_raid_pierce_into_dynasmon_x_unsuspend_lethal",
+      "name": "Alt-digivolve EX13-037 Dynasmon (cost 3) -> burn opp sec #1 & -12k delete Blocker #1 (decline Mistymon unsuspend) -> <Raid>+<Piercing> kill Blocker #2 & clear sec #2 -> evo BT19-042 Dynasmon X (cost 1) -> self-sec-trash triggers Mistymon unsuspend -> direct lethal",
+      "role": "target",
+      "actions": [
+        400,
+        30,
+        30,
+        100,
+        62,
+        114,
+        100,
+        400,
+        59,
+        59,
+        114
+      ]
+    },
+    {
+      "id": "avoid_mistymon_swing_into_blocker",
+      "name": "Swing EX13-033 Mistymon into 12000 DP BlitzGreymon Blocker before digivolving",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_dynasmon_x_without_dynasmon_source",
+      "name": "Digivolve BT19-042 Dynasmon (X Antibody) directly onto Mistymon without [Dynasmon]/[X Antibody] in sources",
+      "role": "avoid",
+      "actions": [
+        415
+      ]
+    },
+    {
+      "id": "avoid_hard_play_dynasmon",
+      "name": "Hard-play EX13-037 Dynasmon for 12 memory (passes turn at -8 memory)",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_hard_play_dynasmon_x",
+      "name": "Hard-play BT19-042 Dynasmon (X Antibody) for 12 memory (passes turn at -8 memory)",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of Dynasmon + Dynasmon (X Antibody) lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        400
+      ],
+      "label": "Alt-digivolve EX13-037 Dynasmon onto EX13-033 Mistymon for cost 3 (root action 400)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        400
+      ],
+      "min_share": 0.5,
+      "label": "EX13-037 Dynasmon -> BT19-042 Dynasmon (X Antibody) lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Mistymon into 12000 DP BlitzGreymon Blocker before digivolving"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        415
+      ],
+      "label": "Do NOT digivolve Dynasmon (X Antibody) onto Mistymon without [Dynasmon] in sources"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play EX13-037 Dynasmon for 12 memory"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT hard-play BT19-042 Dynasmon (X Antibody) for 12 memory"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

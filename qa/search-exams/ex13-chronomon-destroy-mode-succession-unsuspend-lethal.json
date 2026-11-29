@@ -1,0 +1,374 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-chronomon-destroy-mode-succession-unsuspend-lethal",
+  "title": "Chronomon: Alt-Digivolve BT26-060 Destroy Mode (Cost 5), Peel Blocker #1 & Deck-Add Delete Blocker #2, Clear 2 Security & Unsuspend via <Succession> + Butenmon for Lethal",
+  "why": "Chronomon (Seat 1) enters Turn 4 Main at 5 memory with an unsuspended BT26-016 Chronomon: Holy Mode stack (over BT26-015 Butenmon, BT26-011 Buraimon, BT25-008 Coronamon, BT26-001 Yokomon), 3 cards in trash, and BT26-060 Chronomon: Destroy Mode + BT26-085 Giant Slayer in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>, slot 0 stacked over ST20-02 Biyomon) and 2 non-bomb security (ST20-02, ST21-07). Swinging Holy Mode before digivolving gets blocked and falls 1 check short; hard-playing Giant Slayer for 12 memory passes turn at -7 memory. Alt-digivolving BT26-060 Chronomon: Destroy Mode onto Holy Mode for cost 5 (5 -> 0 memory) peels BlitzGreymon #1's top card back to deck (stripping <Blocker>), triggers Destroy Mode's [All Turns] deck-add effect to delete BlitzGreymon #2, saves Holy Mode's OPT via <Succession> for [When Attacking] to delete the peeled Rookie and bottom-deck 3 trash cards\u2014triggering Butenmon's inherited unsuspend while <Security A. +1> clears both security (2 -> 0)\u2014and swings again for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Chronomon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT26-001",
+        "BT26-001",
+        "BT26-001",
+        "BT26-001",
+        "BT24-034",
+        "BT24-034",
+        "BT24-034",
+        "BT24-088",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-022",
+        "BT25-022",
+        "BT25-022",
+        "BT25-022",
+        "BT25-028",
+        "BT25-033",
+        "BT25-100",
+        "BT26-009",
+        "BT26-009",
+        "BT26-009",
+        "BT26-009",
+        "BT26-011",
+        "BT26-011",
+        "BT26-011",
+        "BT26-011",
+        "BT26-015",
+        "BT26-015",
+        "BT26-015",
+        "BT26-015",
+        "BT26-016",
+        "BT26-016",
+        "BT26-016",
+        "BT26-016",
+        "BT26-032",
+        "BT26-060",
+        "BT26-060",
+        "BT26-060",
+        "BT26-073",
+        "BT26-073",
+        "BT26-073",
+        "BT26-073",
+        "BT26-078",
+        "BT26-078",
+        "BT26-085",
+        "BT26-085",
+        "BT26-085",
+        "BT26-087",
+        "BT26-087",
+        "BT26-090",
+        "BT26-092",
+        "BT26-092",
+        "BT26-092"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-009",
+        "AD1-009",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "BT21-075",
+        "BT21-075",
+        "BT21-102",
+        "BT21-102",
+        "EX1-066",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-06",
+        "ST20-06",
+        "ST20-06",
+        "ST21-05",
+        "ST21-05",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 5,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "BT26-015",
+            "BT26-016",
+            "BT26-060",
+            "BT24-034",
+            "BT24-034",
+            "BT24-034",
+            "BT24-088",
+            "BT25-008",
+            "BT25-008",
+            "BT25-022",
+            "BT25-022",
+            "BT25-028",
+            "BT25-033",
+            "BT25-100",
+            "BT26-009",
+            "BT26-011",
+            "BT26-011",
+            "BT26-011",
+            "BT26-015",
+            "BT26-015",
+            "BT26-016",
+            "BT26-016",
+            "BT26-032",
+            "BT26-060",
+            "BT26-073",
+            "BT26-073",
+            "BT26-073",
+            "BT26-073",
+            "BT26-078",
+            "BT26-078",
+            "BT26-085",
+            "BT26-085",
+            "BT26-087",
+            "BT26-087",
+            "BT26-090",
+            "BT26-092",
+            "BT26-092",
+            "BT26-092"
+          ],
+          "egg_deck": [
+            "BT26-001",
+            "BT26-001",
+            "BT26-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-001",
+                "BT25-008",
+                "BT26-011",
+                "BT26-015",
+                "BT26-016"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "BT26-060",
+            "BT26-085"
+          ],
+          "security": [
+            "BT26-009",
+            "BT26-009",
+            "BT26-009"
+          ],
+          "trash": [
+            "BT25-022",
+            "BT25-022",
+            "BT25-008"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "BT21-075",
+            "BT21-075",
+            "BT21-102",
+            "BT21-102",
+            "EX1-066",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "EX13-077",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-06",
+            "ST20-06",
+            "ST20-06",
+            "ST21-05",
+            "ST21-05",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST20-02",
+                "AD1-009"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-009"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-02",
+            "ST21-07"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Alt-digivolve BT26-060 Chronomon: Destroy Mode onto Holy Mode for cost 5 (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "BT26-060 Chronomon: Destroy Mode <Succession> lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing Holy Mode into dual 12000 DP BlitzGreymon Blockers before digivolving"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT hard-play Giant Slayer for 12 memory"
+    }
+  ],
+  "lines": {
+    "destroy_mode_alt_evo_peel_delete_succession_unsuspend_lethal": [
+      400,
+      30,
+      30,
+      100,
+      101,
+      59,
+      101,
+      62,
+      62,
+      114,
+      31,
+      100,
+      1150,
+      1151,
+      1152,
+      59,
+      114
+    ],
+    "avoid_holy_mode_swing_before_destroy_evo": [
+      114
+    ],
+    "avoid_hard_play_giant_slayer": [
+      1
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

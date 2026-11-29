@@ -1,0 +1,401 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-shinegreymon-stay-in-raising-into-5sec-otk",
+  "title": "ShineGreymon Data Squad: Stay in Raising on Turn 3, Play DNA Charge + 2nd Marcus & Thomas, Take Security Hit, Then Promote on Turn 5 for 5-Sec OTK",
+  "why": "ShineGreymon Data Squad (Seat 1) is in Turn 3 Breeding at 2 memory with ST24-01 Koromon + ST24-04 Agumon in Breeding, only 1 ST24-13 on field (0 FD cards), 5 own security, and ST24-15 DNA Charge + 2nd ST24-13 in hand against an unsuspended AD1-011 Paildramon (8000 DP) and 5 security. Promoting ST24-04 prematurely on Turn 3 lacks the loaded Tamers and memory for OTK and exposes the stack. Staying in Raising (action 62), playing ST24-15 DNA Charge to deploy the 2nd ST24-13, absorbing one security check from Paildramon on Turn 4, and promoting on Turn 5 unlocks the full 5-Security GeoGrey Sword + Burst Mode + 4-Marcus OTK.",
+  "source": {
+    "kind": "composed",
+    "matchup": "ShineGreymon Data Squad vs Imperialdramon (UG)",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "AD1-021",
+        "AD1-021",
+        "BT25-023",
+        "BT25-023",
+        "BT25-023",
+        "BT25-023",
+        "BT25-104",
+        "BT25-104",
+        "BT25-104",
+        "BT26-036",
+        "BT26-036",
+        "BT26-044",
+        "BT26-044",
+        "BT26-049",
+        "BT26-049",
+        "BT26-050",
+        "BT26-091",
+        "BT26-091",
+        "EX13-026",
+        "EX13-026",
+        "EX13-026",
+        "EX13-026",
+        "ST24-04",
+        "ST24-04",
+        "ST24-04",
+        "ST24-04",
+        "ST24-05",
+        "ST24-05",
+        "ST24-05",
+        "ST24-05",
+        "ST24-06",
+        "ST24-06",
+        "ST24-06",
+        "ST24-07",
+        "ST24-07",
+        "ST24-07",
+        "ST24-07",
+        "ST24-09",
+        "ST24-10",
+        "ST24-10",
+        "ST24-12",
+        "ST24-13",
+        "ST24-13",
+        "ST24-13",
+        "ST24-13",
+        "ST24-14",
+        "ST24-15",
+        "ST24-15",
+        "ST24-15",
+        "ST24-15"
+      ],
+      [
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "BT12-002",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-011",
+        "AD1-024",
+        "AD1-024",
+        "AD1-024",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-021",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-022",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-047",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT12-050",
+        "BT16-025",
+        "BT16-025",
+        "BT16-025",
+        "BT16-040",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT16-085",
+        "BT17-097",
+        "BT17-097",
+        "BT21-037",
+        "BT21-037",
+        "EX13-070",
+        "EX13-070",
+        "EX13-076",
+        "EX13-076",
+        "LM-058",
+        "LM-058",
+        "P-117",
+        "P-117",
+        "P-117",
+        "P-117",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-06",
+        "ST9-09"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "ST24-01",
+            "ST24-04"
+          ],
+          "deck_top": [
+            "ST24-04",
+            "ST24-04",
+            "BT25-023",
+            "ST24-06",
+            "EX13-026",
+            "BT25-023",
+            "AD1-021",
+            "BT25-023",
+            "BT25-023",
+            "BT25-104",
+            "BT25-104",
+            "BT26-036",
+            "BT26-036",
+            "BT26-044",
+            "BT26-044",
+            "BT26-049",
+            "BT26-049",
+            "BT26-050",
+            "BT26-091",
+            "BT26-091",
+            "EX13-026",
+            "EX13-026",
+            "EX13-026",
+            "ST24-04",
+            "ST24-05",
+            "ST24-05",
+            "ST24-05",
+            "ST24-06",
+            "ST24-06",
+            "ST24-07",
+            "ST24-07",
+            "ST24-07",
+            "ST24-13",
+            "ST24-14",
+            "ST24-15",
+            "ST24-15",
+            "ST24-15"
+          ],
+          "egg_deck": [
+            "ST24-01",
+            "ST24-01",
+            "ST24-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST24-13"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "ST24-15",
+            "ST24-13",
+            "ST24-05",
+            "ST24-07",
+            "BT25-104",
+            "AD1-021"
+          ],
+          "security": [
+            "ST24-09",
+            "ST24-10",
+            "ST24-10",
+            "ST24-12"
+          ],
+          "trash": [
+            "ST24-13"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "ST9-06",
+            "AD1-011",
+            "AD1-011",
+            "AD1-011",
+            "AD1-024",
+            "AD1-024",
+            "AD1-024",
+            "BT12-021",
+            "BT12-021",
+            "BT12-022",
+            "BT12-022",
+            "BT12-022",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-047",
+            "BT12-050",
+            "BT12-050",
+            "BT12-050",
+            "BT16-025",
+            "BT16-025",
+            "BT16-025",
+            "BT16-040",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT16-085",
+            "BT17-097",
+            "BT17-097",
+            "BT21-037",
+            "BT21-037",
+            "EX13-070",
+            "EX13-070",
+            "EX13-076",
+            "EX13-076",
+            "LM-058",
+            "LM-058",
+            "P-117",
+            "P-117",
+            "P-117",
+            "P-117",
+            "ST9-06",
+            "ST9-09"
+          ],
+          "egg_deck": [
+            "BT12-002",
+            "BT12-002",
+            "BT12-002",
+            "BT12-002"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-011"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST9-06",
+            "ST9-06",
+            "BT12-022",
+            "BT12-050",
+            "BT12-021"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to set up DNA Charge & 2nd Marcus & Thomas"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Staying in Raising receives at least 50% of root search visits on Turn 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote ST24-04 Agumon on Turn 3"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_setup_dna_charge_then_turn5_otk": [
+      62,
+      30,
+      0,
+      30,
+      30,
+      62,
+      61,
+      30,
+      31,
+      100,
+      30,
+      30,
+      30,
+      30,
+      30,
+      100,
+      402,
+      30,
+      144,
+      59,
+      100,
+      4,
+      30,
+      31,
+      100,
+      30,
+      100,
+      100,
+      0,
+      100,
+      100,
+      102,
+      31,
+      31,
+      30,
+      30,
+      102,
+      402,
+      30,
+      31,
+      6,
+      30,
+      62,
+      114,
+      144,
+      159,
+      0,
+      30,
+      104,
+      104,
+      174
+    ],
+    "avoid_premature_promote_turn3": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-011",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "SelectHand",
+      "accept_optional": false
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    }
+  ]
+}

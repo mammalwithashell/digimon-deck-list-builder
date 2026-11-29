@@ -1,0 +1,374 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-rose-rave-rosemon-burst-suspend-trash-lethal",
+  "title": "Rose Rave: Digivolve BT26-049 Rosemon (Suspend 12k Blocker + Free-Play Lalamon), Burst Digivolve BT26-050 (Cost 0), Bottom-Deck Both Suspended Digimon (2 -> 0 Security), and Swing for Lethal",
+  "why": "Rose Rave (Seat 1) enters Turn 4 Main at 3 memory with BT26-044 Lilamon and BT26-091 Yoshino Fujieda on field, holding BT26-049 Rosemon, BT26-050 Rosemon: Burst Mode, and ST24-08 Lalamon. Opponent (Dynasmon) controls BT19-042 Dynasmon (X Antibody) (12000 DP <Blocker>) and 2 non-bomb security. Swinging Lilamon gets blocked and deleted; hard-playing Rosemon or using Burst Mode's Option side passes turn. Digivolving BT26-049 Rosemon onto Lilamon for cost 3 suspends the 12000 DP Blocker and triggers Rosemon's [All Turns] effect to free-play ST24-08 Lalamon (declining Yoshino's paid digivolve so turn stays at 0 memory); Burst Digivolving BT26-050 Rosemon: Burst Mode for cost 0 returns Yoshino to hand, suspends Lalamon, bottom-decks the suspended Blocker to trash opponent's 1st security (2 -> 1), and attacks to bottom-deck suspended Lalamon, trashing opponent's 2nd security (1 -> 0) for direct lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Rose Rave vs Dynasmon",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "BT25-104",
+        "BT26-036",
+        "BT26-036",
+        "BT26-036",
+        "BT26-036",
+        "BT26-039",
+        "BT26-039",
+        "BT26-039",
+        "BT26-039",
+        "BT26-044",
+        "BT26-044",
+        "BT26-044",
+        "BT26-049",
+        "BT26-049",
+        "BT26-049",
+        "BT26-049",
+        "BT26-050",
+        "BT26-050",
+        "BT26-050",
+        "BT26-091",
+        "BT26-091",
+        "BT26-091",
+        "BT26-091",
+        "BT26-098",
+        "P-235",
+        "ST24-04",
+        "ST24-04",
+        "ST24-04",
+        "ST24-04",
+        "ST24-08",
+        "ST24-09",
+        "ST24-09",
+        "ST24-09",
+        "ST24-09",
+        "ST24-10",
+        "ST24-10",
+        "ST24-10",
+        "ST24-10",
+        "ST24-11",
+        "ST24-11",
+        "ST24-12",
+        "ST24-12",
+        "ST24-14",
+        "ST24-14",
+        "ST24-14",
+        "ST24-14",
+        "ST24-15",
+        "ST24-15",
+        "ST24-15",
+        "ST24-15"
+      ],
+      [
+        "EX13-004",
+        "EX13-004",
+        "EX13-004",
+        "EX13-004",
+        "BT13-106",
+        "BT13-106",
+        "BT18-030",
+        "BT18-030",
+        "BT18-030",
+        "BT18-030",
+        "BT18-036",
+        "BT18-036",
+        "BT18-036",
+        "BT18-036",
+        "BT18-098",
+        "BT18-098",
+        "BT18-098",
+        "BT18-098",
+        "BT19-036",
+        "BT19-036",
+        "BT19-036",
+        "BT19-042",
+        "BT19-042",
+        "BT23-035",
+        "BT23-035",
+        "BT25-030",
+        "BT25-030",
+        "BT25-030",
+        "BT25-030",
+        "EX13-025",
+        "EX13-025",
+        "EX13-025",
+        "EX13-025",
+        "EX13-029",
+        "EX13-029",
+        "EX13-029",
+        "EX13-033",
+        "EX13-033",
+        "EX13-033",
+        "EX13-033",
+        "EX13-034",
+        "EX13-034",
+        "EX13-034",
+        "EX13-034",
+        "EX13-037",
+        "EX13-037",
+        "EX13-037",
+        "EX13-037",
+        "LM-029",
+        "LM-029",
+        "LM-059",
+        "LM-059",
+        "LM-062",
+        "LM-062"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "ST24-15",
+            "ST24-15",
+            "ST24-15",
+            "P-235",
+            "BT25-104",
+            "BT26-036",
+            "BT26-036",
+            "BT26-036",
+            "BT26-036",
+            "BT26-039",
+            "BT26-039",
+            "BT26-039",
+            "BT26-039",
+            "BT26-044",
+            "BT26-044",
+            "BT26-049",
+            "BT26-049",
+            "BT26-049",
+            "BT26-050",
+            "BT26-050",
+            "BT26-091",
+            "BT26-091",
+            "BT26-091",
+            "BT26-098",
+            "ST24-04",
+            "ST24-09",
+            "ST24-09",
+            "ST24-09",
+            "ST24-09",
+            "ST24-10",
+            "ST24-10",
+            "ST24-10",
+            "ST24-10",
+            "ST24-11",
+            "ST24-11",
+            "ST24-12",
+            "ST24-12",
+            "ST24-14",
+            "ST24-14",
+            "ST24-14",
+            "ST24-14",
+            "ST24-15"
+          ],
+          "egg_deck": [
+            "ST24-01",
+            "ST24-01",
+            "ST24-01",
+            "ST24-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-044"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-091"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "BT26-049",
+            "BT26-050",
+            "ST24-08"
+          ],
+          "security": [
+            "ST24-04",
+            "ST24-04",
+            "ST24-04"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "BT13-106",
+            "BT13-106",
+            "BT18-030",
+            "BT18-030",
+            "BT18-036",
+            "BT18-036",
+            "BT18-036",
+            "BT18-036",
+            "BT18-098",
+            "BT18-098",
+            "BT18-098",
+            "BT18-098",
+            "BT19-036",
+            "BT19-036",
+            "BT19-036",
+            "BT19-042",
+            "BT23-035",
+            "BT23-035",
+            "BT25-030",
+            "BT25-030",
+            "BT25-030",
+            "BT25-030",
+            "EX13-025",
+            "EX13-025",
+            "EX13-025",
+            "EX13-025",
+            "EX13-029",
+            "EX13-029",
+            "EX13-029",
+            "EX13-033",
+            "EX13-033",
+            "EX13-033",
+            "EX13-033",
+            "EX13-034",
+            "EX13-034",
+            "EX13-034",
+            "EX13-034",
+            "EX13-037",
+            "EX13-037",
+            "EX13-037",
+            "EX13-037",
+            "LM-029",
+            "LM-029",
+            "LM-059",
+            "LM-059",
+            "LM-062",
+            "LM-062"
+          ],
+          "egg_deck": [
+            "EX13-004",
+            "EX13-004",
+            "EX13-004",
+            "EX13-004"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT19-042"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT18-030",
+            "BT18-030"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve BT26-049 Rosemon onto BT26-044 Lilamon (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "Rosemon + Burst Mode lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing BT26-044 Lilamon into 12000 DP Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play BT26-049 Rosemon"
+    }
+  ],
+  "lines": {
+    "rosemon_suspend_free_lalamon_burst_mode_double_bounce_lethal": [
+      400,
+      30,
+      100,
+      30,
+      1,
+      62,
+      400,
+      30,
+      30,
+      101,
+      115,
+      100,
+      115,
+      114,
+      101
+    ],
+    "avoid_swing_lilamon_into_blocker": [
+      114
+    ],
+    "avoid_hard_play_rosemon": [
+      0
+    ],
+    "avoid_use_burst_mode_option": [
+      1
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

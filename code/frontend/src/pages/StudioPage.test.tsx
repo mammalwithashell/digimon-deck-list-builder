@@ -294,6 +294,58 @@ function makeMockTransport(): StudioTransport {
       session: makeMockSession(),
       meta: { id, title: id, description: '', seat: 1 as const, expectations: [], assertions: [] },
     })),
+    listSearchExams: vi.fn(async () => ({
+      notes_path: 'qa/search-exams/_review_notes.json',
+      exams: [
+        {
+          id: 'ex13-shinegreymon-stay-in-raising',
+          title: 'ShineGreymon: Stay in Raising into 5-Sec OTK',
+          why: 'Hold Agumon in Breeding on Turn 3 so Marcus Tamers set up Turn 5 lethal.',
+          matchup: 'ShineGreymon Data Squad vs Imperialdramon (UG)',
+          source_kind: 'composed',
+          turn_count: 3,
+          staged_state: { memory: 2, phase: 'Breeding', turn: 3, first_player: 1 },
+          zones: {
+            '1': {
+              field: [{ stack: ['ST1-03'], is_suspended: false, turn_played: 1 }],
+              breeding: ['ST1-03'],
+              hand: ['EX13-018'],
+              security: ['ST1-03'],
+              trash: [],
+              deck_count: 40,
+              egg_deck_count: 3,
+            },
+            '2': {
+              field: [],
+              breeding: [],
+              hand: [],
+              security: ['ST1-03', 'ST1-03'],
+              trash: [],
+              deck_count: 40,
+              egg_deck_count: 4,
+            },
+          },
+          expectations: [
+            { kind: 'chosen', plan: [62], label: 'Stay in Raising (62)' },
+            { kind: 'not_chosen', plan: [61], label: 'Do not promote early (61)' },
+          ],
+          lines: [{ name: 'stay_in_raising', actions: [62, 0] }],
+          search: { viewer: 0, regime: 'open-list', simulations: 320, worlds: 4 },
+          tags: ['ex13', 'stay-in-raising'],
+          has_puzzle: true,
+          ref: 'qa/search-exams/ex13-shinegreymon-stay-in-raising.json',
+          review: { status: 'unreviewed' as const, notes: '', updated_at: null },
+        },
+      ],
+    })),
+    updateSearchExamReview: vi.fn(async (id, req) => ({
+      exam_id: id,
+      review: {
+        status: req.status,
+        notes: req.notes,
+        updated_at: '2026-11-28T15:30:00Z',
+      },
+    })),
   };
 }
 
@@ -309,6 +361,11 @@ describe('StudioPage', () => {
       playoutRunning: false,
       error: null,
       statusMessage: null,
+      examReviewExams: [],
+      examReviewLoaded: false,
+      examReviewSelectedId: null,
+      examReviewSearch: '',
+      examReviewFilter: 'all',
     });
   });
 
@@ -367,5 +424,75 @@ describe('StudioPage', () => {
     fireEvent.click(screen.getByText('Red'));
     expect(screen.getByText('Agumon')).toBeTruthy();
     expect(screen.queryByText('Wingdramon')).toBeNull();
+  });
+
+  it('opens Exam Review tab, saves notes & status, and supports Web Speech dictation', async () => {
+    const transport = makeMockTransport();
+    setStudioTransport(transport);
+
+    const holder: { rec: MockSpeechRecognition | null } = { rec: null };
+
+    class MockSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = '';
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      onresult: ((e: unknown) => void) | null = null;
+      start() {
+        holder.rec = this;
+        this.onstart?.();
+      }
+      stop() {
+        this.onend?.();
+      }
+      abort() {
+        this.onend?.();
+      }
+    }
+
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = MockSpeechRecognition;
+
+    try {
+      render(<StudioPage />);
+      fireEvent.click(screen.getByTestId('studio-tab-exams'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('exam-review-view')).toBeTruthy();
+        expect(screen.getAllByText('ShineGreymon: Stay in Raising into 5-Sec OTK').length).toBeGreaterThan(0);
+      });
+
+      // Voice dictation appends into the notes textarea
+      fireEvent.click(screen.getByTestId('exam-voice-toggle'));
+      expect(screen.getByTestId('exam-voice-interim')).toBeTruthy();
+      holder.rec?.onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: { isFinal: true, length: 1, 0: { transcript: 'Looks realistic for turn three.' } },
+        },
+      });
+
+      await waitFor(() => {
+        expect((screen.getByTestId('exam-notes-textarea') as HTMLTextAreaElement).value).toBe(
+          'Looks realistic for turn three.',
+        );
+      });
+
+      // Marking status saves immediately through transport
+      fireEvent.click(screen.getByTestId('exam-status-approved'));
+      await waitFor(() => {
+        expect(transport.updateSearchExamReview).toHaveBeenCalledWith(
+          'ex13-shinegreymon-stay-in-raising',
+          {
+            status: 'approved',
+            notes: 'Looks realistic for turn three.',
+          },
+        );
+      });
+    } finally {
+      delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    }
   });
 });

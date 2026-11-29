@@ -1,0 +1,433 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-virus-busters-omnimon-dna-sec-trash-lethal",
+  "title": "Virus Busters: Alt-Digivolve EX12-018 Siriusmon (Cost 3, Tuck 2 Trash [VB] for -12000 DP Blocker Kill) -> DNA Digivolve 10-Source EX12-037 Omnimon to Delete Blocker #2, Trash Both Security, and Swing Lethal",
+  "description": "Virus Busters (Seat 1) enters Turn 4 Main at 3 memory with suspended EX12-035 MetalGarurumon (3-card stack) and unsuspended EX12-044 Angewomon (4-card stack) on field, 2 [VB] Digimon in trash (EX12-005, EX12-010), and EX12-018 Siriusmon + EX12-037 Omnimon in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 2 non-bomb security (ST20-02, ST21-10). Using Siriusmon's Option mode (action 0, cost 5) or single-stack digivolving Omnimon onto MetalGarurumon (action 415, cost 5) passes turn at -2 memory with 0 security trashed. Alt-digivolving Siriusmon onto Angewomon for cost 3 (3 -> 0 memory) and tucking both trash [VB] Digimon gives Siriusmon 6 digivolution cards (-12000 DP deletes BlitzGreymon #1) and builds an exact 10-source DNA stack with MetalGarurumon; DNA digivolving EX12-037 Omnimon (cost 0) deletes BlitzGreymon #2, activates 'Trash opponent top security + Recovery +1' twice (10 // 5 = 2, clearing 2 -> 0 security), and swings unsuspended Omnimon directly for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "virus-busters",
+    "siriusmon",
+    "omnimon",
+    "dna-digivolve",
+    "dp-reduction",
+    "security-trash",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Virus Busters vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "EX12-001",
+      "EX12-001",
+      "EX12-001",
+      "EX12-001",
+      "EX12-005",
+      "EX12-005",
+      "EX12-007",
+      "EX12-007",
+      "EX12-007",
+      "EX12-007",
+      "EX12-010",
+      "EX12-010",
+      "EX12-013",
+      "EX12-013",
+      "EX12-013",
+      "EX12-016",
+      "EX12-018",
+      "EX12-018",
+      "EX12-018",
+      "EX12-021",
+      "EX12-021",
+      "EX12-024",
+      "EX12-024",
+      "EX12-024",
+      "EX12-032",
+      "EX12-032",
+      "EX12-032",
+      "EX12-032",
+      "EX12-035",
+      "EX12-035",
+      "EX12-037",
+      "EX12-037",
+      "EX12-040",
+      "EX12-040",
+      "EX12-040",
+      "EX12-042",
+      "EX12-042",
+      "EX12-042",
+      "EX12-044",
+      "EX12-044",
+      "EX12-044",
+      "EX12-066",
+      "EX12-066",
+      "EX12-069",
+      "EX12-069",
+      "EX12-069",
+      "EX12-073",
+      "EX12-073",
+      "EX12-073",
+      "EX12-077",
+      "EX12-077",
+      "P-240",
+      "P-240",
+      "P-240"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "EX12-040",
+          "EX12-040",
+          "EX12-021",
+          "EX12-021",
+          "EX12-005",
+          "EX12-007",
+          "EX12-010",
+          "EX12-013",
+          "EX12-013",
+          "EX12-016",
+          "EX12-018",
+          "EX12-018",
+          "EX12-024",
+          "EX12-024",
+          "EX12-032",
+          "EX12-032",
+          "EX12-032",
+          "EX12-035",
+          "EX12-037",
+          "EX12-042",
+          "EX12-042",
+          "EX12-042",
+          "EX12-044",
+          "EX12-044",
+          "EX12-066",
+          "EX12-066",
+          "EX12-069",
+          "EX12-069",
+          "EX12-069",
+          "EX12-073",
+          "EX12-073",
+          "EX12-073",
+          "EX12-077",
+          "EX12-077",
+          "P-240",
+          "P-240",
+          "P-240"
+        ],
+        "egg_deck": [
+          "EX12-001",
+          "EX12-001",
+          "EX12-001"
+        ],
+        "field": [
+          {
+            "is_suspended": true,
+            "stack": [
+              "EX12-024",
+              "EX12-032",
+              "EX12-035"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-001",
+              "EX12-007",
+              "EX12-013",
+              "EX12-044"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX12-018",
+          "EX12-037"
+        ],
+        "security": [
+          "EX12-007",
+          "EX12-007",
+          "EX12-040"
+        ],
+        "trash": [
+          "EX12-005",
+          "EX12-010"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-077",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-009"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-10"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "siriusmon_tuck_minus12k_into_10source_dna_omnimon_double_sectrash_lethal",
+      "name": "Alt-digivolve EX12-018 Siriusmon onto Angewomon (cost 3) -> tuck 2 trash [VB] Digimon (-12000 DP deletes BlitzGreymon #1) -> DNA digivolve EX12-037 Omnimon (10 sources) -> delete BlitzGreymon #2 & trash both security -> Omnimon direct swing lethal",
+      "role": "target",
+      "actions": [
+        401,
+        30,
+        31,
+        100,
+        1150,
+        1151,
+        31,
+        100,
+        63,
+        0,
+        1,
+        100,
+        31,
+        31,
+        114,
+        0
+      ]
+    },
+    {
+      "id": "avoid_siriusmon_option_mode",
+      "name": "Use EX12-018 Siriusmon Option mode for cost 5 (passes turn at -2 memory and loses Angewomon to Blocker #2)",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_single_stack_omnimon_evo",
+      "name": "Single-stack digivolve EX12-037 Omnimon onto MetalGarurumon for cost 5 (passes turn with <5 sources)",
+      "role": "avoid",
+      "actions": [
+        415
+      ]
+    },
+    {
+      "id": "avoid_angewomon_into_blocker",
+      "name": "Swing EX12-044 Angewomon into 12000 DP BlitzGreymon Blocker",
+      "role": "avoid",
+      "actions": [
+        129
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of executing Siriusmon -> 10-source DNA Omnimon lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        401
+      ],
+      "label": "Alt-digivolve EX12-018 Siriusmon onto Angewomon for cost 3 (root action 401)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        401
+      ],
+      "min_share": 0.5,
+      "label": "Siriusmon -> 10-source DNA Omnimon lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT cast EX12-018 Siriusmon as a 5-cost Option"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        415
+      ],
+      "label": "Do NOT single-stack digivolve Omnimon onto MetalGarurumon for cost 5"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        129
+      ],
+      "label": "Do NOT swing Angewomon into 12000 DP BlitzGreymon Blocker"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

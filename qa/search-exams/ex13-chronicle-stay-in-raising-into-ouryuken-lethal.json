@@ -1,0 +1,371 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-chronicle-stay-in-raising-into-ouryuken-lethal",
+  "title": "Chronicle: Stay in Raising (Action 62) to Protect Raptordramon, Play P-204 Release of the Sealed Knight!, and Close Next Turn via Alphamon: Ouryuken DNA Lethal",
+  "why": "Chronicle (Seat 1) enters Turn 3 Breeding at 2 memory with Lv.4 EX13-055 Raptordramon (5000 DP) in Breeding, EX13-060 Alphamon + BT20-087 Kota & Yuji on field, 5 own security, and P-204 Release of the Sealed Knight! + BT20-048 Dorumon in hand. Opponent (Gallantmon) controls EX13-013 WarGrowlmon ([When Attacking] delete <=5000 DP Digimon) and 2 high-DP non-bomb security (AD1-008 Gallantmon 12000 DP x2). Prematurely promoting Raptordramon (action 61) either dies in security to 12000 DP AD1-008 or gets deleted on Turn 4 by WarGrowlmon before Grademon or Ouryuken are drawn. Staying in Raising (action 62), playing P-204 to draw EX13-057 Grademon + BT20-060 Alphamon: Ouryuken, safely absorbing 1 security hit (5 -> 4), and promoting on Turn 5 chains Grademon -> P-204 Delay free BT20-018 Ouryumon (13000 DP beats AD1-008 in security) -> DNA BT20-060 Alphamon: Ouryuken (trashes second AD1-008) -> direct lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Chronicle vs Gallantmon",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "P-176",
+        "P-176",
+        "P-176",
+        "P-176",
+        "BT20-010",
+        "BT20-010",
+        "BT20-012",
+        "BT20-012",
+        "BT20-015",
+        "BT20-018",
+        "BT20-018",
+        "BT20-018",
+        "BT20-048",
+        "BT20-048",
+        "BT20-048",
+        "BT20-048",
+        "BT20-051",
+        "BT20-051",
+        "BT20-051",
+        "BT20-053",
+        "BT20-053",
+        "BT20-053",
+        "BT20-060",
+        "BT20-060",
+        "BT20-060",
+        "BT20-087",
+        "BT20-087",
+        "EX13-049",
+        "EX13-049",
+        "EX13-049",
+        "EX13-049",
+        "EX13-055",
+        "EX13-055",
+        "EX13-055",
+        "EX13-055",
+        "EX13-057",
+        "EX13-057",
+        "EX13-057",
+        "EX13-057",
+        "EX13-060",
+        "EX13-060",
+        "EX13-060",
+        "EX13-060",
+        "EX13-072",
+        "EX13-072",
+        "EX13-072",
+        "EX5-070",
+        "LM-054",
+        "LM-054",
+        "LM-061",
+        "P-204",
+        "P-204",
+        "P-204",
+        "P-204"
+      ],
+      [
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-008",
+        "AD1-008",
+        "BT12-016",
+        "BT17-080",
+        "BT17-080",
+        "BT17-080",
+        "BT19-009",
+        "BT19-009",
+        "BT21-064",
+        "BT21-064",
+        "BT8-097",
+        "EX13-007",
+        "EX13-007",
+        "EX13-007",
+        "EX13-007",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-013",
+        "EX13-013",
+        "EX13-013",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-068",
+        "EX13-068",
+        "EX13-068",
+        "EX2-008",
+        "EX2-008",
+        "EX2-008",
+        "EX2-056",
+        "EX2-056",
+        "EX4-008",
+        "EX8-009",
+        "EX8-009",
+        "EX8-009",
+        "EX8-012",
+        "EX8-073",
+        "LM-055",
+        "LM-057",
+        "LM-059",
+        "LM-061",
+        "ST7-05",
+        "ST7-05"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "P-176",
+            "BT20-010",
+            "EX13-055"
+          ],
+          "deck_top": [
+            "EX13-057",
+            "BT20-060",
+            "BT20-018",
+            "BT20-010",
+            "BT20-012",
+            "BT20-012",
+            "BT20-015",
+            "BT20-018",
+            "BT20-018",
+            "BT20-051",
+            "BT20-053",
+            "BT20-053",
+            "BT20-053",
+            "BT20-060",
+            "BT20-060",
+            "BT20-087",
+            "EX13-049",
+            "EX13-049",
+            "EX13-049",
+            "EX13-049",
+            "EX13-055",
+            "EX13-055",
+            "EX13-055",
+            "EX13-057",
+            "EX13-057",
+            "EX13-057",
+            "EX13-060",
+            "EX13-060",
+            "EX13-060",
+            "EX13-072",
+            "EX13-072",
+            "EX13-072",
+            "EX5-070",
+            "LM-054",
+            "LM-054",
+            "LM-061",
+            "P-204",
+            "P-204",
+            "P-204"
+          ],
+          "egg_deck": [
+            "P-176",
+            "P-176",
+            "P-176"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-060"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT20-087"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "P-204",
+            "BT20-048"
+          ],
+          "security": [
+            "BT20-048",
+            "BT20-048",
+            "BT20-048",
+            "BT20-051",
+            "BT20-051"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "EX2-008",
+            "EX2-008",
+            "EX2-008",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "BT12-016",
+            "BT17-080",
+            "BT17-080",
+            "BT17-080",
+            "BT19-009",
+            "BT19-009",
+            "BT21-064",
+            "BT21-064",
+            "BT8-097",
+            "EX13-007",
+            "EX13-007",
+            "EX13-007",
+            "EX13-007",
+            "EX13-010",
+            "EX13-010",
+            "EX13-010",
+            "EX13-010",
+            "EX13-013",
+            "EX13-013",
+            "EX13-015",
+            "EX13-015",
+            "EX13-015",
+            "EX13-015",
+            "EX13-068",
+            "EX13-068",
+            "EX13-068",
+            "EX2-056",
+            "EX2-056",
+            "EX4-008",
+            "EX8-009",
+            "EX8-009",
+            "EX8-009",
+            "EX8-012",
+            "EX8-073",
+            "LM-055",
+            "LM-057",
+            "LM-059",
+            "LM-061",
+            "ST7-05",
+            "ST7-05"
+          ],
+          "egg_deck": [],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-013"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [],
+          "security": [
+            "AD1-008",
+            "AD1-008"
+          ],
+          "trash": [
+            "EX13-001",
+            "EX13-001",
+            "EX13-001",
+            "EX13-001"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect Raptordramon and set up P-204"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Raptordramon (action 61) into WarGrowlmon removal"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_p204_into_ouryuken_dna_lethal": [
+      62,
+      0,
+      0,
+      62,
+      62,
+      61,
+      403,
+      30,
+      103,
+      159,
+      32,
+      59,
+      102,
+      1,
+      100,
+      62,
+      100,
+      63,
+      0,
+      2,
+      114
+    ],
+    "avoid_premature_promote": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}
