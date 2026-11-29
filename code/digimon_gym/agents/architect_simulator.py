@@ -193,18 +193,48 @@ def load_pilot_policy(path_or_name: str) -> PilotPolicy:
 # Standalone matchup function (module-level for multiprocessing)
 # ---------------------------------------------------------------------------
 
+def _policy_observation_profile(policy) -> Optional[str]:
+    contract = getattr(policy, "_contract", None)
+    if isinstance(policy, _OnnxPolicy):
+        contract = policy._policy.contract
+    if contract is not None:
+        prof = contract.get("observation_profile")
+        if isinstance(prof, str) and prof.strip():
+            return prof.strip()
+    return None
+
+
 def _matchup_observation_profile(pilot, opponent):
     from digimon_gym.tensor_profiles import get_tensor_profile
     profiles = set()
     for policy in (pilot, opponent):
-        contract = getattr(policy, "_contract", None)
-        if isinstance(policy, _OnnxPolicy):
-            contract = policy._policy.contract
-        if contract is not None:
-            profiles.add(contract["observation_profile"])
+        prof = _policy_observation_profile(policy)
+        if prof is not None:
+            profiles.add(prof)
     if len(profiles) > 1:
         raise ValueError("Pilot and opponent observation profiles differ")
     return next(iter(profiles)) if profiles else get_tensor_profile().id
+
+
+def _resolve_seat_profiles(pilot, opponent) -> Tuple[str, str]:
+    """Return `(pilot_profile, opponent_profile)`, supporting cross-profile `v3` vs `v2` matchups."""
+    from digimon_gym.tensor_profiles import get_tensor_profile
+    default_prof = get_tensor_profile().id
+    p_prof = _policy_observation_profile(pilot)
+    o_prof = _policy_observation_profile(opponent)
+    if p_prof is None and o_prof is None:
+        return default_prof, default_prof
+    if p_prof is None:
+        return o_prof, o_prof
+    if o_prof is None:
+        return p_prof, p_prof
+    return p_prof, o_prof
+
+
+def _read_seat_tensor(runner, player_id: int, seat_profile: str, runner_profile: str) -> np.ndarray:
+    if seat_profile != runner_profile and hasattr(runner, "get_board_tensor_for_profile"):
+        return runner.get_board_tensor_for_profile(player_id, seat_profile)
+    return runner.get_board_tensor(player_id)
 
 
 def _run_matchup(
@@ -223,7 +253,8 @@ def _run_matchup(
     """
     pilot = load_pilot_policy(pilot_path)
     opponent = load_pilot_policy(opponent_path)
-    observation_profile = _matchup_observation_profile(pilot, opponent)
+    pilot_profile, opp_profile = _resolve_seat_profiles(pilot, opponent)
+    observation_profile = pilot_profile
 
     wins = losses = draws = 0
 
@@ -253,7 +284,8 @@ def _run_matchup(
             steps = 0
             while not runner.is_game_over and steps < max_turns:
                 current_pid = runner.current_player_id
-                obs = runner.get_board_tensor(current_pid)
+                seat_prof = pilot_profile if current_pid == pilot_player else opp_profile
+                obs = _read_seat_tensor(runner, current_pid, seat_prof, observation_profile)
                 mask = runner.get_action_mask()
 
                 if current_pid == pilot_player:
@@ -414,7 +446,8 @@ class DeckSimulator:
 
         pilot = self._pilot
         opponent = self._opponent
-        observation_profile = _matchup_observation_profile(pilot, opponent)
+        pilot_profile, opp_profile = _resolve_seat_profiles(pilot, opponent)
+        observation_profile = pilot_profile
 
         wins = losses = draws = 0
 
@@ -444,7 +477,8 @@ class DeckSimulator:
                 steps = 0
                 while not runner.is_game_over and steps < self.max_turns:
                     current_pid = runner.current_player_id
-                    obs = runner.get_board_tensor(current_pid)
+                    seat_prof = pilot_profile if current_pid == pilot_player else opp_profile
+                    obs = _read_seat_tensor(runner, current_pid, seat_prof, observation_profile)
                     mask = runner.get_action_mask()
 
                     if current_pid == pilot_player:

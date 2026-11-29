@@ -13,7 +13,8 @@ import numpy as np
 
 
 def _get_session(onnx_path: str):
-    """Create an ONNX Runtime inference session."""
+    """Create an ONNX Runtime inference session tuned for single-state CPU inference."""
+    import os
     try:
         import onnxruntime as ort
     except ImportError:
@@ -22,8 +23,16 @@ def _get_session(onnx_path: str):
             "Install it with: pip install onnxruntime"
         )
     try:
+        sess_opts = ort.SessionOptions()
+        intra = int(os.environ.get("ORT_INTRA_OP_NUM_THREADS", "1") or "1")
+        inter = int(os.environ.get("ORT_INTER_OP_NUM_THREADS", "1") or "1")
+        sess_opts.intra_op_num_threads = max(1, intra)
+        sess_opts.inter_op_num_threads = max(1, inter)
+        sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         session = ort.InferenceSession(
             onnx_path,
+            sess_options=sess_opts,
             providers=["CPUExecutionProvider"],
         )
         validate_session(session)

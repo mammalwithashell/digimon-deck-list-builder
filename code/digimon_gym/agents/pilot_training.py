@@ -3894,6 +3894,10 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="Path to a frozen generalist deck-pool snapshot to reuse."
     )
     parser.add_argument(
+        "--opponent-curriculum-pool", type=str, default=None,
+        help="Optional frozen generalist deck-pool snapshot for P2 (opponent) in asymmetric specialist PPO."
+    )
+    parser.add_argument(
         "--curriculum-pool-out", type=str, default=None,
         help="Path to write the frozen generalist deck-pool snapshot."
     )
@@ -4297,7 +4301,17 @@ def main():
     # opponent samples from `generalist_opponent_pool`. Used for curricula like
     # "agent pilots a restricted archetype set, opponent draws from full meta".
     generalist_opponent_pool = None
-    if (
+    if cfg.generalist and generalist_deck_pool is not None and getattr(args, "opponent_curriculum_pool", None):
+        generalist_opponent_pool = GeneralistDeckPool.from_snapshot(
+            args.opponent_curriculum_pool,
+            implemented_card_ids=load_implemented_card_ids(),
+            legacy_clause_gate=args.legacy_clause_gate,
+        )
+        print(
+            f"  Opponent pool:   {generalist_opponent_pool.archetype_count} archetypes, "
+            f"{generalist_opponent_pool.deck_count} decks from {args.opponent_curriculum_pool}"
+        )
+    elif (
         cfg.generalist
         and generalist_deck_pool is not None
         and opponent_archetypes_raw is not None

@@ -602,3 +602,29 @@ def test_sparse_sdpa_attention_and_cached_anchor_kl_exact_equivalence(tmp_path: 
     # 4 primary games * 2 seats * 4 steps = 32 rows; 25% holdout = 1 primary game = 8 value rows (no extra rows!)
     assert summary["epochs"][0]["heldout"]["value_rows"] == 8
     assert summary["heldout_sequences"] == 2
+
+
+def test_cross_profile_architect_simulator_and_phase3_flex_variants():
+    from types import SimpleNamespace
+    from digimon_gym.agents.architect_simulator import _resolve_seat_profiles
+    from tools.run_v3_phase3_specialists import _generate_in_archetype_flex_variants, slugify_archetype
+
+    p_v3 = SimpleNamespace(_contract={"observation_profile": "standard_v3"})
+    p_v2 = SimpleNamespace(_contract={"observation_profile": "standard_lite_v2"})
+    assert _resolve_seat_profiles(p_v3, p_v2) == ("standard_v3", "standard_lite_v2")
+    assert _resolve_seat_profiles(p_v3, SimpleNamespace()) == ("standard_v3", "standard_v3")
+    assert slugify_archetype("Imperialdramon (UG)") == "imperialdramon-ug"
+
+    # Build two minimal synthetic 50-card + 4-egg lists differing in 2 flex slots
+    base_core = [f"BT1-{i:03d}" for i in range(10, 56)]  # 46 unique main cards
+    d1 = ["BT1-001"] * 4 + base_core + ["BT1-060"] * 2 + ["BT1-061"] * 2
+    d2 = ["BT1-001"] * 4 + base_core + ["BT1-062"] * 2 + ["BT1-063"] * 2
+    variants = _generate_in_archetype_flex_variants(
+        [{"name": "Test:sha256:1", "cards": d1}, {"name": "Test:sha256:2", "cards": d2}],
+        n_variants=4,
+        seed=123,
+    )
+    assert len(variants) == 4
+    for v in variants:
+        assert len(v) == 54
+        assert v.count("BT1-001") == 4

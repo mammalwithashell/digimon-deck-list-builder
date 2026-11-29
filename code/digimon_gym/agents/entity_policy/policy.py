@@ -180,10 +180,13 @@ class EntityAttentionRecurrentPolicy(RecurrentActorCriticPolicy):
         episode_starts: th.Tensor,
     ) -> tuple[dict[str, th.Tensor], th.Tensor, tuple[th.Tensor, th.Tensor]]:
         enc = self.entity_trunk(obs.float())
-        lstm_out, new_states = self._process_sequence(
-            enc["lstm_in"], lstm_states_pi, episode_starts, self.lstm_actor
+        lstm_in = enc["lstm_in"]
+        h_in = lstm_states_pi[0].to(dtype=lstm_in.dtype)
+        c_in = lstm_states_pi[1].to(dtype=lstm_in.dtype)
+        lstm_out, (h_out, c_out) = self._process_sequence(
+            lstm_in, (h_in, c_in), episode_starts, self.lstm_actor
         )
-        return enc, lstm_out, new_states
+        return enc, lstm_out, (h_out.float(), c_out.float())
 
     def forward_single_step_onnx(
         self,
@@ -292,9 +295,9 @@ class EntityAttentionRecurrentPolicy(RecurrentActorCriticPolicy):
         action_masks: Optional[np.ndarray] = None,
     ) -> tuple[th.Tensor, th.Tensor, th.Tensor, RNNStates]:
         enc, lstm_out, new_pi = self._encode_and_step(obs, lstm_states.pi, episode_starts)
-        logits = self.pointer_head(enc, lstm_out)
+        logits = self.pointer_head(enc, lstm_out).float()
         vf_in = lstm_out.detach() if self.detach_critic_lstm_in_ppo else lstm_out
-        values = self.entity_value_head(th.cat([vf_in, enc["global_out"]], dim=-1))
+        values = self.entity_value_head(th.cat([vf_in, enc["global_out"]], dim=-1)).float()
 
         distribution = self.action_dist.proba_distribution(action_logits=logits)
         if action_masks is not None:
@@ -313,9 +316,9 @@ class EntityAttentionRecurrentPolicy(RecurrentActorCriticPolicy):
         action_masks: Optional[th.Tensor] = None,
     ) -> tuple[th.Tensor, th.Tensor, th.Tensor, th.Tensor]:
         enc, lstm_out, _ = self._encode_and_step(obs, lstm_states.pi, episode_starts)
-        logits = self.pointer_head(enc, lstm_out)
+        logits = self.pointer_head(enc, lstm_out).float()
         vf_in = lstm_out.detach() if self.detach_critic_lstm_in_ppo else lstm_out
-        values = self.entity_value_head(th.cat([vf_in, enc["global_out"]], dim=-1))
+        values = self.entity_value_head(th.cat([vf_in, enc["global_out"]], dim=-1)).float()
 
         distribution = self.action_dist.proba_distribution(action_logits=logits)
         if action_masks is not None:
