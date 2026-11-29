@@ -506,6 +506,51 @@ def evaluate_archetypes(
     return results
 
 
+def evaluate_archetypes_detailed(
+    my_decks: Dict[str, List[str]],
+    field_snapshot: Any,
+    *,
+    pilot_path: str = "greedy",
+    opponent_policy: str = "greedy",
+    opponent_pilot_resolver: Any = None,
+    games_per_eval: int = 50,
+    n_workers: int = 1,
+    seed: int = 42,
+) -> Tuple[Dict[str, dict], Dict[str, Any], Dict[str, Any]]:
+    """Evaluate decks against a ``MetaFieldSnapshot`` with full diagnostics & curve metrics.
+
+    Returns ``(legacy_eval_results, eval_reports, curve_reports)``.
+    """
+    from digimon_gym.agents.architect_curve import compute_curve_metrics_for_deck
+    from digimon_gym.agents.architect_simulator import DeckSimulator
+
+    sim = DeckSimulator(
+        pilot_policy_path=pilot_path,
+        opponent_policy=opponent_policy,
+        games_per_eval=games_per_eval,
+        max_turns=200,
+        n_workers=n_workers,
+        cache_enabled=True,
+        seed=seed,
+        opponent_pilot_resolver=opponent_pilot_resolver,
+    )
+
+    legacy_results: Dict[str, dict] = {}
+    eval_reports: Dict[str, Any] = {}
+    curve_reports: Dict[str, Any] = {}
+
+    for arch_name, deck in my_decks.items():
+        report = sim.evaluate_deck_detailed(deck, field_snapshot, collect_card_telemetry=True)
+        eval_reports[arch_name] = report
+        curve_reports[arch_name] = compute_curve_metrics_for_deck(deck)
+        legacy_results[arch_name] = {
+            "etwr": report.weighted_wr,
+            "matchups": {k: m.wr for k, m in report.matchups.items()},
+        }
+
+    return legacy_results, eval_reports, curve_reports
+
+
 def run_optimization(
     archetype: str,
     deck: List[str],
@@ -514,6 +559,7 @@ def run_optimization(
     pilot_path: str = "greedy",
     episodes: int = 100,
     n_workers: int = 1,
+    opponent_policy_path: str = "greedy",
 ) -> Optional[dict]:
     """Run architect optimization on the chosen deck.
 
@@ -542,6 +588,7 @@ def run_optimization(
             base_deck=deck,
             meta_config=meta_config,
             pilot_policy_path=pilot_path,
+            opponent_policy_path=opponent_policy_path,
             output_dir="store_night_runs",
             extra_cards=extra_cards if extra_cards else None,
         )
@@ -588,6 +635,9 @@ def print_report(
     color_distributions: Optional[list] = None,
     normalized_meta: Optional[Any] = None,
     decklist_reports: Optional[Dict[str, dict]] = None,
+    field_snapshot: Optional[Any] = None,
+    curve_reports: Optional[Dict[str, Any]] = None,
+    eval_reports: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Print the full store night report."""
 
@@ -762,6 +812,84 @@ def print_report(
                               f"({ct.trend_slope * 100:.1f}%/period)")
 
     # --- Skipped opponents ---
+    # --- Field Coverage Audit (Architect v2) ---
+    if field_snapshot is not None:
+        cov = field_snapshot.coverage
+        print(f"\n  FIELD COVERAGE & ROOM MODEL ({field_snapshot.source}):")
+        print(
+            f"  Exact local share: {cov.exact_local_share * 100:.1f}%  |  "
+            f"Dropped meta share: {cov.dropped_meta_share * 100:.1f}%  |  "
+            f"Active slots: {len(field_snapshot.opponents)}"
+        )
+        if cov.fallback_substitutions:
+            print(f"  Fallback substitutions ({len(cov.fallback_substitutions)}):")
+            for sub in cov.fallback_substitutions[:5]:
+                sim_str = f" (Jaccard={sub.jaccard_similarity:.2f})" if sub.jaccard_similarity is not None else ""
+                print(
+                    f"    - {sub.archetype} ({sub.player_name or 'store'}) -> "
+                    f"{sub.fallback_tier}{sim_str} missing={len(sub.missing_cards)}"
+                )
+        if cov.dropped_archetypes:
+            print(f"  Dropped archetypes ({len(cov.dropped_archetypes)}):")
+            for da in cov.dropped_archetypes[:5]:
+                print(f"    - {da['archetype']} ({da.get('raw_weight', 0) * 100:.1f}%)")
+
+    # --- Analytical Hypergeometric Curve Summary (Architect v2) ---
+    if curve_reports:
+        print(f"\n  ANALYTICAL CURVE SUMMARY (Hypergeometric + 1-Mulligan):")
+        print(
+            f"  {'Archetype':<22} {'Lv3':>4} {'Lv3Mull':>8} {'EggLv3':>7} "
+            f"{'3->4 T2':>8} {'Brick%':>7} {'Whiff%':>7}"
+        )
+        print(f"  {'-' * 22} {'-' * 4} {'-' * 8} {'-' * 7} {'-' * 8} {'-' * 7} {'-' * 7}")
+        for arch_name, cm in curve_reports.items():
+            print(
+                f"  {arch_name:<22} {cm.counts.get('lv3', 0):>4} "
+                f"{cm.p_lv3_mull * 100:>7.1f}% {cm.p_egg_matched_lv3_mull * 100:>6.1f}% "
+                f"{cm.p_lv3_and_legal_lv4_t2 * 100:>7.1f}% {cm.p_brick_mull * 100:>6.1f}% "
+                f"{cm.worst_searcher_whiff_rate * 100:>6.1f}%"
+            )
+
+    # --- Pilot Matchup Loss-Mass & Card Telemetry (Architect v2) ---
+    if eval_reports and best_arch and best_arch in eval_reports:
+        rep = eval_reports[best_arch]
+        print(
+            f"\n  PILOT DIAGNOSTICS ({best_arch} | pilot={rep.pilot_id} | "
+            f"WR={rep.weighted_wr * 100:.1f}% +/- {rep.weighted_wr_se * 100:.1f}%):"
+        )
+        loss_sorted = sorted(
+            rep.matchups.values(), key=lambda m: m.loss_mass, reverse=True
+        )
+        if loss_sorted:
+            print(
+                f"  {'Opponent':<20} {'Share':>6} {'WR':>6} {'LossM':>6} "
+                f"{'1st/2nd':>11} {'Brick':>6} {'V0':>6}"
+            )
+            print(f"  {'-' * 20} {'-' * 6} {'-' * 6} {'-' * 6} {'-' * 11} {'-' * 6} {'-' * 6}")
+            for m in loss_sorted[:8]:
+                f_str = f"{m.wr_first * 100:.0f}" if m.wr_first is not None else "--"
+                s_str = f"{m.wr_second * 100:.0f}" if m.wr_second is not None else "--"
+                split_str = f"{f_str}%/{s_str}%"
+                v0_str = f"{m.avg_v0:+.2f}" if m.avg_v0 is not None else "   n/a"
+                print(
+                    f"  {m.archetype:<20} {m.weight * 100:>5.1f}% {m.wr * 100:>5.1f}% "
+                    f"{m.loss_mass * 100:>5.1f}% {split_str:>11} "
+                    f"{m.brick_rate * 100:>5.1f}% {v0_str:>6}"
+                )
+        seen_cards = [c for c in rep.cards.values() if c.games_seen_in_hand > 0]
+        if seen_cards:
+            seen_cards.sort(key=lambda c: (-c.dead_in_hand_rate, c.play_conversion))
+            print(f"\n  CARD TELEMETRY WATCHLIST (highest dead-in-hand / lowest conversion):")
+            print(f"  {'Card ID':<14} {'xN':>3} {'Seen%':>6} {'Conv%':>6} {'Dead%':>6} {'GIH dWR':>8}")
+            print(f"  {'-' * 14} {'-' * 3} {'-' * 6} {'-' * 6} {'-' * 6} {'-' * 8}")
+            for c in seen_cards[:8]:
+                print(
+                    f"  {c.card_id:<14} {c.copies:>3} {c.seen_in_hand_rate * 100:>5.1f}% "
+                    f"{c.play_conversion * 100:>5.1f}% {c.dead_in_hand_rate * 100:>5.1f}% "
+                    f"{c.gih_wr_delta * 100:>+7.1f}%"
+                )
+
+    # --- Skipped opponents ---
     if skipped_opponents:
         print(f"\n  Skipped {len(skipped_opponents)} archetypes (no simulatable decklists):")
         for name in skipped_opponents[:5]:
@@ -917,6 +1045,38 @@ Examples:
         help="Comma-separated additional store names for side-by-side comparison",
     )
     parser.add_argument(
+        "--roster-override", default=None,
+        help="Path to optional Monday roster override JSON (confirmed/excluded players, deck overrides)",
+    )
+    parser.add_argument(
+        "--half-life", type=float, default=21.0,
+        help="Recency decay half-life in days for local player/deck weighting (default: 21.0)",
+    )
+    parser.add_argument(
+        "--threat-weight", type=float, default=0.30,
+        help="Swiss top-table threat weighting factor in [0.0, 0.5] (default: 0.30)",
+    )
+    parser.add_argument(
+        "--walkin-prior", type=float, default=0.20,
+        help="Weight reserved for walk-in / meta-velocity prior in [0.0, 1.0] (default: 0.20)",
+    )
+    parser.add_argument(
+        "--opponent-pilots", default="greedy",
+        help='Opponent pilot policy path, "greedy", or "random" (default: greedy)',
+    )
+    parser.add_argument(
+        "--seed", type=int, default=42,
+        help="Base CRN RNG seed for paired evaluation (default: 42)",
+    )
+    parser.add_argument(
+        "--emit-field-json", default=None,
+        help="Optional path to save the constructed MetaFieldSnapshot JSON",
+    )
+    parser.add_argument(
+        "--emit-eval-json", default=None,
+        help="Optional path to save the full DeckEvalReport & CurveMetrics JSON",
+    )
+    parser.add_argument(
         "--verbose", action="store_true",
         help="Enable debug logging",
     )
@@ -1040,11 +1200,48 @@ Examples:
               file=sys.stderr)
         sys.exit(1)
 
-    # --- Build opponent list ---
-    exclude = set(my_decks.keys())
-    opponents, skipped = build_opponent_list(
-        scoped, exclude, min_plays=args.min_plays
+    # --- Build local meta field snapshot (Architect v2 Field Builder) ---
+    from digimon_gym.agents.architect_field import (
+        FieldBuilderConfig,
+        RosterOverride,
+        build_store_field,
     )
+
+    roster_override = (
+        RosterOverride.from_json_file(args.roster_override)
+        if args.roster_override
+        else None
+    )
+    field_cfg = FieldBuilderConfig(
+        half_life_days=args.half_life,
+        threat_weight=args.threat_weight,
+        walkin_prior=args.walkin_prior,
+        min_plays=args.min_plays,
+    )
+    exclude = set(my_decks.keys())
+    field_snapshot = build_store_field(
+        store_name=store.name,
+        store_id=store.store_id,
+        scene_id=store.scene_id,
+        since_date=since_date,
+        event_type=args.event_type,
+        exclude_archetypes=exclude,
+        roster_override=roster_override,
+        config=field_cfg,
+    )
+
+    if args.emit_field_json:
+        out_p = Path(args.emit_field_json)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(field_snapshot.to_dict(), indent=2), encoding="utf-8")
+        print(f"Saved MetaFieldSnapshot to {out_p}")
+
+    opponents: List[Tuple[List[str], float, str]] = [
+        (slot.deck_pool[0].cards, slot.weight, slot.archetype)
+        for slot in field_snapshot.opponents
+        if slot.deck_pool
+    ]
+    skipped = [d["archetype"] for d in field_snapshot.coverage.dropped_archetypes]
 
     if not opponents:
         print("ERROR: No valid opponents could be built from meta data.",
@@ -1052,19 +1249,39 @@ Examples:
         sys.exit(1)
 
     print(f"Opponents: {len(opponents)} archetypes "
-          f"({len(skipped)} skipped)")
+          f"({len(skipped)} dropped, exact local share="
+          f"{field_snapshot.coverage.exact_local_share * 100:.0f}%)")
 
-    # --- Evaluate ---
+    # --- Evaluate (detailed diagnostics + hypergeometric curve) ---
     print(f"\nEvaluating {len(my_decks)} archetypes vs {len(opponents)} "
-          f"opponents ({args.games} games/matchup)...")
+          f"opponents ({args.games} total games, seed={args.seed})...")
 
-    eval_results = evaluate_archetypes(
+    eval_results, eval_reports, curve_reports = evaluate_archetypes_detailed(
         my_decks=my_decks,
-        opponents=opponents,
+        field_snapshot=field_snapshot,
         pilot_path=args.pilot,
+        opponent_policy=args.opponent_pilots,
         games_per_eval=args.games,
         n_workers=args.workers,
+        seed=args.seed,
     )
+
+    if args.emit_eval_json:
+        out_e = Path(args.emit_eval_json)
+        out_e.parent.mkdir(parents=True, exist_ok=True)
+        out_e.write_text(
+            json.dumps(
+                {
+                    "store_name": store.name,
+                    "since_date": since_date,
+                    "eval_reports": {k: v.to_dict() for k, v in eval_reports.items()},
+                    "curve_reports": {k: v.to_dict() for k, v in curve_reports.items()},
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        print(f"Saved evaluation & curve diagnostics to {out_e}")
 
     # --- Classify meta ---
     threats, sleepers, insufficient = classify_archetypes(
@@ -1185,6 +1402,7 @@ Examples:
             pilot_path=args.pilot,
             episodes=args.optimize_episodes,
             n_workers=args.workers,
+            opponent_policy_path=args.opponent_pilots,
         )
 
     # --- Print report ---
@@ -1213,6 +1431,9 @@ Examples:
         color_distributions=color_dist,
         normalized_meta=normalized_meta,
         decklist_reports=decklist_reports,
+        field_snapshot=field_snapshot,
+        curve_reports=curve_reports,
+        eval_reports=eval_reports,
     )
 
 

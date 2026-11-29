@@ -103,6 +103,7 @@ class MetaOptimizer:
         card_constraints: Optional[Dict[str, CardConstraint]] = None,
         use_restricted_list: bool = False,
         training_gate: bool = False,
+        opponent_policy_path: str = "greedy",
     ):
         """
         Args:
@@ -123,6 +124,7 @@ class MetaOptimizer:
                 Passed by `architect_training` / `architect_cotraining` only;
                 the hosted deck tools (`/evaluate`, `/optimize`) and
                 `store_night` keep the default (ungated).
+            opponent_policy_path: Opponent policy path or ``"greedy"``/``"random"``.
         """
         if training_gate:
             from digimon_gym.agents.architect_admission import card_admissibility, require_training_gate
@@ -135,6 +137,7 @@ class MetaOptimizer:
         self.base_deck = list(base_deck)
         self.meta_config = meta_config
         self.pilot_policy_path = pilot_policy_path
+        self.opponent_policy_path = opponent_policy_path
         self.output_dir = output_dir
         self.extra_cards = extra_cards
         self.custom_pool = custom_pool
@@ -280,11 +283,12 @@ class MetaOptimizer:
 
         self._simulator = DeckSimulator(
             pilot_policy_path=self.pilot_policy_path,
-            opponent_policy="greedy",
+            opponent_policy=getattr(self, "opponent_policy_path", "greedy"),
             games_per_eval=games_per_eval,
             max_turns=200,
             n_workers=n_workers,
             cache_enabled=True,
+            seed=seed if seed is not None else 42,
         )
 
         env = DeckBuildingEnv(
@@ -296,7 +300,7 @@ class MetaOptimizer:
             reward_amplification=reward_amplification,
         )
 
-        state_dim = self._pool.n_candidates
+        state_dim = int(env.observation_space.shape[0])
         action_dim = self._pool.action_size
 
         self._agent = ArchitectDQN(
