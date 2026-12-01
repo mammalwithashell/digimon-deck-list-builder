@@ -187,3 +187,14 @@ PYTHONPATH=code python code/tools/architect_fidelity_eval.py \
   --tier1-pilot greedy=greedy \
   --out runs/v3_ex13_entity_g0/architect_fidelity.json
 ```
+
+---
+
+## Recommended `v3.1` (`2L-wide`) Architecture & Operational Notes (2026-11-30)
+
+Empirical ablations across the 26-archetype EX13 pool (see [2026-11-30-v3-training-retrospective-and-v31-blueprint.md](../superpowers/research/2026-11-30-v3-training-retrospective-and-v31-blueprint.md)) established the following operational defaults for new `standard_v3` campaigns:
+
+- **Default Architecture (`2L-wide`):** `n_attn_layers=2, d_model=192, ffn_dim=384, n_heads=6, card_dim=48, lstm_hidden_size=256` (`2.33M` params, `~12 MB` ONNX). Outperformed `1L` Gen 10 (`1.23M` params) **`58.7%` (`61–43`)** head-to-head and **`+11.5%`** against all 26 active specialists, while running at nearly the same `~69 min/gen` wall time on `ccx43` and cutting held-out value MSE to **`0.5576`** in Gen 1.
+- **GPU Distillation Sizing (12 GB VRAM):** Keep `--seq-batch-size 8` to `12` when distilling `2L-wide`/`3L-wide` over long Digimon sequences on a 12 GB GPU (`~5 GB` resident VRAM, avoiding Windows WDDM shared-VRAM paging).
+- **Phase 3.5 Searched Specialist Distillation:** Only run searched specialist bursts on decks scoring `>50%` under MCTS search, and **always gate promotion per-deck** against the `v3` PPO specialist on paired unseen games (5/8 flagship decks improved `+2%` to `+8%`, while soft MCTS visit targets can dull already-sharp deterministic PPO policies like Royal Knights without a follow-up PPO sharpening pass).
+- **Raising Patience under PPO:** Policy-only PPO collapses `Breeding` promote priors to `~99–100%` unless anchored harder on `Breeding`/`Mulligan` than `Main`; avoid running Phase 3.5 MCTS from a `0.999`-collapsed promote prior if Raising selectivity is desired.
