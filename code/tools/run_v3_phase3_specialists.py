@@ -420,6 +420,8 @@ def _train_one_specialist(
         str(Path(args.base_zip).resolve()),
         "--kl-coef",
         str(args.kl_coef),
+        "--breeding-kl-mult",
+        str(args.breeding_kl_mult),
         "--ent-coef",
         str(args.ent_coef),
         "--auto-advance-forced",
@@ -508,7 +510,7 @@ def _train_one_specialist(
             "--epochs",
             str(args.calib_epochs),
             "--seq-batch-size",
-            "32",
+            "12",
             "--lr",
             "3e-4",
             "--q-mix",
@@ -608,6 +610,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--n-epochs", type=int, default=4)
     ap.add_argument("--lr", type=float, default=5e-5)
     ap.add_argument("--kl-coef", type=float, default=0.03)
+    ap.add_argument("--breeding-kl-mult", type=float, default=1.0)
     ap.add_argument("--ent-coef", type=float, default=0.01)
     ap.add_argument("--flex-variants", type=int, default=8)
     ap.add_argument("--puzzle-prob", type=float, default=0.10)

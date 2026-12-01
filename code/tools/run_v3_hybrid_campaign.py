@@ -48,6 +48,7 @@ class V3CampaignConfig:
     puzzle_dir: Optional[Path] = None
     warmstart_shards: list[Path] = field(default_factory=list)
     frozen_v2_models: list[Path] = field(default_factory=list)
+    frozen_league_dir: Optional[Path] = None
     tensor_profile: str = "standard_v3"
     # EntityAttentionRecurrentPolicy sizing (cache-resident CPU speed target)
     d_model: int = 128
@@ -828,17 +829,31 @@ def execute_campaign(cfg: V3CampaignConfig) -> dict[str, Any]:
     # ------------------------------------------------------------------
     # Phase 1 (Pure v3) & Phase 2 (Delayed Frozen v2 League)
     # ------------------------------------------------------------------
-    frozen_v2_primary = [
-        p
-        for p in cfg.frozen_v2_models
-        if p.is_file() and not p.name.endswith(".value.onnx") and Path(f"{p}.meta.json").is_file()
-    ]
+    def _resolve_league_models() -> list[Path]:
+        seen: set[Path] = set()
+        out: list[Path] = []
+        candidates: list[Path] = list(cfg.frozen_v2_models)
+        if cfg.frozen_league_dir is not None and cfg.frozen_league_dir.is_dir():
+            candidates.extend(sorted(cfg.frozen_league_dir.glob("*.onnx")))
+        for p in candidates:
+            if (
+                p.is_file()
+                and not p.name.endswith(".value.onnx")
+                and Path(f"{p}.meta.json").is_file()
+            ):
+                rp = p.resolve()
+                if rp not in seen:
+                    seen.add(rp)
+                    out.append(p)
+        return out
+
     v3_checkpoints: list[tuple[str, Path]] = [("v3_gen0", gen0_onnx)]
     prev_zip, prev_onnx = gen0_zip, gen0_onnx
     gen_shard_dirs: dict[int, list[Path]] = {}
     observed_gen_durations: list[float] = []
 
     for gen in range(1, cfg.total_gens + 1):
+        frozen_v2_primary = _resolve_league_models()
         in_phase2 = gen > cfg.phase1_gens
         legacy_share = 0.0
         if in_phase2 and frozen_v2_primary:
@@ -1189,7 +1204,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional Phase-0 human Aegis/DCGO standard_v3 shard dirs (never pooled into Phase 1+ search replay)",
     )
     p.add_argument("--frozen-v2-league", type=Path, nargs="*", default=[])
+    p.add_argument(
+        "--frozen-league-dir",
+        type=Path,
+        default=None,
+        help="Optional directory of opponent .onnx models re-scanned at the start of every generation (allows hot-adding newly promoted specialists mid-campaign).",
+    )
     p.add_argument("--d-model", type=int, default=128)
+    p.add_argument("--ffn-dim", type=int, default=256)
+    p.add_argument("--n-heads", type=int, default=4)
     p.add_argument("--n-attn-layers", type=int, default=1)
     p.add_argument("--lstm-hidden-size", type=int, default=192)
     p.add_argument("--bootstrap-games", type=int, default=400)
@@ -1223,7 +1246,10 @@ def main(argv: list[str] | None = None) -> int:
         puzzle_permutations=args.puzzle_permutations,
         warmstart_shards=list(args.warmstart_shards),
         frozen_v2_models=list(args.frozen_v2_league),
+        frozen_league_dir=args.frozen_league_dir,
         d_model=args.d_model,
+        ffn_dim=args.ffn_dim,
+        n_heads=args.n_heads,
         n_attn_layers=args.n_attn_layers,
         lstm_hidden_size=args.lstm_hidden_size,
         bootstrap_games=args.bootstrap_games,

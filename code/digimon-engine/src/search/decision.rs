@@ -74,20 +74,21 @@ impl Surface {
                     .collect();
                 surface.add_page(&copy, mover, registry, profile, page_mask, &route, choices);
             }
+            // Stable route order is also the tie-break and PIMC aggregation key.
+            let mut order: Vec<usize> = (0..surface.plans.len()).collect();
+            order.sort_by(|&a, &b| surface.plans[a].cmp(&surface.plans[b]));
+            surface.plans = order.iter().map(|&i| surface.plans[i].clone()).collect();
+            surface.origins = order.iter().map(|&i| surface.origins[i]).collect();
         } else {
-            let choices = mask
+            let choices: Vec<u16> = mask
                 .iter()
                 .enumerate()
                 .filter(|(_, m)| **m > 0.5)
                 .map(|(i, _)| i as u16)
                 .collect();
+            // Non-paged single-action plans are already strictly sorted by action ID.
             surface.add_page(game, mover, registry, profile, mask, &[], choices);
         }
-        // Stable route order is also the tie-break and PIMC aggregation key.
-        let mut order: Vec<usize> = (0..surface.plans.len()).collect();
-        order.sort_by(|&a, &b| surface.plans[a].cmp(&surface.plans[b]));
-        surface.plans = order.iter().map(|&i| surface.plans[i].clone()).collect();
-        surface.origins = order.iter().map(|&i| surface.origins[i]).collect();
         assert!(
             !surface.plans.is_empty(),
             "nonterminal decision has no complete legal route"

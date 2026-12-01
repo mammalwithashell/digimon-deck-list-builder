@@ -22,7 +22,7 @@ use crate::card_data::CardData;
 use crate::card_registry::CardRegistry;
 use crate::card_source::CardSource;
 use crate::count_choice::CountChoiceOperation;
-use crate::enums::{EffectSourceKind, EffectTiming, GamePhase, Keyword, ModifierType, PlayerId};
+use crate::enums::{EffectSourceKind, EffectTiming, GamePhase, ModifierType, PlayerId};
 use crate::floating_modifier::FloatingMassModifier;
 use crate::game::Game;
 use digimon_dsl::compiled::{CompiledPlayerRef, CompiledPredicate};
@@ -166,64 +166,102 @@ fn write_player_summary(
     t[base + layout::PLAYER_RELATIVE_ID_OFFSET] = relative_player(player_id, observer);
 
     let m = &game.modifiers;
-    let cannot_gain_mem_except_tamer =
-        m.player_has(player_id, ModifierType::CannotGainMemoryExceptFromTamers);
-    let cannot_gain_mem = m.player_has(player_id, ModifierType::CannotGainMemoryByEffect)
-        || cannot_gain_mem_except_tamer
-        || m.player_has(player_id, ModifierType::CannotAddMemory);
-    let cannot_reduce_cost = m.player_has(player_id, ModifierType::CannotReduceCost);
-    let opp_id = game.next_clockwise(player_id);
+    let mut cannot_gain_mem_except_tamer = false;
+    let mut cannot_gain_mem = false;
+    let mut cannot_reduce_cost = false;
+    let mut cannot_play_digimon_by_eff = false;
+    let mut cannot_play_tamer_by_eff = false;
+    let mut cannot_play_from_hand = false;
+    let mut cannot_play_from_trash = false;
+    let mut cannot_reduce_play_cost = false;
+    let mut cannot_reduce_evo_cost = false;
+    let mut cannot_draw_by_eff = false;
+    let mut cannot_add_sec = false;
+    let mut cannot_reduce_opp_sec = false;
+    let mut dp_cap_max: Option<i32> = None;
+    let mut cannot_use_options = false;
+    let mut cannot_act_on_play = false;
+    let mut cannot_act_wd = false;
+    let mut cannot_act_wa = false;
+    let mut cannot_act_main_or_sec = false;
+    let mut cannot_evo_or_trash_sec = false;
+    let mut cannot_unsuspend_phase = false;
+
+    for entry in m.player_modifiers_iter(player_id) {
+        match entry.modifier {
+            ModifierType::CannotGainMemoryExceptFromTamers => {
+                cannot_gain_mem_except_tamer = true;
+                cannot_gain_mem = true;
+            }
+            ModifierType::CannotGainMemoryByEffect | ModifierType::CannotAddMemory => {
+                cannot_gain_mem = true;
+            }
+            ModifierType::CannotReduceCost => {
+                cannot_reduce_cost = true;
+            }
+            ModifierType::CannotPlayDigimonByEffect => cannot_play_digimon_by_eff = true,
+            ModifierType::CannotPlayTamerByEffect => cannot_play_tamer_by_eff = true,
+            ModifierType::CannotPlayFromHand => cannot_play_from_hand = true,
+            ModifierType::CannotPlayFromTrash => cannot_play_from_trash = true,
+            ModifierType::CannotReducePlayCost => cannot_reduce_play_cost = true,
+            ModifierType::CannotReduceDigivolveCost => cannot_reduce_evo_cost = true,
+            ModifierType::CannotDrawByEffect => cannot_draw_by_eff = true,
+            ModifierType::CannotAddSecurityByEffect | ModifierType::CannotAddSecurity => {
+                cannot_add_sec = true;
+            }
+            ModifierType::CannotReduceOpponentSecurity => cannot_reduce_opp_sec = true,
+            ModifierType::CannotPlayDigimonWithDPAtMost => {
+                dp_cap_max = Some(dp_cap_max.map_or(entry.value, |cur| cur.max(entry.value)));
+            }
+            ModifierType::CannotUseOptionCards => cannot_use_options = true,
+            ModifierType::CannotActivateOnPlayEffects => cannot_act_on_play = true,
+            ModifierType::CannotActivateWhenDigivolvingEffects => cannot_act_wd = true,
+            ModifierType::CannotActivateWhenAttackingEffects => cannot_act_wa = true,
+            ModifierType::CannotActivateMainEffects
+            | ModifierType::CannotActivateSecurityEffects => cannot_act_main_or_sec = true,
+            ModifierType::CannotDigivolveDigimonByEffect
+            | ModifierType::CannotTrashOpponentSecurity => cannot_evo_or_trash_sec = true,
+            ModifierType::CannotUnsuspendInUnsuspendPhase => cannot_unsuspend_phase = true,
+            _ => {}
+        }
+    }
+
+    if !cannot_reduce_cost && !cannot_reduce_evo_cost {
+        let opp_id = game.next_clockwise(player_id);
+        cannot_reduce_evo_cost =
+            m.player_has(opp_id, ModifierType::OpponentCannotReduceDigivolveCost);
+    }
 
     t[base + layout::PLAYER_MOD_CANNOT_GAIN_MEMORY_OFFSET] = bool_f32(cannot_gain_mem);
     t[base + layout::PLAYER_MOD_CANNOT_GAIN_MEMORY_EXCEPT_TAMERS_OFFSET] =
         bool_f32(cannot_gain_mem_except_tamer);
     t[base + layout::PLAYER_MOD_CANNOT_PLAY_DIGIMON_BY_EFFECT_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotPlayDigimonByEffect));
+        bool_f32(cannot_play_digimon_by_eff);
     t[base + layout::PLAYER_MOD_CANNOT_PLAY_TAMER_BY_EFFECT_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotPlayTamerByEffect));
-    t[base + layout::PLAYER_MOD_CANNOT_PLAY_FROM_HAND_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotPlayFromHand));
-    t[base + layout::PLAYER_MOD_CANNOT_PLAY_FROM_TRASH_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotPlayFromTrash));
+        bool_f32(cannot_play_tamer_by_eff);
+    t[base + layout::PLAYER_MOD_CANNOT_PLAY_FROM_HAND_OFFSET] = bool_f32(cannot_play_from_hand);
+    t[base + layout::PLAYER_MOD_CANNOT_PLAY_FROM_TRASH_OFFSET] = bool_f32(cannot_play_from_trash);
     t[base + layout::PLAYER_MOD_CANNOT_REDUCE_PLAY_COST_OFFSET] =
-        bool_f32(cannot_reduce_cost || m.player_has(player_id, ModifierType::CannotReducePlayCost));
-    t[base + layout::PLAYER_MOD_CANNOT_REDUCE_DIGIVOLVE_COST_OFFSET] = bool_f32(
-        cannot_reduce_cost
-            || m.player_has(player_id, ModifierType::CannotReduceDigivolveCost)
-            || m.player_has(opp_id, ModifierType::OpponentCannotReduceDigivolveCost),
-    );
-    t[base + layout::PLAYER_MOD_CANNOT_DRAW_BY_EFFECT_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotDrawByEffect));
-    t[base + layout::PLAYER_MOD_CANNOT_ADD_SECURITY_OFFSET] = bool_f32(
-        m.player_has(player_id, ModifierType::CannotAddSecurityByEffect)
-            || m.player_has(player_id, ModifierType::CannotAddSecurity),
-    );
+        bool_f32(cannot_reduce_cost || cannot_reduce_play_cost);
+    t[base + layout::PLAYER_MOD_CANNOT_REDUCE_DIGIVOLVE_COST_OFFSET] =
+        bool_f32(cannot_reduce_cost || cannot_reduce_evo_cost);
+    t[base + layout::PLAYER_MOD_CANNOT_DRAW_BY_EFFECT_OFFSET] = bool_f32(cannot_draw_by_eff);
+    t[base + layout::PLAYER_MOD_CANNOT_ADD_SECURITY_OFFSET] = bool_f32(cannot_add_sec);
     t[base + layout::PLAYER_MOD_CANNOT_REDUCE_OPP_SECURITY_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotReduceOpponentSecurity));
-    if let Some(dp_cap) =
-        m.player_max_modifier_value(player_id, ModifierType::CannotPlayDigimonWithDPAtMost)
-    {
+        bool_f32(cannot_reduce_opp_sec);
+    if let Some(dp_cap) = dp_cap_max {
         t[base + layout::PLAYER_MOD_CANNOT_PLAY_DIGIMON_DP_CAP_OFFSET] =
             ((dp_cap.max(0) as f32) / DP_NORM).max(0.05).min(2.0);
     }
-    t[base + layout::PLAYER_MOD_CANNOT_USE_OPTION_CARDS_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotUseOptionCards));
-    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_ON_PLAY_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotActivateOnPlayEffects));
-    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_WHEN_DIGIVOLVING_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotActivateWhenDigivolvingEffects));
-    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_WHEN_ATTACKING_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotActivateWhenAttackingEffects));
-    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_MAIN_OR_SEC_OFFSET] = bool_f32(
-        m.player_has(player_id, ModifierType::CannotActivateMainEffects)
-            || m.player_has(player_id, ModifierType::CannotActivateSecurityEffects),
-    );
-    t[base + layout::PLAYER_MOD_CANNOT_DIGIVOLVE_OR_TRASH_SEC_OFFSET] = bool_f32(
-        m.player_has(player_id, ModifierType::CannotDigivolveDigimonByEffect)
-            || m.player_has(player_id, ModifierType::CannotTrashOpponentSecurity),
-    );
-    t[base + layout::PLAYER_MOD_CANNOT_UNSUSPEND_PHASE_OFFSET] =
-        bool_f32(m.player_has(player_id, ModifierType::CannotUnsuspendInUnsuspendPhase));
+    t[base + layout::PLAYER_MOD_CANNOT_USE_OPTION_CARDS_OFFSET] = bool_f32(cannot_use_options);
+    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_ON_PLAY_OFFSET] = bool_f32(cannot_act_on_play);
+    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_WHEN_DIGIVOLVING_OFFSET] = bool_f32(cannot_act_wd);
+    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_WHEN_ATTACKING_OFFSET] = bool_f32(cannot_act_wa);
+    t[base + layout::PLAYER_MOD_CANNOT_ACTIVATE_MAIN_OR_SEC_OFFSET] =
+        bool_f32(cannot_act_main_or_sec);
+    t[base + layout::PLAYER_MOD_CANNOT_DIGIVOLVE_OR_TRASH_SEC_OFFSET] =
+        bool_f32(cannot_evo_or_trash_sec);
+    t[base + layout::PLAYER_MOD_CANNOT_UNSUSPEND_PHASE_OFFSET] = bool_f32(cannot_unsuspend_phase);
 
     let floating_dp_sum: i32 = game
         .floating_mass_modifiers
@@ -419,7 +457,7 @@ fn write_permanent_row(
     t[base + layout::PERM_IS_BATTLE_OFFSET] = bool_f32(!is_breeding);
     t[base + layout::PERM_IS_BREEDING_OFFSET] = bool_f32(is_breeding);
     t[base + layout::PERM_TOP_CARD_ID_OFFSET] =
-        registry.get_index(top.card_id(&game.card_data)) as f32;
+        registry.index_for_card_data(&game.card_data[top.data_index]) as f32;
 
     let base_dp = permanent.base_dp(&game.card_data).unwrap_or(0);
     let eff_dp = handle.and_then(|h| game.effective_dp(h)).unwrap_or(base_dp);
@@ -439,11 +477,11 @@ fn write_permanent_row(
     let mut visible_linked = permanent.linked_cards.iter().filter(|c| !c.face_down);
     if let Some(l0) = visible_linked.next() {
         t[base + layout::PERM_LINKED_CARD_ID_0_OFFSET] =
-            registry.get_index(l0.card_id(&game.card_data)) as f32;
+            registry.index_for_card_data(&game.card_data[l0.data_index]) as f32;
     }
     if let Some(l1) = visible_linked.next() {
         t[base + layout::PERM_LINKED_CARD_ID_1_OFFSET] =
-            registry.get_index(l1.card_id(&game.card_data)) as f32;
+            registry.index_for_card_data(&game.card_data[l1.data_index]) as f32;
     }
 
     let age = game.turn_count.saturating_sub(permanent.turn_played);
@@ -466,12 +504,13 @@ fn write_permanent_row(
             let sbase =
                 base + layout::PERM_SOURCE_START_OFFSET + source_idx * layout::PERM_SOURCE_ENTRY_SIZE;
             t[sbase + layout::PERM_SOURCE_CARD_ID_OFFSET] =
-                registry.get_index(source.card_id(&game.card_data)) as f32;
+                registry.index_for_card_data(&game.card_data[source.data_index]) as f32;
         }
     }
 
     if let Some(h) = handle {
-        write_stack_effect_features(t, base, game, h, permanent);
+        let adopted = game.succession_source_indices(h);
+        write_stack_effect_features(t, base, game, h, permanent, &adopted);
 
         let is_digimon = permanent.is_digimon_for_rules(&game.card_data, &game.modifiers, h);
         let eff_level = permanent
@@ -480,13 +519,85 @@ fn write_permanent_row(
         t[base + layout::PERM_EFFECTIVE_LEVEL_OFFSET] = eff_level as f32 / 7.0;
         t[base + layout::PERM_IS_DIGIMON_NOW_OFFSET] = bool_f32(is_digimon);
 
-        let has_rush = game.has_keyword(h, Keyword::Rush);
+        let kw_bits = game.v3_keyword_bits(h, &adopted);
+        let has_rush = (kw_bits & (1 << 1)) != 0;
         t[base + layout::PERM_SUMMONING_SICK_OFFSET] =
             bool_f32(is_digimon && placed_this_turn && !has_rush);
 
+        // Single-pass scan over all currently-applying permanent modifiers.
+        let mut sa_mod_sum = 0i32;
+        let mut cannot_attack = false;
+        let mut cannot_block = false;
+        let mut cannot_unsuspend_phase = false;
+        let mut cannot_be_deleted_battle = false;
+        let mut cannot_be_deleted_effect = false;
+        let mut immune_opp = false;
+        let mut can_attack_unsuspended = false;
+        let mut cannot_be_blocked = false;
+        let mut cannot_suspend = false;
+        let mut cannot_digivolve = false;
+        let mut cannot_act_wd = false;
+        let mut cannot_act_wa = false;
+        let mut cannot_act_other = false;
+        let mut cannot_be_atk_or_tgt = false;
+        let mut removal_or_stack_prot = false;
+
+        for e in game.modifiers.permanent_modifiers_iter(h) {
+            match e.modifier {
+                ModifierType::SecurityAttackChange => sa_mod_sum += e.value,
+                ModifierType::CannotAttack => cannot_attack = true,
+                ModifierType::CannotSuspend => {
+                    cannot_attack = true;
+                    cannot_suspend = true;
+                }
+                ModifierType::CannotBlock => cannot_block = true,
+                ModifierType::CannotUnsuspendInUnsuspendPhase => cannot_unsuspend_phase = true,
+                ModifierType::CannotBeDestroyed => {
+                    cannot_be_deleted_battle = true;
+                    cannot_be_deleted_effect = true;
+                }
+                ModifierType::CannotBeDestroyedByBattle => cannot_be_deleted_battle = true,
+                ModifierType::CannotBeDestroyedByEffect => cannot_be_deleted_effect = true,
+                ModifierType::CannotBeAffected | ModifierType::ImmunityToOpponentEffects => {
+                    immune_opp = true;
+                }
+                ModifierType::CanAttackUnsuspended
+                | ModifierType::CanAttackUnsuspendedWithFewerSources => {
+                    can_attack_unsuspended = true;
+                }
+                ModifierType::CannotBeBlocked | ModifierType::CannotBeBlockedByNoSources => {
+                    cannot_be_blocked = true;
+                }
+                ModifierType::CannotDigivolve
+                | ModifierType::CanOnlyDigivolveInto
+                | ModifierType::CanOnlyDigivolveIntoNameContaining
+                | ModifierType::CannotDigivolveAsTamer => cannot_digivolve = true,
+                ModifierType::CannotActivateWhenDigivolvingEffects => cannot_act_wd = true,
+                ModifierType::CannotActivateWhenAttackingEffects => cannot_act_wa = true,
+                ModifierType::CannotActivateOnPlayEffects
+                | ModifierType::CannotActivateMainEffects => cannot_act_other = true,
+                ModifierType::DisableEffect => match e.disable_effect_timing {
+                    Some(EffectTiming::WhenDigivolving) => cannot_act_wd = true,
+                    Some(EffectTiming::WhenAttacking) => cannot_act_wa = true,
+                    _ => cannot_act_other = true,
+                },
+                ModifierType::CannotBeAttackedBySecurityAttackChanged
+                | ModifierType::CannotAttackTarget
+                | ModifierType::CannotBeSelectedByEffect => cannot_be_atk_or_tgt = true,
+                ModifierType::CannotBeRemoved
+                | ModifierType::CannotBeReturnedToHand
+                | ModifierType::CannotBeReturnedToDeck
+                | ModifierType::CannotBeDeDigivolved
+                | ModifierType::ImmuneFromDPMinus
+                | ModifierType::ImmuneFromStackTrashing
+                | ModifierType::ImmuneFromStackReturn => removal_or_stack_prot = true,
+                _ => {}
+            }
+        }
+
         let sa_delta = game.security_attack_keyword_bonus(h)
             + game.dynamic_security_attack_aura_bonus(h).unwrap_or(0)
-            + game.modifiers.sum(h, ModifierType::SecurityAttackChange);
+            + sa_mod_sum;
         t[base + layout::PERM_EFFECTIVE_SA_DELTA_OFFSET] =
             (sa_delta as f32 / 5.0).clamp(-2.0, 2.0);
 
@@ -503,33 +614,7 @@ fn write_permanent_row(
             }
         }
 
-        let cannot_attack = game.modifiers.has(h, ModifierType::CannotAttack)
-            || game.modifiers.has(h, ModifierType::CannotSuspend);
-        let cannot_block = game.modifiers.has(h, ModifierType::CannotBlock);
-        let cannot_unsuspend = game.cannot_unsuspend(h)
-            || game
-                .modifiers
-                .has(h, ModifierType::CannotUnsuspendInUnsuspendPhase);
-        let cannot_be_deleted_battle = game.modifiers.has(h, ModifierType::CannotBeDestroyed)
-            || game
-                .modifiers
-                .has(h, ModifierType::CannotBeDestroyedByBattle);
-        let cannot_be_deleted_effect = game.modifiers.has(h, ModifierType::CannotBeDestroyed)
-            || game
-                .modifiers
-                .has(h, ModifierType::CannotBeDestroyedByEffect);
-        let immune_opp = game.modifiers.has(h, ModifierType::CannotBeAffected)
-            || game
-                .modifiers
-                .has(h, ModifierType::ImmunityToOpponentEffects);
-        let can_attack_unsuspended = game.modifiers.has(h, ModifierType::CanAttackUnsuspended)
-            || game
-                .modifiers
-                .has(h, ModifierType::CanAttackUnsuspendedWithFewerSources);
-        let cannot_be_blocked = game.modifiers.has(h, ModifierType::CannotBeBlocked)
-            || game
-                .modifiers
-                .has(h, ModifierType::CannotBeBlockedByNoSources);
+        let cannot_unsuspend = cannot_unsuspend_phase || game.cannot_unsuspend(h);
 
         t[base + layout::PERM_MOD_CANNOT_ATTACK_OFFSET] = bool_f32(cannot_attack);
         t[base + layout::PERM_MOD_CANNOT_BLOCK_OFFSET] = bool_f32(cannot_block);
@@ -543,72 +628,16 @@ fn write_permanent_row(
             bool_f32(can_attack_unsuspended);
         t[base + layout::PERM_MOD_CANNOT_BE_BLOCKED_OFFSET] = bool_f32(cannot_be_blocked);
 
-        t[base + layout::PERM_KW_BLOCKER_OFFSET] = bool_f32(game.has_keyword(h, Keyword::Blocker));
+        t[base + layout::PERM_KW_BLOCKER_OFFSET] = bool_f32((kw_bits & (1 << 0)) != 0);
         t[base + layout::PERM_KW_RUSH_OFFSET] = bool_f32(has_rush);
-        t[base + layout::PERM_KW_JAMMING_OFFSET] = bool_f32(game.has_keyword(h, Keyword::Jamming));
-        t[base + layout::PERM_KW_PIERCING_OFFSET] =
-            bool_f32(game.has_keyword(h, Keyword::Piercing));
-        t[base + layout::PERM_KW_REBOOT_OFFSET] = bool_f32(game.has_keyword(h, Keyword::Reboot));
-        t[base + layout::PERM_KW_ALLIANCE_OFFSET] =
-            bool_f32(game.has_keyword(h, Keyword::Alliance));
-        t[base + layout::PERM_KW_RAID_OFFSET] = bool_f32(game.has_keyword(h, Keyword::Raid));
-        t[base + layout::PERM_KW_COLLISION_OFFSET] =
-            bool_f32(game.has_keyword(h, Keyword::Collision));
-        t[base + layout::PERM_KW_VORTEX_OR_OVERCLOCK_OFFSET] = bool_f32(
-            game.has_keyword(h, Keyword::Vortex) || game.has_keyword(h, Keyword::Overclock),
-        );
-
-        let cannot_suspend = game.modifiers.has(h, ModifierType::CannotSuspend);
-        let cannot_digivolve = game.modifiers.has(h, ModifierType::CannotDigivolve)
-            || game.modifiers.has(h, ModifierType::CanOnlyDigivolveInto)
-            || game
-                .modifiers
-                .has(h, ModifierType::CanOnlyDigivolveIntoNameContaining)
-            || game.modifiers.has(h, ModifierType::CannotDigivolveAsTamer);
-        let cannot_act_wd = game
-            .modifiers
-            .has(h, ModifierType::CannotActivateWhenDigivolvingEffects)
-            || game
-                .modifiers
-                .is_timing_disabled(h, EffectTiming::WhenDigivolving);
-        let cannot_act_wa = game
-            .modifiers
-            .has(h, ModifierType::CannotActivateWhenAttackingEffects)
-            || game
-                .modifiers
-                .is_timing_disabled(h, EffectTiming::WhenAttacking);
-        let cannot_act_other = game
-            .modifiers
-            .has(h, ModifierType::CannotActivateOnPlayEffects)
-            || game
-                .modifiers
-                .has(h, ModifierType::CannotActivateMainEffects)
-            || game
-                .modifiers
-                .get(h, ModifierType::DisableEffect)
-                .iter()
-                .any(|e| {
-                    !matches!(
-                        e.disable_effect_timing,
-                        Some(EffectTiming::WhenDigivolving) | Some(EffectTiming::WhenAttacking)
-                    )
-                });
-        let cannot_be_atk_or_tgt = game
-            .modifiers
-            .has(h, ModifierType::CannotBeAttackedBySecurityAttackChanged)
-            || game.modifiers.has(h, ModifierType::CannotAttackTarget)
-            || game
-                .modifiers
-                .has(h, ModifierType::CannotBeSelectedByEffect);
-        let removal_or_stack_prot = game.modifiers.has(h, ModifierType::CannotBeRemoved)
-            || game.modifiers.has(h, ModifierType::CannotBeReturnedToHand)
-            || game.modifiers.has(h, ModifierType::CannotBeReturnedToDeck)
-            || game.modifiers.has(h, ModifierType::CannotBeDeDigivolved)
-            || game.modifiers.has(h, ModifierType::ImmuneFromDPMinus)
-            || game
-                .modifiers
-                .has(h, ModifierType::ImmuneFromStackTrashing)
-            || game.modifiers.has(h, ModifierType::ImmuneFromStackReturn);
+        t[base + layout::PERM_KW_JAMMING_OFFSET] = bool_f32((kw_bits & (1 << 2)) != 0);
+        t[base + layout::PERM_KW_PIERCING_OFFSET] = bool_f32((kw_bits & (1 << 3)) != 0);
+        t[base + layout::PERM_KW_REBOOT_OFFSET] = bool_f32((kw_bits & (1 << 4)) != 0);
+        t[base + layout::PERM_KW_ALLIANCE_OFFSET] = bool_f32((kw_bits & (1 << 5)) != 0);
+        t[base + layout::PERM_KW_RAID_OFFSET] = bool_f32((kw_bits & (1 << 6)) != 0);
+        t[base + layout::PERM_KW_COLLISION_OFFSET] = bool_f32((kw_bits & (1 << 7)) != 0);
+        t[base + layout::PERM_KW_VORTEX_OR_OVERCLOCK_OFFSET] =
+            bool_f32((kw_bits & ((1 << 8) | (1 << 9))) != 0);
 
         t[base + layout::PERM_MOD_CANNOT_SUSPEND_OFFSET] = bool_f32(cannot_suspend);
         t[base + layout::PERM_MOD_CANNOT_DIGIVOLVE_OFFSET] = bool_f32(cannot_digivolve);
@@ -661,8 +690,8 @@ fn write_stack_effect_features(
     game: &Game,
     handle: PermanentHandle,
     permanent: &Permanent,
+    adopted: &[usize],
 ) {
-    let adopted = game.succession_source_indices(handle);
     let stack_len = permanent.card_sources.len();
     let mut total = 0u32;
     let mut used = 0u32;
@@ -781,7 +810,7 @@ fn write_own_hand(
         let base = layout::OFF_OWN_HAND + idx * layout::OWN_HAND_ROW_SIZE;
         t[base + layout::OWN_HAND_PRESENT_OFFSET] = 1.0;
         t[base + layout::OWN_HAND_CARD_ID_OFFSET] =
-            registry.get_index(card_source.card_id(&game.card_data)) as f32;
+            registry.index_for_card_data(&game.card_data[card_source.data_index]) as f32;
 
         let can_play = mask.get(PLAY_HAND_START as usize + idx).copied().unwrap_or(0.0);
         let can_hand_eff = mask
@@ -903,7 +932,7 @@ fn write_zone_rows(
         let base = layout::OFF_KNOWN_ZONE_CARDS + (start_row + idx) * layout::KNOWN_ZONE_ROW_SIZE;
         t[base + layout::KNOWN_ZONE_PRESENT_OFFSET] = 1.0;
         t[base + layout::KNOWN_ZONE_CARD_ID_OFFSET] =
-            registry.get_index(card_source.card_id(&game.card_data)) as f32;
+            registry.index_for_card_data(&game.card_data[card_source.data_index]) as f32;
         t[base + layout::KNOWN_ZONE_OWNER_OFFSET] = owner_rel;
         t[base + layout::KNOWN_ZONE_POS_NORM_OFFSET] = idx as f32 / limit.max(1) as f32;
     }
@@ -923,7 +952,7 @@ fn write_security_rows(
         t[base + layout::KNOWN_ZONE_PRESENT_OFFSET] = 1.0;
         if owner.face_up_security.contains(&card_source.card_index) {
             t[base + layout::KNOWN_ZONE_CARD_ID_OFFSET] =
-                registry.get_index(card_source.card_id(&game.card_data)) as f32;
+                registry.index_for_card_data(&game.card_data[card_source.data_index]) as f32;
         }
         t[base + layout::KNOWN_ZONE_OWNER_OFFSET] = owner_rel;
         t[base + layout::KNOWN_ZONE_POS_NORM_OFFSET] = idx as f32 / 10.0;
@@ -1101,7 +1130,31 @@ struct DecklistRow<'a> {
 }
 
 #[inline]
-fn bump_deck_row(rows: &mut [DecklistRow<'_>], cid: &str, hand: bool, trash: bool) {
+fn bump_deck_row(
+    rows: &mut [DecklistRow<'_>],
+    card: &CardData,
+    registry: &CardRegistry,
+    hand: bool,
+    trash: bool,
+) {
+    let reg_idx = registry.index_for_card_data(card);
+    let cid = card.card_id.as_str();
+    if reg_idx != 0 {
+        if let Ok(idx) = rows.binary_search_by(|r| {
+            r.reg_idx.cmp(&reg_idx).then_with(|| r.card_id.cmp(cid))
+        }) {
+            let row = &mut rows[idx];
+            row.visible += 1;
+            if hand {
+                row.in_hand += 1;
+            }
+            if trash {
+                row.in_trash += 1;
+            }
+            return;
+        }
+        return;
+    }
     for row in rows.iter_mut() {
         if row.card_id == cid {
             row.visible += 1;
@@ -1121,28 +1174,31 @@ fn fill_decklist_rows(
     game: &Game,
     player: &Player,
     player_id: PlayerId,
+    registry: &CardRegistry,
     rows: &mut [DecklistRow<'_>],
 ) {
     for card in &player.hand {
-        bump_deck_row(rows, card.card_id(&game.card_data), true, false);
+        bump_deck_row(rows, &game.card_data[card.data_index], registry, true, false);
     }
     for card in &player.trash {
-        bump_deck_row(rows, card.card_id(&game.card_data), false, true);
+        bump_deck_row(rows, &game.card_data[card.data_index], registry, false, true);
     }
     for perm in &player.battle_area {
-        count_visible_perm_cards(perm, &game.card_data, rows);
+        count_visible_perm_cards(perm, &game.card_data, registry, rows);
     }
     if let Some(perm) = player.breeding_area.as_ref() {
-        count_visible_perm_cards(perm, &game.card_data, rows);
+        count_visible_perm_cards(perm, &game.card_data, registry, rows);
     }
-    for card in &player.security {
-        if player.face_up_security.contains(&card.card_index) {
-            bump_deck_row(rows, card.card_id(&game.card_data), false, false);
+    if !player.face_up_security.is_empty() {
+        for card in &player.security {
+            if player.face_up_security.contains(&card.card_index) {
+                bump_deck_row(rows, &game.card_data[card.data_index], registry, false, false);
+            }
         }
     }
     for card in &game.revealed_cards {
         if card.owner == player_id {
-            bump_deck_row(rows, card.card_id(&game.card_data), false, false);
+            bump_deck_row(rows, &game.card_data[card.data_index], registry, false, false);
         }
     }
 
@@ -1189,7 +1245,7 @@ fn write_own_original_decklist(
         }
         let active = &mut stack_rows[..n];
         active.sort_unstable_by(|a, b| a.reg_idx.cmp(&b.reg_idx).then_with(|| a.card_id.cmp(b.card_id)));
-        fill_decklist_rows(t, game, player, player_id, active);
+        fill_decklist_rows(t, game, player, player_id, registry, active);
         return;
     }
 
@@ -1207,22 +1263,23 @@ fn write_own_original_decklist(
         .collect();
     heap_rows.sort_unstable_by(|a, b| a.reg_idx.cmp(&b.reg_idx).then_with(|| a.card_id.cmp(b.card_id)));
     heap_rows.truncate(layout::DECKLIST_ROWS);
-    fill_decklist_rows(t, game, player, player_id, &mut heap_rows);
+    fill_decklist_rows(t, game, player, player_id, registry, &mut heap_rows);
 }
 
 fn count_visible_perm_cards(
     perm: &Permanent,
     card_data: &[CardData],
+    registry: &CardRegistry,
     rows: &mut [DecklistRow<'_>],
 ) {
     for src in &perm.card_sources {
         if !src.face_down {
-            bump_deck_row(rows, src.card_id(card_data), false, false);
+            bump_deck_row(rows, &card_data[src.data_index], registry, false, false);
         }
     }
     for linked in &perm.linked_cards {
         if !linked.face_down {
-            bump_deck_row(rows, linked.card_id(card_data), false, false);
+            bump_deck_row(rows, &card_data[linked.data_index], registry, false, false);
         }
     }
 }

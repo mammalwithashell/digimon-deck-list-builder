@@ -95,10 +95,12 @@ class MaskableRecurrentPPO(RecurrentPPO):
         device: Union[th.device, str] = "auto",
         kl_anchor_path: Optional[str] = None,
         kl_coef: float = 0.0,
+        breeding_kl_mult: float = 1.0,
         _init_setup_model: bool = True,
     ):
         self.kl_anchor_path = kl_anchor_path
         self.kl_coef = float(kl_coef)
+        self.breeding_kl_mult = float(breeding_kl_mult)
         self._kl_anchor_policy: Optional[MaskableRecurrentActorCriticPolicy] = None
         self._last_ref_lstm_states_pi: Optional[tuple[th.Tensor, th.Tensor]] = None
         super().__init__(
@@ -564,7 +566,17 @@ class MaskableRecurrentPPO(RecurrentPPO):
                             - rollout_data.ref_log_probs.masked_fill(~legal, 0.0)
                         )
                     ).sum(dim=-1)
-                    anchor_kl = th.mean(kl_per_step[mask])
+                    breeding_mult = float(getattr(self, "breeding_kl_mult", 1.0) or 1.0)
+                    if breeding_mult != 1.0 and legal.shape[-1] > 62:
+                        is_breeding_choice = legal[:, 61] & legal[:, 62]
+                        step_weights = th.where(
+                            is_breeding_choice,
+                            th.full_like(kl_per_step, breeding_mult),
+                            th.ones_like(kl_per_step),
+                        )
+                        anchor_kl = th.mean((kl_per_step * step_weights)[mask])
+                    else:
+                        anchor_kl = th.mean(kl_per_step[mask])
                     anchor_kl_losses.append(float(anchor_kl.item()))
                     loss = loss + kl_coef * anchor_kl
 

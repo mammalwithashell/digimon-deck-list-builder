@@ -179,6 +179,7 @@ class TrainingConfig:
     auto_advance_forced: bool = False
     kl_anchor_checkpoint: Optional[str] = None
     kl_coef: float = 0.0
+    breeding_kl_mult: float = 1.0
 
     def __post_init__(self) -> None:
         self._validate()

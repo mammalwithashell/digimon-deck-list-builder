@@ -877,7 +877,8 @@ def _cached_anchor_kl_loss(
     p_t = torch.as_tensor(np.concatenate(p_parts), dtype=torch.float32, device=device)
     lp_t = torch.as_tensor(np.concatenate(lp_parts), dtype=torch.float32, device=device)
     cur_lp = logp[t_t, b_t, a_t]
-    return (p_t * (lp_t - cur_lp)).sum() / float(total_rows)
+    term = torch.where(p_t > 0.0, p_t * (lp_t - cur_lp), torch.zeros_like(p_t))
+    return term.sum() / float(total_rows)
 
 
 def _consistency_loss_sequences(

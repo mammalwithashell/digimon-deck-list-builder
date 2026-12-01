@@ -3210,6 +3210,7 @@ def train(total_timesteps: int = 100_000,
                 device=device,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
             )
             validate_checkpoint(model)
         else:
@@ -3239,6 +3240,7 @@ def train(total_timesteps: int = 100_000,
                 max_grad_norm=cfg.max_grad_norm,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
             )
             validate_checkpoint(model)
         else:
@@ -3270,6 +3272,7 @@ def train(total_timesteps: int = 100_000,
                 seed=cfg.seed,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
                 policy_kwargs=dict(
                     lstm_hidden_size=lstm_hidden_size,
                     tensor_profile_id=observation_layout.id,
@@ -3299,6 +3302,7 @@ def train(total_timesteps: int = 100_000,
                 seed=cfg.seed,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
                 policy_kwargs=dict(
                     lstm_hidden_size=lstm_hidden_size,
                     n_lstm_layers=1,
@@ -4028,6 +4032,12 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="Masked forward KL penalty weight against --kl-anchor-checkpoint.",
     )
     parser.add_argument(
+        "--breeding-kl-mult",
+        type=float,
+        default=None,
+        help="Multiplier on --kl-coef for genuine Breeding promote-vs-stay decisions (default: 1.0).",
+    )
+    parser.add_argument(
         "--ent-coef",
         type=float,
         default=None,
@@ -4112,6 +4122,7 @@ def main():
         "record_games_sample_rate": args.record_games_sample_rate,
         "kl_anchor_checkpoint": args.kl_anchor_checkpoint,
         "kl_coef": args.kl_coef,
+        "breeding_kl_mult": args.breeding_kl_mult,
         "ent_coef": args.ent_coef,
         "reward_profile_override": args.reward_profile,
     }
