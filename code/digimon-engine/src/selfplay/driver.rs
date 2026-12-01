@@ -525,6 +525,10 @@ pub fn run_self_play_with_opponents(
         Some(pool) => pool.manifest.specialist_decks(deck_names)?,
         None => None,
     };
+    let generalist_opp_decks: Option<Vec<Option<Vec<usize>>>> = match (&opponents, &specialist) {
+        (Some(pool), None) => Some(pool.manifest.generalist_opponent_decks(deck_names)?),
+        _ => None,
+    };
     // Deterministic sorted archetype vocabulary for optional training-only
     // opponent-archetype belief supervision (`opp_archetype_id.npy`).
     let deck_archetype_ids: Vec<i32> = if deck_names.is_empty() {
@@ -552,8 +556,36 @@ pub fn run_self_play_with_opponents(
         // Seeded 2-player games open with player `seed % 2` (game/setup.rs),
         // independent of the decks, so the learner seat is known up front.
         let expected_first = (game_seed % 2) as u8;
+        let mut restricted_generalist_opp = false;
         let (di, dj) = match &specialist {
-            None => (deck_rng.gen_range(0..decks.len()), deck_rng.gen_range(0..decks.len())),
+            None => {
+                // Always advance `deck_rng` by 2 draws per game so `game_start`
+                // worker sharding stays deterministic across mixed pools.
+                let d0 = deck_rng.gen_range(0..decks.len());
+                let d1 = deck_rng.gen_range(0..decks.len());
+                let restricted = historical.and_then(|opp_idx| {
+                    generalist_opp_decks
+                        .as_ref()
+                        .and_then(|v| v.get(opp_idx))
+                        .and_then(|opt| opt.as_ref())
+                });
+                if let Some(opp_pool) = restricted {
+                    restricted_generalist_opp = true;
+                    // Paired games (same specialist opponent, opposite opening) share decks:
+                    // learner pilots uniformly across all decks; opponent is locked to its
+                    // trained archetype(s).
+                    let mut pair_rng = StdRng::seed_from_u64(derive_seed(
+                        config.seed,
+                        3,
+                        (game_idx / 2) as u64,
+                    ));
+                    let l = pair_rng.gen_range(0..decks.len());
+                    let o = opp_pool[pair_rng.gen_range(0..opp_pool.len())];
+                    if expected_first ^ (game_idx % 2) as u8 == 0 { (l, o) } else { (o, l) }
+                } else {
+                    (d0, d1)
+                }
+            }
             Some(sp) => {
                 // Paired games (same opponent, opposite opening) share decks.
                 let mut pair_rng = StdRng::seed_from_u64(derive_seed(
@@ -575,7 +607,7 @@ pub fn run_self_play_with_opponents(
         // mulligan window.
         game.turn_count = 1;
         let first_player = game.turn_order[0];
-        if specialist.is_some() && first_player != expected_first {
+        if (specialist.is_some() || restricted_generalist_opp) && first_player != expected_first {
             return Err(format!("game {game_idx}: first player is not seed % 2"));
         }
         let learner = if specialist.is_some() || historical.is_some() {

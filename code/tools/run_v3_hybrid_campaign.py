@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -133,6 +134,101 @@ def pfsp_weight(learner_wr: float, p: float = 2.0, floor: float = 0.05) -> float
     return max(floor, (1.0 - clamped) ** p)
 
 
+_SPECIALIST_SUFFIX_RE = re.compile(
+    r"^(?:(?:2l|3l|1l|v\d+(?:r\d+)?)-)?(?:spec(?:ialist)?|p\d+|ppo|gen\d+|r\d+)(?:-(?:spec(?:ialist)?|p\d+|ppo|gen\d+|r\d+))*$"
+)
+
+
+def _slugify_archetype(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+
+
+def load_deck_archetypes(decks_json: Path) -> list[str]:
+    """Return sorted unique archetype names (prefix before `:sha256:`) from a decks JSON."""
+    if not decks_json.is_file():
+        return []
+    raw = json.loads(decks_json.read_text(encoding="utf-8"))
+    names: list[str] = []
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                n = item.get("name") or item.get("archetype")
+                if isinstance(n, str) and n.strip():
+                    names.append(n.split(":sha256:", 1)[0].strip())
+    elif isinstance(raw, dict):
+        deck_map = raw.get("decks", raw)
+        if isinstance(deck_map, dict):
+            for k in deck_map:
+                if isinstance(k, str) and k.strip():
+                    names.append(k.split(":sha256:", 1)[0].strip())
+    return sorted({n for n in names if n})
+
+
+def infer_opponent_decks(
+    opp_id: str,
+    onnx_path: Path,
+    available_archetypes: list[str],
+    *,
+    exclude_archetypes: Optional[list[str]] = None,
+) -> Optional[list[str]]:
+    """Infer archetype lock(s) for a specialist opponent model, or None for generalists.
+
+    Checks `.onnx.meta.json` first (`opponent_decks` / `specialist_archetypes` /
+    `specialist_archetype` / `archetype`), then falls back to matching the
+    opponent ID against slugified archetype names from `available_archetypes`.
+    """
+    excluded = set(exclude_archetypes or [])
+    avail_set = set(available_archetypes)
+
+    meta_path = Path(f"{onnx_path}.meta.json")
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            meta = {}
+        for key in ("opponent_decks", "specialist_archetypes"):
+            val = meta.get(key)
+            if isinstance(val, list):
+                picked = [
+                    str(a).strip()
+                    for a in val
+                    if isinstance(a, str)
+                    and a.strip()
+                    and str(a).strip() not in excluded
+                    and (not avail_set or str(a).strip() in avail_set)
+                ]
+                if picked:
+                    return picked
+        for key in ("specialist_archetype", "archetype"):
+            val = meta.get(key)
+            if isinstance(val, str) and val.strip():
+                arch = val.strip()
+                if arch not in excluded and (not avail_set or arch in avail_set):
+                    return [arch]
+
+    if not available_archetypes:
+        return None
+
+    norm_id = _slugify_archetype(opp_id)
+    if not norm_id:
+        return None
+    slug_map = sorted(
+        ((_slugify_archetype(arch), arch) for arch in available_archetypes if arch not in excluded),
+        key=lambda kv: len(kv[0]),
+        reverse=True,
+    )
+    for slug, arch in slug_map:
+        if not slug:
+            continue
+        if norm_id == slug:
+            return [arch]
+        if norm_id.startswith(slug + "-"):
+            rest = norm_id[len(slug) + 1 :]
+            if _SPECIALIST_SUFFIX_RE.match(rest):
+                return [arch]
+    return None
+
+
 def build_cross_profile_opponent_manifest(
     *,
     out_path: Path,
@@ -142,6 +238,7 @@ def build_cross_profile_opponent_manifest(
     legacy_share: float,
     learner_decks: Optional[list[str]] = None,
     exclude_sha256: Optional[str] = None,
+    available_archetypes: Optional[list[str]] = None,
 ) -> Path:
     """Build a `search-opponent-pool-v1` manifest mixing `v3` and frozen `v2` opponents.
 
@@ -149,11 +246,15 @@ def build_cross_profile_opponent_manifest(
     `"search"` or `"policy_lstm"`. Frozen `v2` models carry their own
     `observation_profile` from their `.onnx.meta.json` sidecar so Rust selfplay
     builds Seat-B tensors in `v2` while Seat A trains strictly in `standard_v3`.
+    When `available_archetypes` is supplied, specialist models in `frozen_v2_league`
+    are automatically locked via `decks: [archetype]` so they only pilot their
+    trained deck even in generalist mode (`learner_decks=None`).
     """
     entries: list[dict[str, Any]] = []
     seen_hashes: set[str] = set()
     if exclude_sha256:
         seen_hashes.add(exclude_sha256)
+    archetypes = list(available_archetypes or [])
 
     def _detect_profile(onnx_path: Path) -> str:
         meta_path = Path(f"{onnx_path}.meta.json")
@@ -181,7 +282,12 @@ def build_cross_profile_opponent_manifest(
             kept.append((opp_id, onnx_path, mode, raw_w, digest, _sha256_file(meta_path)))
         return kept
 
-    def _add_group(group: list[tuple[str, Path, str, float, str, str]], target_mass: float) -> None:
+    def _add_group(
+        group: list[tuple[str, Path, str, float, str, str]],
+        target_mass: float,
+        *,
+        infer_specialist_decks: bool = False,
+    ) -> None:
         if not group or target_mass <= 0.0:
             return
         total_raw = sum(max(1e-6, w) for _, _, _, w, _, _ in group)
@@ -195,18 +301,27 @@ def build_cross_profile_opponent_manifest(
                 "mode": mode,
                 "observation_profile": _detect_profile(onnx_path),
             }
+            if infer_specialist_decks:
+                inferred = infer_opponent_decks(
+                    opp_id,
+                    onnx_path,
+                    archetypes,
+                    exclude_archetypes=learner_decks,
+                )
+                if inferred:
+                    entry["decks"] = inferred
             entries.append(entry)
 
     v3_kept = _filter_group(v3_history)
     v2_kept = _filter_group(frozen_v2_league) if legacy_share > 0.0 else []
     has_legacy = bool(v2_kept) and legacy_share > 0.0
     if has_legacy and v3_kept:
-        _add_group(v3_kept, 1.0 - legacy_share)
-        _add_group(v2_kept, legacy_share)
+        _add_group(v3_kept, 1.0 - legacy_share, infer_specialist_decks=False)
+        _add_group(v2_kept, legacy_share, infer_specialist_decks=True)
     elif has_legacy:
-        _add_group(v2_kept, 1.0)
+        _add_group(v2_kept, 1.0, infer_specialist_decks=True)
     else:
-        _add_group(v3_kept, 1.0)
+        _add_group(v3_kept, 1.0, infer_specialist_decks=False)
 
     payload: dict[str, Any] = {
         "schema": "search-opponent-pool-v1",
@@ -847,6 +962,7 @@ def execute_campaign(cfg: V3CampaignConfig) -> dict[str, Any]:
                     out.append(p)
         return out
 
+    available_archetypes = load_deck_archetypes(cfg.decks_json)
     v3_checkpoints: list[tuple[str, Path]] = [("v3_gen0", gen0_onnx)]
     prev_zip, prev_onnx = gen0_zip, gen0_onnx
     gen_shard_dirs: dict[int, list[Path]] = {}
@@ -914,13 +1030,16 @@ def execute_campaign(cfg: V3CampaignConfig) -> dict[str, Any]:
                 frozen_v2_league=v2_entries,
                 legacy_share=legacy_share,
                 exclude_sha256=current_sha,
+                available_archetypes=available_archetypes,
             )
             loaded_pool = json.loads(opp_pool_path.read_text(encoding="utf-8"))
             if not loaded_pool.get("opponents"):
                 opp_pool_path = None
             else:
+                locked_n = sum(1 for o in loaded_pool["opponents"] if o.get("decks"))
                 print(
-                    f"[gen{gen}:opponents] {len(loaded_pool['opponents'])} opponent(s), "
+                    f"[gen{gen}:opponents] {len(loaded_pool['opponents'])} opponent(s) "
+                    f"({locked_n} archetype-locked), "
                     f"selfplay_prob={sp_prob:.2f}, legacy_share={legacy_share:.2f}",
                     flush=True,
                 )

@@ -35,7 +35,10 @@ pub struct OpponentEntry {
     pub metadata_sha256: String,
     pub weight: f64,
     /// Archetypes this opponent pilots (deck-name prefix before `:sha256:`).
-    /// Only meaningful with `learner_decks`; None = any non-learner archetype.
+    /// In specialist mode (`learner_decks` set), `None` means any non-learner
+    /// archetype; in generalist mode (`learner_decks` unset), `None` means any
+    /// archetype in the pool while `Some(...)` locks this opponent to those
+    /// archetypes (e.g. specialist sparring models in a generalist league).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decks: Option<Vec<String>>,
     /// Execution mode when this opponent controls Seat B (`search` default, or
@@ -115,7 +118,9 @@ impl OpponentManifest {
             }
             for entry in &self.opponents {
                 if let Some(decks) = &entry.decks {
-                    if decks.is_empty() || decks.iter().any(|a| learner.contains(a)) {
+                    if decks.is_empty()
+                        || decks.iter().any(|a| a.trim().is_empty() || learner.contains(a))
+                    {
                         return Err(format!(
                             "opponent {} decks must be nonempty and exclude the learner archetypes",
                             entry.id
@@ -123,8 +128,17 @@ impl OpponentManifest {
                     }
                 }
             }
-        } else if self.opponents.iter().any(|e| e.decks.is_some()) {
-            return Err("opponent deck restrictions require learner_decks".into());
+        } else {
+            for entry in &self.opponents {
+                if let Some(decks) = &entry.decks {
+                    if decks.is_empty() || decks.iter().any(|a| a.trim().is_empty()) {
+                        return Err(format!(
+                            "opponent {} decks must name nonempty archetypes",
+                            entry.id
+                        ));
+                    }
+                }
+            }
         }
         if !self
             .opponents
@@ -209,6 +223,36 @@ impl OpponentManifest {
             per_opponent.push(idx);
         }
         Ok(Some(SpecialistDecks { learner: learner_idx, per_opponent, selfplay: others }))
+    }
+
+    /// Per-opponent restricted deck-pool indices for generalist mode (`learner_decks == None`).
+    /// Entries with `decks == None` resolve to `None` (unrestricted across the full pool);
+    /// entries with `decks == Some(...)` resolve to `Some(indices)` and error if no matching
+    /// deck exists in `deck_names`.
+    pub fn generalist_opponent_decks(
+        &self,
+        deck_names: &[String],
+    ) -> Result<Vec<Option<Vec<usize>>>, String> {
+        let mut per_opponent = Vec::with_capacity(self.opponents.len());
+        for entry in &self.opponents {
+            let resolved = match &entry.decks {
+                None => None,
+                Some(decks) => {
+                    let idx: Vec<usize> = (0..deck_names.len())
+                        .filter(|&i| {
+                            let arch = deck_archetype(&deck_names[i]);
+                            decks.iter().any(|d| d == arch)
+                        })
+                        .collect();
+                    if idx.is_empty() {
+                        return Err(format!("opponent {} has no decks in the pool", entry.id));
+                    }
+                    Some(idx)
+                }
+            };
+            per_opponent.push(resolved);
+        }
+        Ok(per_opponent)
     }
 }
 
