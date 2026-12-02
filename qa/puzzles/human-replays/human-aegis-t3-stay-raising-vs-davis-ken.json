@@ -1,0 +1,366 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-aegis-t3-stay-raising-vs-davis-ken",
+  "title": "AEGIS Human T3: Stay in Raising (62) vs Imperialdramon Davis & Ken, Play BT25-078 Setup",
+  "description": "Extracted from human replay b9a7d10a-1db2-4352-b16f-dd4eb8d39915.jsonl at step 13 (Turn 3, Seat 1). Human line: T3 P1 [Breeding] Pass / decline -> T3 P1 [Main] Play Gazimon from hand 3 -> T3 P1 [SelectEffectChoice] Add a [Three Musketeers] card to hand -> T3 P1 [SelectReveal] Add 1 card with [Three Musketeers] in its text to your hand: select 30 -> T3 P1 [SelectPermutation] Place remaining cards on deck in any order: select 30 -> T3 P1 [SelectPermutation] Play Asuna Shiroki from hand 0",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay",
+    "stay-in-raising",
+    "breeding-patience"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "b9a7d10a-1db2-4352-b16f-dd4eb8d39915.jsonl",
+    "step": 13,
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-092",
+      "P-180",
+      "EX7-051",
+      "BT25-078",
+      "P-180",
+      "BT25-078",
+      "BT25-078",
+      "EX7-070",
+      "BT25-083",
+      "BT24-088",
+      "BT25-078",
+      "BT25-092",
+      "BT25-082",
+      "BT24-088",
+      "BT21-074",
+      "EX7-008",
+      "EX7-071",
+      "EX7-071",
+      "EX7-008",
+      "EX7-051",
+      "BT25-085",
+      "BT25-083",
+      "BT25-082",
+      "BT25-092",
+      "EX7-051",
+      "BT25-092",
+      "BT26-083",
+      "EX7-071",
+      "BT25-085",
+      "BT21-071",
+      "EX7-051",
+      "EX7-008",
+      "BT25-082",
+      "BT25-082",
+      "BT21-071",
+      "BT21-071",
+      "BT25-083",
+      "BT25-083",
+      "BT25-085",
+      "BT25-085",
+      "EX7-073",
+      "EX7-073",
+      "BT26-078",
+      "BT26-016",
+      "BT24-088",
+      "BT24-088",
+      "P-180",
+      "P-180",
+      "EX7-070",
+      "EX7-071"
+    ],
+    "2": [
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-022",
+      "P-117",
+      "BT12-030",
+      "BT12-050",
+      "BT12-047",
+      "BT12-022",
+      "ST9-09",
+      "BT12-021",
+      "BT12-047",
+      "BT12-047",
+      "LM-058",
+      "ST9-06",
+      "AD1-011",
+      "BT16-085",
+      "P-117",
+      "BT16-025",
+      "BT12-047",
+      "BT12-030",
+      "ST9-06",
+      "BT3-093",
+      "BT12-050",
+      "BT12-022",
+      "AD1-011",
+      "BT16-085",
+      "P-117",
+      "BT12-021",
+      "ST2-13",
+      "BT12-050",
+      "AD1-024",
+      "EX13-070",
+      "BT12-021",
+      "BT16-085",
+      "BT16-025",
+      "BT16-085",
+      "BT12-050",
+      "EX13-076",
+      "AD1-011",
+      "BT12-021",
+      "BT12-022",
+      "BT21-037",
+      "BT16-025",
+      "AD1-011",
+      "AD1-024",
+      "AD1-024",
+      "BT20-102",
+      "BT17-097",
+      "LM-058",
+      "BT16-040",
+      "EX1-014",
+      "P-206"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 3,
+      "phase": "Breeding",
+      "turn": 3
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT25-005",
+          "EX7-051"
+        ],
+        "deck_top": [
+          "EX7-008",
+          "EX7-071",
+          "EX7-071",
+          "EX7-008",
+          "EX7-051",
+          "BT25-085",
+          "BT25-083",
+          "BT25-082",
+          "BT25-092",
+          "EX7-051",
+          "BT25-092",
+          "BT26-083",
+          "EX7-071",
+          "BT25-085",
+          "BT21-071",
+          "EX7-051",
+          "EX7-008",
+          "BT25-082",
+          "BT25-082",
+          "BT21-071",
+          "BT21-071",
+          "BT25-083",
+          "BT25-083",
+          "BT25-085",
+          "BT25-085",
+          "EX7-073",
+          "EX7-073",
+          "BT26-078",
+          "BT26-016",
+          "BT24-088",
+          "BT24-088",
+          "P-180",
+          "P-180",
+          "EX7-070",
+          "EX7-071",
+          "BT25-092",
+          "BT24-088"
+        ],
+        "egg_deck": [
+          "BT25-005",
+          "BT25-005",
+          "BT25-005"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-078"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT25-092",
+          "P-180",
+          "P-180",
+          "BT25-078",
+          "BT25-082",
+          "BT21-074"
+        ],
+        "security": [
+          "BT24-088",
+          "BT25-083",
+          "EX7-070",
+          "BT25-078",
+          "BT25-078"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "BT12-002",
+          "P-117"
+        ],
+        "deck_top": [
+          "P-117",
+          "BT16-025",
+          "BT12-047",
+          "BT12-030",
+          "ST9-06",
+          "BT3-093",
+          "BT12-050",
+          "BT12-022",
+          "AD1-011",
+          "BT16-085",
+          "P-117",
+          "BT12-021",
+          "ST2-13",
+          "BT12-050",
+          "AD1-024",
+          "EX13-070",
+          "BT12-021",
+          "BT16-085",
+          "BT16-025",
+          "BT16-085",
+          "BT12-050",
+          "EX13-076",
+          "AD1-011",
+          "BT12-021",
+          "BT12-022",
+          "BT21-037",
+          "BT16-025",
+          "AD1-011",
+          "AD1-024",
+          "AD1-024",
+          "BT20-102",
+          "BT17-097",
+          "LM-058",
+          "BT16-040",
+          "EX1-014",
+          "P-206",
+          "AD1-011"
+        ],
+        "egg_deck": [
+          "BT12-002",
+          "BT12-002",
+          "BT12-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "LM-058"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT16-085"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT12-022",
+          "BT12-030",
+          "BT12-050",
+          "BT12-047",
+          "ST9-06"
+        ],
+        "security": [
+          "BT12-047",
+          "BT12-047",
+          "BT12-021",
+          "ST9-09",
+          "BT12-022"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "AEGIS Human T3: Stay in Raising (62) vs Imperialdramon Davis & Ken, Play BT25-078 Setup",
+      "role": "target",
+      "actions": [
+        62,
+        3,
+        30,
+        30,
+        30,
+        30,
+        0
+      ]
+    },
+    {
+      "id": "avoid_model_blunder",
+      "name": "Do not prematurely promote EX7-051 into Imperialdramon's Davis & Ken + LM-058 setup",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Human root move: Pass / decline"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do not prematurely promote EX7-051 into Imperialdramon's Davis & Ken + LM-058 setup"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

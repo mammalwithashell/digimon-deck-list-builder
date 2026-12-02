@@ -1,0 +1,329 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-imperialdramon-eot-dna-memory-reclaim-lethal",
+  "title": "Imperialdramon (UG): Evolve BT12-050 Stingmon to -1 Memory -> BT12-021 End-of-Turn DNA BT16-025 Paildramon -> Freeze Board & Win",
+  "description": "Imperialdramon (Seat 1) is in Main at 0 memory with BT12-022 ExVeemon (over BT12-021 Veemon), BT12-047 Wormmon, and BT16-085 Davis & Ken on field, and BT12-050 Stingmon + BT16-025 Paildramon in hand. Opponent controls a Blocker and 2 security. Evolving Wormmon into BT12-050 Stingmon (cost 2 -> -2 memory, +1 from BT16-085 -> -1 memory) intentionally passes turn to trigger BT12-021's [End of Your Turn] DNA into BT16-025 Paildramon, freezing the opponent's Blocker and setting up an unstoppable follow-up win.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "imperialdramon-ug",
+    "dna-digivolve",
+    "end-of-turn-dna",
+    "memory-reclaim",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Imperialdramon (UG) vs Adventure Omni",
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "AD1-011",
+      "AD1-011",
+      "AD1-011",
+      "AD1-011",
+      "AD1-024",
+      "AD1-024",
+      "AD1-024",
+      "BT12-021",
+      "BT12-021",
+      "BT12-021",
+      "BT12-021",
+      "BT12-022",
+      "BT12-022",
+      "BT12-022",
+      "BT12-022",
+      "BT12-047",
+      "BT12-047",
+      "BT12-047",
+      "BT12-047",
+      "BT12-050",
+      "BT12-050",
+      "BT12-050",
+      "BT12-050",
+      "BT16-025",
+      "BT16-025",
+      "BT16-025",
+      "BT16-040",
+      "BT16-085",
+      "BT16-085",
+      "BT16-085",
+      "BT16-085",
+      "BT17-097",
+      "BT17-097",
+      "BT21-037",
+      "BT21-037",
+      "EX13-070",
+      "EX13-070",
+      "EX13-076",
+      "EX13-076",
+      "LM-058",
+      "LM-058",
+      "P-117",
+      "P-117",
+      "P-117",
+      "P-117",
+      "ST9-06",
+      "ST9-06",
+      "ST9-06",
+      "ST9-06",
+      "ST9-09"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 0,
+      "phase": "Main",
+      "turn": 5,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "BT16-002",
+              "BT12-021",
+              "BT12-022"
+            ],
+            "suspended": false
+          },
+          {
+            "stack": [
+              "BT12-047"
+            ],
+            "suspended": false
+          },
+          {
+            "stack": [
+              "BT16-085"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "BT12-050",
+          "BT16-025"
+        ],
+        "security": [
+          "BT12-021",
+          "BT12-021"
+        ],
+        "deck_top": [
+          "BT12-021",
+          "BT12-022",
+          "BT12-047",
+          "BT12-050",
+          "BT16-025"
+        ],
+        "egg_deck": [
+          "BT16-002",
+          "BT16-002"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "ST21-01",
+              "ST21-06"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "security": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "target_line",
+      "name": "Evo BT12-050 (-1 mem) -> EoT DNA BT16-025 Paildramon (+3 mem keep turn) -> Double-Swing Lethal",
+      "role": "target",
+      "actions": [
+        401,
+        59,
+        30,
+        101,
+        0,
+        60,
+        0,
+        30,
+        30,
+        114,
+        114,
+        62,
+        30,
+        1,
+        114
+      ]
+    },
+    {
+      "id": "avoid_pass",
+      "name": "Do not pass turn without triggering End-of-Turn DNA memory reclaim",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    },
+    {
+      "id": "avoid_premature_swing",
+      "name": "Do not blind-attack into Blocker before setting up Paildramon EoT DNA",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        401
+      ],
+      "label": "Root target: Evo BT12-050 (-1 mem) -> EoT DNA BT16-025 Paildramon (+3 mem keep turn) -> Double-Swing Lethal"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        401
+      ],
+      "min_share": 0.5,
+      "label": "Target root receives >=50% visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        62
+      ],
+      "label": "Do not pass turn without triggering End-of-Turn DNA memory reclaim"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do not blind-attack into Blocker before setting up Paildramon EoT DNA"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

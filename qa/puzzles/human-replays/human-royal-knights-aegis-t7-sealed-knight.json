@@ -1,0 +1,367 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-royal-knights-aegis-t7-sealed-knight",
+  "title": "Royal Knights (AEGIS T7): Play Release of the Sealed Knight! Over Breeding Evo",
+  "description": "Extracted from human replay 46291826-5809-4ce2-b2d7-26219a687f70.jsonl at step 38 (Turn 7, Seat 2). Human line: T7 P2 [Main] Play Release of the Sealed Knight! from hand 4 -> T7 P2 [SelectHand] Trash 1 [X Antibody] or [Chronicle] card to draw 2 and place this Option: select 2",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "royal-knights",
+    "human-replay",
+    "tactical-setup"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "46291826-5809-4ce2-b2d7-26219a687f70.jsonl",
+    "step": 38,
+    "turn_count": 7
+  },
+  "decks": {
+    "1": [
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "EX12-071",
+      "EX12-034",
+      "EX12-029",
+      "EX12-045",
+      "EX12-045",
+      "EX12-006",
+      "EX12-006",
+      "EX12-043",
+      "EX12-022",
+      "EX12-019",
+      "EX12-022",
+      "EX12-056",
+      "EX12-056",
+      "EX12-015",
+      "EX12-071",
+      "EX12-043",
+      "EX12-012",
+      "EX12-071",
+      "EX12-039",
+      "EX12-015",
+      "EX12-057",
+      "EX12-029",
+      "EX12-056",
+      "EX12-019",
+      "EX12-074",
+      "EX12-048",
+      "EX12-012",
+      "EX12-029",
+      "EX12-012",
+      "EX12-006",
+      "EX12-006",
+      "EX12-022",
+      "EX12-022",
+      "EX12-039",
+      "EX12-039",
+      "EX12-043",
+      "EX12-043",
+      "EX12-012",
+      "EX12-015",
+      "EX12-048",
+      "EX12-048",
+      "EX12-048",
+      "EX12-045",
+      "EX12-045",
+      "EX12-034",
+      "EX12-057",
+      "EX12-074",
+      "EX12-071",
+      "LM-064",
+      "LM-064"
+    ],
+    "2": [
+      "P-176",
+      "P-176",
+      "P-176",
+      "P-176",
+      "EX13-049",
+      "EX13-072",
+      "BT27-008",
+      "BT20-053",
+      "BT27-008",
+      "P-204",
+      "EX13-057",
+      "EX13-055",
+      "EX13-072",
+      "P-204",
+      "BT20-087",
+      "BT27-103",
+      "EX5-070",
+      "EX13-060",
+      "BT27-015",
+      "EX13-049",
+      "EX13-072",
+      "EX13-060",
+      "BT27-103",
+      "P-204",
+      "BT27-015",
+      "EX13-057",
+      "BT20-053",
+      "BT27-103",
+      "BT27-015",
+      "BT27-008",
+      "EX13-057",
+      "EX13-055",
+      "EX13-049",
+      "EX13-060",
+      "EX13-055",
+      "BT20-053",
+      "BT20-010",
+      "EX13-049",
+      "EX13-055",
+      "BT20-048",
+      "P-204",
+      "EX13-057",
+      "BT27-008",
+      "EX13-060",
+      "BT27-009",
+      "BT20-048",
+      "BT20-087",
+      "BT27-009",
+      "BT27-009",
+      "BT27-009",
+      "BT27-015",
+      "BT20-010",
+      "EX5-070",
+      "BT20-015"
+    ]
+  },
+  "seed": 42,
+  "seat": 2,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 2,
+      "memory": 5,
+      "phase": "Main",
+      "turn": 7
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX12-002",
+          "EX12-039"
+        ],
+        "deck_top": [
+          "EX12-056",
+          "EX12-019",
+          "EX12-074",
+          "EX12-048",
+          "EX12-012",
+          "EX12-029",
+          "EX12-012",
+          "EX12-006",
+          "EX12-006",
+          "EX12-022",
+          "EX12-022",
+          "EX12-039",
+          "EX12-039",
+          "EX12-043",
+          "EX12-043",
+          "EX12-012",
+          "EX12-015",
+          "EX12-048",
+          "EX12-048",
+          "EX12-048",
+          "EX12-045",
+          "EX12-045",
+          "EX12-034",
+          "EX12-057",
+          "EX12-074",
+          "EX12-071",
+          "LM-064",
+          "LM-064",
+          "EX12-015"
+        ],
+        "egg_deck": [
+          "EX12-002",
+          "EX12-002",
+          "EX12-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-071"
+            ],
+            "turn_played": 4
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-022",
+              "EX12-056",
+              "EX12-034"
+            ],
+            "turn_played": 6
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "TOKEN_KOTENKEN"
+            ],
+            "turn_played": 6
+          }
+        ],
+        "hand": [
+          "EX12-045",
+          "EX12-045",
+          "EX12-043",
+          "EX12-012",
+          "EX12-071",
+          "EX12-015",
+          "EX12-057",
+          "EX12-029"
+        ],
+        "security": [
+          "EX12-019",
+          "EX12-022",
+          "EX12-043",
+          "EX12-006",
+          "EX12-006"
+        ],
+        "trash": [
+          "EX12-029",
+          "EX12-056",
+          "EX12-071"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "P-176"
+        ],
+        "deck_top": [
+          "EX13-057",
+          "BT20-053",
+          "BT27-103",
+          "BT27-015",
+          "BT27-008",
+          "EX13-057",
+          "EX13-055",
+          "EX13-049",
+          "EX13-060",
+          "EX13-055",
+          "BT20-053",
+          "BT20-010",
+          "EX13-049",
+          "EX13-055",
+          "BT20-048",
+          "P-204",
+          "EX13-057",
+          "BT27-008",
+          "EX13-060",
+          "BT27-009",
+          "BT20-048",
+          "BT20-087",
+          "BT27-009",
+          "BT27-009",
+          "BT27-009",
+          "BT27-015",
+          "BT20-010",
+          "EX5-070",
+          "BT20-015",
+          "BT27-015",
+          "EX13-049",
+          "EX13-049"
+        ],
+        "egg_deck": [
+          "P-176",
+          "P-176"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-072"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT20-087"
+            ],
+            "turn_played": 3
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-072"
+            ],
+            "turn_played": 5
+          }
+        ],
+        "hand": [
+          "BT27-008",
+          "EX5-070",
+          "EX13-060",
+          "BT27-103",
+          "P-204",
+          "BT27-015"
+        ],
+        "security": [
+          "P-204",
+          "EX13-072",
+          "EX13-055",
+          "EX13-057",
+          "P-204"
+        ],
+        "trash": [
+          "BT20-053",
+          "BT27-008",
+          "P-176",
+          "BT27-103",
+          "EX13-060"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Royal Knights (AEGIS T7): Play Release of the Sealed Knight! Over Breeding Evo",
+      "role": "target",
+      "actions": [
+        4,
+        2
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        4
+      ],
+      "label": "Human root move: Play Release of the Sealed Knight! from hand 4"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 2
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

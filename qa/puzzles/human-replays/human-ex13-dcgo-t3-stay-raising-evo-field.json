@@ -1,0 +1,357 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-ex13-dcgo-t3-stay-raising-evo-field",
+  "title": "EX13 (DCGO T3): Stay in Raising (62) with EX13-025 and Evolve Field Stack + Memory Boost",
+  "description": "Extracted from human replay raw-20261124T071011Z-g18.v1.jsonl at step 9 (Turn 3, Seat 1). Human line: T3 P1 [Breeding] Pass / decline -> T3 P1 [Main] Digivolve hand 2 onto slot 0",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay",
+    "stay-in-raising",
+    "breeding-patience"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261124T071011Z-g18.v1.jsonl",
+    "step": 9,
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "BT26-104",
+      "EX12-045",
+      "EX12-056",
+      "EX12-029",
+      "EX12-043",
+      "EX12-006",
+      "EX12-012",
+      "EX12-048",
+      "EX12-043",
+      "EX12-029",
+      "EX12-045",
+      "EX12-006",
+      "EX12-039",
+      "EX12-074",
+      "EX12-048",
+      "EX12-075",
+      "EX12-071",
+      "EX12-057",
+      "EX12-048",
+      "EX12-071",
+      "EX12-006",
+      "BT26-104",
+      "EX12-015",
+      "EX12-043",
+      "EX12-012",
+      "EX12-006",
+      "BT26-104",
+      "EX12-019",
+      "EX12-043",
+      "BT26-104",
+      "EX12-012",
+      "EX12-045",
+      "EX12-076",
+      "EX12-034",
+      "EX12-074",
+      "EX12-015",
+      "EX12-034",
+      "EX12-034",
+      "EX12-039",
+      "EX12-022",
+      "EX12-056",
+      "EX12-056",
+      "EX12-039",
+      "EX12-071",
+      "EX12-022",
+      "EX12-029",
+      "EX12-045",
+      "EX12-071",
+      "EX12-039",
+      "EX12-012"
+    ],
+    "2": [
+      "EX13-004",
+      "EX13-004",
+      "EX13-004",
+      "EX13-004",
+      "AD1-017",
+      "BT18-030",
+      "EX13-037",
+      "EX13-037",
+      "BT18-098",
+      "BT18-030",
+      "EX13-025",
+      "BT19-036",
+      "LM-059",
+      "EX13-034",
+      "EX13-025",
+      "BT25-030",
+      "BT15-092",
+      "BT19-036",
+      "EX13-033",
+      "BT19-042",
+      "BT18-036",
+      "BT18-098",
+      "LM-054",
+      "EX13-025",
+      "EX13-029",
+      "EX13-029",
+      "AD1-017",
+      "EX13-029",
+      "EX13-034",
+      "BT18-098",
+      "EX13-033",
+      "BT15-092",
+      "EX13-037",
+      "BT8-090",
+      "LM-062",
+      "BT18-036",
+      "BT4-097",
+      "LM-062",
+      "BT19-042",
+      "EX13-037",
+      "BT18-030",
+      "BT18-036",
+      "BT18-036",
+      "BT8-090",
+      "EX13-033",
+      "LM-029",
+      "EX13-033",
+      "BT25-030",
+      "BT18-030",
+      "EX13-034",
+      "BT25-030",
+      "EX13-025",
+      "EX13-034",
+      "BT19-036"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 2,
+      "phase": "Breeding",
+      "turn": 3
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX13-004",
+          "EX13-025"
+        ],
+        "deck_top": [
+          "EX13-037",
+          "BT25-030",
+          "EX13-033",
+          "EX13-034",
+          "LM-059",
+          "BT19-042",
+          "EX13-033",
+          "EX13-029",
+          "BT8-090",
+          "BT18-036",
+          "BT18-030",
+          "BT18-036",
+          "BT18-036",
+          "EX13-037",
+          "BT18-098",
+          "BT18-098",
+          "EX13-029",
+          "BT19-036",
+          "BT18-030",
+          "BT18-036",
+          "LM-054",
+          "BT25-030",
+          "LM-062",
+          "EX13-025",
+          "BT4-097",
+          "AD1-017",
+          "BT18-030",
+          "EX13-025",
+          "BT19-042",
+          "AD1-017",
+          "LM-062",
+          "BT18-030",
+          "BT18-098",
+          "BT25-030",
+          "EX13-033",
+          "EX13-037",
+          "EX13-037",
+          "BT8-090"
+        ],
+        "egg_deck": [
+          "EX13-004",
+          "EX13-004",
+          "EX13-004"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-029"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT15-092",
+          "EX13-034",
+          "BT19-036",
+          "EX13-034",
+          "LM-029"
+        ],
+        "security": [
+          "EX13-025",
+          "BT19-036",
+          "EX13-033",
+          "EX13-034"
+        ],
+        "trash": [
+          "BT15-092"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "EX12-002",
+          "EX12-039",
+          "EX12-043"
+        ],
+        "deck_top": [
+          "EX12-034",
+          "EX12-012",
+          "EX12-056",
+          "EX12-022",
+          "EX12-006",
+          "EX12-071",
+          "EX12-071",
+          "EX12-034",
+          "EX12-039",
+          "EX12-048",
+          "EX12-071",
+          "EX12-012",
+          "EX12-006",
+          "EX12-012",
+          "EX12-034",
+          "BT26-104",
+          "BT26-104",
+          "BT26-104",
+          "EX12-029",
+          "EX12-071",
+          "EX12-039",
+          "EX12-075",
+          "EX12-019",
+          "EX12-029",
+          "EX12-074",
+          "EX12-056",
+          "EX12-045",
+          "EX12-006",
+          "EX12-022",
+          "EX12-074",
+          "EX12-039",
+          "EX12-048",
+          "EX12-015",
+          "BT26-104",
+          "EX12-076"
+        ],
+        "egg_deck": [
+          "EX12-002",
+          "EX12-002",
+          "EX12-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-012"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX12-015",
+          "EX12-045",
+          "EX12-043",
+          "EX12-057",
+          "EX12-048",
+          "EX12-043"
+        ],
+        "security": [
+          "EX12-006",
+          "EX12-045",
+          "EX12-043",
+          "EX12-029",
+          "EX12-056"
+        ],
+        "trash": [
+          "EX12-045"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "EX13 (DCGO T3): Stay in Raising (62) with EX13-025 and Evolve Field Stack + Memory Boost",
+      "role": "target",
+      "actions": [
+        62,
+        430
+      ]
+    },
+    {
+      "id": "avoid_model_blunder",
+      "name": "Do not expose EX13-025 prematurely while evolving BT19-036 and playing LM-029 on board",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Human root move: Pass / decline"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do not expose EX13-025 prematurely while evolving BT19-036 and playing LM-029 on board"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

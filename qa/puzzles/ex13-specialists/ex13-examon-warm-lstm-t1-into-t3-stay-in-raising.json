@@ -1,0 +1,279 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-examon-warm-lstm-t1-into-t3-stay-in-raising",
+  "title": "Examon (Warm-LSTM Multi-Turn): T1 Hatch+Evo+Davis -> Opp T2 Raid Threat -> T3 Stay in Raising (62) + Build Coredramon & LM-051",
+  "description": "Multi-turn warm-LSTM raising-discipline puzzle: starts on Turn 1 (so LSTM hidden state h is warm and non-zero by Turn 3, preventing the h==0 puzzle-start shortcut!). Turn 1 hatches, evolves EX13-008 Dracomon in breeding, and plays BT3-093 Davis Motomiya. On Turn 3 Breeding (with no backup Lv3 in hand and AD1-025 Omnimon <Raid> on opponent's board), Examon MUST stay in raising (action 62), evolve Coredramon in breeding, and play LM-051 Alexandrite Memory Boost!",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "examon",
+    "stay-in-raising",
+    "breeding-patience",
+    "warm-lstm"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Examon vs Adventure Omni",
+    "turn_count": 1
+  },
+  "decks": {
+    "1": [
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "BT1-090",
+      "BT20-007",
+      "BT20-093",
+      "BT20-093",
+      "BT20-093",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT23-047",
+      "BT23-047",
+      "BT3-093",
+      "BT3-093",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-024",
+      "EX13-024",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-044",
+      "EX13-044",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX3-024",
+      "EX3-037",
+      "EX3-037",
+      "EX3-037",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-057"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 0,
+      "phase": "Breeding",
+      "turn": 1,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "field": [],
+        "hand": [
+          "EX13-008",
+          "BT3-093",
+          "EX13-039",
+          "LM-051",
+          "EX13-021"
+        ],
+        "security": [
+          "EX13-008",
+          "EX13-018",
+          "EX13-021",
+          "EX13-041",
+          "EX13-044"
+        ],
+        "deck_top": [
+          "EX13-045",
+          "EX13-041",
+          "EX13-018",
+          "BT20-093",
+          "EX13-024",
+          "EX13-044"
+        ],
+        "egg_deck": [
+          "EX13-005",
+          "EX13-005",
+          "EX13-005",
+          "EX13-005"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "ST21-01",
+              "ST21-07",
+              "ST21-08",
+              "ST21-09",
+              "AD1-025"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "security": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "target_line",
+      "name": "T1 Hatch -> Evo Dracomon -> Play Davis -> T3 Stay in Raising (62, warm LSTM!) -> Evo Coredramon -> Play LM-051",
+      "role": "target",
+      "actions": [
+        60,
+        414,
+        429,
+        30,
+        62,
+        444,
+        30,
+        1,
+        30,
+        30
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        60
+      ],
+      "label": "Root target: T1 Hatch -> Evo Dracomon -> Play Davis -> T3 Stay in Raising (62, warm LSTM!) -> Evo Coredramon -> Play LM-051"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        60
+      ],
+      "min_share": 0.5,
+      "label": "Target root receives >=50% visits"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": []
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

@@ -1,0 +1,386 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-imperialdramon-aegis-t4-double-paildramon-dna",
+  "title": "Imperialdramon (AEGIS T4): DNA BT16-025 Paildramon into Double-DNA Followup (AD1-011)",
+  "description": "Extracted from human replay b9a7d10a-1db2-4352-b16f-dd4eb8d39915.jsonl at step 29 (Turn 4, Seat 2). Human line: T4 P2 [Main] DNA digivolve with Paildramon from hand 3 -> T4 P2 [SelectMaterial] Select first DNA material: select 1 -> T4 P2 [SelectMaterial] Select second DNA material: select 2 -> T4 P2 [SelectEffectChoice] BT16-025 slot 1 (mandatory) -> T4 P2 [SelectEffectChoice] You may activate BT16-085's triggered effect: select 59 -> T4 P2 [SelectTarget] Choose an opponent Digimon to trash 3 digivolution cards from: select 100 -> T4 P2 [Main] Slot 1 attacks opponent slot 0 -> T4 P2 [SelectEffectChoice] BT12-002 slot 0 (mandatory)",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "imperialdramon-ug",
+    "human-replay",
+    "dna-digivolve"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "b9a7d10a-1db2-4352-b16f-dd4eb8d39915.jsonl",
+    "step": 29,
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-092",
+      "P-180",
+      "EX7-051",
+      "BT25-078",
+      "P-180",
+      "BT25-078",
+      "BT25-078",
+      "EX7-070",
+      "BT25-083",
+      "BT24-088",
+      "BT25-078",
+      "BT25-092",
+      "BT25-082",
+      "BT24-088",
+      "BT21-074",
+      "EX7-008",
+      "EX7-071",
+      "EX7-071",
+      "EX7-008",
+      "EX7-051",
+      "BT25-085",
+      "BT25-083",
+      "BT25-082",
+      "BT25-092",
+      "EX7-051",
+      "BT25-092",
+      "BT26-083",
+      "EX7-071",
+      "BT25-085",
+      "BT21-071",
+      "EX7-051",
+      "EX7-008",
+      "BT25-082",
+      "BT25-082",
+      "BT21-071",
+      "BT21-071",
+      "BT25-083",
+      "BT25-083",
+      "BT25-085",
+      "BT25-085",
+      "EX7-073",
+      "EX7-073",
+      "BT26-078",
+      "BT26-016",
+      "BT24-088",
+      "BT24-088",
+      "P-180",
+      "P-180",
+      "EX7-070",
+      "EX7-071"
+    ],
+    "2": [
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-022",
+      "P-117",
+      "BT12-030",
+      "BT12-050",
+      "BT12-047",
+      "BT12-022",
+      "ST9-09",
+      "BT12-021",
+      "BT12-047",
+      "BT12-047",
+      "LM-058",
+      "ST9-06",
+      "AD1-011",
+      "BT16-085",
+      "P-117",
+      "BT16-025",
+      "BT12-047",
+      "BT12-030",
+      "ST9-06",
+      "BT3-093",
+      "BT12-050",
+      "BT12-022",
+      "AD1-011",
+      "BT16-085",
+      "P-117",
+      "BT12-021",
+      "ST2-13",
+      "BT12-050",
+      "AD1-024",
+      "EX13-070",
+      "BT12-021",
+      "BT16-085",
+      "BT16-025",
+      "BT16-085",
+      "BT12-050",
+      "EX13-076",
+      "AD1-011",
+      "BT12-021",
+      "BT12-022",
+      "BT21-037",
+      "BT16-025",
+      "AD1-011",
+      "AD1-024",
+      "AD1-024",
+      "BT20-102",
+      "BT17-097",
+      "LM-058",
+      "BT16-040",
+      "EX1-014",
+      "P-206"
+    ]
+  },
+  "seed": 42,
+  "seat": 2,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 2,
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT25-005",
+          "EX7-051"
+        ],
+        "deck_top": [
+          "EX7-008",
+          "EX7-051",
+          "BT25-085",
+          "BT25-083",
+          "BT25-082",
+          "BT25-092",
+          "EX7-051",
+          "BT25-092",
+          "BT26-083",
+          "EX7-071",
+          "BT25-085",
+          "BT21-071",
+          "EX7-051",
+          "EX7-008",
+          "BT25-082",
+          "BT25-082",
+          "BT21-071",
+          "BT21-071",
+          "BT25-083",
+          "BT25-083",
+          "BT25-085",
+          "BT25-085",
+          "EX7-073",
+          "EX7-073",
+          "BT26-078",
+          "BT26-016",
+          "BT24-088",
+          "BT24-088",
+          "P-180",
+          "P-180",
+          "EX7-070",
+          "EX7-071",
+          "BT25-092",
+          "BT24-088",
+          "EX7-071",
+          "EX7-071"
+        ],
+        "egg_deck": [
+          "BT25-005",
+          "BT25-005",
+          "BT25-005"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-078"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-078"
+            ],
+            "turn_played": 3
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-092"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "P-180",
+          "P-180",
+          "BT25-082",
+          "BT21-074",
+          "EX7-008"
+        ],
+        "security": [
+          "BT24-088",
+          "BT25-083",
+          "EX7-070",
+          "BT25-078",
+          "BT25-078"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "BT12-050",
+          "BT12-022",
+          "AD1-011",
+          "BT16-085",
+          "P-117",
+          "BT12-021",
+          "ST2-13",
+          "BT12-050",
+          "AD1-024",
+          "EX13-070",
+          "BT12-021",
+          "BT16-085",
+          "BT16-025",
+          "BT16-085",
+          "BT12-050",
+          "EX13-076",
+          "AD1-011",
+          "BT12-021",
+          "BT12-022",
+          "BT21-037",
+          "BT16-025",
+          "AD1-011",
+          "AD1-024",
+          "AD1-024",
+          "BT20-102",
+          "BT17-097",
+          "LM-058",
+          "BT16-040",
+          "EX1-014",
+          "P-206",
+          "AD1-011",
+          "BT12-030",
+          "BT12-047"
+        ],
+        "egg_deck": [
+          "BT12-002",
+          "BT12-002",
+          "BT12-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT16-085"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT12-002",
+              "P-117",
+              "BT12-050"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT12-047",
+              "BT12-022"
+            ],
+            "turn_played": 4
+          }
+        ],
+        "hand": [
+          "BT12-030",
+          "ST9-06",
+          "P-117",
+          "BT16-025",
+          "ST9-06",
+          "BT3-093"
+        ],
+        "security": [
+          "BT12-047",
+          "BT12-047",
+          "BT12-021",
+          "ST9-09",
+          "BT12-022"
+        ],
+        "trash": [
+          "LM-058"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Imperialdramon (AEGIS T4): DNA BT16-025 Paildramon into Double-DNA Followup (AD1-011)",
+      "role": "target",
+      "actions": [
+        66,
+        1,
+        2,
+        30,
+        59,
+        100,
+        115,
+        31,
+        31
+      ]
+    },
+    {
+      "id": "avoid_model_blunder",
+      "name": "Do not pass turn when BT16-025 Paildramon DNA is legal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        66
+      ],
+      "label": "Human root move: DNA digivolve with Paildramon from hand 3"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        62
+      ],
+      "label": "Do not pass turn when BT16-025 Paildramon DNA is legal"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 2
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}
