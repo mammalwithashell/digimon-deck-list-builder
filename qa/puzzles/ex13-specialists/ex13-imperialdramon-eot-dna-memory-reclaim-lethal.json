@@ -1,8 +1,8 @@
 {
   "schema": "studio-puzzle-v1",
   "id": "ex13-imperialdramon-eot-dna-memory-reclaim-lethal",
-  "title": "Imperialdramon (UG): Evolve BT12-050 Stingmon to -1 Memory -> BT12-021 End-of-Turn DNA BT16-025 Paildramon -> Freeze Board & Win",
-  "description": "Imperialdramon (Seat 1) is in Main at 0 memory with BT12-022 ExVeemon (over BT12-021 Veemon), BT12-047 Wormmon, and BT16-085 Davis & Ken on field, and BT12-050 Stingmon + BT16-025 Paildramon in hand. Opponent controls a Blocker and 2 security. Evolving Wormmon into BT12-050 Stingmon (cost 2 -> -2 memory, +1 from BT16-085 -> -1 memory) intentionally passes turn to trigger BT12-021's [End of Your Turn] DNA into BT16-025 Paildramon, freezing the opponent's Blocker and setting up an unstoppable follow-up win.",
+  "title": "Imperialdramon (UG): Evolve BT12-050 Stingmon to -1 Memory -> BT12-021 End-of-Turn DNA BT16-025 Paildramon -> Reclaim Memory (-1 -> +1 Keep Turn) & Swing",
+  "description": "Imperialdramon (Seat 1) is in Main at 0 memory with BT12-022 ExVeemon (over BT12-021 Veemon), BT12-047 Wormmon, and BT16-085 Davis & Ken on field, and BT12-050 Stingmon + BT16-025 Paildramon in hand. Opponent controls a Blocker and 2 security. Evolving Wormmon into BT12-050 Stingmon (cost 2 -> -2 memory, +1 from BT16-085 -> -1 memory) triggers BT12-021's [End of Your Turn] DNA into BT16-025 Paildramon. Both BT12-022 (+1) and BT12-050 (+1) fire BeforePayCostObserve, swinging memory from -1 -> +1 to KEEP Player 1's turn in Main phase, freeze the Blocker, and double-swing immediately for lethal.",
   "folder": "ex13-specialists",
   "tags": [
     "ex13",
@@ -232,15 +232,14 @@
         30,
         101,
         0,
-        60,
-        0,
-        30,
-        30,
         114,
         114,
         62,
         30,
-        1,
+        60,
+        0,
+        30,
+        30,
         114
       ]
     },

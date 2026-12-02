@@ -3015,27 +3015,11 @@ impl Game {
         // self-scoped observers ("when THIS Digimon would DNA digivolve")
         // can fire on either side.
         let evo_card_target = self.player(first_player).hand[evo_hand_index].handle();
-        let target = CostTargetContext {
-            card: evo_card_target,
-            from_hand: true,
-            is_digivolve: true,
-            target_permanents: [Some(target_a), Some(target_b)],
-        };
-        // Set the DNA-origin context so cost-calc-time predicates like
-        // `dna_origin: true` evaluate true for both the reducer scan and
-        // the observer scan. Restored after both scans complete so the
-        // marker doesn't leak into downstream effect-queue drains (those
-        // re-set it themselves per-effect).
-        let prev_dna_origin = self.current_dna_origin;
-        self.current_dna_origin = Some(true);
-        let total_reduction = self.scan_before_pay_cost_reduction_with_target(
+        let total_reduction = self.run_dna_before_pay_cost(
             first_player,
-            CostReductionKind::Digivolve,
-            Some(target),
+            evo_card_target,
+            [Some(target_a), Some(target_b)],
         );
-        // Observer dispatch — G-BEFORE-PAY-COST-GAIN-MEMORY.
-        self.scan_before_pay_cost_observers(first_player, Some(target));
-        self.current_dna_origin = prev_dna_origin;
         let effective_cost = (printed_cost as i32 - total_reduction).max(0) as u16;
 
         let _ = self.dna_digivolve_inner(
@@ -3054,6 +3038,37 @@ impl Game {
         } else {
             self.check_turn_end();
         }
+    }
+
+    /// Run `BeforePayCost` digivolve cost reducers and `BeforePayCostObserve`
+    /// observers for a DNA digivolve with `current_dna_origin = Some(true)` and
+    /// the DNA material permanent(s) threaded in `target_permanents` (e.g.
+    /// BT12-022 ExVeemon / BT12-050 Stingmon "+1 memory when this Digimon would
+    /// DNA digivolve into a green/blue Digimon"). Shared by player-initiated
+    /// Main/EoT DNA (`resolve_dna_digivolve_stage2_with_window`) and
+    /// effect-initiated DNA (`EffectContext::effect_initiated_dna_digivolve`).
+    pub(crate) fn run_dna_before_pay_cost(
+        &mut self,
+        acting_player: PlayerId,
+        evo_card: CardHandle,
+        target_permanents: [Option<PermanentHandle>; 2],
+    ) -> i32 {
+        let target = CostTargetContext {
+            card: evo_card,
+            from_hand: true,
+            is_digivolve: true,
+            target_permanents,
+        };
+        let prev_dna_origin = self.current_dna_origin;
+        self.current_dna_origin = Some(true);
+        let total_reduction = self.scan_before_pay_cost_reduction_with_target(
+            acting_player,
+            CostReductionKind::Digivolve,
+            Some(target),
+        );
+        self.scan_before_pay_cost_observers(acting_player, Some(target));
+        self.current_dna_origin = prev_dna_origin;
+        total_reduction
     }
 
     /// Script-initiated digivolve: place the card at `hand_index` from

@@ -381,7 +381,23 @@ impl<'a> EffectContext<'a> {
             return None;
         }
 
-        let effective_cost: u16 = cost.max(0) as u16;
+        // Mirror `Game::initiate_dna_digivolve` (game_actions/digivolve.rs):
+        // fire `BeforePayCost` digivolve reducers and `BeforePayCostObserve`
+        // observers (e.g. BT12-022 ExVeemon / BT12-050 Stingmon "+1 memory when
+        // this Digimon would DNA digivolve into a green/blue Digimon") with
+        // `current_dna_origin = Some(true)` and both DNA materials threaded in
+        // `target_permanents`.
+        let total_reduction = self.game.run_dna_before_pay_cost(
+            hand_owner,
+            from_hand,
+            [Some(target_a), Some(target_b)],
+        );
+
+        let hand_index = self.game.players[hand_owner as usize]
+            .hand
+            .iter()
+            .position(|c| c.handle() == from_hand)?;
+        let effective_cost: u16 = (cost - total_reduction).max(0) as u16;
 
         // Memory: under ignore_requirements bypass the floor; otherwise let
         // dna_digivolve_inner pay normally.
@@ -677,7 +693,23 @@ impl<'a> EffectContext<'a> {
             return None;
         }
 
-        let effective_cost: u16 = cost.max(0) as u16;
+        // Fire BeforePayCost digivolve reducers and observers for the field DNA
+        // material (`dna_origin = true`), matching `effect_initiated_dna_digivolve`.
+        let total_reduction = self.game.run_dna_before_pay_cost(
+            owner,
+            result_from_hand,
+            [Some(field_partner), None],
+        );
+
+        let trash_index = self.game.players[owner as usize]
+            .trash
+            .iter()
+            .position(|c| c.handle() == trash_partner)?;
+        let result_index = self.game.players[owner as usize]
+            .hand
+            .iter()
+            .position(|c| c.handle() == result_from_hand)?;
+        let effective_cost: u16 = (cost - total_reduction).max(0) as u16;
 
         if ignore_requirements && effective_cost > 0 {
             self.game.pay_memory_unchecked(effective_cost);
