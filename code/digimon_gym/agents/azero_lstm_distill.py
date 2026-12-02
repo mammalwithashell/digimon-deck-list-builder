@@ -870,7 +870,7 @@ def _cached_anchor_kl_loss(
         lp_parts.append(elp)
         total_rows += nrows
     if total_rows == 0 or not t_parts:
-        return logp.sum() * 0.0
+        return logp.new_zeros(())
     t_t = torch.as_tensor(np.concatenate(t_parts), dtype=torch.long, device=device)
     b_t = torch.as_tensor(np.concatenate(b_parts), dtype=torch.long, device=device)
     a_t = torch.as_tensor(np.concatenate(a_parts), dtype=torch.long, device=device)
