@@ -1,0 +1,333 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-glowing-dawn-aegis-t2-setup-tamer",
+  "title": "Glowing Dawn (AEGIS T2): SETUP(TAMER) - Evo(ST23-02 Liollmon) -> Play(ST23-13 Tomoro Tenma & Kyo Sawashiro) ->",
+  "description": "Extracted from human replay 8923105b-d6d0-475b-b58d-ee680ddaf1d1.jsonl at step 9 (Turn 2, Seat 1). Opponent security moves 5 -> 5. Human line: T2 P1 [Main] Digivolve hand 1 onto breeding area -> T2 P1 [Main] Play Tomoro Tenma & Kyo Sawashiro from hand 2 -> T2 P1 [SelectEffectChoice] Place the top card of your deck face down under this Tamer -> T2 P1 [Main] Digivolve hand 2 onto breeding area",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "8923105b-d6d0-475b-b58d-ee680ddaf1d1.jsonl",
+    "step": 9,
+    "turn_count": 2
+  },
+  "decks": {
+    "1": [
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "ST23-09",
+      "ST23-02",
+      "BT27-067",
+      "ST23-13",
+      "ST23-03",
+      "BT27-052",
+      "BT27-052",
+      "BT25-049",
+      "ST23-13",
+      "BT27-067",
+      "ST23-03",
+      "BT25-057",
+      "ST23-02",
+      "BT25-049",
+      "ST23-08",
+      "BT27-091",
+      "ST23-08",
+      "P-236",
+      "ST23-15",
+      "BT25-057",
+      "BT27-044",
+      "P-236",
+      "ST23-06",
+      "ST23-15",
+      "ST23-10",
+      "ST23-06",
+      "BT25-090",
+      "BT25-035",
+      "BT25-090",
+      "BT26-031",
+      "BT25-041",
+      "ST23-15",
+      "BT25-035",
+      "ST23-09",
+      "BT27-052",
+      "ST23-12",
+      "BT25-057",
+      "BT25-049",
+      "BT25-041",
+      "BT27-091",
+      "BT25-049",
+      "ST23-06",
+      "ST23-06",
+      "ST23-13",
+      "ST23-13",
+      "ST23-03",
+      "ST23-03",
+      "BT25-041",
+      "ST23-15",
+      "BT26-031"
+    ],
+    "2": [
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT24-088",
+      "EX7-051",
+      "BT25-078",
+      "BT26-016",
+      "BT25-078",
+      "BT26-078",
+      "BT25-092",
+      "BT25-083",
+      "BT25-085",
+      "EX7-008",
+      "BT25-082",
+      "BT25-085",
+      "BT25-078",
+      "BT26-078",
+      "BT25-083",
+      "BT21-071",
+      "BT25-082",
+      "EX7-073",
+      "LM-067",
+      "BT25-092",
+      "BT24-088",
+      "BT24-088",
+      "BT25-083",
+      "BT21-071",
+      "LM-063",
+      "BT21-074",
+      "EX7-071",
+      "BT21-071",
+      "EX7-071",
+      "BT25-085",
+      "BT25-082",
+      "EX7-008",
+      "BT25-092",
+      "EX7-071",
+      "EX7-008",
+      "BT24-088",
+      "P-180",
+      "EX7-051",
+      "P-180",
+      "P-180",
+      "BT25-078",
+      "P-180",
+      "BT25-083",
+      "BT25-082",
+      "BT21-071",
+      "EX7-071",
+      "EX7-051",
+      "EX7-073",
+      "BT25-085",
+      "EX7-051"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 3,
+      "phase": "Main",
+      "turn": 2
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "ST23-01"
+        ],
+        "deck_top": [
+          "BT25-057",
+          "ST23-02",
+          "BT25-049",
+          "ST23-08",
+          "BT27-091",
+          "ST23-08",
+          "P-236",
+          "ST23-15",
+          "BT25-057",
+          "BT27-044",
+          "P-236",
+          "ST23-06",
+          "ST23-15",
+          "ST23-10",
+          "ST23-06",
+          "BT25-090",
+          "BT25-035",
+          "BT25-090",
+          "BT26-031",
+          "BT25-041",
+          "ST23-15",
+          "BT25-035",
+          "ST23-09",
+          "BT27-052",
+          "ST23-12",
+          "BT25-057",
+          "BT25-049",
+          "BT25-041",
+          "BT27-091",
+          "BT25-049",
+          "ST23-06",
+          "ST23-06",
+          "ST23-13",
+          "ST23-13",
+          "ST23-03",
+          "ST23-03",
+          "BT25-041",
+          "ST23-15",
+          "BT26-031"
+        ],
+        "egg_deck": [
+          "ST23-01",
+          "ST23-01",
+          "ST23-01"
+        ],
+        "field": [],
+        "hand": [
+          "ST23-09",
+          "ST23-02",
+          "BT27-067",
+          "ST23-13",
+          "ST23-03",
+          "ST23-03"
+        ],
+        "security": [
+          "BT27-067",
+          "ST23-13",
+          "BT25-049",
+          "BT27-052",
+          "BT27-052"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "BT25-005",
+          "BT25-078"
+        ],
+        "deck_top": [
+          "BT25-083",
+          "BT21-071",
+          "BT25-082",
+          "EX7-073",
+          "LM-067",
+          "BT25-092",
+          "BT24-088",
+          "BT24-088",
+          "BT25-083",
+          "BT21-071",
+          "LM-063",
+          "BT21-074",
+          "EX7-071",
+          "BT21-071",
+          "EX7-071",
+          "BT25-085",
+          "BT25-082",
+          "EX7-008",
+          "BT25-092",
+          "EX7-071",
+          "EX7-008",
+          "BT24-088",
+          "P-180",
+          "EX7-051",
+          "P-180",
+          "P-180",
+          "BT25-078",
+          "P-180",
+          "BT25-083",
+          "BT25-082",
+          "BT21-071",
+          "EX7-071",
+          "EX7-051",
+          "EX7-073",
+          "BT25-085",
+          "EX7-051",
+          "BT25-078",
+          "BT26-078"
+        ],
+        "egg_deck": [
+          "BT25-005",
+          "BT25-005",
+          "BT25-005"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-078"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT24-088",
+          "EX7-051",
+          "BT26-016",
+          "BT25-082",
+          "BT25-085"
+        ],
+        "security": [
+          "EX7-008",
+          "BT25-085",
+          "BT25-083",
+          "BT25-092",
+          "BT26-078"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Glowing Dawn (AEGIS T2): SETUP(TAMER) - Evo(ST23-02 Liollmon) -> Play(ST23-13 Tomoro Tenma & Kyo Sawashiro) ->",
+      "role": "target",
+      "actions": [
+        429,
+        2,
+        30,
+        444
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        429
+      ],
+      "label": "Human root move: Digivolve hand 1 onto breeding area"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

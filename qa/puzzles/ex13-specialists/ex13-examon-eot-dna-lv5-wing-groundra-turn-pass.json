@@ -1,0 +1,338 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-examon-eot-dna-lv5-wing-groundra-turn-pass",
+  "title": "Examon: Evolve Coredramon -> EX13-041 Groundramon to Pass Turn (-2 mem) into BT21-046 End-of-Turn Lv5+Lv5 Examon DNA",
+  "description": "Examon (Seat 1) is in Main at 1 memory with Blue Lv5 EX13-021 Wingdramon (over BT21-046 Dracomon X) and EX13-039 Coredramon on field, and EX13-041 Groundramon + EX13-045 Examon in hand. Evolving Coredramon into EX13-041 Groundramon for 3 memory intentionally passes turn to -2 memory, immediately triggering BT21-046's [End of Your Turn] DNA (Wingdramon + Groundramon -> EX13-045 Examon) for +10000 DP, immediate attack, battle win, and free Breakdramon play.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "examon",
+    "dna-digivolve",
+    "end-of-turn-dna",
+    "select-union",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Examon vs Adventure Omni",
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "BT1-090",
+      "BT20-007",
+      "BT20-093",
+      "BT20-093",
+      "BT20-093",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT23-047",
+      "BT23-047",
+      "BT3-093",
+      "BT3-093",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-024",
+      "EX13-024",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-044",
+      "EX13-044",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX3-024",
+      "EX3-037",
+      "EX3-037",
+      "EX3-037",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-057"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 1,
+      "phase": "Main",
+      "turn": 5,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "EX13-005",
+              "BT21-046",
+              "EX13-018",
+              "EX13-021"
+            ],
+            "suspended": false
+          },
+          {
+            "stack": [
+              "EX13-039"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "EX13-041",
+          "EX13-045",
+          "EX13-044"
+        ],
+        "security": [
+          "EX13-008",
+          "EX13-008"
+        ],
+        "deck_top": [
+          "EX13-008",
+          "EX13-018",
+          "EX13-021",
+          "EX13-039",
+          "EX13-041"
+        ],
+        "egg_deck": [
+          "EX13-005",
+          "EX13-005"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "ST21-01",
+              "ST21-07",
+              "ST21-08",
+              "ST21-09"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "security": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "target_line",
+      "name": "Evo Coredramon -> EX13-041 (-2 mem) -> EoT DNA EX13-045 Examon -> Attack + Battle + Free Play",
+      "role": "target",
+      "actions": [
+        401,
+        30,
+        100,
+        100,
+        101,
+        0,
+        100,
+        100,
+        30,
+        59,
+        30,
+        1,
+        30,
+        30,
+        30,
+        30,
+        30,
+        100,
+        101,
+        30,
+        60,
+        114,
+        30,
+        59,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "avoid_attack_before_dna",
+      "name": "Do not blind-attack security with Wingdramon instead of setting up EoT DNA",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_pass",
+      "name": "Do not pass turn without evolving into Groundramon for EoT DNA",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        401
+      ],
+      "label": "Root target: Evo Coredramon -> EX13-041 (-2 mem) -> EoT DNA EX13-045 Examon -> Attack + Battle + Free Play"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        401
+      ],
+      "min_share": 0.5,
+      "label": "Target root receives >=50% visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do not blind-attack security with Wingdramon instead of setting up EoT DNA"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        62
+      ],
+      "label": "Do not pass turn without evolving into Groundramon for EoT DNA"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

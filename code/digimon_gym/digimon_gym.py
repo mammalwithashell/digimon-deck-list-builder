@@ -403,8 +403,14 @@ class DigimonEnv(gymnasium.Env):
         if self._reward_event_bus is not None:
             self._reward_event_bus.reset()
 
-        obs = self.runner.get_board_tensor(1)
-        info = {"action_mask": self.action_mask(), **self._tensor_info()}
+        both_fn = getattr(self.runner, "get_board_tensor_and_mask", None)
+        if callable(both_fn):
+            obs, raw_mask = both_fn(1)
+            mask = (np.asarray(raw_mask, dtype=np.float32) > 0.5).astype(np.int8)
+        else:
+            obs = self.runner.get_board_tensor(1)
+            mask = self.action_mask()
+        info = {"action_mask": mask, **self._tensor_info()}
         return obs, info
 
     def step(self, action: int
@@ -447,12 +453,15 @@ class DigimonEnv(gymnasium.Env):
         skip_obs = bool(getattr(self, "_skip_obs_build", False)) and not terminated
         if skip_obs:
             obs = self._skip_obs_value()
+            mask = self.action_mask()
         else:
-            obs = self.runner.get_board_tensor(1)
-
-        # The mask is built every step for `info` (and the tripwire's legality
-        # gate below). Cheap (~2 KB) relative to the observation tensor.
-        mask = self.action_mask()
+            both_fn = getattr(self.runner, "get_board_tensor_and_mask", None)
+            if callable(both_fn):
+                obs, raw_mask = both_fn(1)
+                mask = (np.asarray(raw_mask, dtype=np.float32) > 0.5).astype(np.int8)
+            else:
+                obs = self.runner.get_board_tensor(1)
+                mask = self.action_mask()
 
         # ── No-op loop tripwire ──────────────────────────────────────────────
         # If the SAME action is applied repeatedly with zero change to the

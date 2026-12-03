@@ -1,0 +1,365 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-glowing-dawn-aegis-t5-stay-raising-build",
+  "title": "Glowing Dawn (AEGIS T5): Stay in Raising (62) to Protect BT25-049 While Evolving ST23-07",
+  "description": "Extracted from human replay 6d558702-b542-42e8-82a7-8b9801423a0c.jsonl at step 12 (Turn 5, Seat 2). Human line: T5 P2 [Breeding] Pass / decline -> T5 P2 [Main] Digivolve hand 4 onto slot 0 -> T5 P2 [SelectHand] You may play 1 [Glowing Dawn] Tamer from your hand without paying the cost: select 7 -> T5 P2 [Main] Slot 0 attacks security -> T5 P2 [SelectEffectChoice] Suspend and place 2 cards from deck under this card",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "glowing-dawn",
+    "human-replay",
+    "stay-in-raising",
+    "breeding-patience"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "6d558702-b542-42e8-82a7-8b9801423a0c.jsonl",
+    "step": 12,
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "BT13-007",
+      "BT13-007",
+      "BT13-007",
+      "BT13-007",
+      "BT22-052",
+      "BT20-060",
+      "BT20-091",
+      "BT20-091",
+      "BT23-054",
+      "BT20-017",
+      "BT20-091",
+      "EX13-023",
+      "BT8-097",
+      "EX13-036",
+      "BT13-112",
+      "EX13-015",
+      "EX11-053",
+      "EX11-053",
+      "BT20-060",
+      "EX11-071",
+      "EX11-071",
+      "EX11-071",
+      "EX11-071",
+      "BT20-091",
+      "EX13-037",
+      "EX13-037",
+      "EX13-015",
+      "EX13-015",
+      "EX13-076",
+      "BT20-017",
+      "BT22-052",
+      "BT22-052",
+      "BT23-054",
+      "BT23-054",
+      "BT23-054",
+      "BT13-093",
+      "BT13-093",
+      "EX11-053",
+      "EX11-053",
+      "BT20-083",
+      "BT20-083",
+      "BT13-112",
+      "BT13-112",
+      "BT13-112",
+      "BT20-102",
+      "BT20-102",
+      "BT20-102",
+      "BT20-102",
+      "BT13-110",
+      "BT20-100",
+      "BT20-100",
+      "BT20-100",
+      "BT20-100",
+      "EX13-023"
+    ],
+    "2": [
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "ST23-09",
+      "BT25-057",
+      "BT25-049",
+      "ST23-03",
+      "ST23-06",
+      "BT25-057",
+      "BT25-090",
+      "BT25-046",
+      "BT25-046",
+      "BT25-046",
+      "ST23-08",
+      "BT25-046",
+      "ST23-07",
+      "ST23-09",
+      "ST23-13",
+      "BT25-043",
+      "BT25-035",
+      "BT25-090",
+      "ST23-04",
+      "ST23-12",
+      "ST23-15",
+      "BT25-049",
+      "ST23-13",
+      "BT25-057",
+      "ST23-13",
+      "BT25-049",
+      "ST23-08",
+      "BT25-035",
+      "ST23-02",
+      "ST23-02",
+      "ST23-06",
+      "ST23-06",
+      "ST23-06",
+      "ST23-07",
+      "ST23-03",
+      "ST23-03",
+      "ST23-08",
+      "ST23-08",
+      "ST23-09",
+      "ST23-12",
+      "ST23-13",
+      "ST23-15",
+      "ST23-15",
+      "ST23-15",
+      "BT25-043",
+      "BT25-043",
+      "BT26-093",
+      "BT26-093",
+      "P-236",
+      "P-236"
+    ]
+  },
+  "seed": 42,
+  "seat": 2,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 2,
+      "memory": 3,
+      "phase": "Breeding",
+      "turn": 5
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT13-007",
+          "BT13-007",
+          "BT13-007"
+        ],
+        "deck_top": [
+          "EX11-053",
+          "EX11-053",
+          "BT20-060",
+          "EX11-071",
+          "EX11-071",
+          "EX11-071",
+          "EX11-071",
+          "BT20-091",
+          "EX13-037",
+          "EX13-037",
+          "EX13-015",
+          "EX13-015",
+          "EX13-076",
+          "BT20-017",
+          "BT22-052",
+          "BT22-052",
+          "BT23-054",
+          "BT23-054",
+          "BT23-054",
+          "BT13-093",
+          "BT13-093",
+          "EX11-053",
+          "EX11-053",
+          "BT20-083",
+          "BT20-083",
+          "BT13-112",
+          "BT13-112",
+          "BT13-112",
+          "BT20-102",
+          "BT20-102",
+          "BT20-102",
+          "BT20-102",
+          "BT13-110",
+          "BT20-100",
+          "BT20-100",
+          "BT20-100",
+          "BT20-100",
+          "EX13-023"
+        ],
+        "egg_deck": [
+          "BT13-007"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT20-091"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT20-091"
+            ],
+            "turn_played": 4
+          }
+        ],
+        "hand": [
+          "BT22-052",
+          "BT20-060",
+          "BT23-054",
+          "BT13-112",
+          "EX13-015"
+        ],
+        "security": [
+          "EX13-036",
+          "BT8-097",
+          "EX13-023",
+          "BT20-091",
+          "BT20-017"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "ST23-01",
+          "ST23-06",
+          "BT25-049"
+        ],
+        "deck_top": [
+          "BT25-090",
+          "ST23-04",
+          "ST23-12",
+          "ST23-15",
+          "BT25-049",
+          "ST23-13",
+          "BT25-057",
+          "ST23-13",
+          "BT25-049",
+          "ST23-08",
+          "BT25-035",
+          "ST23-02",
+          "ST23-02",
+          "ST23-06",
+          "ST23-06",
+          "ST23-06",
+          "ST23-07",
+          "ST23-03",
+          "ST23-03",
+          "ST23-08",
+          "ST23-08",
+          "ST23-09",
+          "ST23-12",
+          "ST23-13",
+          "ST23-15",
+          "ST23-15",
+          "ST23-15",
+          "BT25-043",
+          "BT25-043",
+          "BT26-093",
+          "BT26-093",
+          "P-236",
+          "P-236",
+          "ST23-09"
+        ],
+        "egg_deck": [
+          "ST23-01",
+          "ST23-01",
+          "ST23-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-046"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "ST23-09",
+          "BT25-057",
+          "ST23-03",
+          "ST23-08",
+          "ST23-07",
+          "BT25-043",
+          "ST23-13",
+          "BT25-035"
+        ],
+        "security": [
+          "BT25-046",
+          "BT25-046",
+          "BT25-046",
+          "BT25-090",
+          "BT25-057"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Glowing Dawn (AEGIS T5): Stay in Raising (62) to Protect BT25-049 While Evolving ST23-07",
+      "role": "target",
+      "actions": [
+        62,
+        460,
+        7,
+        114,
+        30
+      ]
+    },
+    {
+      "id": "avoid_model_blunder",
+      "name": "Do not expose BT25-049 prematurely when ST23-07 on field already advances the gameplan",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Human root move: Pass / decline"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do not expose BT25-049 prematurely when ST23-07 on field already advances the gameplan"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 2
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

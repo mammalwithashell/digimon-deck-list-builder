@@ -429,7 +429,9 @@ def _policy_observation_profile(policy) -> Optional[str]:
     if contract is None:
         contract = getattr(policy, "contract", None)
     if isinstance(contract, Mapping):
-        return contract.get("observation_profile")
+        prof = contract.get("observation_profile")
+        if isinstance(prof, str) and prof.strip():
+            return prof.strip()
     return None
 
 
@@ -447,6 +449,10 @@ def _resolve_policy_profiles(pilot, opponent) -> Tuple[str, str]:
         return o_prof, o_prof
     default_id = get_tensor_profile().id
     return default_id, default_id
+
+
+# Alias preserved for callers from PR #818 (e.g. test_v3_entity_and_campaign.py)
+_resolve_seat_profiles = _resolve_policy_profiles
 
 
 def _matchup_observation_profile(pilot, opponent) -> str:
@@ -469,6 +475,9 @@ def _get_seat_tensor(
             "PyO3 wheel from PR #818+."
         )
     return fn(player_id, seat_profile)
+
+
+_read_seat_tensor = _get_seat_tensor
 
 
 def _paired_game_seed(base_seed: int, opp_key: str, pair_idx: int) -> int:

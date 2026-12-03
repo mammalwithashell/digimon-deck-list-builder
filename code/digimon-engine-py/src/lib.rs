@@ -914,6 +914,23 @@ impl RustHeadlessGame {
         Ok(PyArray1::from_vec_bound(py, tensor))
     }
 
+    #[pyo3(signature = (player_id=None))]
+    fn get_board_tensor_and_mask<'py>(
+        &self,
+        py: Python<'py>,
+        player_id: Option<u8>,
+    ) -> PyResult<(Bound<'py, PyArray1<f32>>, Bound<'py, PyArray1<f32>>)> {
+        let rust_pid = match player_id {
+            None => None,
+            Some(pid) => Some(to_rust_pid(pid)?),
+        };
+        let (tensor, mask) = self.inner.get_board_tensor_and_mask(rust_pid);
+        Ok((
+            PyArray1::from_vec_bound(py, tensor),
+            PyArray1::from_vec_bound(py, mask),
+        ))
+    }
+
     #[pyo3(signature = (player_id, profile_id))]
     fn get_board_tensor_for_profile<'py>(
         &self,
@@ -1451,6 +1468,23 @@ impl RustDebugGame {
         };
         let tensor = self.inner.get_board_tensor(rust_pid);
         Ok(PyArray1::from_vec_bound(py, tensor))
+    }
+
+    #[pyo3(signature = (player_id=None))]
+    fn get_board_tensor_and_mask<'py>(
+        &self,
+        py: Python<'py>,
+        player_id: Option<u8>,
+    ) -> PyResult<(Bound<'py, PyArray1<f32>>, Bound<'py, PyArray1<f32>>)> {
+        let rust_pid = match player_id {
+            None => None,
+            Some(pid) => Some(to_rust_pid(pid)?),
+        };
+        let (tensor, mask) = self.inner.get_board_tensor_and_mask(rust_pid);
+        Ok((
+            PyArray1::from_vec_bound(py, tensor),
+            PyArray1::from_vec_bound(py, mask),
+        ))
     }
 
     #[pyo3(signature = (player_id, profile_id))]

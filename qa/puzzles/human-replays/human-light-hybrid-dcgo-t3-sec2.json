@@ -1,0 +1,349 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-light-hybrid-dcgo-t3-sec2",
+  "title": "Light Hybrid (DCGO T3): SEC-2 - Hatch -> Evo(BT6-022 Strabimon)",
+  "description": "Extracted from human replay raw-20261113T011922Z-g3.v1.jsonl at step 15 (Turn 3, Seat 2). Opponent security moves 5 -> 5. Human line: T3 P2 [Main] Play Raging Serpentine from hand 3",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261113T011922Z-g3.v1.jsonl",
+    "step": 15,
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX7-002",
+      "EX7-002",
+      "EX7-002",
+      "EX7-002",
+      "BT7-038",
+      "AD1-015",
+      "P-249",
+      "BT18-088",
+      "BT18-088",
+      "BT17-020",
+      "BT17-020",
+      "P-249",
+      "BT17-023",
+      "BT18-067",
+      "BT18-077",
+      "AD1-023",
+      "BT18-077",
+      "BT6-022",
+      "AD1-015",
+      "BT18-042",
+      "AD1-023",
+      "BT4-104",
+      "BT7-081",
+      "BT17-094",
+      "BT18-037",
+      "BT17-020",
+      "BT18-063",
+      "P-153",
+      "BT17-020",
+      "P-249",
+      "BT18-081",
+      "AD1-023",
+      "BT18-088",
+      "BT18-094",
+      "EX1-066",
+      "BT18-042",
+      "BT6-022",
+      "BT18-042",
+      "BT18-076",
+      "P-249",
+      "BT18-097",
+      "AD1-015",
+      "BT18-063",
+      "P-153",
+      "BT18-076",
+      "BT17-023",
+      "BT18-076",
+      "AD1-015",
+      "AD1-023",
+      "BT17-094",
+      "BT21-091",
+      "BT17-023",
+      "BT18-097",
+      "BT18-067"
+    ],
+    "2": [
+      "BT21-001",
+      "BT21-001",
+      "BT21-001",
+      "BT21-001",
+      "EX11-008",
+      "P-035",
+      "BT21-017",
+      "BT21-024",
+      "BT8-097",
+      "BT21-008",
+      "EX11-054",
+      "BT24-016",
+      "BT24-082",
+      "BT24-082",
+      "BT21-093",
+      "LM-027",
+      "EX11-008",
+      "EX11-012",
+      "BT21-008",
+      "BT21-008",
+      "BT21-081",
+      "BT8-097",
+      "P-189",
+      "BT21-081",
+      "EX11-012",
+      "BT21-008",
+      "BT21-025",
+      "LM-061",
+      "BT24-011",
+      "BT24-008",
+      "EX11-012",
+      "BT24-082",
+      "LM-059",
+      "BT24-016",
+      "P-035",
+      "BT21-081",
+      "P-189",
+      "BT24-016",
+      "BT24-008",
+      "BT24-018",
+      "BT21-017",
+      "LM-055",
+      "BT21-017",
+      "BT21-017",
+      "BT24-016",
+      "BT24-018",
+      "BT24-011",
+      "BT24-008",
+      "BT24-018",
+      "EX11-012",
+      "BT24-008",
+      "LM-027",
+      "LM-057",
+      "P-103"
+    ]
+  },
+  "seed": 0,
+  "seat": 2,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 2,
+      "memory": 3,
+      "phase": "Main",
+      "turn": 3
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT18-077",
+          "BT6-022",
+          "AD1-015",
+          "BT18-042",
+          "AD1-023",
+          "BT4-104",
+          "BT7-081",
+          "BT17-094",
+          "BT18-037",
+          "BT17-020",
+          "BT18-063",
+          "P-153",
+          "BT17-020",
+          "P-249",
+          "BT18-081",
+          "AD1-023",
+          "BT18-088",
+          "BT18-094",
+          "EX1-066",
+          "BT18-042",
+          "BT6-022",
+          "BT18-042",
+          "BT18-076",
+          "P-249",
+          "BT18-097",
+          "AD1-015",
+          "BT18-063",
+          "P-153",
+          "BT18-076",
+          "BT17-023",
+          "BT18-076",
+          "AD1-015",
+          "AD1-023",
+          "BT17-094",
+          "BT21-091",
+          "BT17-023",
+          "BT18-097",
+          "BT18-067"
+        ],
+        "egg_deck": [
+          "EX7-002",
+          "EX7-002",
+          "EX7-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT18-077",
+              "BT18-088"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX7-002",
+              "P-249"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT7-038",
+          "AD1-015",
+          "BT18-088",
+          "AD1-023"
+        ],
+        "security": [
+          "BT17-020",
+          "BT17-020",
+          "P-249",
+          "BT17-023",
+          "BT18-067"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "BT21-001",
+          "EX11-008"
+        ],
+        "deck_top": [
+          "BT21-081",
+          "EX11-012",
+          "BT21-008",
+          "BT21-025",
+          "LM-061",
+          "BT24-011",
+          "BT24-008",
+          "EX11-012",
+          "BT24-082",
+          "LM-059",
+          "BT24-016",
+          "P-035",
+          "BT21-081",
+          "P-189",
+          "BT24-016",
+          "BT24-008",
+          "BT24-018",
+          "BT21-017",
+          "LM-055",
+          "BT21-017",
+          "BT21-017",
+          "BT24-016",
+          "BT24-018",
+          "BT24-011",
+          "BT24-008",
+          "BT24-018",
+          "EX11-012",
+          "BT24-008",
+          "LM-027",
+          "LM-057",
+          "P-103",
+          "EX11-012",
+          "EX11-008",
+          "BT21-008",
+          "BT8-097"
+        ],
+        "egg_deck": [
+          "BT21-001",
+          "BT21-001",
+          "BT21-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "P-035"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT21-008"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT21-017",
+          "BT21-024",
+          "BT8-097",
+          "BT21-093",
+          "LM-027",
+          "P-189",
+          "BT21-081"
+        ],
+        "security": [
+          "BT21-008",
+          "EX11-054",
+          "BT24-016",
+          "BT24-082",
+          "BT24-082"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Light Hybrid (DCGO T3): SEC-2 - Hatch -> Evo(BT6-022 Strabimon)",
+      "role": "target",
+      "actions": [
+        3,
+        101
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        3
+      ],
+      "label": "Human root move: Play Raging Serpentine from hand 3"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 2
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

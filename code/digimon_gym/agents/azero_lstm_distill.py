@@ -744,13 +744,17 @@ def _evaluate_sequences(
     base_err: list[float] = []
 
     eval_seqs = sorted(seqs, key=lambda s: s.length)
+    use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
     with torch.no_grad():
         for start in range(0, len(eval_seqs), seq_batch_size):
             batch = eval_seqs[start : start + seq_batch_size]
             obs_t, pi_t, legal_t, seq_mask_t, weight_t, z_t, term_t = _collate_batch(
                 batch, action_dim, dev
             )
-            logits, values = _forward_sequences(policy, obs_t, seq_mask=seq_mask_t)
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                logits, values = _forward_sequences(policy, obs_t, seq_mask=seq_mask_t)
+            logits = logits.float()
+            values = values.float()
             values_clamped = values.clamp(-1.0, 1.0)
             masked_logits = logits.masked_fill(~legal_t, torch.finfo(logits.dtype).min)
             logp = torch.log_softmax(masked_logits, dim=-1)
@@ -804,11 +808,14 @@ def _precompute_anchor_kl_cache(
     ordered = sorted(non_extra, key=lambda s: s.length)
     was_training = anchor_policy.training
     anchor_policy.set_training_mode(False)
+    use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
     with torch.no_grad():
         for start in range(0, len(ordered), seq_batch_size):
             batch = ordered[start : start + seq_batch_size]
             obs_t, _, legal_t, seq_mask_t, _, _, _ = _collate_batch(batch, action_dim, device)
-            anchor_logits, _ = _forward_sequences(anchor_policy, obs_t, seq_mask=seq_mask_t)
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                anchor_logits, _ = _forward_sequences(anchor_policy, obs_t, seq_mask=seq_mask_t)
+            anchor_logits = anchor_logits.float()
             anchor_masked = anchor_logits.masked_fill(
                 ~legal_t, torch.finfo(anchor_logits.dtype).min
             )
@@ -863,14 +870,15 @@ def _cached_anchor_kl_loss(
         lp_parts.append(elp)
         total_rows += nrows
     if total_rows == 0 or not t_parts:
-        return logp.sum() * 0.0
+        return logp.new_zeros(())
     t_t = torch.as_tensor(np.concatenate(t_parts), dtype=torch.long, device=device)
     b_t = torch.as_tensor(np.concatenate(b_parts), dtype=torch.long, device=device)
     a_t = torch.as_tensor(np.concatenate(a_parts), dtype=torch.long, device=device)
     p_t = torch.as_tensor(np.concatenate(p_parts), dtype=torch.float32, device=device)
     lp_t = torch.as_tensor(np.concatenate(lp_parts), dtype=torch.float32, device=device)
     cur_lp = logp[t_t, b_t, a_t]
-    return (p_t * (lp_t - cur_lp)).sum() / float(total_rows)
+    term = torch.where(p_t > 0.0, p_t * (lp_t - cur_lp), torch.zeros_like(p_t))
+    return term.sum() / float(total_rows)
 
 
 def _consistency_loss_sequences(
@@ -1315,7 +1323,13 @@ def distill_lstm(
             else:
                 v_target_t = z_t
 
-            logits, values, aux_out = _forward_sequences_with_aux(policy, obs_t, seq_mask=seq_mask_t)
+            use_bf16 = dev.type == "cuda" and torch.cuda.is_bf16_supported()
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                logits, values, aux_out = _forward_sequences_with_aux(policy, obs_t, seq_mask=seq_mask_t)
+            logits = logits.float()
+            values = values.float()
+            if aux_out is not None:
+                aux_out = {k: v.float() for k, v in aux_out.items()}
             masked_logits = logits.masked_fill(~legal_t, torch.finfo(logits.dtype).min)
             logp = torch.log_softmax(masked_logits, dim=-1)
             step_ce = -(pi_t * logp.masked_fill(~legal_t, 0.0)).sum(dim=-1)

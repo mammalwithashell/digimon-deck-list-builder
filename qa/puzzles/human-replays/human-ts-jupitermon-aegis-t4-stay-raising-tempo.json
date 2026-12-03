@@ -1,0 +1,371 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-ts-jupitermon-aegis-t4-stay-raising-tempo",
+  "title": "TS Jupitermon (AEGIS T4): Stay in Raising (62) and Leverage Existing Board First",
+  "description": "Extracted from human replay 9808df47-ae23-4036-9539-b700cb2ce91c.jsonl at step 19 (Turn 4, Seat 1). Human line: T4 P1 [Breeding] Pass / decline -> T4 P1 [Main] Slot 0 attacks security -> T4 P1 [Main] Digivolve hand 2 onto slot 0 -> T4 P1 [SelectEffectChoice] You may activate BT24-034's triggered effect: select 59 -> T4 P1 [SelectHand] You may play 1 TS Tamer from your hand without paying the cost: select 7",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "ts-jupitermon",
+    "human-replay",
+    "stay-in-raising",
+    "breeding-patience"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "9808df47-ae23-4036-9539-b700cb2ce91c.jsonl",
+    "step": 19,
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "BT24-003",
+      "BT24-003",
+      "BT24-003",
+      "BT24-003",
+      "BT26-029",
+      "BT26-092",
+      "BT24-034",
+      "BT24-034",
+      "BT4-104",
+      "BT26-073",
+      "BT25-028",
+      "BT26-087",
+      "BT25-033",
+      "BT25-030",
+      "BT24-031",
+      "BT25-030",
+      "BT26-103",
+      "BT24-083",
+      "BT24-031",
+      "BT25-025",
+      "BT26-029",
+      "BT26-029",
+      "BT24-084",
+      "BT25-028",
+      "BT24-102",
+      "BT24-101",
+      "BT24-031",
+      "BT24-034",
+      "BT24-084",
+      "BT24-102",
+      "BT24-101",
+      "BT24-034",
+      "BT24-088",
+      "P-213",
+      "BT24-088",
+      "BT25-025",
+      "BT24-085",
+      "BT25-025",
+      "BT26-103",
+      "BT24-100",
+      "BT25-033",
+      "BT24-084",
+      "BT24-031",
+      "BT24-101",
+      "BT25-033",
+      "BT25-030",
+      "BT24-100",
+      "BT25-022",
+      "BT26-033",
+      "BT25-033",
+      "BT25-030",
+      "BT26-090",
+      "BT24-101",
+      "BT26-033"
+    ],
+    "2": [
+      "BT14-001",
+      "BT14-001",
+      "BT14-001",
+      "BT14-001",
+      "AD1-025",
+      "AD1-025",
+      "BT22-017",
+      "BT17-019",
+      "EX13-077",
+      "BT17-078",
+      "EX9-021",
+      "BT17-095",
+      "BT17-102",
+      "BT17-027",
+      "BT17-081",
+      "BT17-015",
+      "EX9-021",
+      "BT17-027",
+      "ST20-10",
+      "BT17-027",
+      "BT21-102",
+      "BT17-095",
+      "BT17-027",
+      "BT17-019",
+      "BT17-078",
+      "BT17-081",
+      "P-206",
+      "BT22-017",
+      "AD1-014",
+      "BT17-095",
+      "EX9-066",
+      "BT17-102",
+      "BT17-015",
+      "BT22-017",
+      "ST20-10",
+      "BT22-008",
+      "BT17-095",
+      "BT22-008",
+      "BT17-007",
+      "BT22-017",
+      "BT17-019",
+      "BT22-013",
+      "BT17-015",
+      "BT17-015",
+      "BT15-101",
+      "EX1-021",
+      "EX9-021",
+      "EX4-073",
+      "BT21-102",
+      "BT17-081",
+      "BT17-081",
+      "EX9-066",
+      "EX9-066",
+      "P-206"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 1,
+      "phase": "Breeding",
+      "turn": 4
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT24-003",
+          "BT25-030"
+        ],
+        "deck_top": [
+          "BT25-028",
+          "BT24-102",
+          "BT24-101",
+          "BT24-031",
+          "BT24-034",
+          "BT24-084",
+          "BT24-102",
+          "BT24-101",
+          "BT24-034",
+          "BT24-088",
+          "P-213",
+          "BT24-088",
+          "BT25-025",
+          "BT24-085",
+          "BT25-025",
+          "BT26-103",
+          "BT24-100",
+          "BT25-033",
+          "BT24-084",
+          "BT24-031",
+          "BT24-101",
+          "BT25-033",
+          "BT25-030",
+          "BT24-100",
+          "BT25-022",
+          "BT26-033",
+          "BT25-033",
+          "BT25-030",
+          "BT26-090",
+          "BT24-101",
+          "BT26-033",
+          "BT24-083",
+          "BT26-029"
+        ],
+        "egg_deck": [
+          "BT24-003",
+          "BT24-003",
+          "BT24-003"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT24-031"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT24-031"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT26-029",
+          "BT26-092",
+          "BT24-034",
+          "BT24-034",
+          "BT4-104",
+          "BT26-103",
+          "BT25-025",
+          "BT26-029",
+          "BT24-084"
+        ],
+        "security": [
+          "BT25-030",
+          "BT25-033",
+          "BT26-087",
+          "BT25-028",
+          "BT26-073"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "BT14-001",
+          "BT17-019"
+        ],
+        "deck_top": [
+          "BT17-027",
+          "BT21-102",
+          "BT17-095",
+          "BT17-027",
+          "BT17-019",
+          "BT17-078",
+          "BT17-081",
+          "P-206",
+          "BT22-017",
+          "AD1-014",
+          "BT17-095",
+          "EX9-066",
+          "BT17-102",
+          "BT17-015",
+          "BT22-017",
+          "ST20-10",
+          "BT22-008",
+          "BT17-095",
+          "BT22-008",
+          "BT17-007",
+          "BT22-017",
+          "BT17-019",
+          "BT22-013",
+          "BT17-015",
+          "BT17-015",
+          "BT15-101",
+          "EX1-021",
+          "EX9-021",
+          "EX4-073",
+          "BT21-102",
+          "BT17-081",
+          "BT17-081",
+          "EX9-066",
+          "EX9-066",
+          "P-206",
+          "EX9-021",
+          "ST20-10"
+        ],
+        "egg_deck": [
+          "BT14-001",
+          "BT14-001",
+          "BT14-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT17-081"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT22-017"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "AD1-025",
+          "AD1-025",
+          "EX13-077",
+          "BT17-015",
+          "BT17-027"
+        ],
+        "security": [
+          "BT17-027",
+          "BT17-102",
+          "BT17-095",
+          "EX9-021",
+          "BT17-078"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "TS Jupitermon (AEGIS T4): Stay in Raising (62) and Leverage Existing Board First",
+      "role": "target",
+      "actions": [
+        62,
+        114,
+        430,
+        59,
+        7
+      ]
+    },
+    {
+      "id": "avoid_model_blunder",
+      "name": "Do not prematurely promote BT25-030 when existing BT24-031 board already carries turn tempo",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Human root move: Pass / decline"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do not prematurely promote BT25-030 when existing BT24-031 board already carries turn tempo"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

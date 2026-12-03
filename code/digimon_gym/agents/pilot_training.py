@@ -3210,6 +3210,7 @@ def train(total_timesteps: int = 100_000,
                 device=device,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
             )
             validate_checkpoint(model)
         else:
@@ -3239,6 +3240,7 @@ def train(total_timesteps: int = 100_000,
                 max_grad_norm=cfg.max_grad_norm,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
             )
             validate_checkpoint(model)
         else:
@@ -3270,6 +3272,7 @@ def train(total_timesteps: int = 100_000,
                 seed=cfg.seed,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
                 policy_kwargs=dict(
                     lstm_hidden_size=lstm_hidden_size,
                     tensor_profile_id=observation_layout.id,
@@ -3299,6 +3302,7 @@ def train(total_timesteps: int = 100_000,
                 seed=cfg.seed,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
+                breeding_kl_mult=cfg.breeding_kl_mult,
                 policy_kwargs=dict(
                     lstm_hidden_size=lstm_hidden_size,
                     n_lstm_layers=1,
@@ -3894,6 +3898,10 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="Path to a frozen generalist deck-pool snapshot to reuse."
     )
     parser.add_argument(
+        "--opponent-curriculum-pool", type=str, default=None,
+        help="Optional frozen generalist deck-pool snapshot for P2 (opponent) in asymmetric specialist PPO."
+    )
+    parser.add_argument(
         "--curriculum-pool-out", type=str, default=None,
         help="Path to write the frozen generalist deck-pool snapshot."
     )
@@ -4024,6 +4032,18 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="Masked forward KL penalty weight against --kl-anchor-checkpoint.",
     )
     parser.add_argument(
+        "--breeding-kl-mult",
+        type=float,
+        default=None,
+        help="Multiplier on --kl-coef for genuine Breeding promote-vs-stay decisions (default: 1.0).",
+    )
+    parser.add_argument(
+        "--ent-coef",
+        type=float,
+        default=None,
+        help="Optional PPO entropy coefficient override (e.g. 0.015).",
+    )
+    parser.add_argument(
         "--reward-profile",
         type=str,
         default=None,
@@ -4102,6 +4122,8 @@ def main():
         "record_games_sample_rate": args.record_games_sample_rate,
         "kl_anchor_checkpoint": args.kl_anchor_checkpoint,
         "kl_coef": args.kl_coef,
+        "breeding_kl_mult": args.breeding_kl_mult,
+        "ent_coef": args.ent_coef,
         "reward_profile_override": args.reward_profile,
     }
     overrides.update({key: value for key, value in legacy_overrides.items() if value is not None})
@@ -4297,7 +4319,17 @@ def main():
     # opponent samples from `generalist_opponent_pool`. Used for curricula like
     # "agent pilots a restricted archetype set, opponent draws from full meta".
     generalist_opponent_pool = None
-    if (
+    if cfg.generalist and generalist_deck_pool is not None and getattr(args, "opponent_curriculum_pool", None):
+        generalist_opponent_pool = GeneralistDeckPool.from_snapshot(
+            args.opponent_curriculum_pool,
+            implemented_card_ids=load_implemented_card_ids(),
+            legacy_clause_gate=args.legacy_clause_gate,
+        )
+        print(
+            f"  Opponent pool:   {generalist_opponent_pool.archetype_count} archetypes, "
+            f"{generalist_opponent_pool.deck_count} decks from {args.opponent_curriculum_pool}"
+        )
+    elif (
         cfg.generalist
         and generalist_deck_pool is not None
         and opponent_archetypes_raw is not None

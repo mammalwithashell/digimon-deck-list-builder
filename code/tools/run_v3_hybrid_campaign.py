@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -48,6 +49,7 @@ class V3CampaignConfig:
     puzzle_dir: Optional[Path] = None
     warmstart_shards: list[Path] = field(default_factory=list)
     frozen_v2_models: list[Path] = field(default_factory=list)
+    frozen_league_dir: Optional[Path] = None
     tensor_profile: str = "standard_v3"
     # EntityAttentionRecurrentPolicy sizing (cache-resident CPU speed target)
     d_model: int = 128
@@ -132,6 +134,101 @@ def pfsp_weight(learner_wr: float, p: float = 2.0, floor: float = 0.05) -> float
     return max(floor, (1.0 - clamped) ** p)
 
 
+_SPECIALIST_SUFFIX_RE = re.compile(
+    r"^(?:(?:2l|3l|1l|v\d+(?:r\d+)?)-)?(?:spec(?:ialist)?|p\d+|ppo|gen\d+|r\d+)(?:-(?:spec(?:ialist)?|p\d+|ppo|gen\d+|r\d+))*$"
+)
+
+
+def _slugify_archetype(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+
+
+def load_deck_archetypes(decks_json: Path) -> list[str]:
+    """Return sorted unique archetype names (prefix before `:sha256:`) from a decks JSON."""
+    if not decks_json.is_file():
+        return []
+    raw = json.loads(decks_json.read_text(encoding="utf-8"))
+    names: list[str] = []
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                n = item.get("name") or item.get("archetype")
+                if isinstance(n, str) and n.strip():
+                    names.append(n.split(":sha256:", 1)[0].strip())
+    elif isinstance(raw, dict):
+        deck_map = raw.get("decks", raw)
+        if isinstance(deck_map, dict):
+            for k in deck_map:
+                if isinstance(k, str) and k.strip():
+                    names.append(k.split(":sha256:", 1)[0].strip())
+    return sorted({n for n in names if n})
+
+
+def infer_opponent_decks(
+    opp_id: str,
+    onnx_path: Path,
+    available_archetypes: list[str],
+    *,
+    exclude_archetypes: Optional[list[str]] = None,
+) -> Optional[list[str]]:
+    """Infer archetype lock(s) for a specialist opponent model, or None for generalists.
+
+    Checks `.onnx.meta.json` first (`opponent_decks` / `specialist_archetypes` /
+    `specialist_archetype` / `archetype`), then falls back to matching the
+    opponent ID against slugified archetype names from `available_archetypes`.
+    """
+    excluded = set(exclude_archetypes or [])
+    avail_set = set(available_archetypes)
+
+    meta_path = Path(f"{onnx_path}.meta.json")
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            meta = {}
+        for key in ("opponent_decks", "specialist_archetypes"):
+            val = meta.get(key)
+            if isinstance(val, list):
+                picked = [
+                    str(a).strip()
+                    for a in val
+                    if isinstance(a, str)
+                    and a.strip()
+                    and str(a).strip() not in excluded
+                    and (not avail_set or str(a).strip() in avail_set)
+                ]
+                if picked:
+                    return picked
+        for key in ("specialist_archetype", "archetype"):
+            val = meta.get(key)
+            if isinstance(val, str) and val.strip():
+                arch = val.strip()
+                if arch not in excluded and (not avail_set or arch in avail_set):
+                    return [arch]
+
+    if not available_archetypes:
+        return None
+
+    norm_id = _slugify_archetype(opp_id)
+    if not norm_id:
+        return None
+    slug_map = sorted(
+        ((_slugify_archetype(arch), arch) for arch in available_archetypes if arch not in excluded),
+        key=lambda kv: len(kv[0]),
+        reverse=True,
+    )
+    for slug, arch in slug_map:
+        if not slug:
+            continue
+        if norm_id == slug:
+            return [arch]
+        if norm_id.startswith(slug + "-"):
+            rest = norm_id[len(slug) + 1 :]
+            if _SPECIALIST_SUFFIX_RE.match(rest):
+                return [arch]
+    return None
+
+
 def build_cross_profile_opponent_manifest(
     *,
     out_path: Path,
@@ -141,6 +238,7 @@ def build_cross_profile_opponent_manifest(
     legacy_share: float,
     learner_decks: Optional[list[str]] = None,
     exclude_sha256: Optional[str] = None,
+    available_archetypes: Optional[list[str]] = None,
 ) -> Path:
     """Build a `search-opponent-pool-v1` manifest mixing `v3` and frozen `v2` opponents.
 
@@ -148,11 +246,15 @@ def build_cross_profile_opponent_manifest(
     `"search"` or `"policy_lstm"`. Frozen `v2` models carry their own
     `observation_profile` from their `.onnx.meta.json` sidecar so Rust selfplay
     builds Seat-B tensors in `v2` while Seat A trains strictly in `standard_v3`.
+    When `available_archetypes` is supplied, specialist models in `frozen_v2_league`
+    are automatically locked via `decks: [archetype]` so they only pilot their
+    trained deck even in generalist mode (`learner_decks=None`).
     """
     entries: list[dict[str, Any]] = []
     seen_hashes: set[str] = set()
     if exclude_sha256:
         seen_hashes.add(exclude_sha256)
+    archetypes = list(available_archetypes or [])
 
     def _detect_profile(onnx_path: Path) -> str:
         meta_path = Path(f"{onnx_path}.meta.json")
@@ -180,7 +282,12 @@ def build_cross_profile_opponent_manifest(
             kept.append((opp_id, onnx_path, mode, raw_w, digest, _sha256_file(meta_path)))
         return kept
 
-    def _add_group(group: list[tuple[str, Path, str, float, str, str]], target_mass: float) -> None:
+    def _add_group(
+        group: list[tuple[str, Path, str, float, str, str]],
+        target_mass: float,
+        *,
+        infer_specialist_decks: bool = False,
+    ) -> None:
         if not group or target_mass <= 0.0:
             return
         total_raw = sum(max(1e-6, w) for _, _, _, w, _, _ in group)
@@ -194,18 +301,27 @@ def build_cross_profile_opponent_manifest(
                 "mode": mode,
                 "observation_profile": _detect_profile(onnx_path),
             }
+            if infer_specialist_decks:
+                inferred = infer_opponent_decks(
+                    opp_id,
+                    onnx_path,
+                    archetypes,
+                    exclude_archetypes=learner_decks,
+                )
+                if inferred:
+                    entry["decks"] = inferred
             entries.append(entry)
 
     v3_kept = _filter_group(v3_history)
     v2_kept = _filter_group(frozen_v2_league) if legacy_share > 0.0 else []
     has_legacy = bool(v2_kept) and legacy_share > 0.0
     if has_legacy and v3_kept:
-        _add_group(v3_kept, 1.0 - legacy_share)
-        _add_group(v2_kept, legacy_share)
+        _add_group(v3_kept, 1.0 - legacy_share, infer_specialist_decks=False)
+        _add_group(v2_kept, legacy_share, infer_specialist_decks=True)
     elif has_legacy:
-        _add_group(v2_kept, 1.0)
+        _add_group(v2_kept, 1.0, infer_specialist_decks=True)
     else:
-        _add_group(v3_kept, 1.0)
+        _add_group(v3_kept, 1.0, infer_specialist_decks=False)
 
     payload: dict[str, Any] = {
         "schema": "search-opponent-pool-v1",
@@ -828,17 +944,32 @@ def execute_campaign(cfg: V3CampaignConfig) -> dict[str, Any]:
     # ------------------------------------------------------------------
     # Phase 1 (Pure v3) & Phase 2 (Delayed Frozen v2 League)
     # ------------------------------------------------------------------
-    frozen_v2_primary = [
-        p
-        for p in cfg.frozen_v2_models
-        if p.is_file() and not p.name.endswith(".value.onnx") and Path(f"{p}.meta.json").is_file()
-    ]
+    def _resolve_league_models() -> list[Path]:
+        seen: set[Path] = set()
+        out: list[Path] = []
+        candidates: list[Path] = list(cfg.frozen_v2_models)
+        if cfg.frozen_league_dir is not None and cfg.frozen_league_dir.is_dir():
+            candidates.extend(sorted(cfg.frozen_league_dir.glob("*.onnx")))
+        for p in candidates:
+            if (
+                p.is_file()
+                and not p.name.endswith(".value.onnx")
+                and Path(f"{p}.meta.json").is_file()
+            ):
+                rp = p.resolve()
+                if rp not in seen:
+                    seen.add(rp)
+                    out.append(p)
+        return out
+
+    available_archetypes = load_deck_archetypes(cfg.decks_json)
     v3_checkpoints: list[tuple[str, Path]] = [("v3_gen0", gen0_onnx)]
     prev_zip, prev_onnx = gen0_zip, gen0_onnx
     gen_shard_dirs: dict[int, list[Path]] = {}
     observed_gen_durations: list[float] = []
 
     for gen in range(1, cfg.total_gens + 1):
+        frozen_v2_primary = _resolve_league_models()
         in_phase2 = gen > cfg.phase1_gens
         legacy_share = 0.0
         if in_phase2 and frozen_v2_primary:
@@ -899,13 +1030,16 @@ def execute_campaign(cfg: V3CampaignConfig) -> dict[str, Any]:
                 frozen_v2_league=v2_entries,
                 legacy_share=legacy_share,
                 exclude_sha256=current_sha,
+                available_archetypes=available_archetypes,
             )
             loaded_pool = json.loads(opp_pool_path.read_text(encoding="utf-8"))
             if not loaded_pool.get("opponents"):
                 opp_pool_path = None
             else:
+                locked_n = sum(1 for o in loaded_pool["opponents"] if o.get("decks"))
                 print(
-                    f"[gen{gen}:opponents] {len(loaded_pool['opponents'])} opponent(s), "
+                    f"[gen{gen}:opponents] {len(loaded_pool['opponents'])} opponent(s) "
+                    f"({locked_n} archetype-locked), "
                     f"selfplay_prob={sp_prob:.2f}, legacy_share={legacy_share:.2f}",
                     flush=True,
                 )
@@ -1189,7 +1323,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional Phase-0 human Aegis/DCGO standard_v3 shard dirs (never pooled into Phase 1+ search replay)",
     )
     p.add_argument("--frozen-v2-league", type=Path, nargs="*", default=[])
+    p.add_argument(
+        "--frozen-league-dir",
+        type=Path,
+        default=None,
+        help="Optional directory of opponent .onnx models re-scanned at the start of every generation (allows hot-adding newly promoted specialists mid-campaign).",
+    )
     p.add_argument("--d-model", type=int, default=128)
+    p.add_argument("--ffn-dim", type=int, default=256)
+    p.add_argument("--n-heads", type=int, default=4)
     p.add_argument("--n-attn-layers", type=int, default=1)
     p.add_argument("--lstm-hidden-size", type=int, default=192)
     p.add_argument("--bootstrap-games", type=int, default=400)
@@ -1223,7 +1365,10 @@ def main(argv: list[str] | None = None) -> int:
         puzzle_permutations=args.puzzle_permutations,
         warmstart_shards=list(args.warmstart_shards),
         frozen_v2_models=list(args.frozen_v2_league),
+        frozen_league_dir=args.frozen_league_dir,
         d_model=args.d_model,
+        ffn_dim=args.ffn_dim,
+        n_heads=args.n_heads,
         n_attn_layers=args.n_attn_layers,
         lstm_hidden_size=args.lstm_hidden_size,
         bootstrap_games=args.bootstrap_games,

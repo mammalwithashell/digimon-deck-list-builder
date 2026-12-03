@@ -279,8 +279,28 @@ fn historical_seats_keep_search_targets_and_filter_only_opponent_rows() {
 #[test]
 fn specialist_deck_restrictions_validate_closed() {
     let mut pool = manifest(0.5);
+    let names: Vec<String> = ["A:sha256:1:slot1", "B:sha256:2:slot1", "C:sha256:3:slot1"]
+        .map(String::from)
+        .to_vec();
+    // Generalist mode (`learner_decks == None`): opponent deck restrictions are allowed
+    // for archetype-locked specialist opponents, while empty/blank lists still fail.
     pool.opponents[0].decks = Some(vec!["B".into()]);
-    assert!(pool.validate().unwrap_err().contains("require learner_decks"));
+    pool.validate().unwrap();
+    assert_eq!(
+        pool.generalist_opponent_decks(&names).unwrap(),
+        vec![Some(vec![1])]
+    );
+    pool.opponents[0].decks = Some(vec!["Z".into()]);
+    assert!(pool.generalist_opponent_decks(&names).is_err());
+    pool.opponents[0].decks = Some(vec![]);
+    assert!(pool.validate().is_err());
+    pool.opponents[0].decks = Some(vec!["  ".into()]);
+    assert!(pool.validate().is_err());
+    pool.opponents[0].decks = None;
+    assert_eq!(pool.generalist_opponent_decks(&names).unwrap(), vec![None]);
+
+    // Specialist mode (`learner_decks == Some(...)`): excludes learner archetypes.
+    pool.opponents[0].decks = Some(vec!["B".into()]);
     pool.learner_decks = Some(vec!["A".into()]);
     pool.validate().unwrap();
     pool.opponents[0].decks = Some(vec!["A".into()]);
@@ -291,9 +311,6 @@ fn specialist_deck_restrictions_validate_closed() {
     pool.learner_decks = Some(vec![]);
     assert!(pool.validate().is_err());
     pool.learner_decks = Some(vec!["A".into()]);
-    let names: Vec<String> = ["A:sha256:1:slot1", "B:sha256:2:slot1", "C:sha256:3:slot1"]
-        .map(String::from)
-        .to_vec();
     let decks = pool.specialist_decks(&names).unwrap().unwrap();
     assert_eq!(decks.learner, vec![0]);
     assert_eq!(decks.selfplay, vec![1, 2]);
@@ -302,6 +319,101 @@ fn specialist_deck_restrictions_validate_closed() {
     assert_eq!(pool.specialist_decks(&names).unwrap().unwrap().per_opponent, vec![vec![2]]);
     pool.opponents[0].decks = Some(vec!["Z".into()]);
     assert!(pool.specialist_decks(&names).is_err());
+}
+
+#[test]
+fn generalist_mode_locks_specialist_opponents_to_their_archetype() {
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(|| {
+            let data = load_card_data();
+            let decks = vec![
+                D1.iter().map(|s| s.to_string()).collect(),
+                D2.iter().map(|s| s.to_string()).collect(),
+                D1.iter().map(|s| s.to_string()).collect(),
+            ];
+            let names = vec![
+                "A:sha256:1:slot1".to_string(),
+                "B:sha256:2:slot1".to_string(),
+                "C:sha256:3:slot1".to_string(),
+            ];
+            let root = std::env::temp_dir()
+                .join(format!("generalist-spec-decks-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let mut config = SelfPlayConfig {
+                games: 12,
+                seed: 53,
+                decision_cap: 12,
+                shard_rows: 100000,
+                evaluation_batch_size: 2,
+                ..Default::default()
+            };
+            config.search.worlds = 2;
+            config.search.search.simulations = 4;
+
+            let mut m = manifest(0.0);
+            m.opponents[0].id = "spec_b".into();
+            m.opponents[0].weight = 3.0;
+            m.opponents[0].decks = Some(vec!["B".into()]);
+            let mut gen_opp = m.opponents[0].clone();
+            gen_opp.id = "gen_all".into();
+            gen_opp.weight = 1.0;
+            gen_opp.sha256 = "b".repeat(64);
+            gen_opp.decks = None;
+            m.opponents.push(gen_opp);
+
+            let mut pool = HistoricalOpponents {
+                manifest: m,
+                evaluators: vec![Box::new(UniformEvaluator), Box::new(UniformEvaluator)],
+                policies: Vec::new(),
+                profiles: Vec::new(),
+            };
+            run_self_play_with_opponents(
+                &data,
+                &decks,
+                &names,
+                &mut UniformEvaluator,
+                &config,
+                &root,
+                "uniform",
+                Some(&mut pool),
+            )
+            .unwrap();
+            let r = receipt(&root);
+            let games = r["opponent_games"].as_array().unwrap();
+            let pairs = r["game_decks"].as_array().unwrap();
+            assert_eq!(games.len(), 12);
+            let mut saw_spec_b = 0usize;
+            let mut saw_gen_all = 0usize;
+            let mut learner_decks_vs_spec = std::collections::HashSet::new();
+            for (g, pair) in games.iter().zip(pairs) {
+                let learner = g["learner_seat"].as_u64().expect("learner seat") as usize;
+                let opp_id = g["opponent_id"].as_str().unwrap();
+                if opp_id == "spec_b" {
+                    saw_spec_b += 1;
+                    assert_eq!(
+                        pair[1 - learner],
+                        1,
+                        "specialist opponent spec_b must only pilot archetype B (deck 1)"
+                    );
+                    learner_decks_vs_spec.insert(pair[learner].as_u64().unwrap());
+                } else if opp_id == "gen_all" {
+                    saw_gen_all += 1;
+                }
+                assert_eq!(g["training_rows_by_seat"][1 - learner], 0);
+            }
+            assert!(saw_spec_b >= 4, "expected multiple pairs against spec_b, got {saw_spec_b}");
+            assert!(saw_gen_all >= 2, "expected at least one pair against gen_all, got {saw_gen_all}");
+            assert!(
+                learner_decks_vs_spec.len() >= 2,
+                "expected generalist learner to pilot multiple decks vs spec_b, got {:?}",
+                learner_decks_vs_spec
+            );
+            let _ = std::fs::remove_dir_all(&root);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
 
 #[test]

@@ -1,0 +1,355 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-shinegreymon-data-squad-dcgo-t4-swarm2",
+  "title": "ShineGreymon Data Squad (DCGO T4): SWARM+2 - Evo(BT20-010 Ryudamon) -> Play(BT20-048 Dorumon) -> Play(BT20-095 Fell",
+  "description": "Extracted from human replay raw-20261113T025510Z-g6.v1.jsonl at step 23 (Turn 5, Seat 1). Opponent security moves 5 -> 5. Human line: T5 P1 [Breeding] Hatch from egg deck",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261113T025510Z-g6.v1.jsonl",
+    "step": 23,
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "ST24-01",
+      "ST24-15",
+      "EX13-026",
+      "ST24-04",
+      "ST24-15",
+      "ST24-07",
+      "ST24-13",
+      "BT25-023",
+      "AD1-021",
+      "BT25-023",
+      "ST24-07",
+      "ST24-10",
+      "ST24-13",
+      "ST24-07",
+      "BT25-023",
+      "ST24-04",
+      "ST24-07",
+      "BT26-036",
+      "EX13-026",
+      "BT26-044",
+      "AD1-021",
+      "ST24-06",
+      "ST24-04",
+      "ST24-12",
+      "ST24-09",
+      "ST24-14",
+      "BT26-091",
+      "ST24-06",
+      "ST24-04",
+      "BT25-104",
+      "AD1-021",
+      "BT26-044",
+      "ST24-05",
+      "BT25-023",
+      "ST24-13",
+      "AD1-016",
+      "ST24-13",
+      "BT25-104",
+      "ST24-12",
+      "ST24-15",
+      "ST24-05",
+      "BT26-091",
+      "ST24-15",
+      "ST24-06",
+      "EX13-026",
+      "BT25-104",
+      "BT25-027",
+      "BT26-050",
+      "ST24-05",
+      "EX13-026",
+      "ST24-05"
+    ],
+    "2": [
+      "P-176",
+      "P-176",
+      "P-176",
+      "P-176",
+      "EX13-055",
+      "LM-031",
+      "BT20-060",
+      "BT20-051",
+      "BT20-053",
+      "EX13-057",
+      "EX13-049",
+      "BT20-053",
+      "EX5-070",
+      "BT20-010",
+      "BT20-056",
+      "P-204",
+      "BT20-018",
+      "BT20-051",
+      "BT20-095",
+      "EX13-057",
+      "EX13-060",
+      "EX13-049",
+      "BT20-053",
+      "BT20-048",
+      "BT20-012",
+      "BT20-048",
+      "EX13-072",
+      "BT20-048",
+      "BT20-051",
+      "P-204",
+      "EX13-057",
+      "EX13-055",
+      "EX13-049",
+      "BT20-018",
+      "BT20-048",
+      "P-204",
+      "BT20-095",
+      "EX13-057",
+      "BT20-087",
+      "EX13-072",
+      "EX13-049",
+      "EX13-055",
+      "EX5-070",
+      "BT20-010",
+      "BT20-010",
+      "BT20-012",
+      "BT20-060",
+      "BT20-012",
+      "EX13-055",
+      "EX13-060",
+      "BT20-087",
+      "EX13-060",
+      "BT20-018",
+      "BT20-015"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 1,
+      "phase": "Breeding",
+      "turn": 5
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT20-048",
+          "BT20-053",
+          "BT20-060",
+          "BT20-048",
+          "BT20-095",
+          "BT20-048",
+          "BT20-095",
+          "BT20-015",
+          "EX13-060",
+          "BT20-056",
+          "BT20-051",
+          "P-204",
+          "EX5-070",
+          "BT20-018",
+          "BT20-012",
+          "BT20-012",
+          "EX13-055",
+          "BT20-018",
+          "BT20-010",
+          "BT20-053",
+          "BT20-010",
+          "LM-031",
+          "EX13-057",
+          "EX13-057",
+          "EX13-055",
+          "BT20-018",
+          "EX13-049",
+          "P-204",
+          "EX13-049",
+          "BT20-087",
+          "EX13-057",
+          "EX13-060",
+          "EX13-049",
+          "EX13-072",
+          "EX13-072"
+        ],
+        "egg_deck": [
+          "P-176",
+          "P-176",
+          "P-176"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-055"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "P-176",
+              "EX13-049",
+              "BT20-051"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT20-087"
+            ],
+            "turn_played": 4
+          }
+        ],
+        "hand": [
+          "BT20-051",
+          "BT20-060",
+          "EX13-060",
+          "BT20-053",
+          "EX13-055",
+          "BT20-010"
+        ],
+        "security": [
+          "EX5-070",
+          "BT20-012",
+          "P-204",
+          "EX13-057",
+          "BT20-048"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "ST24-01",
+          "EX13-026"
+        ],
+        "deck_top": [
+          "EX13-026",
+          "BT26-044",
+          "AD1-021",
+          "ST24-06",
+          "ST24-04",
+          "ST24-12",
+          "ST24-09",
+          "ST24-14",
+          "BT26-091",
+          "ST24-06",
+          "ST24-04",
+          "BT25-104",
+          "AD1-021",
+          "BT26-044",
+          "ST24-05",
+          "BT25-023",
+          "ST24-13",
+          "AD1-016",
+          "ST24-13",
+          "BT25-104",
+          "ST24-12",
+          "ST24-15",
+          "ST24-05",
+          "BT26-091",
+          "ST24-15",
+          "ST24-06",
+          "EX13-026",
+          "BT25-104",
+          "BT25-027",
+          "BT26-050",
+          "ST24-05",
+          "EX13-026",
+          "ST24-05",
+          "ST24-07",
+          "BT25-023"
+        ],
+        "egg_deck": [
+          "ST24-01",
+          "ST24-01",
+          "ST24-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "ST24-15"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "ST24-07",
+              "ST24-13"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "ST24-15",
+          "ST24-07",
+          "ST24-10",
+          "ST24-04",
+          "BT26-036"
+        ],
+        "security": [
+          "ST24-07",
+          "BT25-023",
+          "AD1-021",
+          "BT25-023",
+          "ST24-13"
+        ],
+        "trash": [
+          "ST24-04"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "ShineGreymon Data Squad (DCGO T4): SWARM+2 - Evo(BT20-010 Ryudamon) -> Play(BT20-048 Dorumon) -> Play(BT20-095 Fell",
+      "role": "target",
+      "actions": [
+        60
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        60
+      ],
+      "label": "Human root move: Hatch from egg deck"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

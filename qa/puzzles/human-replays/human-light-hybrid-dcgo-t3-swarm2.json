@@ -1,0 +1,337 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-light-hybrid-dcgo-t3-swarm2",
+  "title": "Light Hybrid (DCGO T3): SWARM+2,SETUP(STAY+OPT) - Stay -> Play(P-104 Mental Training) -> Play(BT11-023 Veemon)",
+  "description": "Extracted from human replay raw-20261116T045756Z-g6.v1.jsonl at step 8 (Turn 3, Seat 1). Opponent security moves 5 -> 5. Human line: T3 P1 [Main] Pass / decline",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261116T045756Z-g6.v1.jsonl",
+    "step": 8,
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX7-002",
+      "EX7-002",
+      "EX7-002",
+      "EX7-002",
+      "BT18-063",
+      "BT18-097",
+      "BT18-077",
+      "BT17-094",
+      "BT7-038",
+      "P-153",
+      "P-249",
+      "BT21-091",
+      "BT18-076",
+      "AD1-023",
+      "AD1-023",
+      "BT18-094",
+      "P-249",
+      "BT17-020",
+      "BT17-023",
+      "BT18-067",
+      "BT18-042",
+      "AD1-015",
+      "BT18-097",
+      "BT18-042",
+      "BT4-104",
+      "BT18-037",
+      "BT18-081",
+      "BT6-022",
+      "BT17-020",
+      "BT17-020",
+      "BT18-077",
+      "BT18-094",
+      "P-249",
+      "P-249",
+      "BT18-088",
+      "AD1-015",
+      "BT18-088",
+      "BT18-081",
+      "AD1-015",
+      "BT17-023",
+      "BT18-063",
+      "BT7-081",
+      "BT18-076",
+      "BT18-067",
+      "BT17-023",
+      "BT18-042",
+      "BT6-022",
+      "BT17-020",
+      "P-153",
+      "AD1-023",
+      "AD1-015",
+      "BT18-088",
+      "AD1-023",
+      "BT18-076"
+    ],
+    "2": [
+      "EX13-002",
+      "EX13-002",
+      "EX13-002",
+      "EX13-002",
+      "BT11-023",
+      "EX13-022",
+      "P-138",
+      "BT22-019",
+      "EX1-068",
+      "EX13-069",
+      "BT11-112",
+      "EX13-017",
+      "BT22-019",
+      "BT22-019",
+      "P-104",
+      "P-104",
+      "BT11-112",
+      "P-104",
+      "EX13-019",
+      "EX13-017",
+      "BT11-112",
+      "EX13-069",
+      "BT12-029",
+      "EX13-022",
+      "BT11-023",
+      "EX13-023",
+      "BT11-112",
+      "P-138",
+      "BT22-085",
+      "EX13-017",
+      "EX13-019",
+      "LM-056",
+      "EX13-069",
+      "EX13-022",
+      "LM-058",
+      "EX13-023",
+      "BT12-029",
+      "EX13-023",
+      "LM-057",
+      "LM-028",
+      "EX13-019",
+      "ST2-13",
+      "EX13-069",
+      "EX13-019",
+      "EX13-023",
+      "BT22-023",
+      "EX13-017",
+      "P-138",
+      "BT11-023",
+      "BT11-023",
+      "BT22-023",
+      "P-104",
+      "P-138",
+      "EX13-022"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 3,
+      "phase": "Main",
+      "turn": 3
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX13-002",
+          "BT22-019"
+        ],
+        "deck_top": [
+          "EX13-019",
+          "EX13-017",
+          "BT11-112",
+          "EX13-069",
+          "BT12-029",
+          "EX13-022",
+          "BT11-023",
+          "EX13-023",
+          "BT11-112",
+          "P-138",
+          "BT22-085",
+          "EX13-017",
+          "EX13-019",
+          "LM-056",
+          "EX13-069",
+          "EX13-022",
+          "LM-058",
+          "EX13-023",
+          "BT12-029",
+          "EX13-023",
+          "LM-057",
+          "LM-028",
+          "EX13-019",
+          "ST2-13",
+          "EX13-069",
+          "EX13-019",
+          "EX13-023",
+          "BT22-023",
+          "EX13-017",
+          "P-138",
+          "BT11-023",
+          "BT11-023",
+          "BT22-023",
+          "P-104",
+          "P-138",
+          "EX13-022",
+          "P-104"
+        ],
+        "egg_deck": [
+          "EX13-002",
+          "EX13-002",
+          "EX13-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "P-104"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "BT11-023",
+          "EX13-022",
+          "P-138",
+          "EX1-068",
+          "BT11-112",
+          "P-104"
+        ],
+        "security": [
+          "BT22-019",
+          "BT22-019",
+          "EX13-017",
+          "BT11-112",
+          "EX13-069"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "EX7-002",
+          "BT17-020"
+        ],
+        "deck_top": [
+          "AD1-023",
+          "P-249",
+          "BT18-067",
+          "P-249",
+          "BT18-088",
+          "BT18-076",
+          "BT21-091",
+          "BT18-042",
+          "BT18-081",
+          "BT17-023",
+          "P-249",
+          "P-249",
+          "AD1-023",
+          "BT18-063",
+          "BT17-023",
+          "BT17-094",
+          "BT17-020",
+          "BT17-023",
+          "P-153",
+          "BT17-020",
+          "BT4-104",
+          "BT6-022",
+          "BT17-020",
+          "AD1-015",
+          "BT18-063",
+          "BT18-037",
+          "BT18-097",
+          "BT18-081",
+          "AD1-015",
+          "BT18-076",
+          "AD1-015",
+          "BT18-042",
+          "AD1-023",
+          "BT6-022",
+          "BT18-094",
+          "BT18-042",
+          "BT7-081",
+          "P-153"
+        ],
+        "egg_deck": [
+          "EX7-002",
+          "EX7-002",
+          "EX7-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT18-088"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT7-038",
+          "BT18-097",
+          "AD1-015",
+          "BT18-076",
+          "BT18-088"
+        ],
+        "security": [
+          "AD1-023",
+          "BT18-094",
+          "BT18-077",
+          "BT18-067",
+          "BT18-077"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Light Hybrid (DCGO T3): SWARM+2,SETUP(STAY+OPT) - Stay -> Play(P-104 Mental Training) -> Play(BT11-023 Veemon)",
+      "role": "target",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Human root move: Pass / decline"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

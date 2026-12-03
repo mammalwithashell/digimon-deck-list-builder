@@ -602,3 +602,125 @@ def test_sparse_sdpa_attention_and_cached_anchor_kl_exact_equivalence(tmp_path: 
     # 4 primary games * 2 seats * 4 steps = 32 rows; 25% holdout = 1 primary game = 8 value rows (no extra rows!)
     assert summary["epochs"][0]["heldout"]["value_rows"] == 8
     assert summary["heldout_sequences"] == 2
+
+
+def test_cross_profile_architect_simulator_and_phase3_flex_variants():
+    from types import SimpleNamespace
+    from digimon_gym.agents.architect_simulator import _resolve_seat_profiles
+    from tools.run_v3_phase3_specialists import _generate_in_archetype_flex_variants, slugify_archetype
+
+    p_v3 = SimpleNamespace(_contract={"observation_profile": "standard_v3"})
+    p_v2 = SimpleNamespace(_contract={"observation_profile": "standard_lite_v2"})
+    assert _resolve_seat_profiles(p_v3, p_v2) == ("standard_v3", "standard_lite_v2")
+    assert _resolve_seat_profiles(p_v3, SimpleNamespace()) == ("standard_v3", "standard_v3")
+    assert slugify_archetype("Imperialdramon (UG)") == "imperialdramon-ug"
+
+    # Build two minimal synthetic 50-card + 4-egg lists differing in 2 flex slots
+    base_core = [f"BT1-{i:03d}" for i in range(10, 56)]  # 46 unique main cards
+    d1 = ["BT1-001"] * 4 + base_core + ["BT1-060"] * 2 + ["BT1-061"] * 2
+    d2 = ["BT1-001"] * 4 + base_core + ["BT1-062"] * 2 + ["BT1-063"] * 2
+    variants = _generate_in_archetype_flex_variants(
+        [{"name": "Test:sha256:1", "cards": d1}, {"name": "Test:sha256:2", "cards": d2}],
+        n_variants=4,
+        seed=123,
+    )
+    assert len(variants) == 4
+    for v in variants:
+        assert len(v) == 54
+        assert v.count("BT1-001") == 4
+
+
+def test_generalist_manifest_locks_specialist_opponents_by_archetype(tmp_path: Path):
+    import json
+    from tools.run_v3_hybrid_campaign import (
+        build_cross_profile_opponent_manifest,
+        infer_opponent_decks,
+        load_deck_archetypes,
+    )
+
+    decks_json = tmp_path / "decks.json"
+    decks_json.write_text(
+        json.dumps(
+            [
+                {"name": "Examon:sha256:aaa:slot1", "cards": ["BT1-001"]},
+                {"name": "Imperialdramon (UG):sha256:bbb:slot1", "cards": ["BT1-001"]},
+                {"name": "Royal Knights:sha256:ccc:slot1", "cards": ["BT1-001"]},
+                {"name": "SW:sha256:ddd:slot1", "cards": ["BT1-001"]},
+                {"name": "Medusamon:sha256:eee:slot1", "cards": ["BT1-001"]},
+                {"name": "Virus Busters:sha256:fff:slot1", "cards": ["BT1-001"]},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    archetypes = load_deck_archetypes(decks_json)
+    assert archetypes == [
+        "Examon",
+        "Imperialdramon (UG)",
+        "Medusamon",
+        "Royal Knights",
+        "SW",
+        "Virus Busters",
+    ]
+
+    def _mk_model(stem: str, payload: bytes, meta: dict) -> Path:
+        p = tmp_path / f"{stem}.onnx"
+        p.write_bytes(payload)
+        Path(f"{p}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        return p
+
+    m_gen = _mk_model("v3_gen1", b"gen1", {"observation_profile": "standard_v3"})
+    m_base = _mk_model("base", b"base", {"observation_profile": "standard_lite_v2"})
+    m_v31 = _mk_model("v31_2l_gen4", b"v31", {"observation_profile": "standard_v3"})
+    m_exam = _mk_model("examon_2l_spec", b"exam", {"observation_profile": "standard_v3"})
+    m_imp = _mk_model("imperialdramon-ug_2l_spec", b"imp", {"observation_profile": "standard_v3"})
+    m_rk = _mk_model("royal-knights_gen1", b"rk", {"observation_profile": "standard_lite_v2"})
+    m_sw = _mk_model("sw_gen1", b"sw", {"observation_profile": "standard_lite_v2"})
+    m_med = _mk_model("medusamon_v3_spec", b"med", {"observation_profile": "standard_v3"})
+    m_vb = _mk_model(
+        "custom_tagged_model",
+        b"vb",
+        {"observation_profile": "standard_v3", "specialist_archetype": "Virus Busters"},
+    )
+
+    assert infer_opponent_decks("base", m_base, archetypes) is None
+    assert infer_opponent_decks("v31_2l_gen4", m_v31, archetypes) is None
+    assert infer_opponent_decks("examon_2l_spec", m_exam, archetypes) == ["Examon"]
+    assert infer_opponent_decks("imperialdramon-ug_2l_spec", m_imp, archetypes) == [
+        "Imperialdramon (UG)"
+    ]
+    assert infer_opponent_decks("royal-knights_gen1", m_rk, archetypes) == ["Royal Knights"]
+    assert infer_opponent_decks("sw_gen1", m_sw, archetypes) == ["SW"]
+    assert infer_opponent_decks("medusamon_v3_spec", m_med, archetypes) == ["Medusamon"]
+    assert infer_opponent_decks("custom_tagged_model", m_vb, archetypes) == ["Virus Busters"]
+
+    manifest_path = tmp_path / "opponent_pool.json"
+    build_cross_profile_opponent_manifest(
+        out_path=manifest_path,
+        selfplay_probability=0.5,
+        v3_history=[("v3_gen1", m_gen, "search", 1.0)],
+        frozen_v2_league=[
+            ("base", m_base, "search", 1.0),
+            ("v31_2l_gen4", m_v31, "search", 1.0),
+            ("examon_2l_spec", m_exam, "search", 1.0),
+            ("imperialdramon-ug_2l_spec", m_imp, "search", 1.0),
+            ("royal-knights_gen1", m_rk, "search", 1.0),
+            ("sw_gen1", m_sw, "search", 1.0),
+            ("medusamon_v3_spec", m_med, "search", 1.0),
+            ("custom_tagged_model", m_vb, "search", 1.0),
+        ],
+        legacy_share=0.3,
+        available_archetypes=archetypes,
+    )
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert "learner_decks" not in data
+    by_id = {o["id"]: o for o in data["opponents"]}
+    assert "decks" not in by_id["v3_gen1"]
+    assert "decks" not in by_id["base"]
+    assert "decks" not in by_id["v31_2l_gen4"]
+    assert by_id["examon_2l_spec"]["decks"] == ["Examon"]
+    assert by_id["imperialdramon-ug_2l_spec"]["decks"] == ["Imperialdramon (UG)"]
+    assert by_id["royal-knights_gen1"]["decks"] == ["Royal Knights"]
+    assert by_id["sw_gen1"]["decks"] == ["SW"]
+    assert by_id["medusamon_v3_spec"]["decks"] == ["Medusamon"]
+    assert by_id["custom_tagged_model"]["decks"] == ["Virus Busters"]
+

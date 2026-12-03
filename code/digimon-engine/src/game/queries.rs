@@ -262,6 +262,143 @@ impl Game {
         false
     }
 
+    /// Single-pass bitmask of the 10 permanent keywords surfaced in `standard_v3`:
+    /// bit 0: Blocker, 1: Rush, 2: Jamming, 3: Piercing, 4: Reboot,
+    /// 5: Alliance, 6: Raid, 7: Collision, 8: Vortex, 9: Overclock.
+    /// Semantically identical to calling `has_keyword(handle, kw)` for each of
+    /// the 10 keywords, but walks modifiers, face/inherited/link keywords, and
+    /// declarative grant effects only ONCE.
+    pub(crate) fn v3_keyword_bits(
+        &self,
+        handle: PermanentHandle,
+        adopted: &[usize],
+    ) -> u16 {
+        #[inline]
+        fn kw_bit(k: crate::enums::Keyword) -> u16 {
+            use crate::enums::Keyword;
+            match k {
+                Keyword::Blocker => 1 << 0,
+                Keyword::Rush => 1 << 1,
+                Keyword::Jamming => 1 << 2,
+                Keyword::Piercing => 1 << 3,
+                Keyword::Reboot => 1 << 4,
+                Keyword::Alliance => 1 << 5,
+                Keyword::Raid => 1 << 6,
+                Keyword::Collision => 1 << 7,
+                Keyword::Vortex => 1 << 8,
+                Keyword::Overclock => 1 << 9,
+                _ => 0,
+            }
+        }
+        const ALL_BITS: u16 = (1 << 10) - 1;
+        let mut bits: u16 = 0;
+
+        for k in self.modifiers.applying_keyword_values(handle) {
+            bits |= kw_bit(k);
+        }
+        if bits == ALL_BITS {
+            return bits;
+        }
+
+        let Some(player) = self.players.get(handle.player as usize) else {
+            return bits;
+        };
+        let Some(perm) = player.battle_area.get(handle.index as usize) else {
+            return bits;
+        };
+
+        let top = perm.top_card();
+        for &k in self.card_data.face_keywords(top.data_index).iter() {
+            bits |= kw_bit(k);
+        }
+
+        let stack_size = perm.card_sources.len();
+        for (source_index, src) in perm.card_sources.iter().enumerate() {
+            let is_under = source_index + 1 < stack_size;
+            if is_under && src.face_down {
+                continue;
+            }
+            let data_index = src.data_index;
+            let is_adopted = !adopted.is_empty() && adopted.contains(&source_index);
+            if is_under {
+                for &k in self.card_data.inherited_keywords(data_index).iter() {
+                    bits |= kw_bit(k);
+                }
+            }
+            if is_adopted {
+                for &k in self.card_data.face_keywords(data_index).iter() {
+                    bits |= kw_bit(k);
+                }
+            }
+            if let Some(entry) = self.effects_entry_for_source(src, is_under) {
+                for effect in entry.effects.iter() {
+                    if !effect.declarative
+                        || !Game::source_effect_is_active(source_index, stack_size, is_adopted, effect)
+                    {
+                        continue;
+                    }
+                    let Some(k) = effect.granted_keyword else {
+                        continue;
+                    };
+                    let b = kw_bit(k);
+                    if b == 0 || (bits & b) != 0 {
+                        continue;
+                    }
+                    if let Some(cond) = &effect.condition {
+                        let ctx = crate::effect_context::EffectReadContext::new(
+                            self,
+                            src.handle(),
+                            Some(handle),
+                            handle.player,
+                        );
+                        if !cond(&ctx) {
+                            continue;
+                        }
+                    }
+                    bits |= b;
+                }
+            }
+        }
+
+        for linked in &perm.linked_cards {
+            let data_index = linked.data_index;
+            for &k in self.card_data.link_keywords(data_index).iter() {
+                bits |= kw_bit(k);
+            }
+            if let Some(entry) = self.effects_entry_for_source(linked, false) {
+                for effect in entry.effects.iter() {
+                    if !effect.declarative || !(effect.inherited || effect.linked) {
+                        continue;
+                    }
+                    let Some(k) = effect.granted_keyword else {
+                        continue;
+                    };
+                    let b = kw_bit(k);
+                    if b == 0 || (bits & b) != 0 {
+                        continue;
+                    }
+                    if let Some(cond) = &effect.condition {
+                        let ctx = crate::effect_context::EffectReadContext::new(
+                            self,
+                            linked.handle(),
+                            Some(handle),
+                            handle.player,
+                        );
+                        if !cond(&ctx) {
+                            continue;
+                        }
+                    }
+                    bits |= b;
+                }
+            }
+        }
+
+        if (bits & (1 << 0)) == 0 && self.pending_attack.is_some() && self.collision_grants_blocker(handle) {
+            bits |= 1 << 0;
+        }
+        bits
+    }
+
     /// Gate predicate for the `<Progress>` keyword **and** the
     /// `ImmunityToOpponentEffects` modifier (both surface the same
     /// "opponent cannot target this with effects while it is the current
