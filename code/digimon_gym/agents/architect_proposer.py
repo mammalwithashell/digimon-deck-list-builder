@@ -47,6 +47,7 @@ from digimon_gym.agents.architect_search import (
     _build_rationale_tags,
     canonical_deck_hash,
     compute_curve_penalty,
+    compute_ood_penalty,
     counts_to_deck_list,
 )
 from digimon_gym.agents.architect_simulator import DeckEvalReport
@@ -87,8 +88,11 @@ class HybridProposer:
         pilot_id: str = "greedy",
         baseline_diagnostics: Optional[DeckEvalReport] = None,
         guardrails: Optional[CurveGuardrails] = None,
-        beta_unc: float = 0.25,
+        beta_unc: float = 0.50,
         lambda_curve: float = 0.15,
+        lambda_novel_card: float = 0.015,
+        lambda_novel_copy: float = 0.004,
+        lambda_swap_step: float = 0.002,
         beam_width: int = 12,
         seed: int = 42,
         device: str = "cpu",
@@ -103,6 +107,9 @@ class HybridProposer:
         self.guardrails = guardrails
         self.beta_unc = float(beta_unc)
         self.lambda_curve = float(lambda_curve)
+        self.lambda_novel_card = float(lambda_novel_card)
+        self.lambda_novel_copy = float(lambda_novel_copy)
+        self.lambda_swap_step = float(lambda_swap_step)
         self.beam_width = int(beam_width)
         self.seed = int(seed)
         self.device = device
@@ -278,6 +285,9 @@ class HybridProposer:
                 scorer=self.scorer,
                 beta_unc=self.beta_unc,
                 lambda_curve=self.lambda_curve,
+                lambda_novel_card=self.lambda_novel_card,
+                lambda_novel_copy=self.lambda_novel_copy,
+                lambda_swap_step=self.lambda_swap_step,
                 beam_width=self.beam_width,
                 guardrails=self.guardrails,
             )
@@ -308,13 +318,23 @@ class HybridProposer:
             else:
                 by_hash[h] = p
 
-        # Rank by conservative Surrogate objective J(d')
+        # Rank by conservative Surrogate objective J(d') including OOD/novel-card trust region
         ranked = sorted(
             by_hash.values(),
             key=lambda p: (
                 p.predicted_wr
                 - self.beta_unc * p.predicted_uncertainty
                 - self.lambda_curve * compute_curve_penalty(p.curve_after, self.guardrails)
+                - compute_ood_penalty(
+                    main_counts,
+                    Counter(p.resulting_main_deck),
+                    baseline_diagnostics=self.baseline_diagnostics,
+                    surrogate=self.surrogate,
+                    pilot_id=self.pilot_id,
+                    lambda_novel_card=self.lambda_novel_card,
+                    lambda_novel_copy=self.lambda_novel_copy,
+                    lambda_swap_step=self.lambda_swap_step,
+                )
             ),
             reverse=True,
         )[:top_k]

@@ -127,6 +127,53 @@ def compute_curve_penalty(
     return pen
 
 
+def compute_ood_penalty(
+    base_counts: Mapping[str, int],
+    cand_counts: Mapping[str, int],
+    *,
+    baseline_diagnostics: Optional[DeckEvalReport] = None,
+    surrogate: Optional[PairwiseMatchupSurrogate] = None,
+    pilot_id: str = "greedy",
+    lambda_novel_card: float = 0.015,
+    lambda_novel_copy: float = 0.004,
+    lambda_swap_step: float = 0.002,
+) -> float:
+    """Trust-region & OOD extrapolation penalty for candidate swaps.
+
+    Penalizes:
+      1. Adding cards absent from *base_counts* with no baseline pilot telemetry
+         (preventing neural surrogates from hallucinating large WR lifts by
+         cramming unseen 1-of tech cards trained in other archetypes).
+      2. Extra caution (1.5x) when the surrogate's provenance explicitly shows
+         near-zero (< 5 records) support for ``(pilot_id, card_id)``.
+      3. Small parsimony cost per swap step so 1–2 surgical swaps beat noisy
+         6-card churn of equal predicted win rate.
+    """
+    pen = 0.0
+    total_added = 0
+    for cid, ct in cand_counts.items():
+        base_ct = int(base_counts.get(cid, 0))
+        added = int(ct) - base_ct
+        if added <= 0:
+            continue
+        total_added += added
+        if base_ct == 0:
+            has_diag = (
+                baseline_diagnostics is not None
+                and cid in baseline_diagnostics.cards
+                and baseline_diagnostics.cards[cid].games_seen_in_hand >= 3
+            )
+            if not has_diag:
+                card_pen = lambda_novel_card + lambda_novel_copy * max(0, added - 1)
+                if surrogate is not None:
+                    sup = surrogate.card_support(cid, pilot_id=pilot_id)
+                    if sup is not None and sup < 5:
+                        card_pen *= 1.5
+                pen += card_pen
+    pen += lambda_swap_step * total_added
+    return float(pen)
+
+
 def _build_rationale_tags(
     base_curve: CurveMetrics,
     after_curve: CurveMetrics,
@@ -152,6 +199,7 @@ def _build_rationale_tags(
             for s in swaps
             if s.removed in baseline_diagnostics.cards
             and baseline_diagnostics.cards[s.removed].dead_in_hand_rate >= 0.30
+            and baseline_diagnostics.cards[s.removed].gih_wr_delta <= 0.02
         ]
         if dead_cut:
             tags.append(f"cuts_dead_in_hand:{dead_cut[0]}")
@@ -279,17 +327,23 @@ class FieldDeckScorer:
             + 0.10 * (1.0 - cm.worst_searcher_whiff_rate)
         )
 
-        # Telemetry bonus for cutting dead-in-hand cards
+        # Telemetry adjustment: only reward cutting cards that are genuinely dead in hand
+        # AND non-positive in GIH WR (preventing cuts of actively cast Options / finishers),
+        # and iterate over all baseline cards so cuts all the way to 0 copies are accounted for.
         telem_adj = 0.0
         if self.baseline_diagnostics is not None and self.baseline_diagnostics.cards:
-            for cid, ct in main_counts.items():
-                tc = self.baseline_diagnostics.cards.get(cid)
-                if tc is not None:
-                    delta_copies = ct - tc.copies
-                    if delta_copies < 0 and tc.dead_in_hand_rate > 0.25:
-                        telem_adj += (-delta_copies) * 0.008 * tc.dead_in_hand_rate
-                    elif delta_copies > 0 and tc.gih_wr_delta > 0.0:
-                        telem_adj += delta_copies * 0.015 * tc.gih_wr_delta
+            for cid, tc in self.baseline_diagnostics.cards.items():
+                ct = int(main_counts.get(cid, 0))
+                delta_copies = ct - tc.copies
+                if (
+                    delta_copies < 0
+                    and tc.games_seen_in_hand >= 3
+                    and tc.dead_in_hand_rate > 0.35
+                    and tc.gih_wr_delta <= 0.0
+                ):
+                    telem_adj += (-delta_copies) * 0.008 * tc.dead_in_hand_rate
+                elif delta_copies > 0 and tc.gih_wr_delta > 0.0:
+                    telem_adj += delta_copies * 0.015 * tc.gih_wr_delta
 
         w_wr = 0.0
         per_arch = {}
@@ -321,10 +375,13 @@ class SurrogateBeamSearch:
         *,
         pool: CandidatePool,
         scorer: FieldDeckScorer,
-        beta_unc: float = 0.25,
+        beta_unc: float = 0.50,
         lambda_curve: float = 0.15,
+        lambda_novel_card: float = 0.015,
+        lambda_novel_copy: float = 0.004,
+        lambda_swap_step: float = 0.002,
         beam_width: int = 16,
-        max_branch_per_state: int = 36,
+        max_branch_per_state: int = 48,
         guardrails: Optional[CurveGuardrails] = None,
         hard_guardrails: bool = True,
     ):
@@ -332,6 +389,9 @@ class SurrogateBeamSearch:
         self.scorer = scorer
         self.beta_unc = float(beta_unc)
         self.lambda_curve = float(lambda_curve)
+        self.lambda_novel_card = float(lambda_novel_card)
+        self.lambda_novel_copy = float(lambda_novel_copy)
+        self.lambda_swap_step = float(lambda_swap_step)
         self.beam_width = max(1, int(beam_width))
         self.max_branch_per_state = max(8, int(max_branch_per_state))
         self.guardrails = guardrails
@@ -344,12 +404,13 @@ class SurrogateBeamSearch:
     ) -> List[Tuple[str, str]]:
         """Enumerate legal ``(remove_id, add_id)`` pairs ordered by diagnostic & pool priority."""
         mask = self.pool.get_action_mask(deck_counts)
-        n = self.pool.n_candidates
         cands = self.pool.candidates
 
-        # Score removals (prefer high dead-in-hand / negative GIH delta first)
+        # Score removals (prefer high dead-in-hand / negative GIH delta first,
+        # damping dead_in_hand when a card has positive GIH delta).
         removable: List[Tuple[float, int, str]] = []
-        addable: List[Tuple[float, int, str]] = []
+        in_deck_adds: List[Tuple[float, int, str]] = []
+        novel_adds: List[Tuple[float, int, str]] = []
         pool_constraints = getattr(self.pool, "_card_constraints", {})
         for idx, cid in enumerate(cands):
             ct = deck_counts.get(cid, 0)
@@ -363,23 +424,47 @@ class SurrogateBeamSearch:
                 rem_prio = 0.0
                 if baseline_diagnostics and cid in baseline_diagnostics.cards:
                     tc = baseline_diagnostics.cards[cid]
-                    rem_prio += tc.dead_in_hand_rate - tc.gih_wr_delta
+                    dead_term = (
+                        tc.dead_in_hand_rate
+                        if tc.gih_wr_delta <= 0.0
+                        else 0.25 * tc.dead_in_hand_rate
+                    )
+                    rem_prio += dead_term - 2.0 * tc.gih_wr_delta
                 removable.append((rem_prio, idx, cid))
             if ct < max_c:
                 add_prio = 0.0
                 if baseline_diagnostics and cid in baseline_diagnostics.cards:
-                    add_prio += baseline_diagnostics.cards[cid].gih_wr_delta
-                # Slightly prioritize cards not yet at max or in extra pool
-                if ct == 0:
-                    add_prio += 0.05
-                addable.append((add_prio, idx, cid))
+                    tc = baseline_diagnostics.cards[cid]
+                    add_prio += tc.gih_wr_delta
+                    if tc.mean_dv_on_play is not None:
+                        add_prio += 0.5 * tc.mean_dv_on_play
+                if ct > 0:
+                    in_deck_adds.append((add_prio, idx, cid))
+                else:
+                    novel_adds.append((add_prio, idx, cid))
 
         removable.sort(key=lambda t: t[0], reverse=True)
-        addable.sort(key=lambda t: t[0], reverse=True)
+        in_deck_adds.sort(key=lambda t: t[0], reverse=True)
+        novel_adds.sort(key=lambda t: t[0], reverse=True)
 
-        # Keep top cuts x top adds within budget while checking exact CandidatePool action mask
+        # Balance in-deck ratio upgrades and novel tech candidates so neither starves the other.
+        top_in_deck = in_deck_adds[:10]
+        top_novel = novel_adds[:6]
+        if len(top_in_deck) < 10:
+            top_novel = novel_adds[: 16 - len(top_in_deck)]
+        elif len(top_novel) < 6:
+            top_in_deck = in_deck_adds[: 16 - len(top_novel)]
+
+        # Interleave in-deck upgrades first, then novel candidates
+        top_add: List[Tuple[float, int, str]] = []
+        max_len = max(len(top_in_deck), len(top_novel))
+        for i in range(max_len):
+            if i < len(top_in_deck):
+                top_add.append(top_in_deck[i])
+            if i < len(top_novel):
+                top_add.append(top_novel[i])
+
         top_rem = removable[:12]
-        top_add = addable[:12]
         pairs: List[Tuple[str, str]] = []
         for _rp, ri, rcid in top_rem:
             for _ap, ai, acid in top_add:
@@ -451,8 +536,21 @@ class SurrogateBeamSearch:
                     wr, unc, per_arch = self.scorer.score_deck(
                         nxt_counts, egg_counts, curve_metrics=after_curve
                     )
-                    obj = wr - self.beta_unc * unc - self.lambda_curve * compute_curve_penalty(
-                        after_curve, self.guardrails
+                    ood_pen = compute_ood_penalty(
+                        base_counts,
+                        nxt_counts,
+                        baseline_diagnostics=self.scorer.baseline_diagnostics,
+                        surrogate=self.scorer.surrogate,
+                        pilot_id=self.scorer.pilot_id,
+                        lambda_novel_card=self.lambda_novel_card,
+                        lambda_novel_copy=self.lambda_novel_copy,
+                        lambda_swap_step=self.lambda_swap_step,
+                    )
+                    obj = (
+                        wr
+                        - self.beta_unc * unc
+                        - self.lambda_curve * compute_curve_penalty(after_curve, self.guardrails)
+                        - ood_pen
                     )
                     swap_step = SwapStep(
                         step=step_idx,
