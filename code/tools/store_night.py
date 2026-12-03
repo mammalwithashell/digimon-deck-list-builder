@@ -506,6 +506,51 @@ def evaluate_archetypes(
     return results
 
 
+def evaluate_archetypes_detailed(
+    my_decks: Dict[str, List[str]],
+    field_snapshot: Any,
+    *,
+    pilot_path: str = "greedy",
+    opponent_policy: str = "greedy",
+    opponent_pilot_resolver: Any = None,
+    games_per_eval: int = 50,
+    n_workers: int = 1,
+    seed: int = 42,
+) -> Tuple[Dict[str, dict], Dict[str, Any], Dict[str, Any]]:
+    """Evaluate decks against a ``MetaFieldSnapshot`` with full diagnostics & curve metrics.
+
+    Returns ``(legacy_eval_results, eval_reports, curve_reports)``.
+    """
+    from digimon_gym.agents.architect_curve import compute_curve_metrics_for_deck
+    from digimon_gym.agents.architect_simulator import DeckSimulator
+
+    sim = DeckSimulator(
+        pilot_policy_path=pilot_path,
+        opponent_policy=opponent_policy,
+        games_per_eval=games_per_eval,
+        max_turns=200,
+        n_workers=n_workers,
+        cache_enabled=True,
+        seed=seed,
+        opponent_pilot_resolver=opponent_pilot_resolver,
+    )
+
+    legacy_results: Dict[str, dict] = {}
+    eval_reports: Dict[str, Any] = {}
+    curve_reports: Dict[str, Any] = {}
+
+    for arch_name, deck in my_decks.items():
+        report = sim.evaluate_deck_detailed(deck, field_snapshot, collect_card_telemetry=True)
+        eval_reports[arch_name] = report
+        curve_reports[arch_name] = compute_curve_metrics_for_deck(deck)
+        legacy_results[arch_name] = {
+            "etwr": report.weighted_wr,
+            "matchups": {k: m.wr for k, m in report.matchups.items()},
+        }
+
+    return legacy_results, eval_reports, curve_reports
+
+
 def run_optimization(
     archetype: str,
     deck: List[str],
@@ -514,6 +559,7 @@ def run_optimization(
     pilot_path: str = "greedy",
     episodes: int = 100,
     n_workers: int = 1,
+    opponent_policy_path: str = "greedy",
 ) -> Optional[dict]:
     """Run architect optimization on the chosen deck.
 
@@ -542,6 +588,7 @@ def run_optimization(
             base_deck=deck,
             meta_config=meta_config,
             pilot_policy_path=pilot_path,
+            opponent_policy_path=opponent_policy_path,
             output_dir="store_night_runs",
             extra_cards=extra_cards if extra_cards else None,
         )
@@ -556,6 +603,137 @@ def run_optimization(
         return metadata
     except Exception as exc:
         logger.error("Optimization failed: %s", exc)
+        return None
+
+
+def run_hybrid_propose_and_verify(
+    archetype: str,
+    deck: List[str],
+    field_snapshot: Any,
+    personal_library: dict,
+    *,
+    pilot_path: str = "greedy",
+    opponent_policy_path: str = "greedy",
+    surrogate_model_path: Optional[str] = None,
+    policy_model_path: Optional[str] = None,
+    max_swaps: int = 6,
+    top_k: int = 5,
+    tier1_games: int = 50,
+    run_tier2: bool = False,
+    n_workers: int = 1,
+    seed: int = 42,
+    baseline_diagnostics: Optional[Any] = None,
+) -> Optional[dict]:
+    """Run HybridProposer (Surrogate Beam + MetaAttentionSwapPolicy) + MultiFidelityVerifier."""
+    from digimon_gym.agents.architect_card_features import CardFeatureBank
+    from digimon_gym.agents.architect_pool import CandidatePool
+    from digimon_gym.agents.architect_proposer import HybridProposer
+    from digimon_gym.agents.architect_search import MultiFidelityVerifier
+    from digimon_gym.agents.architect_simulator import DeckSimulator
+
+    personal_cards = collect_personal_pool_cards(personal_library, archetype)
+    general_cards = get_general_pool(personal_library)
+    extra_cards = list(personal_cards | set(general_cards))
+
+    try:
+        pool = CandidatePool(
+            base_deck=deck,
+            archetype_name=archetype,
+            extra_cards=extra_cards if extra_cards else None,
+        )
+        feature_bank = CardFeatureBank(
+            pilot_model_path=pilot_path if pilot_path not in ("greedy", "random") else None,
+        )
+        surrogate = None
+        if surrogate_model_path:
+            from digimon_gym.agents.architect_surrogate import PairwiseMatchupSurrogate
+            surrogate = PairwiseMatchupSurrogate.load(surrogate_model_path)
+
+        policy = None
+        if policy_model_path:
+            from digimon_gym.agents.architect_policy import MetaAttentionSwapPolicy
+            policy = MetaAttentionSwapPolicy.load(policy_model_path)
+
+        proposer = HybridProposer(
+            pool=pool,
+            feature_bank=feature_bank,
+            field_snapshot=field_snapshot,
+            surrogate=surrogate,
+            policy=policy,
+            pilot_id=pilot_path,
+            baseline_diagnostics=baseline_diagnostics,
+            seed=seed,
+        )
+        prop_result = proposer.propose(
+            main_deck=pool.base_main_deck,
+            egg_deck=pool.eggs,
+            max_swaps=max_swaps,
+            top_k=top_k,
+        )
+
+        variants: Dict[str, List[str]] = {"base": list(pool.base_main_deck) + list(pool.eggs)}
+        for plan in prop_result.plans[:top_k]:
+            variants[plan.plan_id] = list(plan.resulting_main_deck) + list(pool.eggs)
+
+        sim = DeckSimulator(
+            pilot_policy_path=pilot_path,
+            opponent_policy=opponent_policy_path,
+            games_per_eval=tier1_games,
+            max_turns=200,
+            n_workers=n_workers,
+            cache_enabled=True,
+            seed=seed,
+        )
+        verifier = MultiFidelityVerifier(simulator=sim, field_snapshot=field_snapshot)
+        tier1_reports, ranking = verifier.verify_tier1(variants)
+        base_wr = tier1_reports["base"].weighted_wr
+        best_id = ranking[0] if ranking else "base"
+        best_wr = tier1_reports[best_id].weighted_wr if best_id in tier1_reports else base_wr
+
+        verify_dict: Dict[str, Any] = {
+            "base_wr": base_wr,
+            "best_variant_id": best_id,
+            "best_wr": best_wr,
+            "best_delta": best_wr - base_wr,
+            "tier1_ranking": ranking,
+            "sprt_decision": None,
+            "fidelity_spearman_rho": None,
+            "needs_targeted_distill": False,
+        }
+
+        if run_tier2:
+            def _tier2_batch_eval(var_deck: List[str], snap: Any, n_pairs: int, batch_seed: int) -> Tuple[int, int]:
+                rep = DeckSimulator(
+                    pilot_policy_path=pilot_path,
+                    opponent_policy=opponent_policy_path,
+                    games_per_eval=max(2, n_pairs * 2),
+                    max_turns=200,
+                    n_workers=n_workers,
+                    cache_enabled=False,
+                    seed=batch_seed,
+                ).evaluate_deck_detailed(var_deck, snap, collect_card_telemetry=False)
+                wins = sum(m.wins for m in rep.matchups.values())
+                games = sum(m.wins + m.losses + m.draws for m in rep.matchups.values())
+                return wins, games
+
+            t2_res = verifier.verify_tier2_sprt(
+                variants=variants,
+                tier1_reports=tier1_reports,
+                tier2_batch_eval_fn=_tier2_batch_eval,
+                seed=seed,
+            )
+            verify_dict["sprt_decision"] = t2_res.sprt_decisions.get(best_id)
+            verify_dict["fidelity_spearman_rho"] = t2_res.fidelity_spearman_rho
+            verify_dict["needs_targeted_distill"] = t2_res.needs_targeted_distill
+            verify_dict["tier2_result"] = t2_res.to_dict()
+
+        return {
+            "archetype": archetype,
+            "propose_result": prop_result.to_dict(),
+            "verify_result": verify_dict,
+        }
+    except Exception as exc:
+        logger.error("Hybrid propose & verify failed: %s", exc)
         return None
 
 
@@ -588,6 +766,10 @@ def print_report(
     color_distributions: Optional[list] = None,
     normalized_meta: Optional[Any] = None,
     decklist_reports: Optional[Dict[str, dict]] = None,
+    field_snapshot: Optional[Any] = None,
+    curve_reports: Optional[Dict[str, Any]] = None,
+    eval_reports: Optional[Dict[str, Any]] = None,
+    hybrid_verification: Optional[dict] = None,
 ) -> None:
     """Print the full store night report."""
 
@@ -762,6 +944,84 @@ def print_report(
                               f"({ct.trend_slope * 100:.1f}%/period)")
 
     # --- Skipped opponents ---
+    # --- Field Coverage Audit (Architect v2) ---
+    if field_snapshot is not None:
+        cov = field_snapshot.coverage
+        print(f"\n  FIELD COVERAGE & ROOM MODEL ({field_snapshot.source}):")
+        print(
+            f"  Exact local share: {cov.exact_local_share * 100:.1f}%  |  "
+            f"Dropped meta share: {cov.dropped_meta_share * 100:.1f}%  |  "
+            f"Active slots: {len(field_snapshot.opponents)}"
+        )
+        if cov.fallback_substitutions:
+            print(f"  Fallback substitutions ({len(cov.fallback_substitutions)}):")
+            for sub in cov.fallback_substitutions[:5]:
+                sim_str = f" (Jaccard={sub.jaccard_similarity:.2f})" if sub.jaccard_similarity is not None else ""
+                print(
+                    f"    - {sub.archetype} ({sub.player_name or 'store'}) -> "
+                    f"{sub.fallback_tier}{sim_str} missing={len(sub.missing_cards)}"
+                )
+        if cov.dropped_archetypes:
+            print(f"  Dropped archetypes ({len(cov.dropped_archetypes)}):")
+            for da in cov.dropped_archetypes[:5]:
+                print(f"    - {da['archetype']} ({da.get('raw_weight', 0) * 100:.1f}%)")
+
+    # --- Analytical Hypergeometric Curve Summary (Architect v2) ---
+    if curve_reports:
+        print(f"\n  ANALYTICAL CURVE SUMMARY (Hypergeometric + 1-Mulligan):")
+        print(
+            f"  {'Archetype':<22} {'Lv3':>4} {'Lv3Mull':>8} {'EggLv3':>7} "
+            f"{'3->4 T2':>8} {'Brick%':>7} {'Whiff%':>7}"
+        )
+        print(f"  {'-' * 22} {'-' * 4} {'-' * 8} {'-' * 7} {'-' * 8} {'-' * 7} {'-' * 7}")
+        for arch_name, cm in curve_reports.items():
+            print(
+                f"  {arch_name:<22} {cm.counts.get('lv3', 0):>4} "
+                f"{cm.p_lv3_mull * 100:>7.1f}% {cm.p_egg_matched_lv3_mull * 100:>6.1f}% "
+                f"{cm.p_lv3_and_legal_lv4_t2 * 100:>7.1f}% {cm.p_brick_mull * 100:>6.1f}% "
+                f"{cm.worst_searcher_whiff_rate * 100:>6.1f}%"
+            )
+
+    # --- Pilot Matchup Loss-Mass & Card Telemetry (Architect v2) ---
+    if eval_reports and best_arch and best_arch in eval_reports:
+        rep = eval_reports[best_arch]
+        print(
+            f"\n  PILOT DIAGNOSTICS ({best_arch} | pilot={rep.pilot_id} | "
+            f"WR={rep.weighted_wr * 100:.1f}% +/- {rep.weighted_wr_se * 100:.1f}%):"
+        )
+        loss_sorted = sorted(
+            rep.matchups.values(), key=lambda m: m.loss_mass, reverse=True
+        )
+        if loss_sorted:
+            print(
+                f"  {'Opponent':<20} {'Share':>6} {'WR':>6} {'LossM':>6} "
+                f"{'1st/2nd':>11} {'Brick':>6} {'V0':>6}"
+            )
+            print(f"  {'-' * 20} {'-' * 6} {'-' * 6} {'-' * 6} {'-' * 11} {'-' * 6} {'-' * 6}")
+            for m in loss_sorted[:8]:
+                f_str = f"{m.wr_first * 100:.0f}" if m.wr_first is not None else "--"
+                s_str = f"{m.wr_second * 100:.0f}" if m.wr_second is not None else "--"
+                split_str = f"{f_str}%/{s_str}%"
+                v0_str = f"{m.avg_v0:+.2f}" if m.avg_v0 is not None else "   n/a"
+                print(
+                    f"  {m.archetype:<20} {m.weight * 100:>5.1f}% {m.wr * 100:>5.1f}% "
+                    f"{m.loss_mass * 100:>5.1f}% {split_str:>11} "
+                    f"{m.brick_rate * 100:>5.1f}% {v0_str:>6}"
+                )
+        seen_cards = [c for c in rep.cards.values() if c.games_seen_in_hand > 0]
+        if seen_cards:
+            seen_cards.sort(key=lambda c: (-c.dead_in_hand_rate, c.play_conversion))
+            print(f"\n  CARD TELEMETRY WATCHLIST (highest dead-in-hand / lowest conversion):")
+            print(f"  {'Card ID':<14} {'xN':>3} {'Seen%':>6} {'Conv%':>6} {'Dead%':>6} {'GIH dWR':>8}")
+            print(f"  {'-' * 14} {'-' * 3} {'-' * 6} {'-' * 6} {'-' * 6} {'-' * 8}")
+            for c in seen_cards[:8]:
+                print(
+                    f"  {c.card_id:<14} {c.copies:>3} {c.seen_in_hand_rate * 100:>5.1f}% "
+                    f"{c.play_conversion * 100:>5.1f}% {c.dead_in_hand_rate * 100:>5.1f}% "
+                    f"{c.gih_wr_delta * 100:>+7.1f}%"
+                )
+
+    # --- Skipped opponents ---
     if skipped_opponents:
         print(f"\n  Skipped {len(skipped_opponents)} archetypes (no simulatable decklists):")
         for name in skipped_opponents[:5]:
@@ -786,6 +1046,34 @@ def print_report(
         if opt_deck:
             output_dir = optimization.get("output_dir", "store_night_runs")
             print(f"  Optimized deck saved to: {output_dir}")
+
+    if hybrid_verification:
+        vr = hybrid_verification.get("verify_result", {})
+        pr = hybrid_verification.get("propose_result", {})
+        arch_label = hybrid_verification.get("archetype", optimize_archetype or "")
+        print(f"\n  HYBRID SWAP PLAN & VERIFICATION ({arch_label}):")
+        print(
+            f"  Baseline WR: {vr.get('base_wr', 0.0) * 100:.1f}%  |  "
+            f"Best Variant: {vr.get('best_variant_id', 'base')} "
+            f"({vr.get('best_wr', 0.0) * 100:.1f}%, "
+            f"delta={vr.get('best_delta', 0.0) * 100:+.1f}%)"
+        )
+        plans_by_id = {p["plan_id"]: p for p in pr.get("plans", [])}
+        best_id = vr.get("best_variant_id")
+        if best_id and best_id in plans_by_id:
+            plan = plans_by_id[best_id]
+            swaps_str = ", ".join(
+                f"-{s['removed']}/+{s['added']}" for s in plan.get("swaps", [])
+            )
+            print(f"  Swaps ({plan.get('source', 'hybrid')}): {swaps_str or '(none)'}")
+        if vr.get("sprt_decision"):
+            print(f"  Tier-2 SPRT Decision: {vr['sprt_decision']}")
+        if vr.get("needs_targeted_distill"):
+            print(
+                f"  WARNING: Tier-1/Tier-2 rank disagreement "
+                f"(Spearman rho={vr.get('fidelity_spearman_rho')}) — "
+                f"flagged for targeted search distillation."
+            )
 
     print()
 
@@ -917,6 +1205,54 @@ Examples:
         help="Comma-separated additional store names for side-by-side comparison",
     )
     parser.add_argument(
+        "--roster-override", default=None,
+        help="Path to optional Monday roster override JSON (confirmed/excluded players, deck overrides)",
+    )
+    parser.add_argument(
+        "--half-life", type=float, default=21.0,
+        help="Recency decay half-life in days for local player/deck weighting (default: 21.0)",
+    )
+    parser.add_argument(
+        "--threat-weight", type=float, default=0.30,
+        help="Swiss top-table threat weighting factor in [0.0, 0.5] (default: 0.30)",
+    )
+    parser.add_argument(
+        "--walkin-prior", type=float, default=0.20,
+        help="Weight reserved for walk-in / meta-velocity prior in [0.0, 1.0] (default: 0.20)",
+    )
+    parser.add_argument(
+        "--opponent-pilots", default="greedy",
+        help='Opponent pilot policy path, "greedy", or "random" (default: greedy)',
+    )
+    parser.add_argument(
+        "--seed", type=int, default=42,
+        help="Base CRN RNG seed for paired evaluation (default: 42)",
+    )
+    parser.add_argument(
+        "--emit-field-json", default=None,
+        help="Optional path to save the constructed MetaFieldSnapshot JSON",
+    )
+    parser.add_argument(
+        "--emit-eval-json", default=None,
+        help="Optional path to save the full DeckEvalReport & CurveMetrics JSON",
+    )
+    parser.add_argument(
+        "--surrogate-model", default=None,
+        help="Optional PairwiseMatchupSurrogate .pt checkpoint for fast HybridProposer",
+    )
+    parser.add_argument(
+        "--policy-model", default=None,
+        help="Optional MetaAttentionSwapPolicy .pt checkpoint for HybridProposer",
+    )
+    parser.add_argument(
+        "--max-swaps", type=int, default=6,
+        help="Maximum card swaps per HybridProposer plan (default: 6)",
+    )
+    parser.add_argument(
+        "--tier2-verify", action="store_true",
+        help="Run Stage-1 CRN + Stage-2 Adaptive SPRT verification on top proposed plans",
+    )
+    parser.add_argument(
         "--verbose", action="store_true",
         help="Enable debug logging",
     )
@@ -1040,11 +1376,48 @@ Examples:
               file=sys.stderr)
         sys.exit(1)
 
-    # --- Build opponent list ---
-    exclude = set(my_decks.keys())
-    opponents, skipped = build_opponent_list(
-        scoped, exclude, min_plays=args.min_plays
+    # --- Build local meta field snapshot (Architect v2 Field Builder) ---
+    from digimon_gym.agents.architect_field import (
+        FieldBuilderConfig,
+        RosterOverride,
+        build_store_field,
     )
+
+    roster_override = (
+        RosterOverride.from_json_file(args.roster_override)
+        if args.roster_override
+        else None
+    )
+    field_cfg = FieldBuilderConfig(
+        half_life_days=args.half_life,
+        threat_weight=args.threat_weight,
+        walkin_prior=args.walkin_prior,
+        min_plays=args.min_plays,
+    )
+    exclude = set(my_decks.keys())
+    field_snapshot = build_store_field(
+        store_name=store.name,
+        store_id=store.store_id,
+        scene_id=store.scene_id,
+        since_date=since_date,
+        event_type=args.event_type,
+        exclude_archetypes=exclude,
+        roster_override=roster_override,
+        config=field_cfg,
+    )
+
+    if args.emit_field_json:
+        out_p = Path(args.emit_field_json)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(field_snapshot.to_dict(), indent=2), encoding="utf-8")
+        print(f"Saved MetaFieldSnapshot to {out_p}")
+
+    opponents: List[Tuple[List[str], float, str]] = [
+        (slot.deck_pool[0].cards, slot.weight, slot.archetype)
+        for slot in field_snapshot.opponents
+        if slot.deck_pool
+    ]
+    skipped = [d["archetype"] for d in field_snapshot.coverage.dropped_archetypes]
 
     if not opponents:
         print("ERROR: No valid opponents could be built from meta data.",
@@ -1052,19 +1425,39 @@ Examples:
         sys.exit(1)
 
     print(f"Opponents: {len(opponents)} archetypes "
-          f"({len(skipped)} skipped)")
+          f"({len(skipped)} dropped, exact local share="
+          f"{field_snapshot.coverage.exact_local_share * 100:.0f}%)")
 
-    # --- Evaluate ---
+    # --- Evaluate (detailed diagnostics + hypergeometric curve) ---
     print(f"\nEvaluating {len(my_decks)} archetypes vs {len(opponents)} "
-          f"opponents ({args.games} games/matchup)...")
+          f"opponents ({args.games} total games, seed={args.seed})...")
 
-    eval_results = evaluate_archetypes(
+    eval_results, eval_reports, curve_reports = evaluate_archetypes_detailed(
         my_decks=my_decks,
-        opponents=opponents,
+        field_snapshot=field_snapshot,
         pilot_path=args.pilot,
+        opponent_policy=args.opponent_pilots,
         games_per_eval=args.games,
         n_workers=args.workers,
+        seed=args.seed,
     )
+
+    if args.emit_eval_json:
+        out_e = Path(args.emit_eval_json)
+        out_e.parent.mkdir(parents=True, exist_ok=True)
+        out_e.write_text(
+            json.dumps(
+                {
+                    "store_name": store.name,
+                    "since_date": since_date,
+                    "eval_reports": {k: v.to_dict() for k, v in eval_reports.items()},
+                    "curve_reports": {k: v.to_dict() for k, v in curve_reports.items()},
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        print(f"Saved evaluation & curve diagnostics to {out_e}")
 
     # --- Classify meta ---
     threats, sleepers, insufficient = classify_archetypes(
@@ -1143,10 +1536,15 @@ Examples:
 
     # --- Optimization ---
     optimization = None
+    hybrid_verification = None
     optimize_archetype = None
     personal_pool_size = scraped_pool_size = general_pool_size = 0
 
-    if args.optimize and eval_results:
+    use_hybrid_v2 = bool(
+        args.surrogate_model or args.policy_model or args.tier2_verify
+    )
+
+    if (args.optimize or use_hybrid_v2) and eval_results:
         best = max(eval_results.items(), key=lambda x: x[1]["etwr"])
         optimize_archetype = best[0]
         best_deck = my_decks[optimize_archetype]
@@ -1174,18 +1572,42 @@ Examples:
                 scraped_cards - personal_cards - general_cards - set(best_deck)
             )
 
-        print(f"\nOptimizing {optimize_archetype} for this meta "
-              f"({args.optimize_episodes} episodes)...")
+        if use_hybrid_v2:
+            print(
+                f"\nRunning HybridProposer + MultiFidelityVerifier for "
+                f"{optimize_archetype} (max_swaps={args.max_swaps}, "
+                f"tier2={args.tier2_verify})..."
+            )
+            hybrid_verification = run_hybrid_propose_and_verify(
+                archetype=optimize_archetype,
+                deck=best_deck,
+                field_snapshot=field_snapshot,
+                personal_library=personal_lib,
+                pilot_path=args.pilot,
+                opponent_policy_path=args.opponent_pilots,
+                surrogate_model_path=args.surrogate_model,
+                policy_model_path=args.policy_model,
+                max_swaps=args.max_swaps,
+                tier1_games=args.games,
+                run_tier2=args.tier2_verify,
+                n_workers=args.workers,
+                seed=args.seed,
+                baseline_diagnostics=eval_reports.get(optimize_archetype),
+            )
+        else:
+            print(f"\nOptimizing {optimize_archetype} for this meta "
+                  f"({args.optimize_episodes} episodes)...")
 
-        optimization = run_optimization(
-            archetype=optimize_archetype,
-            deck=best_deck,
-            opponents=opponents,
-            personal_library=personal_lib,
-            pilot_path=args.pilot,
-            episodes=args.optimize_episodes,
-            n_workers=args.workers,
-        )
+            optimization = run_optimization(
+                archetype=optimize_archetype,
+                deck=best_deck,
+                opponents=opponents,
+                personal_library=personal_lib,
+                pilot_path=args.pilot,
+                episodes=args.optimize_episodes,
+                n_workers=args.workers,
+                opponent_policy_path=args.opponent_pilots,
+            )
 
     # --- Print report ---
     print_report(
@@ -1213,6 +1635,10 @@ Examples:
         color_distributions=color_dist,
         normalized_meta=normalized_meta,
         decklist_reports=decklist_reports,
+        field_snapshot=field_snapshot,
+        curve_reports=curve_reports,
+        eval_reports=eval_reports,
+        hybrid_verification=hybrid_verification,
     )
 
 
