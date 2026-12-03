@@ -368,6 +368,7 @@ def test_evaluate_deck_detailed_telemetry_and_cancel():
     assert "CARD-PLAY" in report.cards
     assert "CARD-DEAD" in report.cards
     assert report.cards["CARD-PLAY"].choices > 0
+    assert report.cards["CARD-PLAY"].dead_in_hand_rate == pytest.approx(0.0)
     assert report.cards["CARD-DEAD"].dead_in_hand_rate == pytest.approx(1.0)
 
     # JSON round-trip
@@ -549,3 +550,50 @@ def test_live_rust_deck_simulator_detailed_smoke():
     assert arch2 in report.matchups
     assert len(report.matchups[arch2].opp_gameplay_signature) == 12
     assert len(report.cards) > 0
+
+
+def test_option_played_from_hand_not_flagged_dead_in_hand():
+    """Options cast from hand resolve without a Battle Area Play event and must not show 100% dead_in_hand."""
+
+    class _OptionRunner(_FakeRunner):
+        def step(self, action):
+            active_deck = self.deck1 if self.current_player_id == 1 else self.deck2
+            first_card = list(dict.fromkeys(active_deck))[0]
+            if action == 0:
+                # Rust Options emit Trash / EffectActivated, NOT GameEvent::Play
+                self._events.append(
+                    {
+                        "type": "Trash",
+                        "player": self.current_player_id,
+                        "source_card_id": first_card,
+                        "meta": {},
+                    }
+                )
+            self.step_idx += 1
+            self.current_player_id = 2 if self.current_player_id == 1 else 1
+            if self.step_idx >= 4:
+                self.is_game_over = True
+                self.winner_id = 1
+
+    field = build_field_from_custom(
+        [{"archetype": "Opp", "weight": 1.0, "deck": ["OPP-1"] * 50}],
+        implemented_cards={"OPP-1"},
+    )
+    deck = ["OPT-PLAY"] * 25 + ["OPT-DEAD"] * 25
+    sim = DeckSimulator(
+        pilot_policy_path="greedy",
+        opponent_policy="greedy",
+        games_per_eval=4,
+        n_workers=1,
+        seed=7,
+    )
+    sim._pilot = _ValuedMockPilot([0.1, 0.4])
+    sim._opponent = _ValuedMockPilot([0.0, 0.0])
+
+    with patch("digimon_gym.agents.architect_simulator.RustHeadlessGame", _OptionRunner):
+        report = sim.evaluate_deck_detailed(deck, field, collect_card_telemetry=True)
+
+    assert report.cards["OPT-PLAY"].choices > 0
+    assert report.cards["OPT-PLAY"].dead_in_hand_rate == pytest.approx(0.0)
+    assert report.cards["OPT-PLAY"].avg_first_entry_turn is not None
+    assert report.cards["OPT-DEAD"].dead_in_hand_rate == pytest.approx(1.0)
