@@ -22,6 +22,7 @@
 pub mod recording;
 pub mod replay;
 pub mod report;
+pub mod shards;
 pub mod triage;
 
 use std::collections::HashMap;
@@ -34,10 +35,13 @@ pub use recording::{
     parse_jsonl, GameEnd, GameStart, RecordingV1, Row, SchemaError, SUPPORTED_SCHEMA_VERSION,
 };
 pub use replay::{
-    replay_recording, ActorMismatch, IllegalAction, ReplayConfig, ReplayFail, ReplayOutcome,
-    WinnerMismatch,
+    replay_recording, replay_recording_with_capture, ActorMismatch, IllegalAction, ReplayConfig,
+    ReplayFail, ReplayOutcome, WinnerMismatch,
 };
 pub use report::{aggregate, aggregate_triaged, ParityReport, PerCardEntry};
+pub use shards::{
+    EmittedGameMeta, InformationRegime, SeatFilter, ShardEmitConfig, ShardEmitSummary, ShardEmitter,
+};
 pub use triage::{triage_failure, Quarantine, QuarantineEntry, Triage};
 
 /// Load `data/cards.json` (or the given path) into the engine's card-data

@@ -13,6 +13,7 @@ import argparse
 import gzip
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -368,6 +369,356 @@ class PartialArchetypeClassifier:
             matched_cards=top_hits,
             observed_count=len(obs_unique),
         )
+
+
+# ── DigiLab / Deck-Library Partial Decklist Completion ──────────────────────
+
+@dataclass
+class CompletedSeatDeck:
+    main_deck: List[str]
+    egg_deck: List[str]
+    matched_archetype: Optional[str]
+    template_source: str
+    template_deck_id: Optional[str]
+    overlap_score: float
+    observed_main_count: int
+    completed_main_added: int
+    completed_eggs_added: int
+    used_starter_filler: bool = False
+
+
+def _load_egg_card_ids(cards_json_path: Path = Path("data/cards.json")) -> Set[str]:
+    if not cards_json_path.exists():
+        return set()
+    raw = json.loads(cards_json_path.read_text(encoding="utf-8"))
+    eggs: Set[str] = set()
+    items = raw.values() if isinstance(raw, dict) else raw
+    for entry in items:
+        if not isinstance(entry, dict):
+            continue
+        cid = entry.get("card_id") or entry.get("id")
+        kind = entry.get("card_kind")
+        if cid and (kind in (3, "DigiEgg", "Digitama", "Digi-Egg")):
+            eggs.add(str(cid))
+    return eggs
+
+
+def _parse_deck_library_entry_counts(dl: Dict[str, Any], egg_ids: Set[str]) -> Tuple[Counter, Counter]:
+    main_c: Counter = Counter()
+    egg_c: Counter = Counter()
+    raw_payload = dl.get("decklist_json") if dl.get("decklist_json") is not None else dl.get("decklist")
+    if isinstance(raw_payload, str):
+        try:
+            parsed = json.loads(raw_payload)
+        except json.JSONDecodeError:
+            parsed = None
+    else:
+        parsed = raw_payload
+
+    if isinstance(parsed, dict):
+        for cat in ("egg", "eggs"):
+            for item in parsed.get(cat) or ():
+                sc, num, cnt = item.get("set"), item.get("number"), item.get("count", 0)
+                if sc and num and cnt:
+                    egg_c[f"{sc}-{num}"] += int(cnt)
+        for cat in ("digimon", "tamer", "tamers", "option", "options"):
+            for item in parsed.get(cat) or ():
+                sc, num, cnt = item.get("set"), item.get("number"), item.get("count", 0)
+                if sc and num and cnt:
+                    cid = f"{sc}-{num}"
+                    if cid in egg_ids:
+                        egg_c[cid] += int(cnt)
+                    else:
+                        main_c[cid] += int(cnt)
+    elif isinstance(parsed, list):
+        for cid in parsed:
+            if not isinstance(cid, str):
+                continue
+            if cid in egg_ids:
+                egg_c[cid] += 1
+            else:
+                main_c[cid] += 1
+    return main_c, egg_c
+
+
+class DigiLabDeckCompleter:
+    """Theorizes complete 50-card main + 4-card egg lists for partial Aegis replays.
+
+    Uses real tournament lists from `data/deck_library.json` (which ingests
+    DigiLab API & DCG Nexus tournament lists) plus optional live DigiLab API
+    refresh when `DIGILAB_API_KEY` is configured. Observed replay cards are
+    always preserved verbatim; only unseen deck slots are filled from the
+    highest-overlap admissible tournament list instead of padding with starter
+    deck Agumon (`BT1-010`) / Koromon (`BT1-001`).
+    """
+
+    SOURCE_PRIORITY: Dict[str, float] = {
+        "digilab_api": 4.0,
+        "dcg_nexus": 4.0,
+        "digimonmeta": 3.0,
+        "digilab": 2.5,
+        "egman": 2.0,
+        "digimoncard_io": 1.0,
+    }
+
+    def __init__(
+        self,
+        deck_library: Dict[str, Any],
+        *,
+        egg_ids: Optional[Set[str]] = None,
+        playable_ids: Optional[Set[str]] = None,
+        admissible_ids: Optional[Set[str]] = None,
+    ):
+        self.egg_ids: Set[str] = set(egg_ids) if egg_ids is not None else _load_egg_card_ids()
+        self.playable_ids: Optional[Set[str]] = set(playable_ids) if playable_ids is not None else None
+        self.admissible_ids: Optional[Set[str]] = set(admissible_ids) if admissible_ids is not None else None
+
+        # Per canonical archetype: list of (source, deck_id, main_counts, egg_counts)
+        self.templates_by_arch: Dict[str, List[Tuple[str, str, Counter, Counter]]] = defaultdict(list)
+        self.arch_main_freq: Dict[str, Counter] = defaultdict(Counter)
+        self.arch_egg_freq: Dict[str, Counter] = defaultdict(Counter)
+
+        for raw_name, entry in (deck_library.get("archetypes") or {}).items():
+            canon = _try_canonicalize(raw_name)
+            for idx, dl in enumerate(entry.get("decklists") or ()):
+                main_c, egg_c = _parse_deck_library_entry_counts(dl, self.egg_ids)
+                if not main_c:
+                    continue
+                src = str(dl.get("source") or "deck_library")
+                did = str(dl.get("deck_id") or f"{canon}:{idx}")
+                self.templates_by_arch[canon].append((src, did, main_c, egg_c))
+                for cid, cnt in main_c.items():
+                    self.arch_main_freq[canon][cid] += cnt
+                for cid, cnt in egg_c.items():
+                    self.arch_egg_freq[canon][cid] += cnt
+
+    @classmethod
+    def from_files(
+        cls,
+        *,
+        deck_library_path: Path = Path("data/deck_library.json"),
+        cards_json_path: Path = Path("data/cards.json"),
+        admissibility_path: Path = Path("data/card_admissibility.json"),
+        extra_digilab_decks: Optional[Sequence[Dict[str, Any]]] = None,
+    ) -> "DigiLabDeckCompleter":
+        lib = json.loads(deck_library_path.read_text(encoding="utf-8"))
+        if extra_digilab_decks:
+            archs = lib.setdefault("archetypes", {})
+            for d in extra_digilab_decks:
+                aname = str(d.get("archetype_name") or "Unknown")
+                archs.setdefault(aname, {}).setdefault("decklists", []).append(d)
+        egg_ids = _load_egg_card_ids(cards_json_path)
+        playable_ids: Optional[Set[str]] = None
+        try:
+            playable_ids = load_engine_playable_ids()
+        except Exception:
+            playable_ids = None
+        admissible_ids: Optional[Set[str]] = None
+        if admissibility_path.exists():
+            adm = load_admissibility_cards(admissibility_path)
+            admissible_ids = {
+                cid for cid, meta in adm.items() if isinstance(meta, dict) and meta.get("admissible")
+            }
+        return cls(
+            lib,
+            egg_ids=egg_ids,
+            playable_ids=playable_ids,
+            admissible_ids=admissible_ids,
+        )
+
+    def _card_allowed(self, cid: str, *, require_admissible: bool = True) -> bool:
+        if self.playable_ids is not None and cid not in self.playable_ids:
+            return False
+        if require_admissible and self.admissible_ids is not None and cid not in self.admissible_ids:
+            return False
+        return True
+
+    def complete_seat_deck(
+        self,
+        observed_main: Counter,
+        observed_eggs: Counter,
+        *,
+        archetype_hint: Optional[str] = None,
+        deck_icon: Optional[str] = None,
+        target_main: int = 50,
+        target_eggs: int = 4,
+    ) -> CompletedSeatDeck:
+        obs_main = Counter({k: int(v) for k, v in observed_main.items() if int(v) > 0 and k not in self.egg_ids})
+        obs_eggs = Counter({k: int(v) for k, v in observed_eggs.items() if int(v) > 0})
+        for k, v in list(observed_main.items()):
+            if k in self.egg_ids and int(v) > 0:
+                obs_eggs[k] += int(v)
+
+        obs_all = obs_main + obs_eggs
+        obs_total = max(sum(obs_all.values()), 1)
+
+        # Gather candidate templates: prefer predicted archetype, else scan full library
+        candidates: List[Tuple[str, str, str, Counter, Counter]] = []
+        canon_hint = _try_canonicalize(archetype_hint) if archetype_hint else None
+        if canon_hint and canon_hint in self.templates_by_arch:
+            for src, did, mc, ec in self.templates_by_arch[canon_hint]:
+                candidates.append((canon_hint, src, did, mc, ec))
+        if not candidates:
+            for aname, tlist in self.templates_by_arch.items():
+                for src, did, mc, ec in tlist:
+                    candidates.append((aname, src, did, mc, ec))
+
+        best_score = -1.0
+        best_tuple: Optional[Tuple[str, str, str, Counter, Counter]] = None
+        for item in candidates:
+            aname, src, did, mc, ec = item
+            cand_all = mc + ec
+            inter = sum(min(obs_all[c], cand_all[c]) for c in obs_all)
+            if inter == 0 and not (deck_icon and deck_icon in cand_all):
+                continue
+            overlap = inter / obs_total
+            icon_bonus = 0.15 if (deck_icon and deck_icon in cand_all) else 0.0
+            src_bonus = 0.05 * (self.SOURCE_PRIORITY.get(src, 1.0) / 4.0)
+            adm_hits = sum(1 for c in cand_all if self._card_allowed(c, require_admissible=True))
+            adm_bonus = 0.10 * (adm_hits / max(len(cand_all), 1))
+            score = overlap + icon_bonus + src_bonus + adm_bonus
+            if score > best_score:
+                best_score = score
+                best_tuple = item
+
+        out_main = Counter(obs_main)
+        out_eggs = Counter(obs_eggs)
+        matched_arch = best_tuple[0] if best_tuple else canon_hint
+        template_src = best_tuple[1] if best_tuple else "none"
+        template_id = best_tuple[2] if best_tuple else None
+
+        def _fill_from_counts(
+            target: Counter,
+            source_counts: Iterable[Tuple[str, int]],
+            goal: int,
+            *,
+            require_admissible: bool,
+            for_eggs: bool,
+        ) -> None:
+            cur_total = sum(target.values())
+            for cid, desired in source_counts:
+                if cur_total >= goal:
+                    break
+                if for_eggs != (cid in self.egg_ids):
+                    continue
+                if not self._card_allowed(cid, require_admissible=require_admissible):
+                    continue
+                cap = min(4, desired)
+                if target[cid] < cap:
+                    add = min(cap - target[cid], goal - cur_total)
+                    target[cid] += add
+                    cur_total += add
+
+        # 1. Fill unseen main-deck cards from best-matching DigiLab/library template
+        if best_tuple is not None:
+            _, _, _, tmpl_main, tmpl_eggs = best_tuple
+            ordered_main = sorted(tmpl_main.items(), key=lambda kv: (-kv[1], kv[0]))
+            ordered_eggs = sorted(tmpl_eggs.items(), key=lambda kv: (-kv[1], kv[0]))
+            _fill_from_counts(out_main, ordered_main, target_main, require_admissible=True, for_eggs=False)
+            _fill_from_counts(out_main, ordered_main, target_main, require_admissible=False, for_eggs=False)
+            _fill_from_counts(out_eggs, ordered_eggs, target_eggs, require_admissible=True, for_eggs=True)
+            _fill_from_counts(out_eggs, ordered_eggs, target_eggs, require_admissible=False, for_eggs=True)
+
+        # 2. Archetype empirical frequency fallback (for off-meta tech mismatches)
+        if matched_arch and matched_arch in self.arch_main_freq:
+            if sum(out_main.values()) < target_main:
+                freq_main = [(cid, 4) for cid, _ in self.arch_main_freq[matched_arch].most_common()]
+                _fill_from_counts(out_main, freq_main, target_main, require_admissible=True, for_eggs=False)
+                _fill_from_counts(out_main, freq_main, target_main, require_admissible=False, for_eggs=False)
+            if sum(out_eggs.values()) < target_eggs:
+                freq_eggs = [(cid, 4) for cid, _ in self.arch_egg_freq[matched_arch].most_common()]
+                _fill_from_counts(out_eggs, freq_eggs, target_eggs, require_admissible=True, for_eggs=True)
+                _fill_from_counts(out_eggs, freq_eggs, target_eggs, require_admissible=False, for_eggs=True)
+
+        # 3. Observed-card 4-copy completion before ever touching generic starter filler
+        if sum(out_main.values()) < target_main and obs_main:
+            obs_order = [(cid, 4) for cid, _ in obs_main.most_common()]
+            _fill_from_counts(out_main, obs_order, target_main, require_admissible=False, for_eggs=False)
+        if sum(out_eggs.values()) < target_eggs and obs_eggs:
+            obs_egg_order = [(cid, 4) for cid, _ in obs_eggs.most_common()]
+            _fill_from_counts(out_eggs, obs_egg_order, target_eggs, require_admissible=False, for_eggs=True)
+
+        used_filler = False
+        while sum(out_main.values()) < target_main:
+            out_main["BT1-010"] += 1
+            used_filler = True
+        while sum(out_eggs.values()) < target_eggs:
+            out_eggs["BT1-001"] += 1
+            used_filler = True
+
+        main_list: List[str] = []
+        for cid in sorted(out_main.keys()):
+            main_list.extend([cid] * out_main[cid])
+        egg_list: List[str] = []
+        for cid in sorted(out_eggs.keys()):
+            egg_list.extend([cid] * out_eggs[cid])
+
+        obs_main_total = sum(obs_main.values())
+        obs_egg_total = sum(obs_eggs.values())
+        return CompletedSeatDeck(
+            main_deck=main_list,
+            egg_deck=egg_list,
+            matched_archetype=matched_arch,
+            template_source=template_src,
+            template_deck_id=template_id,
+            overlap_score=round(max(0.0, best_score), 4),
+            observed_main_count=obs_main_total,
+            completed_main_added=max(0, len(main_list) - obs_main_total),
+            completed_eggs_added=max(0, len(egg_list) - obs_egg_total),
+            used_starter_filler=used_filler,
+        )
+
+
+def fetch_digilab_api_decks_for_format(
+    *,
+    format_tag: str = "EX13",
+    cache_path: Optional[Path] = None,
+    max_pages: int = 3,
+) -> List[Dict[str, Any]]:
+    """Optionally enrich `DigiLabDeckCompleter` with recent decks from DigiLab REST API.
+
+    Uses `DIGILAB_API_KEY` via `tools.meta_loader.DigiLabApiClient` when available,
+    caching results to `cache_path` so repeated runs do not re-hit the API.
+    """
+    if cache_path is not None and cache_path.exists():
+        try:
+            return json.loads(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    import os
+    if not os.environ.get("DIGILAB_API_KEY"):
+        return []
+    try:
+        from tools.meta_loader import DigiLabApiClient  # type: ignore
+        client = DigiLabApiClient()
+        rows: List[Dict[str, Any]] = []
+        for page in range(1, max_pages + 1):
+            payload = client.get("/decklists", params={"format": format_tag, "page": page, "per_page": 100})
+            items = payload.get("data") if isinstance(payload, dict) else None
+            if not items:
+                break
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                dl = item.get("decklist")
+                if not dl:
+                    continue
+                rows.append({
+                    "deck_id": f"digilab_api:{item.get('id', len(rows))}",
+                    "source": "digilab_api",
+                    "archetype_name": item.get("archetype") or item.get("archetype_name") or "Unknown",
+                    "decklist": dl,
+                    "format": format_tag,
+                })
+            if len(items) < 100:
+                break
+        if cache_path is not None and rows:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        return rows
+    except Exception:
+        return []
 
 
 # ── Admissibility & Card Readiness Audit ────────────────────────────────────
@@ -797,14 +1148,21 @@ def classify_corpus(
 
 
 def _find_rust_binary(name: str) -> List[str]:
-    candidates = [
-        Path(f"E:/cargo-target/reimagine_ui_hearthstone_style/debug/{name}.exe"),
-        Path(f"target/debug/{name}.exe"),
-        Path(f"target/release/{name}.exe"),
-    ]
-    for cand in candidates:
-        if cand.exists():
-            return [str(cand)]
+    roots: List[Path] = []
+    cargo_target = os.environ.get("CARGO_TARGET_DIR")
+    if cargo_target:
+        roots.append(Path(cargo_target))
+    roots.append(Path("target"))
+    for troot in roots:
+        for rel in (
+            f"release/{name}.exe",
+            f"release/{name}",
+            f"debug/{name}.exe",
+            f"debug/{name}",
+        ):
+            cand = troot / rel
+            if cand.exists():
+                return [str(cand)]
     manifest = f"code/tools/{name}/Cargo.toml"
     return ["cargo", "run", "--manifest-path", manifest, "--"]
 
@@ -848,6 +1206,14 @@ def convert_and_verify(
     min_pool_overlap: float = 0.55,
     control_dir: Optional[Path] = None,
     admissibility_path: Path = Path("data/card_admissibility.json"),
+    complete_decks: bool = True,
+    use_digilab_api: bool = False,
+    emit_shards_dir: Optional[Path] = None,
+    tensor_profile: str = "standard_v3",
+    policy_weight: float = 1.0,
+    loser_policy_weight: Optional[float] = 0.35,
+    policy_label_smoothing: float = 0.05,
+    information_regime: str = "open-decklist",
 ) -> Dict[str, Any]:
     manifest_path = out_dir / "manifest.json"
     if deck_pool_path is not None or not manifest_path.exists():
@@ -891,25 +1257,82 @@ def convert_and_verify(
 
     traces_dir = out_dir / "traces"
     converted_dir = out_dir / "converted"
+    overrides_dir = out_dir / "completed_decks"
     traces_dir.mkdir(parents=True, exist_ok=True)
     converted_dir.mkdir(parents=True, exist_ok=True)
+    if complete_decks:
+        overrides_dir.mkdir(parents=True, exist_ok=True)
     # Remove stale converted JSONLs so parity_report reflects only the selected cohort.
     for old_jsonl in converted_dir.glob("*.jsonl"):
         old_jsonl.unlink()
+
+    completer: Optional[DigiLabDeckCompleter] = None
+    if complete_decks:
+        extra_digilab = (
+            fetch_digilab_api_decks_for_format(
+                format_tag=(sets_filter[0] if sets_filter else "EX13"),
+                cache_path=out_dir / "digilab_api_cache.json",
+            )
+            if use_digilab_api
+            else None
+        )
+        completer = DigiLabDeckCompleter.from_files(
+            admissibility_path=admissibility_path,
+            extra_digilab_decks=extra_digilab,
+        )
 
     aegis_bin = _find_rust_binary("aegis-replay")
     dcgo_bin = _find_rust_binary("dcgo-replay")
     extractor = "code/tools/aegis-replay/extract/extract_aegis_trace.mjs"
 
     converted_count = 0
+    completed_deck_stats: List[Dict[str, Any]] = []
     failures: List[Dict[str, str]] = []
     for rec in selected:
         rid = rec["id"]
         trace_path = traces_dir / f"{rid}.trace.jsonl"
         out_path = converted_dir / f"{rid}.jsonl"
+        extract_cmd = ["node", extractor, rec["file"], "--out", str(trace_path)]
         try:
+            if completer is not None and not all(rec.get("has_full_decks") or [False, False]):
+                replay_obj = decode_aegis_replay_bytes(Path(rec["file"]).read_bytes())
+                ev = extract_replay_card_evidence(replay_obj, replay_id=rid)
+                seat_overrides: List[Optional[Dict[str, List[str]]]] = [None, None]
+                seat_meta: List[Dict[str, Any]] = []
+                for seat in (0, 1):
+                    if ev.seat_full_decks[seat] and len(ev.seat_full_decks[seat] or ()) >= 50:
+                        continue
+                    arch_hint = (
+                        (rec.get(f"pool_seat{seat}_archetype") or {}).get("archetype")
+                        or (rec.get(f"seat{seat}_archetype") or {}).get("archetype")
+                    )
+                    comp = completer.complete_seat_deck(
+                        ev.seat_observed_cards[seat],
+                        ev.seat_observed_eggs[seat],
+                        archetype_hint=arch_hint,
+                        deck_icon=ev.deck_icons[seat],
+                    )
+                    seat_overrides[seat] = {
+                        "mainDeck": comp.main_deck,
+                        "eggDeck": comp.egg_deck,
+                    }
+                    seat_meta.append({
+                        "seat": seat,
+                        "matched_archetype": comp.matched_archetype,
+                        "template_source": comp.template_source,
+                        "template_deck_id": comp.template_deck_id,
+                        "overlap_score": comp.overlap_score,
+                        "completed_main_added": comp.completed_main_added,
+                        "used_starter_filler": comp.used_starter_filler,
+                    })
+                if any(seat_overrides):
+                    ov_path = overrides_dir / f"{rid}.decks.json"
+                    ov_path.write_text(json.dumps(seat_overrides, indent=2), encoding="utf-8")
+                    extract_cmd.extend(["--deck-override", str(ov_path)])
+                    completed_deck_stats.append({"id": rid, "seats": seat_meta})
+
             subprocess.run(
-                ["node", extractor, rec["file"], "--out", str(trace_path)],
+                extract_cmd,
                 check=True,
                 capture_output=True,
                 text=True,
@@ -927,8 +1350,32 @@ def convert_and_verify(
     parity_report: Dict[str, Any] = {}
     report_path = out_dir / "parity_report.json"
     if converted_count > 0:
+        dcgo_cmd = [
+            *dcgo_bin,
+            "--input",
+            str(converted_dir),
+            "--cards-json",
+            "data/cards.json",
+            "--output",
+            str(report_path),
+        ]
+        if emit_shards_dir is not None:
+            dcgo_cmd.extend([
+                "--emit-shards",
+                str(emit_shards_dir),
+                "--profile",
+                tensor_profile,
+                "--policy-weight",
+                str(policy_weight),
+                "--policy-label-smoothing",
+                str(policy_label_smoothing),
+                "--information-regime",
+                information_regime,
+            ])
+            if loser_policy_weight is not None:
+                dcgo_cmd.extend(["--loser-policy-weight", str(loser_policy_weight)])
         res = subprocess.run(
-            [*dcgo_bin, "--input", str(converted_dir), "--cards-json", "data/cards.json", "--output", str(report_path)],
+            dcgo_cmd,
             capture_output=True,
             text=True,
         )
@@ -953,9 +1400,13 @@ def convert_and_verify(
     out: Dict[str, Any] = {
         "selected": len(selected),
         "converted": converted_count,
+        "completed_partial_replays": len(completed_deck_stats),
+        "completed_deck_details": completed_deck_stats,
         "conversion_failures": failures,
         "parity_report": parity_report,
     }
+    if emit_shards_dir is not None:
+        out["emitted_shards_dir"] = str(emit_shards_dir)
     if control_report is not None:
         out["control_report"] = control_report
     return out
@@ -1002,6 +1453,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_conv.add_argument("--min-pool-overlap", type=float, default=0.55)
     p_conv.add_argument("--control-dir", type=Path, default=None, help="Optional DCGO replay directory as control")
     p_conv.add_argument("--admissibility", type=Path, default=Path("data/card_admissibility.json"))
+    p_conv.add_argument(
+        "--no-complete-decks",
+        action="store_true",
+        help="Disable DigiLab/deck_library partial deck completion (falls back to BT1-010/BT1-001 filler)",
+    )
+    p_conv.add_argument(
+        "--use-digilab-api",
+        action="store_true",
+        help="Also query live DigiLab REST API (requires DIGILAB_API_KEY) to enrich deck templates",
+    )
+    p_conv.add_argument(
+        "--emit-shards",
+        type=Path,
+        default=None,
+        help="Emit clean ReplayOutcome::Pass training shards directly via dcgo-replay",
+    )
+    p_conv.add_argument("--tensor-profile", default="standard_v3")
+    p_conv.add_argument("--policy-weight", type=float, default=1.0)
+    p_conv.add_argument("--loser-policy-weight", type=float, default=0.35)
+    p_conv.add_argument("--policy-label-smoothing", type=float, default=0.05)
+    p_conv.add_argument(
+        "--information-regime",
+        choices=("legacy-exact", "open-decklist"),
+        default="open-decklist",
+    )
 
     args = parser.parse_args(argv)
     sets = [s.strip() for s in args.sets.split(",") if s.strip()] if getattr(args, "sets", "") else []
@@ -1041,6 +1517,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             min_pool_overlap=args.min_pool_overlap,
             control_dir=args.control_dir,
             admissibility_path=args.admissibility,
+            complete_decks=not args.no_complete_decks,
+            use_digilab_api=args.use_digilab_api,
+            emit_shards_dir=args.emit_shards,
+            tensor_profile=args.tensor_profile,
+            policy_weight=args.policy_weight,
+            loser_policy_weight=args.loser_policy_weight,
+            policy_label_smoothing=args.policy_label_smoothing,
+            information_regime=args.information_regime,
         )
         print(json.dumps(res, indent=2))
     return 0

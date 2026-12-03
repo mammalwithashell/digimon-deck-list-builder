@@ -24,19 +24,24 @@ const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 function parseArgs(argv) {
   let input = null;
   let out = null;
+  let deckOverride = null;
   for (let i = 2; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--out" && i + 1 < argv.length) {
       out = argv[++i];
+    } else if (arg === "--deck-override" && i + 1 < argv.length) {
+      deckOverride = argv[++i];
     } else if (!input) {
       input = arg;
     }
   }
   if (!input) {
-    console.error("Usage: extract_aegis_trace.mjs <input.json|.aegis-replay> [--out <trace.jsonl>]");
+    console.error(
+      "Usage: extract_aegis_trace.mjs <input.json|.aegis-replay> [--out <trace.jsonl>] [--deck-override <decks.json>]",
+    );
     process.exit(2);
   }
-  return { input, out };
+  return { input, out, deckOverride };
 }
 
 function readReplayJson(filePath) {
@@ -239,7 +244,7 @@ function buildGlobalEntityMap(frames) {
   return map;
 }
 
-function buildOrderedDecks(frames, replayDecks, postMulliganFrameIdx) {
+function buildOrderedDecks(frames, replayDecks, postMulliganFrameIdx, deckOverrides = null) {
   const startState = frames[postMulliganFrameIdx].state;
   const globalEntityMap = buildGlobalEntityMap(frames);
   const result = {
@@ -650,9 +655,24 @@ function buildOrderedDecks(frames, replayDecks, postMulliganFrameIdx) {
     }
 
     const rawDeck = replayDecks?.[seat];
-    const mainPool = Array.isArray(rawDeck?.mainDeck) ? [...rawDeck.mainDeck] : [];
-    const eggPool = Array.isArray(rawDeck?.eggDeck) ? [...rawDeck.eggDeck] : [];
-    if (mainPool.length < 50) result.partial = true;
+    const overrideDeck = deckOverrides?.[seat];
+    const rawMain = Array.isArray(rawDeck?.mainDeck) ? [...rawDeck.mainDeck] : [];
+    const rawEggs = Array.isArray(rawDeck?.eggDeck) ? [...rawDeck.eggDeck] : [];
+    const mainPool =
+      rawMain.length >= 50
+        ? rawMain
+        : Array.isArray(overrideDeck?.mainDeck) && overrideDeck.mainDeck.length >= 50
+          ? [...overrideDeck.mainDeck]
+          : rawMain;
+    const eggPool =
+      rawEggs.length >= 4
+        ? rawEggs
+        : Array.isArray(overrideDeck?.eggDeck) && overrideDeck.eggDeck.length >= 4
+          ? [...overrideDeck.eggDeck]
+          : rawEggs;
+    if (rawMain.length < 50 && !(Array.isArray(overrideDeck?.mainDeck) && overrideDeck.mainDeck.length >= 50)) {
+      result.partial = true;
+    }
 
     const maxDrawsSlots = Math.max(0, Math.max(50, mainPool.length) - 5 - secCount);
     const boundedDraws = drawsAndReveals.slice(0, maxDrawsSlots);
@@ -710,7 +730,7 @@ function findCardId(entityMap, state, entityId) {
   return tmp.get(entityId);
 }
 
-function normalizeArchiveReplay(record) {
+function normalizeArchiveReplay(record, deckOverrides = null) {
   const frames = decodeReplayFrames(record.frames);
   // First post-mulligan frame (once turn >= 1 has started, before draws)
   let postMulliganIdx = frames.findIndex((f) => (f.state?.turnCount ?? 0) >= 1);
@@ -723,7 +743,7 @@ function normalizeArchiveReplay(record) {
     frames[postMulliganIdx].state?.turnSeat ??
     0;
 
-  const { main, eggs, partial } = buildOrderedDecks(frames, record.decks ?? [], postMulliganIdx);
+  const { main, eggs, partial } = buildOrderedDecks(frames, record.decks ?? [], postMulliganIdx, deckOverrides);
 
   const lines = [];
   lines.push({
@@ -2538,12 +2558,12 @@ function normalizeArchiveReplay(record) {
   return lines;
 }
 
-export function normalizeReplayRecord(record) {
+export function normalizeReplayRecord(record, deckOverrides = null) {
   if (record.format === "aegis-replay-inputs/1") {
     return normalizeInputRecord(record);
   }
   if (record.format === "aegis-replay") {
-    return normalizeArchiveReplay(record);
+    return normalizeArchiveReplay(record, deckOverrides);
   }
   throw new Error(`Unsupported Aegis replay format: ${record.format ?? "unknown"}`);
 }
@@ -2551,9 +2571,10 @@ export function normalizeReplayRecord(record) {
 // Run CLI when invoked directly
 const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
 if (isMain) {
-  const { input, out } = parseArgs(process.argv);
+  const { input, out, deckOverride } = parseArgs(process.argv);
   const payload = readReplayJson(input);
-  const rows = normalizeReplayRecord(payload);
+  const overrides = deckOverride ? JSON.parse(fs.readFileSync(deckOverride, "utf8")) : null;
+  const rows = normalizeReplayRecord(payload, overrides);
   const output = rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
 
   if (out) {

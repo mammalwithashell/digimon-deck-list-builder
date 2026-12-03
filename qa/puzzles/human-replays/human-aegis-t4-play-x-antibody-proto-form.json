@@ -1,0 +1,354 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-aegis-t4-play-x-antibody-proto-form",
+  "title": "AEGIS Human T4: Play X Antibody Proto Form Over Blind Security Attack",
+  "description": "Extracted from human replay 5684c979-61d9-4aef-8865-ca1d7c6e9636.jsonl at step 16 (Turn 4, Seat 1). Human line: T4 P1 [Main] Play X Antibody Proto Form from hand 3 -> T4 P1 [SelectTarget] You may choose a Digimon without X Antibody in its digivolution cards to digivolve: select 100 -> T4 P1 [SelectHand] You may digivolve into an X Antibody trait Digimon for 1 less: select 2",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay",
+    "tactical-setup"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "5684c979-61d9-4aef-8865-ca1d7c6e9636.jsonl",
+    "step": 16,
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "P-176",
+      "P-176",
+      "P-176",
+      "P-176",
+      "BT20-053",
+      "BT27-103",
+      "EX13-057",
+      "BT27-008",
+      "EX13-055",
+      "BT27-103",
+      "EX13-060",
+      "EX13-060",
+      "EX13-049",
+      "EX13-057",
+      "EX5-070",
+      "EX13-049",
+      "BT27-087",
+      "EX13-055",
+      "BT27-009",
+      "EX13-060",
+      "BT27-103",
+      "BT27-008",
+      "EX13-060",
+      "BT27-015",
+      "BT20-048",
+      "BT27-087",
+      "BT20-053",
+      "BT27-015",
+      "BT27-015",
+      "BT20-048",
+      "BT27-008",
+      "BT27-087",
+      "BT20-012",
+      "EX5-070",
+      "EX13-049",
+      "EX13-057",
+      "BT27-009",
+      "BT27-009",
+      "EX13-072",
+      "BT27-008",
+      "BT20-048",
+      "EX13-049",
+      "EX13-057",
+      "EX13-072",
+      "BT20-087",
+      "BT20-087",
+      "BT20-087",
+      "EX13-055",
+      "EX13-055",
+      "BT27-015",
+      "BT27-013",
+      "BT27-013",
+      "BT27-009",
+      "BT20-012"
+    ],
+    "2": [
+      "BT27-001",
+      "BT27-001",
+      "BT27-001",
+      "BT27-001",
+      "BT20-014",
+      "BT27-068",
+      "BT23-006",
+      "EX13-011",
+      "EX13-065",
+      "EX13-011",
+      "EX13-011",
+      "EX13-061",
+      "BT27-068",
+      "EX13-061",
+      "BT23-006",
+      "BT23-006",
+      "EX13-061",
+      "ST12-15",
+      "BT13-013",
+      "EX13-009",
+      "EX13-075",
+      "EX13-009",
+      "EX13-075",
+      "EX13-012",
+      "BT23-013",
+      "BT23-013",
+      "BT20-014",
+      "ST12-15",
+      "BT20-014",
+      "ST12-12",
+      "EX13-012",
+      "ST12-12",
+      "BT23-076",
+      "BT23-013",
+      "EX13-066",
+      "EX13-065",
+      "EX13-012",
+      "ST12-15",
+      "EX13-012",
+      "BT10-085",
+      "BT13-013",
+      "EX13-061",
+      "BT23-076",
+      "BT23-006",
+      "EX13-009",
+      "EX13-009",
+      "BT6-084",
+      "BT20-014",
+      "BT23-013",
+      "EX13-065",
+      "EX13-066",
+      "EX13-066",
+      "EX13-011",
+      "ST12-15"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT27-008",
+          "EX13-060",
+          "BT27-015",
+          "BT20-048",
+          "BT27-087",
+          "BT20-053",
+          "BT27-015",
+          "BT27-015",
+          "BT20-048",
+          "BT27-008",
+          "BT27-087",
+          "BT20-012",
+          "EX5-070",
+          "EX13-049",
+          "EX13-057",
+          "BT27-009",
+          "BT27-009",
+          "EX13-072",
+          "BT27-008",
+          "BT20-048",
+          "EX13-049",
+          "EX13-057",
+          "EX13-072",
+          "BT20-087",
+          "BT20-087",
+          "BT20-087",
+          "EX13-055",
+          "EX13-055",
+          "BT27-015",
+          "BT27-013",
+          "BT27-013",
+          "BT27-009",
+          "BT20-012",
+          "EX13-055",
+          "BT27-009"
+        ],
+        "egg_deck": [
+          "P-176",
+          "P-176",
+          "P-176"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-049"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "P-176",
+              "BT27-008"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT20-053",
+          "BT27-103",
+          "EX13-055",
+          "EX5-070",
+          "BT27-087",
+          "EX13-060",
+          "BT27-103"
+        ],
+        "security": [
+          "EX13-057",
+          "EX13-049",
+          "EX13-060",
+          "EX13-060",
+          "BT27-103"
+        ],
+        "trash": [
+          "EX13-057"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "BT27-001",
+          "BT23-006",
+          "EX13-011",
+          "BT20-014"
+        ],
+        "deck_top": [
+          "BT13-013",
+          "EX13-009",
+          "EX13-075",
+          "EX13-009",
+          "EX13-075",
+          "EX13-012",
+          "BT23-013",
+          "BT23-013",
+          "BT20-014",
+          "ST12-15",
+          "BT20-014",
+          "ST12-12",
+          "EX13-012",
+          "ST12-12",
+          "BT23-076",
+          "BT23-013",
+          "EX13-066",
+          "EX13-065",
+          "EX13-012",
+          "ST12-15",
+          "EX13-012",
+          "BT10-085",
+          "BT13-013",
+          "EX13-061",
+          "BT23-076",
+          "BT23-006",
+          "EX13-009",
+          "EX13-009",
+          "BT6-084",
+          "BT20-014",
+          "BT23-013",
+          "EX13-065",
+          "EX13-066",
+          "EX13-066",
+          "EX13-011",
+          "ST12-15"
+        ],
+        "egg_deck": [
+          "BT27-001",
+          "BT27-001",
+          "BT27-001"
+        ],
+        "field": [],
+        "hand": [
+          "BT27-068",
+          "EX13-065",
+          "BT23-006",
+          "BT23-006",
+          "EX13-061",
+          "ST12-15"
+        ],
+        "security": [
+          "EX13-061",
+          "BT27-068",
+          "EX13-061",
+          "EX13-011",
+          "EX13-011"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "AEGIS Human T4: Play X Antibody Proto Form Over Blind Security Attack",
+      "role": "target",
+      "actions": [
+        3,
+        100,
+        2
+      ]
+    },
+    {
+      "id": "avoid_model_blunder",
+      "name": "Do not blind-attack security before attaching X Antibody Proto Form",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        3
+      ],
+      "label": "Human root move: Play X Antibody Proto Form from hand 3"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do not blind-attack security before attaching X Antibody Proto Form"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

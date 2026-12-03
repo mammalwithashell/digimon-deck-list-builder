@@ -569,3 +569,84 @@ fn bt12_022_inherited_jamming_not_active_on_opponents_turn() {
         "Jamming should not be active on opponent's turn (your_turn gate)"
     );
 }
+
+/// Regression: `EffectContext::effect_initiated_dna_digivolve` (used by
+/// `may_dna_digivolve_now`, e.g. BT12-021 Veemon's `[End of Your Turn]` DNA)
+/// must fire `BeforePayCostObserve` observers on BOTH DNA materials. With
+/// BT12-022 ExVeemon (+1 when DNAing into Green) and BT12-050 Stingmon (+1
+/// when DNAing into Blue) DNAing into Blue/Green BT16-025 Paildramon at
+/// `memory = -1`, memory must swing `-1 -> +1` and keep Player 0's turn in
+/// `GamePhase::Main`.
+#[test]
+fn bt12_022_and_bt12_050_eot_dna_reclaims_memory_and_keeps_turn() {
+    use digimon_engine::enums::GamePhase;
+
+    let mut runner = DebugRunner::builder()
+        .dsl_card("BT12-021")
+        .expect("BT12-021 in embedded DSL pack")
+        .dsl_card("BT12-022")
+        .expect("BT12-022 in embedded DSL pack")
+        .dsl_card("BT12-050")
+        .expect("BT12-050 in embedded DSL pack")
+        .dsl_card("BT16-025")
+        .expect("BT16-025 in embedded DSL pack")
+        .hand(0, &["BT16-025"])
+        .deck(0, &["BT12-021"; 10])
+        .deck(1, &["BT12-021"; 10])
+        .memory(-1)
+        .start();
+    runner.game.turn_count = 1;
+    runner.game.current_phase = GamePhase::Main;
+
+    // P0 controls BT12-022 ExVeemon (over BT12-021 Veemon) and BT12-050 Stingmon.
+    runner.place_stack(0, &["BT12-021", "BT12-022"]);
+    runner.place_on_field(0, "BT12-050", Some(0));
+
+    // Trigger end-of-turn at memory = -1 -> BT12-021's inherited [End of Your Turn]
+    // DNA prompt must open.
+    runner.game.end_turn();
+
+    // Accept the BT12-021 End-of-Turn DNA partner selection and result selection.
+    let mut steps = 0;
+    while runner.game.pending_selection.is_some() && steps < 10 {
+        let valid = runner
+            .game
+            .pending_selection
+            .as_ref()
+            .unwrap()
+            .valid_action_ids
+            .clone();
+        let pick = valid
+            .iter()
+            .copied()
+            .find(|&a| a != 62)
+            .expect("expected non-decline action for EoT DNA");
+        runner
+            .game
+            .resolve_selection(0, pick)
+            .expect("resolve EoT DNA selection");
+        steps += 1;
+    }
+    assert!(steps >= 2, "expected EoT DNA partner + hand selections, got {steps}");
+
+    // Both BT12-022 (+1 into green) and BT12-050 (+1 into blue) must have fired
+    // on Blue/Green BT16-025 Paildramon: memory -1 + 2 = +1, keeping P0's turn!
+    assert_eq!(
+        runner.game.turn_player(),
+        0,
+        "memory swing-back (-1 -> +1) must keep Player 0's turn"
+    );
+    assert_eq!(
+        runner.game.turn_count, 1,
+        "turn must not advance when EoT DNA swings memory back to >= 0"
+    );
+    assert_eq!(
+        runner.game.current_phase,
+        GamePhase::Main,
+        "memory swing-back must return to Main phase"
+    );
+    assert_eq!(
+        runner.game.memory, 1,
+        "BT12-022 (+1) + BT12-050 (+1) must move memory from -1 to +1"
+    );
+}

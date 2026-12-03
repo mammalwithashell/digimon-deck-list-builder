@@ -209,6 +209,36 @@ Top-level sections:
 
 `standard_lite_deck_v2` card ID positions total `659`; scalar positions total `9215`. The 55 decklist card ID offsets are included in `card_id_positions` so `CardEmbeddingExtractor` embeds them like other card identities.
 
+### `standard_v3`
+
+`standard_v3` (`5890` floats, `tensor_version = 3`, `feature_schema_version = standard_v3.0`, `layout_hash = sha256:605585e672149a748e818a42808786cad3d12dbe79de01e3b3b08d695a95ef2a`) is the compact, collision-free, entity-native observation profile designed for `EntityAttentionRecurrentPolicy` and multi-fidelity Architect pilots. Compared to `standard_lite_deck_v2` (`9874`) and `standard_lite_v2` (`9434`), it cuts total size by **38–40%** (dropping redundant static card features already baked into `SharedCardEncoder`, duplicated `decision_context`, opaque 4-limb `u64` internal IDs, and `reserved` zeros) while keeping `ACTION_SPACE_SIZE = 2192` (`SCHEMA_VERSION = 2`) unchanged so `standard_v3` models spar directly against frozen legacy `standard_lite_v2` models via cross-profile seating.
+
+| Field | Value |
+|---|---:|
+| `id` | `standard_v3` |
+| `version` | 3 |
+| `tensor_version` | 3 |
+| `feature_schema_version` | `standard_v3.0` |
+| `tensor_size` | 5890 |
+| `field_slots` | 15 |
+| `slot_size` | 92 |
+| `max_sources` | 12 |
+| `card_id_slot_count` | 727 |
+| `scalar_slot_count` | 5163 |
+
+Top-level sections:
+
+| Section id | Start offset | Shape | Size | Key `v3` Additions & Compactions |
+|---|---:|---|---:|---|
+| `global_features` | 0 | `[48]` | 48 | Global + phase + pending summary + **13-float active combat context** (`in_combat`, attacker/defender owner & slot & effective DP, DP advantage, security checks, block/counter/alliance flags) |
+| `player_summary` | 48 | `[2][28]` | 56 | 8 zone counts + **19 player-level floodgate/restriction features** (`cannot_gain_memory`, `cannot_play_digimon_by_effect`, `cannot_use_option_cards`, `cannot_activate_{on_play,when_digivolving,when_attacking,main_or_sec}`, `cannot_unsuspend_phase`, normalized `cannot_play_dp_cap / DP_NORM`, etc.) + **`floating_dp_delta / DP_NORM`** (lingering blankets like EX4-074 Ruin Mode even on empty boards) |
+| `active_lingering_effects` | 104 | `[8][8]` | 64 | Up to 8 active board-wide lingering `FloatingMassModifier`s and `DynamicTriggeredGrant`s (EX4-074 ShineGreymon: Ruin Mode, BT25-059 / BT26-032 Ceresmon, EX1-068 Ice Wall!, BT25-104 Marcus Damon) with **`source_card_id`** (`[CARD_ID]`), source player, target side, DP delta, immunity/protection flag, restriction/trigger flag, and remaining turns |
+| `permanent_slots` | 168 | `[2][15][92]` | 2760 | 56-float header (no `slot/14.0` index leak for strict permutation equivariance; `top_card_id`, **2 visible `linked_card_id`s**, `base_dp`/`effective_dp`/`dp_modifier_delta`, `facedown_source_count`, **`<Succession>`-aware & linked-card deduplicated OPT totals on BOTH own and opponent permanents** [e.g. BT25-077 / BT26-080 Bacchusmon], `delay_armed`, `placed_this_turn`, `turn_played_delta`, `summoning_sick`, `effective_sa_delta`, `is_current_attacker`/`is_current_defender`, 16 permanent modifier/keyword bits, `effective_level`, `is_digimon_now`, `cannot_be_blocked`, plus **8 non-Lv.3 floodgate/suppression/protection features**: `cannot_suspend`, `cannot_digivolve`, `cannot_activate_when_digivolving`, `cannot_activate_when_attacking`, `cannot_activate_other_effects` [BT10-042 / BT24-040 Venusmon], `cannot_be_attacked_or_targeted`, `removal_or_stack_protected`, `granted_triggered_count`) + `12 × 3` source entries |
+| `own_hand` | 2928 | `[30][12]` | 360 | `present`, `card_id`, 4 legal mask flags, `effective_play_cost`, `min_legal_digivolve_cost`, `can_digivolve_breeding/battle`, `cost_reduction_delta`, `can_counter_or_blast` |
+| `known_zone_cards` | 3288 | `[120][4]` | 480 | `present`, `card_id`, `owner_rel`, `pos_norm` (own/opp trash, own/opp face-up security, revealed) |
+| `pending_choice_features` | 3768 | `[32][56]` | 1792 | Exact raw `action_id` (`5`), `source_card_id` (`7`), 12 timing buckets, 5 multi-hot `source_kind` (`DigimonAndTamer` + `DigiEgg`), 15 effect categories, compact count-choice & owned card-choice page (`page_card_id` at `55`) |
+| `own_original_decklist` | 5560 | `[55][6]` | 330 | `present`, `card_id`, `original_count/4`, fair-information `remaining_unseen/4`, `in_hand/4`, `in_trash/4` |
+
 ### `standard_full_v2`
 
 `standard_full_v2` is an opt-in experimental profile. `standard_lite_v2`

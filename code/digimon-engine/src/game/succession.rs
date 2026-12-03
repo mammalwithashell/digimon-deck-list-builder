@@ -186,7 +186,7 @@ impl crate::game::Game {
     /// OPT counter key for `effect` (base key `key`) fired from `source_card`
     /// on `handle`: a non-inherited effect whose card is NOT the permanent's
     /// top card can only be an adopted copy, which keeps its own counter.
-    pub(crate) fn opt_key_for_source(
+    pub fn opt_key_for_source(
         &self,
         handle: PermanentHandle,
         source_card: CardHandle,

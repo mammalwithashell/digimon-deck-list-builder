@@ -206,3 +206,14 @@ A controlled 5-stage campaign on the frozen 3-archetype pool ([`data/training_po
 
 Full tables, per-archetype breakdowns, search-exam curves, and next steps are documented in [2026-11-26-ex13-small3-hybrid-search-lstm-ppo.md](superpowers/research/2026-11-26-ex13-small3-hybrid-search-lstm-ppo.md).
 
+## Full 26-Archetype `standard_v3` Entity-Attention Campaign (`v3-r1`, `v3-r2` Gen 1–10, Phase 3.5, & `v3.1` `2L-wide`, 2026-11-30)
+
+Scaling `standard_v3` (`5,890` floats, single-graph inline policy+value ONNX) across the full 26-archetype EX13 pool with pure-terminal `±1.0` reward (`terminal_strategic_v1`), `46` clean human Aegis/DCGO warm-start games, `77` compiled puzzles (`14,613` rows), and a 20-model delayed specialist/champion league (`frozen_league_r3`) yielded four key results:
+
+- **`v3-r2` Generalist (`1L`, Gen 1–10):** Held-out policy CE fell monotonically across all 10 generations (`1.1538` at Gen 6 → **`1.1255`** at Gen 10, `avoid_loss = 0.0000`, `95%–100%` vs `greedy`), with **`+9.6%`** searched (`320/4`) gain over `v3-r1` (`39.4% → 49.0%` vs `base_r2`) and `51.1%` Main-phase human agreement (`+4.5%`). Fixing the `BT26-079` `{Trash} [Main]` infinite no-op loop eliminated truncations completely (**`0` truncations** across `6,000` Gen 7–10 + `2,560` Phase 3.5 + `4,500` `v3.1` games).
+- **Phase-3 PPO Specialists & Gated Phase 3.5 Burst:** All `26/26` `v3-r2` PPO specialists promoted cleanly (`+19%` to `+42%` over the generalist in Stage-A eval). Adding a 320-game (`320/4`) Phase 3.5 searched specialist burst improved **5/8 flagship decks** (`+2%` to `+8%`, lifting gated 8-deck WR from `54.5% → 57.5%`), while confirming that per-deck A/B gating is mandatory (`Galacticmon -4%` from a `27.8%` losing teacher; `Royal Knights -10%` policy-only from soft MCTS targets) and that Phase 3.5 from a collapsed PPO prior does not restore Raising patience.
+- **Architecture Scaling (`2L-wide` Winner):** Offline 6-epoch RTX 4070 distillation (`1,900` pooled shards, `seq_batch_size=8`) showed **`2L-wide`** (`2L, d192, ffn384, 6h, LSTM 256`, `~12 MB` ONNX) beating `v3_gen10_1L` **`58.7%` (`61–43`)** head-to-head and **`+11.5%`** against all 26 specialists (`ce = 1.0911`, `mse = 0.6101`), edging out `3L-wide` (`54–50`). Live `v3.1` (`2L-wide`) MCTS self-play on `ccx43` ran at `~69 min/gen` and hit an all-time best value MSE of **`0.5576`** (vs `1.0233` const) in Gen 1.
+
+Full tables, claim-by-claim post-mortem, and the from-scratch `v3.1` blueprint are documented in [2026-11-30-v3-training-retrospective-and-v31-blueprint.md](superpowers/research/2026-11-30-v3-training-retrospective-and-v31-blueprint.md).
+
+

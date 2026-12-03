@@ -1005,6 +1005,7 @@ def emit_puzzle_shards(
     include_forced_selection: bool = True,
     belief_worlds: int = 16,
     onnx_model: str | Path | None = None,
+    skip_invalid: bool = False,
 ) -> dict[str, Any]:
     """Emit `selfplay-shards-v1` supervised shards (with `forced_selection.npy`,
     `chain_anchor_idx.npy`, optional `avoid_*.npy`, and multi-world belief targets) into `out_dir`."""
@@ -1043,6 +1044,7 @@ def emit_puzzle_shards(
     belief_puzzles_emitted = 0
     forced_decisions_total = 0
     forced_selection_rows = 0
+    skipped_puzzles: list[dict[str, str]] = []
 
     for puzzle in puzzles:
         is_belief = _is_belief_puzzle(puzzle, belief_worlds)
@@ -1051,9 +1053,6 @@ def emit_puzzle_shards(
         ]
         if not target_lines and not (is_belief and puzzle.lines):
             continue
-        puzzles_emitted += 1
-        if is_belief:
-            belief_puzzles_emitted += 1
 
         can_permute = (
             (puzzle.setup or {}).get("kind", "staged") == "staged"
@@ -1066,6 +1065,7 @@ def emit_puzzle_shards(
                 perm_p = permute_staged_puzzle(puzzle, rng, max_distractors=max_distractors)
                 variants.append(_copy_belief_metadata(puzzle, perm_p))
 
+        puzzle_rows_before = len(obs_rows)
         for var_idx, var_puzzle in enumerate(variants):
             mover_id = max(0, min(1, int(var_puzzle.seat) - 1))
             if is_belief:
@@ -1079,8 +1079,12 @@ def emit_puzzle_shards(
                         include_forced_selection=include_forced_selection,
                         onnx_eval=onnx_eval,
                     )
-                except Exception:
+                except Exception as exc:
                     if var_idx == 0:
+                        if skip_invalid:
+                            print(f"[emit_puzzle_shards] skipping invalid puzzle {puzzle.id}: {exc}", flush=True)
+                            skipped_puzzles.append({"id": puzzle.id, "error": str(exc)})
+                            break
                         raise
                     continue
                 if not traj_rows:
@@ -1112,6 +1116,7 @@ def emit_puzzle_shards(
             var_targets = [
                 ln for ln in var_puzzle.lines if str(ln.get("role")) == "target" and ln.get("actions")
             ]
+            abort_puzzle = False
             for t_ln in var_targets:
                 t_acts = [int(a) for a in t_ln["actions"]]
                 try:
@@ -1122,8 +1127,13 @@ def emit_puzzle_shards(
                         target_visit=target_visit,
                         include_forced_selection=include_forced_selection,
                     )
-                except Exception:
+                except Exception as exc:
                     if var_idx == 0:
+                        if skip_invalid:
+                            print(f"[emit_puzzle_shards] skipping invalid puzzle {puzzle.id}: {exc}", flush=True)
+                            skipped_puzzles.append({"id": puzzle.id, "error": str(exc)})
+                            abort_puzzle = True
+                            break
                         raise
                     continue
                 if not traj_rows:
@@ -1150,6 +1160,13 @@ def emit_puzzle_shards(
                     local_anc = int(step_row["chain_anchor_idx"])
                     anchor_list.append((row_base + local_anc) if local_anc >= 0 else -1)
                 next_game_id += 1
+            if abort_puzzle:
+                break
+
+        if len(obs_rows) > puzzle_rows_before:
+            puzzles_emitted += 1
+            if is_belief:
+                belief_puzzles_emitted += 1
 
     total_rows = len(obs_rows)
     if total_rows == 0:
@@ -1214,6 +1231,7 @@ def emit_puzzle_shards(
         "value_target": "terminal_outcome",
         "seed": int(seed),
         "puzzles": int(puzzles_emitted),
+        "skipped_puzzles": skipped_puzzles,
         "belief_puzzles": int(belief_puzzles_emitted),
         "belief_worlds": int(belief_worlds),
         "permutations_per_puzzle": int(permutations_per_puzzle),
@@ -1263,6 +1281,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help="Emit choiceless PendingSelection steps with policy_weight=0 and forced_selection=1",
     )
+    p.add_argument(
+        "--skip-invalid",
+        action="store_true",
+        default=False,
+        help="Warn and skip individual puzzles whose target lines fail verification instead of aborting",
+    )
     return p
 
 
@@ -1279,6 +1303,7 @@ def main(argv: list[str] | None = None) -> int:
         include_forced_selection=args.include_forced_selection,
         belief_worlds=args.belief_worlds,
         onnx_model=args.onnx_model,
+        skip_invalid=args.skip_invalid,
     )
     print(
         f"emit_puzzle_shards: wrote {summary['rows']} rows across {summary['games']} trajectories "

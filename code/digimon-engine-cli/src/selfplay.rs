@@ -271,29 +271,46 @@ pub fn run(
             let loaded = (|| -> Result<HistoricalOpponents, String> {
                 let current = model.as_ref().ok_or("--opponent-pool requires --model")?;
                 let manifest = OpponentManifest::load(&path, current)?;
-                let expected = serde_json::to_value(
-                    digimon_engine::inference::contract::ModelContract::for_profile(
-                        &digimon_engine::observation::observation_layout(profile),
-                    ),
-                )
-                .unwrap();
                 let mut evaluators: Vec<Box<dyn PolicyValueFn>> = Vec::new();
                 let mut policies: Vec<Option<Box<dyn OnnxPolicy>>> = Vec::new();
+                let mut profiles: Vec<digimon_engine::observation::ObservationProfileId> =
+                    Vec::new();
                 for entry in &manifest.opponents {
                     let meta: serde_json::Value = serde_json::from_slice(
                         &std::fs::read(format!("{}.meta.json", entry.path.display()))
                             .map_err(|e| e.to_string())?,
                     )
                     .map_err(|e| e.to_string())?;
-                    if expected
+                    // Resolve opponent profile: explicit entry field > sidecar
+                    // metadata > embedded ONNX contract. Enables cross-profile
+                    // frozen legacy leagues (e.g., frozen `standard_lite_v2`
+                    // opponents sparring against a `standard_v3` learner).
+                    let opp_profile = if let Some(ref explicit) = entry.observation_profile {
+                        digimon_engine::observation::parse_observation_profile(explicit)
+                            .map_err(|e| format!("opponent {}: {e}", entry.id))?
+                    } else if let Some(meta_prof) = meta.get("observation_profile").and_then(|v| v.as_str()) {
+                        digimon_engine::observation::parse_observation_profile(meta_prof)
+                            .map_err(|e| format!("opponent {}: {e}", entry.id))?
+                    } else {
+                        resolve_profile(&entry.path, None)
+                            .map_err(|e| format!("opponent {}: {e}", entry.id))?
+                    };
+                    let opp_expected = serde_json::to_value(
+                        digimon_engine::inference::contract::ModelContract::for_profile(
+                            &digimon_engine::observation::observation_layout(opp_profile),
+                        ),
+                    )
+                    .unwrap();
+                    if opp_expected
                         .as_object()
                         .unwrap()
                         .iter()
                         .any(|(k, v)| meta.get(k) != Some(v))
                     {
                         return Err(format!(
-                            "opponent {} sidecar contract mismatch",
-                            entry.id
+                            "opponent {} sidecar contract mismatch for profile {}",
+                            entry.id,
+                            opp_profile.as_str()
                         ));
                     }
                     match entry.mode {
@@ -306,13 +323,14 @@ pub fn run(
                             }
                             let eval = digimon_engine::search::load_search_evaluator_for_profile(
                                 &entry.path,
-                                profile,
+                                opp_profile,
                                 true,
                                 cache_entries,
                             )
                             .map_err(|e| format!("opponent {}: {e}", entry.id))?;
                             evaluators.push(eval);
                             policies.push(None);
+                            profiles.push(opp_profile);
                         }
                         OpponentMode::PolicyLstm => {
                             if let Some(vs) = meta.get("value_semantics") {
@@ -323,10 +341,11 @@ pub fn run(
                                     ));
                                 }
                             }
-                            let lstm = OnnxLstmPolicy::load_for_profile(&entry.path, profile)
+                            let lstm = OnnxLstmPolicy::load_for_profile(&entry.path, opp_profile)
                                 .map_err(|e| format!("opponent {}: {e}", entry.id))?;
                             evaluators.push(Box::new(UniformEvaluator));
                             policies.push(Some(Box::new(lstm)));
+                            profiles.push(opp_profile);
                         }
                     }
                 }
@@ -334,6 +353,7 @@ pub fn run(
                     manifest,
                     evaluators,
                     policies,
+                    profiles,
                 })
             })();
             match loaded {

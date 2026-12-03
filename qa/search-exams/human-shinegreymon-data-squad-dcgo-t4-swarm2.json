@@ -1,0 +1,474 @@
+{
+  "schema": "search-exam-v1",
+  "id": "human-shinegreymon-data-squad-dcgo-t4-swarm2",
+  "title": "ShineGreymon Data Squad (DCGO T4): SWARM+2 - Evo(BT20-010 Ryudamon) -> Play(BT20-048 Dorumon) -> Play(BT20-095 Fell",
+  "verified": false,
+  "why": "Extracted from human replay raw-20261113T025510Z-g6.v1.jsonl at step 23 (Turn 5, Seat 1). Opponent security moves 5 -> 5. Human line: T5 P1 [Breeding] Hatch from egg deck",
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261113T025510Z-g6.v1.jsonl",
+    "step": 23,
+    "turn_count": 5
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "ST24-01",
+        "ST24-15",
+        "EX13-026",
+        "ST24-04",
+        "ST24-15",
+        "ST24-07",
+        "ST24-13",
+        "BT25-023",
+        "AD1-021",
+        "BT25-023",
+        "ST24-07",
+        "ST24-10",
+        "ST24-13",
+        "ST24-07",
+        "BT25-023",
+        "ST24-04",
+        "ST24-07",
+        "BT26-036",
+        "EX13-026",
+        "BT26-044",
+        "AD1-021",
+        "ST24-06",
+        "ST24-04",
+        "ST24-12",
+        "ST24-09",
+        "ST24-14",
+        "BT26-091",
+        "ST24-06",
+        "ST24-04",
+        "BT25-104",
+        "AD1-021",
+        "BT26-044",
+        "ST24-05",
+        "BT25-023",
+        "ST24-13",
+        "AD1-016",
+        "ST24-13",
+        "BT25-104",
+        "ST24-12",
+        "ST24-15",
+        "ST24-05",
+        "BT26-091",
+        "ST24-15",
+        "ST24-06",
+        "EX13-026",
+        "BT25-104",
+        "BT25-027",
+        "BT26-050",
+        "ST24-05",
+        "EX13-026",
+        "ST24-05"
+      ],
+      [
+        "P-176",
+        "P-176",
+        "P-176",
+        "P-176",
+        "EX13-055",
+        "LM-031",
+        "BT20-060",
+        "BT20-051",
+        "BT20-053",
+        "EX13-057",
+        "EX13-049",
+        "BT20-053",
+        "EX5-070",
+        "BT20-010",
+        "BT20-056",
+        "P-204",
+        "BT20-018",
+        "BT20-051",
+        "BT20-095",
+        "EX13-057",
+        "EX13-060",
+        "EX13-049",
+        "BT20-053",
+        "BT20-048",
+        "BT20-012",
+        "BT20-048",
+        "EX13-072",
+        "BT20-048",
+        "BT20-051",
+        "P-204",
+        "EX13-057",
+        "EX13-055",
+        "EX13-049",
+        "BT20-018",
+        "BT20-048",
+        "P-204",
+        "BT20-095",
+        "EX13-057",
+        "BT20-087",
+        "EX13-072",
+        "EX13-049",
+        "EX13-055",
+        "EX5-070",
+        "BT20-010",
+        "BT20-010",
+        "BT20-012",
+        "BT20-060",
+        "BT20-012",
+        "EX13-055",
+        "EX13-060",
+        "BT20-087",
+        "EX13-060",
+        "BT20-018",
+        "BT20-015"
+      ]
+    ],
+    "scenario": {
+      "assertions": {
+        "engine": [],
+        "ui": []
+      },
+      "blocked_reason": "",
+      "decks": {
+        "1": [
+          "EX13-072",
+          "EX13-072",
+          "EX13-049",
+          "EX13-060",
+          "EX13-057",
+          "BT20-087",
+          "EX13-049",
+          "P-204",
+          "EX13-049",
+          "BT20-018",
+          "EX13-055",
+          "EX13-057",
+          "EX13-057",
+          "LM-031",
+          "BT20-010",
+          "BT20-053",
+          "BT20-010",
+          "BT20-018",
+          "EX13-055",
+          "BT20-012",
+          "BT20-012",
+          "BT20-018",
+          "EX5-070",
+          "P-204",
+          "BT20-051",
+          "BT20-056",
+          "EX13-060",
+          "BT20-015",
+          "BT20-095",
+          "BT20-048",
+          "BT20-095",
+          "BT20-048",
+          "BT20-060",
+          "BT20-053",
+          "BT20-048",
+          "P-176",
+          "P-176",
+          "P-176",
+          "BT20-048",
+          "EX13-057",
+          "P-204",
+          "BT20-012",
+          "EX5-070",
+          "BT20-051",
+          "BT20-060",
+          "EX13-060",
+          "BT20-053",
+          "EX13-055",
+          "BT20-010",
+          "EX13-055",
+          "P-176",
+          "EX13-049",
+          "BT20-051",
+          "BT20-087"
+        ],
+        "2": [
+          "BT25-023",
+          "ST24-07",
+          "ST24-05",
+          "EX13-026",
+          "ST24-05",
+          "BT26-050",
+          "BT25-027",
+          "BT25-104",
+          "EX13-026",
+          "ST24-06",
+          "ST24-15",
+          "BT26-091",
+          "ST24-05",
+          "ST24-15",
+          "ST24-12",
+          "BT25-104",
+          "ST24-13",
+          "AD1-016",
+          "ST24-13",
+          "BT25-023",
+          "ST24-05",
+          "BT26-044",
+          "AD1-021",
+          "BT25-104",
+          "ST24-04",
+          "ST24-06",
+          "BT26-091",
+          "ST24-14",
+          "ST24-09",
+          "ST24-12",
+          "ST24-04",
+          "ST24-06",
+          "AD1-021",
+          "BT26-044",
+          "EX13-026",
+          "ST24-01",
+          "ST24-01",
+          "ST24-01",
+          "ST24-13",
+          "BT25-023",
+          "AD1-021",
+          "BT25-023",
+          "ST24-07",
+          "ST24-15",
+          "ST24-07",
+          "ST24-10",
+          "ST24-04",
+          "BT26-036",
+          "ST24-04",
+          "ST24-15",
+          "ST24-07",
+          "ST24-13",
+          "ST24-01",
+          "EX13-026"
+        ]
+      },
+      "id": "captured",
+      "notes": "Captured via Game::to_scenario(). Egg-deck order and tokens are not round-tripped.",
+      "readiness": "expected_pass",
+      "schema_version": 1,
+      "seed": 0,
+      "state": {
+        "first_player": 1,
+        "memory": 1,
+        "phase": "Breeding",
+        "turn": 5
+      },
+      "title": "Captured game state",
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "BT20-048",
+            "BT20-053",
+            "BT20-060",
+            "BT20-048",
+            "BT20-095",
+            "BT20-048",
+            "BT20-095",
+            "BT20-015",
+            "EX13-060",
+            "BT20-056",
+            "BT20-051",
+            "P-204",
+            "EX5-070",
+            "BT20-018",
+            "BT20-012",
+            "BT20-012",
+            "EX13-055",
+            "BT20-018",
+            "BT20-010",
+            "BT20-053",
+            "BT20-010",
+            "LM-031",
+            "EX13-057",
+            "EX13-057",
+            "EX13-055",
+            "BT20-018",
+            "EX13-049",
+            "P-204",
+            "EX13-049",
+            "BT20-087",
+            "EX13-057",
+            "EX13-060",
+            "EX13-049",
+            "EX13-072",
+            "EX13-072"
+          ],
+          "egg_deck": [
+            "P-176",
+            "P-176",
+            "P-176"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-055"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "P-176",
+                "EX13-049",
+                "BT20-051"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT20-087"
+              ],
+              "turn_played": 4
+            }
+          ],
+          "hand": [
+            "BT20-051",
+            "BT20-060",
+            "EX13-060",
+            "BT20-053",
+            "EX13-055",
+            "BT20-010"
+          ],
+          "security": [
+            "EX5-070",
+            "BT20-012",
+            "P-204",
+            "EX13-057",
+            "BT20-048"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": [
+            "ST24-01",
+            "EX13-026"
+          ],
+          "deck_top": [
+            "EX13-026",
+            "BT26-044",
+            "AD1-021",
+            "ST24-06",
+            "ST24-04",
+            "ST24-12",
+            "ST24-09",
+            "ST24-14",
+            "BT26-091",
+            "ST24-06",
+            "ST24-04",
+            "BT25-104",
+            "AD1-021",
+            "BT26-044",
+            "ST24-05",
+            "BT25-023",
+            "ST24-13",
+            "AD1-016",
+            "ST24-13",
+            "BT25-104",
+            "ST24-12",
+            "ST24-15",
+            "ST24-05",
+            "BT26-091",
+            "ST24-15",
+            "ST24-06",
+            "EX13-026",
+            "BT25-104",
+            "BT25-027",
+            "BT26-050",
+            "ST24-05",
+            "EX13-026",
+            "ST24-05",
+            "ST24-07",
+            "BT25-023"
+          ],
+          "egg_deck": [
+            "ST24-01",
+            "ST24-01",
+            "ST24-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST24-15"
+              ],
+              "turn_played": 1
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST24-07",
+                "ST24-13"
+              ],
+              "turn_played": 3
+            }
+          ],
+          "hand": [
+            "ST24-15",
+            "ST24-07",
+            "ST24-10",
+            "ST24-04",
+            "BT26-036"
+          ],
+          "security": [
+            "ST24-07",
+            "BT25-023",
+            "AD1-021",
+            "BT25-023",
+            "ST24-13"
+          ],
+          "trash": [
+            "ST24-04"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        60
+      ],
+      "label": "Human root move: Hatch from egg deck"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        60
+      ],
+      "share": 0.4,
+      "label": "Human root move (Hatch from egg deck) receives >=40% of root search visits"
+    }
+  ],
+  "lines": {
+    "human_replay_line": [
+      60
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

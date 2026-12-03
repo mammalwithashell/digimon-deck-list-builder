@@ -83,6 +83,14 @@ effects:
         - count_lte:
             filter: { of: you, zone: [hand] }
             n: 5
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              is_source_card: true
+              can_play_from_effect_without_cost: true
+              affordable_with_cost_reduce: 4
+            n: 1
     summary: "{Trash} [Main] If your hand has 5 or fewer cards, play this card with the cost reduced by 4"
     process:
       - play_from_trash:

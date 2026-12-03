@@ -1,0 +1,273 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-imperialdramon-warm-lstm-t1-into-t3-stay-in-raising",
+  "title": "Imperialdramon (Warm-LSTM Multi-Turn): T1 Hatch+Veemon+Davis&Ken -> Opp T2 Threat -> T3 Stay in Raising (62) + Build ExVeemon",
+  "description": "Multi-turn warm-LSTM raising-discipline puzzle for Imperialdramon (UG): starts on Turn 1 so LSTM hidden state is warm and non-zero on Turn 3. Turn 1 hatches, evolves BT12-021 Veemon in breeding, and plays BT16-085 Davis & Ken. On Turn 3 Breeding facing AD1-025 Omnimon <Raid>, Imperialdramon stays in raising (action 62) and evolves BT12-022 ExVeemon safely in breeding to set up next-turn Davis & Ken free-play Wormmon -> Paildramon DNA.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "imperialdramon-ug",
+    "stay-in-raising",
+    "breeding-patience",
+    "warm-lstm"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Imperialdramon (UG) vs Adventure Omni",
+    "turn_count": 1
+  },
+  "decks": {
+    "1": [
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "BT12-002",
+      "AD1-011",
+      "AD1-011",
+      "AD1-011",
+      "AD1-011",
+      "AD1-024",
+      "AD1-024",
+      "AD1-024",
+      "BT12-021",
+      "BT12-021",
+      "BT12-021",
+      "BT12-021",
+      "BT12-022",
+      "BT12-022",
+      "BT12-022",
+      "BT12-022",
+      "BT12-047",
+      "BT12-047",
+      "BT12-047",
+      "BT12-047",
+      "BT12-050",
+      "BT12-050",
+      "BT12-050",
+      "BT12-050",
+      "BT16-025",
+      "BT16-025",
+      "BT16-025",
+      "BT16-040",
+      "BT16-085",
+      "BT16-085",
+      "BT16-085",
+      "BT16-085",
+      "BT17-097",
+      "BT17-097",
+      "BT21-037",
+      "BT21-037",
+      "EX13-070",
+      "EX13-070",
+      "EX13-076",
+      "EX13-076",
+      "LM-058",
+      "LM-058",
+      "P-117",
+      "P-117",
+      "P-117",
+      "P-117",
+      "ST9-06",
+      "ST9-06",
+      "ST9-06",
+      "ST9-06",
+      "ST9-09"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 0,
+      "phase": "Breeding",
+      "turn": 1,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "field": [],
+        "hand": [
+          "BT12-021",
+          "BT16-085",
+          "BT12-022",
+          "BT12-050",
+          "BT16-025"
+        ],
+        "security": [
+          "BT12-021",
+          "BT12-021",
+          "BT12-047",
+          "BT12-047",
+          "BT16-085"
+        ],
+        "deck_top": [
+          "BT12-047",
+          "BT12-050",
+          "BT16-025",
+          "AD1-011",
+          "BT12-022"
+        ],
+        "egg_deck": [
+          "BT16-002",
+          "BT16-002",
+          "BT16-002",
+          "BT16-002"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "ST21-01",
+              "ST21-07",
+              "ST21-08",
+              "ST21-09",
+              "AD1-025"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "security": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "target_line",
+      "name": "T1 Hatch -> Evo Veemon -> Play Davis&Ken -> T3 Stay in Raising (62, warm LSTM!) -> Evo ExVeemon",
+      "role": "target",
+      "actions": [
+        60,
+        414,
+        429,
+        62,
+        444
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        60
+      ],
+      "label": "Root target: T1 Hatch -> Evo Veemon -> Play Davis&Ken -> T3 Stay in Raising (62, warm LSTM!) -> Evo ExVeemon"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        60
+      ],
+      "min_share": 0.5,
+      "label": "Target root receives >=50% visits"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": []
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

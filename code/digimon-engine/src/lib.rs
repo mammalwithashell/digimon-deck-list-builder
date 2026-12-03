@@ -70,7 +70,9 @@ pub use tensor_profiles as tensor_profile;
 // (read-only port — see its module doc). Re-exported here so the crate-root
 // paths `crate::tensor`, `crate::tensor_v1`, … (used by PyO3 + Tauri) are
 // preserved unchanged.
-pub use observation::{tensor, tensor_v1, tensor_v2_full, tensor_v2_lite, tensor_v2_lite_deck};
+pub use observation::{
+    tensor, tensor_v1, tensor_v2_full, tensor_v2_lite, tensor_v2_lite_deck, tensor_v3,
+};
 pub mod token_registry;
 pub mod trigger_context;
 

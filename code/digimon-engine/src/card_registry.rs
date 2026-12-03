@@ -31,6 +31,8 @@ pub struct CardRegistry {
     id_to_index: HashMap<String, u16>,
     index_to_id: HashMap<u16, String>,
     id_to_norm: HashMap<String, f32>,
+    uses_explicit_indices: bool,
+    explicit_index_bits: Vec<u64>,
 }
 
 impl CardRegistry {
@@ -44,6 +46,7 @@ impl CardRegistry {
         let mut id_to_index: HashMap<String, u16> = HashMap::with_capacity(cards.len());
         let mut index_to_id: HashMap<u16, String> = HashMap::with_capacity(cards.len());
         let mut id_to_norm: HashMap<String, f32> = HashMap::with_capacity(cards.len());
+        let mut explicit_index_bits: Vec<u64> = Vec::new();
 
         if all_unset {
             // Legacy / test mode: sort ids, assign sequential 1-based indices.
@@ -56,6 +59,8 @@ impl CardRegistry {
                 id_to_norm.insert(id.clone(), index as f32 / REGISTRY_CAPACITY as f32);
             }
         } else {
+            let max_idx = cards.values().map(|c| c.index as usize).max().unwrap_or(0);
+            explicit_index_bits.resize((max_idx / 64) + 1, 0);
             // Production mode: honor the index recorded in cards.json exactly.
             // Reject accidental duplicates — they'd collapse card identities in
             // the tensor and silently destroy training.
@@ -75,6 +80,8 @@ impl CardRegistry {
                 }
                 id_to_index.insert(id.clone(), data.index);
                 index_to_id.insert(data.index, id.clone());
+                let idx_u = data.index as usize;
+                explicit_index_bits[idx_u / 64] |= 1u64 << (idx_u % 64);
                 let norm = if data.norm_id > 0.0 {
                     data.norm_id
                 } else {
@@ -88,7 +95,27 @@ impl CardRegistry {
             id_to_index,
             index_to_id,
             id_to_norm,
+            uses_explicit_indices: !all_unset,
+            explicit_index_bits,
         }
+    }
+
+    /// Fast O(1) lookup for a `CardData` loaded from the same `cards.json`
+    /// without hashing `card_id`. Falls back to `get_index(&card.card_id)` in
+    /// legacy/test mode or if the explicit index isn't present in the bitset.
+    #[inline]
+    pub fn index_for_card_data(&self, card: &CardData) -> u16 {
+        if self.uses_explicit_indices && card.index != PADDING_ID {
+            let idx = card.index as usize;
+            let word = idx / 64;
+            if word < self.explicit_index_bits.len()
+                && (self.explicit_index_bits[word] & (1u64 << (idx % 64))) != 0
+            {
+                return card.index;
+            }
+            return PADDING_ID;
+        }
+        self.get_index(&card.card_id)
     }
 
     /// Get the integer index for a card_id. Returns `PADDING_ID` (0) if unknown.

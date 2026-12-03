@@ -1,0 +1,338 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-virus-busters-dcgo-t3-setup-stayopt",
+  "title": "Virus Busters (DCGO T3): SETUP(STAY+OPT) - Stay -> Play(EX12-074 Genshi Continent & Ashino Island)",
+  "description": "Extracted from human replay raw-20261113T025510Z-g4.v1.jsonl at step 8 (Turn 3, Seat 1). Opponent security moves 5 -> 5. Human line: T3 P1 [Main] Pass / decline",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261113T025510Z-g4.v1.jsonl",
+    "step": 8,
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX12-001",
+      "EX12-001",
+      "EX12-001",
+      "EX12-001",
+      "EX12-018",
+      "EX12-010",
+      "EX12-024",
+      "EX12-021",
+      "EX12-044",
+      "EX12-069",
+      "EX12-021",
+      "EX12-024",
+      "EX12-007",
+      "EX12-007",
+      "EX12-032",
+      "EX12-024",
+      "EX12-042",
+      "EX12-010",
+      "EX12-073",
+      "EX12-035",
+      "EX12-016",
+      "EX12-018",
+      "EX12-007",
+      "EX12-032",
+      "EX12-018",
+      "EX12-032",
+      "EX12-013",
+      "EX12-069",
+      "EX12-037",
+      "EX12-042",
+      "EX12-044",
+      "EX12-018",
+      "EX12-021",
+      "P-240",
+      "EX12-013",
+      "EX12-035",
+      "EX12-044",
+      "EX12-024",
+      "EX12-035",
+      "EX12-005",
+      "EX12-037",
+      "EX12-042",
+      "EX12-040",
+      "EX12-013",
+      "EX12-037",
+      "EX12-005",
+      "EX12-073",
+      "EX12-066",
+      "EX12-035",
+      "EX12-073",
+      "EX12-069",
+      "EX12-040",
+      "EX12-040",
+      "EX12-032"
+    ],
+    "2": [
+      "EX12-004",
+      "EX12-004",
+      "EX12-004",
+      "EX12-004",
+      "EX12-061",
+      "EX12-036",
+      "EX12-009",
+      "EX12-063",
+      "EX12-070",
+      "EX12-046",
+      "EX12-065",
+      "EX12-046",
+      "EX12-075",
+      "EX12-020",
+      "EX12-020",
+      "EX12-062",
+      "EX12-063",
+      "EX12-074",
+      "EX12-036",
+      "EX12-076",
+      "EX12-074",
+      "EX12-065",
+      "EX12-020",
+      "EX12-061",
+      "ST19-14",
+      "EX12-011",
+      "EX12-046",
+      "EX12-009",
+      "EX12-026",
+      "EX12-026",
+      "EX12-046",
+      "EX12-061",
+      "EX12-031",
+      "EX12-063",
+      "ST19-14",
+      "EX12-047",
+      "EX12-020",
+      "EX12-061",
+      "EX12-047",
+      "EX12-026",
+      "EX12-026",
+      "EX12-070",
+      "EX12-031",
+      "EX12-065",
+      "EX12-075",
+      "EX12-011",
+      "EX12-070",
+      "ST19-14",
+      "EX12-062",
+      "EX12-009",
+      "EX12-009",
+      "EX12-062",
+      "EX12-011",
+      "EX12-076"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 1,
+      "phase": "Main",
+      "turn": 3
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX12-004",
+          "EX12-061"
+        ],
+        "deck_top": [
+          "EX12-036",
+          "EX12-076",
+          "EX12-074",
+          "EX12-065",
+          "EX12-020",
+          "EX12-061",
+          "ST19-14",
+          "EX12-011",
+          "EX12-046",
+          "EX12-009",
+          "EX12-026",
+          "EX12-026",
+          "EX12-046",
+          "EX12-061",
+          "EX12-031",
+          "EX12-063",
+          "ST19-14",
+          "EX12-047",
+          "EX12-020",
+          "EX12-061",
+          "EX12-047",
+          "EX12-026",
+          "EX12-026",
+          "EX12-070",
+          "EX12-031",
+          "EX12-065",
+          "EX12-075",
+          "EX12-011",
+          "EX12-070",
+          "ST19-14",
+          "EX12-062",
+          "EX12-009",
+          "EX12-009",
+          "EX12-062",
+          "EX12-011",
+          "EX12-076"
+        ],
+        "egg_deck": [
+          "EX12-004",
+          "EX12-004",
+          "EX12-004"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-070"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [
+          "EX12-036",
+          "EX12-009",
+          "EX12-063",
+          "EX12-062",
+          "EX12-063",
+          "EX12-074"
+        ],
+        "security": [
+          "EX12-020",
+          "EX12-075",
+          "EX12-046",
+          "EX12-065",
+          "EX12-046"
+        ],
+        "trash": [
+          "EX12-020"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "EX12-001",
+          "EX12-021"
+        ],
+        "deck_top": [
+          "EX12-042",
+          "EX12-010",
+          "EX12-073",
+          "EX12-035",
+          "EX12-016",
+          "EX12-018",
+          "EX12-007",
+          "EX12-032",
+          "EX12-018",
+          "EX12-032",
+          "EX12-013",
+          "EX12-069",
+          "EX12-037",
+          "EX12-042",
+          "EX12-044",
+          "EX12-018",
+          "EX12-021",
+          "P-240",
+          "EX12-013",
+          "EX12-035",
+          "EX12-044",
+          "EX12-024",
+          "EX12-035",
+          "EX12-005",
+          "EX12-037",
+          "EX12-042",
+          "EX12-040",
+          "EX12-013",
+          "EX12-037",
+          "EX12-005",
+          "EX12-073",
+          "EX12-066",
+          "EX12-035",
+          "EX12-073",
+          "EX12-069",
+          "EX12-040",
+          "EX12-040",
+          "EX12-032"
+        ],
+        "egg_deck": [
+          "EX12-001",
+          "EX12-001",
+          "EX12-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-024"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX12-018",
+          "EX12-010",
+          "EX12-044",
+          "EX12-032",
+          "EX12-024"
+        ],
+        "security": [
+          "EX12-007",
+          "EX12-007",
+          "EX12-024",
+          "EX12-021",
+          "EX12-069"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Virus Busters (DCGO T3): SETUP(STAY+OPT) - Stay -> Play(EX12-074 Genshi Continent & Ashino Island)",
+      "role": "target",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Human root move: Pass / decline"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

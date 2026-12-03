@@ -25,5 +25,6 @@ mod tensor_source_contributions;
 mod tensor_v2_full;
 mod tensor_v2_lite;
 mod tensor_v2_lite_deck;
+mod tensor_v3;
 
 mod observation_reuse;

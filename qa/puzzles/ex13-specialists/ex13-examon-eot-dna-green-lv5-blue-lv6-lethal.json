@@ -1,0 +1,335 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-examon-eot-dna-green-lv5-blue-lv6-lethal",
+  "title": "Examon: Hard-Play Green Lv5 EX13-041 Groundramon to Pass Turn into End-of-Turn DNA (with Blue Lv6 EX13-024 Slayerdramon) + SelectUnion Free Play",
+  "description": "Examon (Seat 1) is in Main at 2 memory with Blue Lv6 EX13-024 Slayerdramon (carrying inherited EX13-008 Dracomon & EX13-021 Wingdramon) on field and Green Lv5 EX13-041 Groundramon + EX13-045 Examon + EX13-044 Breakdramon in hand. Hard-digivolving EX13-045 normally passes turn with no DNA attack. Hard-playing EX13-041 Groundramon (cost 7 -> -5 memory) suspends Omnimon and triggers EX13-008's [End of Your Turn] DNA (Green Lv5 Groundramon treated as Lv6 Breakdramon + Blue Lv6 Slayerdramon -> EX13-045 Examon), attacking for +10000 DP, winning battle, and accepting EX13-045's SelectUnion free play.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "examon",
+    "dna-digivolve",
+    "end-of-turn-dna",
+    "select-union",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Examon vs Adventure Omni",
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "BT1-090",
+      "BT20-007",
+      "BT20-093",
+      "BT20-093",
+      "BT20-093",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT23-047",
+      "BT23-047",
+      "BT3-093",
+      "BT3-093",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-024",
+      "EX13-024",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-044",
+      "EX13-044",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX3-024",
+      "EX3-037",
+      "EX3-037",
+      "EX3-037",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-057"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Main",
+      "turn": 5,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "EX13-005",
+              "EX13-008",
+              "EX13-018",
+              "EX13-021",
+              "EX13-024"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "EX13-041",
+          "EX13-045",
+          "EX13-044"
+        ],
+        "security": [
+          "EX13-008",
+          "EX13-008"
+        ],
+        "deck_top": [
+          "EX13-008",
+          "EX13-018",
+          "EX13-021",
+          "EX13-039",
+          "EX13-041",
+          "BT3-093"
+        ],
+        "egg_deck": [
+          "EX13-005",
+          "EX13-005"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "ST21-01",
+              "ST21-07",
+              "ST21-08",
+              "ST21-09",
+              "AD1-025"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "security": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "target_line",
+      "name": "Play EX13-041 Groundramon -> EoT DNA (Green Lv5 + Blue Lv6) into EX13-045 Examon -> Attack + Battle + Free Play EX13-044",
+      "role": "target",
+      "actions": [
+        0,
+        100,
+        100,
+        101,
+        0,
+        100,
+        100,
+        30,
+        59,
+        30,
+        1,
+        30,
+        30,
+        30,
+        30,
+        30,
+        100,
+        101,
+        30,
+        60,
+        114,
+        30,
+        59,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "avoid_hard_evo_examon",
+      "name": "Do not hard-digivolve EX13-045 without DNA (loses +10000 DP, immediate attack, and battle)",
+      "role": "avoid",
+      "actions": [
+        415
+      ]
+    },
+    {
+      "id": "avoid_pass",
+      "name": "Do not pass turn without setting up End-of-Turn DNA",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        0
+      ],
+      "label": "Root target: Play EX13-041 Groundramon -> EoT DNA (Green Lv5 + Blue Lv6) into EX13-045 Examon -> Attack + Battle + Free Play EX13-044"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        0
+      ],
+      "min_share": 0.5,
+      "label": "Target root receives >=50% visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        415
+      ],
+      "label": "Do not hard-digivolve EX13-045 without DNA (loses +10000 DP, immediate attack, and battle)"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        62
+      ],
+      "label": "Do not pass turn without setting up End-of-Turn DNA"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

@@ -1,0 +1,361 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-dynasmon-choke-over-lv5-dump",
+  "title": "Dynasmon: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Adventure Omni board",
+  "verified": false,
+  "why": "Dynasmon (Seat 1) opens Turn 1 Main at 0 memory against an empty Adventure Omni board with a brick hand of only unreduced Lv.5/Lv.6 Digimon (AD1-017, BT19-042, BT19-042, BT23-035, BT23-035). Passing (action 62) chokes the opponent to 3 memory and preserves the high-level stack pieces; hard-playing any Lv.5/Lv.6 dumps 7-13 memory into an empty board.",
+  "source": {
+    "kind": "audit-50-games",
+    "matchup": "Dynasmon vs Adventure Omni",
+    "turn_count": 1
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX13-004",
+        "EX13-004",
+        "EX13-004",
+        "EX13-004",
+        "AD1-017",
+        "BT18-030",
+        "BT18-030",
+        "BT18-030",
+        "BT18-030",
+        "BT18-036",
+        "BT18-036",
+        "BT18-098",
+        "BT18-098",
+        "BT19-029",
+        "BT19-029",
+        "BT19-036",
+        "BT19-036",
+        "BT19-036",
+        "BT19-042",
+        "BT19-042",
+        "BT19-042",
+        "BT23-035",
+        "BT23-035",
+        "BT4-104",
+        "BT6-034",
+        "BT8-095",
+        "BT8-095",
+        "EX13-025",
+        "EX13-025",
+        "EX13-025",
+        "EX13-025",
+        "EX13-029",
+        "EX13-029",
+        "EX13-029",
+        "EX13-033",
+        "EX13-033",
+        "EX13-033",
+        "EX13-033",
+        "EX13-034",
+        "EX13-034",
+        "EX13-034",
+        "EX13-034",
+        "EX13-037",
+        "EX13-037",
+        "EX13-037",
+        "EX13-037",
+        "EX13-077",
+        "EX13-077",
+        "LM-029",
+        "LM-054",
+        "LM-059",
+        "LM-059",
+        "LM-062",
+        "P-105"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-001",
+        "AD1-001",
+        "AD1-009",
+        "AD1-009",
+        "AD1-009",
+        "AD1-009",
+        "AD1-010",
+        "AD1-010",
+        "AD1-012",
+        "AD1-012",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "EX9-012",
+        "EX9-012",
+        "EX9-012",
+        "EX9-019",
+        "EX9-019",
+        "EX9-019",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-06",
+        "ST20-06",
+        "ST20-07",
+        "ST21-05",
+        "ST21-05",
+        "ST21-05",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "scenario": {
+      "schema_version": 1,
+      "id": "ex13-dynasmon-choke-over-lv5-dump",
+      "title": "Dynasmon: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Adventure Omni board",
+      "state": {
+        "memory": 2,
+        "phase": "Main",
+        "turn": 1,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "EX13-004"
+          ],
+          "hand": [
+            "AD1-017",
+            "BT19-042",
+            "BT19-042",
+            "BT23-035",
+            "BT23-035"
+          ],
+          "security": [
+            "BT18-030",
+            "BT18-030",
+            "BT18-030",
+            "BT18-030",
+            "BT18-036"
+          ],
+          "deck_top": [
+            "BT18-036",
+            "BT18-098",
+            "BT18-098",
+            "BT19-029",
+            "BT19-029",
+            "BT19-036",
+            "BT19-036",
+            "BT19-036",
+            "BT19-042",
+            "BT4-104",
+            "BT6-034",
+            "BT8-095",
+            "BT8-095",
+            "EX13-025",
+            "EX13-025",
+            "EX13-025",
+            "EX13-025",
+            "EX13-029",
+            "EX13-029",
+            "EX13-029",
+            "EX13-033",
+            "EX13-033",
+            "EX13-033",
+            "EX13-033",
+            "EX13-034",
+            "EX13-034",
+            "EX13-034",
+            "EX13-034",
+            "EX13-037",
+            "EX13-037",
+            "EX13-037",
+            "EX13-037",
+            "EX13-077",
+            "EX13-077",
+            "LM-029",
+            "LM-054",
+            "LM-059",
+            "LM-059",
+            "LM-062",
+            "P-105"
+          ],
+          "egg_deck": [
+            "EX13-004",
+            "EX13-004",
+            "EX13-004"
+          ],
+          "field": [],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "hand": [
+            "AD1-001",
+            "AD1-001",
+            "AD1-009",
+            "AD1-009",
+            "AD1-009"
+          ],
+          "security": [
+            "AD1-009",
+            "AD1-010",
+            "AD1-010",
+            "AD1-012",
+            "AD1-012"
+          ],
+          "deck_top": [
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "EX13-077",
+            "EX9-012",
+            "EX9-012",
+            "EX9-012",
+            "EX9-019",
+            "EX9-019",
+            "EX9-019",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "ST20-06",
+            "ST20-06",
+            "ST20-07",
+            "ST21-05",
+            "ST21-05",
+            "ST21-05",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Pass (action 62) to choke opponent to 3 memory"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Pass receives >=50% root visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT raw-play Play Dynasmon from hand 0"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT raw-play Play Dynasmon (X Antibody) from hand 1"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT raw-play Play Dynasmon (X Antibody) from hand 2"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT raw-play Play Dynasmon from hand 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        4
+      ],
+      "label": "Do NOT raw-play Play Dynasmon from hand 4"
+    }
+  ],
+  "lines": {
+    "choke_pass_to_3": [
+      62
+    ],
+    "avoid_dump_0": [
+      0
+    ],
+    "avoid_dump_1": [
+      1
+    ],
+    "avoid_dump_2": [
+      2
+    ],
+    "avoid_dump_3": [
+      3
+    ],
+    "avoid_dump_4": [
+      4
+    ]
+  },
+  "refutation_triggers": []
+}

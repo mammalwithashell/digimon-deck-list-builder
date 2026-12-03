@@ -1626,12 +1626,16 @@ impl ModifierRegistry {
 
     /// Sum of all `value` fields for a given modifier type on a permanent.
     pub fn sum(&self, target: PermanentHandle, modifier: ModifierType) -> i32 {
-        self.get(target, modifier).iter().map(|e| e.value).sum()
+        self.applying_modifiers(target)
+            .filter(|e| e.modifier == modifier)
+            .map(|e| e.value)
+            .sum()
     }
 
     /// Whether the permanent has any modifier of the given type.
     pub fn has(&self, target: PermanentHandle, modifier: ModifierType) -> bool {
-        !self.get(target, modifier).is_empty()
+        self.applying_modifiers(target)
+            .any(|e| e.modifier == modifier)
     }
 
     /// Whether `modifier` blocks an opponent-controlled effect from affecting
@@ -1644,11 +1648,15 @@ impl ModifierRegistry {
         modifier: ModifierType,
         effect_player: PlayerId,
     ) -> bool {
-        self.get(target, modifier).into_iter().any(|entry| {
-            matches!(
-                entry.cause_filter,
-                Some(crate::replacement::ReplacementCause::OpponentEffect)
-            ) && effect_player != target.player
+        if effect_player == target.player {
+            return false;
+        }
+        self.applying_modifiers(target).any(|entry| {
+            entry.modifier == modifier
+                && matches!(
+                    entry.cause_filter,
+                    Some(crate::replacement::ReplacementCause::OpponentEffect)
+                )
         })
     }
 
@@ -1735,13 +1743,17 @@ impl ModifierRegistry {
 
     /// The granted keyword entries on `target` that are currently had
     /// ([`Self::keyword_entry_applies`]).
-    fn applying_keywords(&self, target: PermanentHandle) -> impl Iterator<Item = &KeywordEntry> {
+    pub(crate) fn applying_keywords(&self, target: PermanentHandle) -> impl Iterator<Item = &KeywordEntry> {
         self.permanent_keywords
             .get(&target)
             .map(|v| v.as_slice())
             .unwrap_or(&[])
             .iter()
             .filter(move |entry| self.keyword_entry_applies(target, entry))
+    }
+
+    pub(crate) fn applying_keyword_values(&self, target: PermanentHandle) -> impl Iterator<Item = Keyword> + '_ {
+        self.applying_keywords(target).map(|entry| entry.keyword)
     }
 
     /// Whether the permanent has the given granted keyword.
@@ -1861,9 +1873,8 @@ impl ModifierRegistry {
     /// on `target` (§15-15-5-1), does not disable anything while it is
     /// hidden.
     pub fn is_timing_disabled(&self, target: PermanentHandle, timing: EffectTiming) -> bool {
-        self.get(target, ModifierType::DisableEffect)
-            .into_iter()
-            .any(|e| e.disable_effect_timing == Some(timing))
+        self.applying_modifiers(target)
+            .any(|e| e.modifier == ModifierType::DisableEffect && e.disable_effect_timing == Some(timing))
     }
 
     /// Remove process-backed declarative materializations before a fresh tick.
@@ -2040,6 +2051,10 @@ impl ModifierRegistry {
             .get(&carrier)
             .map(|entries| entries.iter().map(|e| e.body_id).collect())
             .unwrap_or_default()
+    }
+
+    pub fn granted_triggered_count(&self, carrier: PermanentHandle) -> usize {
+        self.granted_triggered.get(&carrier).map_or(0, Vec::len)
     }
 
     pub fn contains_granted_triggered_body_id(&self, body_id: u64) -> bool {

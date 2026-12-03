@@ -234,8 +234,8 @@ PYTHONPATH=code python -m tools.puzzle_lab compile-play-in \
 *(Pass `--strict-zones` when exact `hand` and `trash` multisets are required instead of default functional equivalence.)*
 
 #### 5. Observation-Tensor Completeness & Card-Fidelity Fuzzer (`fuzz-tensor` & `audit-set`)
-Strictly read-only over active tensor contracts (`standard_lite_v2` / `standard_lite_deck_v2`):
-- `fuzz-tensor` runs deterministic zero-LLM state-pair fuzzing across 5 core rule families (`opt_spent_vs_unspent`, `delay_armed_vs_placing_turn`, `modifier_active_vs_absent`, `facedown_vs_faceup_source`, `linked_vs_unlinked`), attributing `|obs_A - obs_B|` across `get_observation_layout(profile)` sections and optionally running `plasticity_probe`.
+Strictly read-only over active tensor contracts (`standard_lite_v2`, `standard_lite_deck_v2`, `standard_full_v2`, `standard_v3`):
+- `fuzz-tensor` runs deterministic zero-LLM state-pair fuzzing across 5 core rule families (`opt_spent_vs_unspent`, `delay_armed_vs_placing_turn`, `modifier_active_vs_absent`, `facedown_vs_faceup_source`, `linked_vs_unlinked`), attributing `|obs_A - obs_B|` across `get_observation_layout(profile)` sections and optionally running `plasticity_probe`. Passing `--fail-on-collision` exits non-zero if any family collides (`standard_lite_v2` has 2 collisions: `delay_armed_vs_placing_turn` and `modifier_active_vs_absent`; `standard_v3` achieves **0/5 collisions**).
 - `audit-set` prompts `Role.AUTHOR` with printed card text to probe `GameEvent` fidelity on implemented cards in a set:
 
 ```bash
