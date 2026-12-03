@@ -465,6 +465,25 @@ class PairwiseMatchupSurrogate(nn.Module):
             )
         return out
 
+    def card_support(self, card_id: str, pilot_id: Optional[str] = None) -> Optional[int]:
+        """Return training-record support count for *card_id* (optionally scoped to *pilot_id*).
+
+        Returns ``None`` for legacy checkpoints that did not record card support metadata.
+        """
+        pilot_map = self.provenance.get("pilot_card_counts")
+        global_map = self.provenance.get("card_counts")
+        if not isinstance(pilot_map, Mapping) and not isinstance(global_map, Mapping):
+            return None
+        if pilot_id and isinstance(pilot_map, Mapping):
+            candidates = [str(pilot_id), Path(str(pilot_id)).name]
+            for key in candidates:
+                per_card = pilot_map.get(key)
+                if isinstance(per_card, Mapping):
+                    return int(per_card.get(card_id, 0))
+        if isinstance(global_map, Mapping):
+            return int(global_map.get(card_id, 0))
+        return 0
+
     def save(self, path: str | Path, *, metadata: Optional[Mapping[str, Any]] = None) -> None:
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -619,7 +638,21 @@ def train_surrogate(
         d_model=d_model,
         ensemble_size=ensemble_size,
     ).to(dev)
-    model.provenance = feature_bank.provenance()
+    model.provenance = dict(feature_bank.provenance())
+
+    # Record per-pilot and global card support counts for downstream OOD regularization
+    global_card_counts: Dict[str, int] = {}
+    pilot_card_counts: Dict[str, Dict[str, int]] = {}
+    for rec in records:
+        unique_cards = set(rec.my_deck)
+        p_keys = {str(rec.pilot_id), Path(str(rec.pilot_id)).name}
+        for cid in unique_cards:
+            global_card_counts[cid] = global_card_counts.get(cid, 0) + 1
+            for pk in p_keys:
+                bucket = pilot_card_counts.setdefault(pk, {})
+                bucket[cid] = bucket.get(cid, 0) + 1
+    model.provenance["card_counts"] = global_card_counts
+    model.provenance["pilot_card_counts"] = pilot_card_counts
 
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
 
