@@ -25236,7 +25236,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 1,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -25286,7 +25286,7 @@
     "timing:on_ally_played"
    ],
    "effect_clause_count": 1,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -25720,7 +25720,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -25757,7 +25757,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -25864,7 +25864,7 @@
     "keyword:Jamming"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -25890,7 +25890,7 @@
     "keyword:Evade"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -25988,7 +25988,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26073,7 +26073,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26121,7 +26121,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26166,7 +26166,7 @@
     "keyword:Reboot"
    ],
    "effect_clause_count": 6,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26291,7 +26291,7 @@
     "keyword:Reboot"
    ],
    "effect_clause_count": 6,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26319,7 +26319,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -26406,7 +26406,7 @@
     "keyword:Barrier"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26472,7 +26472,7 @@
     "keyword:Barrier"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -26512,7 +26512,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -26852,7 +26852,7 @@
     "keyword:Fortitude"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -26981,7 +26981,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27091,7 +27091,7 @@
     "keyword:Blocker"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27284,7 +27284,7 @@
     "keyword:Reboot"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27412,7 +27412,7 @@
     "keyword:Rush"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27573,7 +27573,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27693,7 +27693,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27801,7 +27801,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27886,7 +27886,7 @@
     "keyword:Retaliation"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -27981,7 +27981,7 @@
     "keyword:Piercing"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -28122,7 +28122,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -28161,7 +28161,7 @@
     "timing:start_of_your_turn"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -28270,7 +28270,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -28343,7 +28343,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -28372,7 +28372,7 @@
     "timing:start_of_your_turn"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -28516,7 +28516,7 @@
     "timing:on_security"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
