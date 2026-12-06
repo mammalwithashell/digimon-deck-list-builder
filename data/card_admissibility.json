@@ -5995,14 +5995,12 @@
       "untested_constructs": []
     },
     "BT13-097": {
-      "admissible": false,
-      "dsl": false,
-      "has_card_test": false,
+      "admissible": true,
+      "dsl": true,
+      "has_card_test": true,
       "needs_card_test": false,
-      "reason": "untested_lowering",
-      "reasons": [
-        "untested_lowering"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT13-098": {
@@ -8575,14 +8573,12 @@
       "untested_constructs": []
     },
     "BT16-020": {
-      "admissible": false,
-      "dsl": false,
-      "has_card_test": false,
-      "needs_card_test": false,
-      "reason": "untested_lowering",
-      "reasons": [
-        "untested_lowering"
-      ],
+      "admissible": true,
+      "dsl": true,
+      "has_card_test": true,
+      "needs_card_test": true,
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT16-021": {
@@ -47094,20 +47090,20 @@
     }
   },
   "counts": {
-    "admissible": 1941,
+    "admissible": 1943,
     "diverged_no_quirk": 0,
     "failed_verdict": 23,
     "registered": 4629,
     "unregistered": 0,
     "untested_card": 6,
-    "untested_lowering": 2659
+    "untested_lowering": 2657
   },
-  "generated_at": "2026-12-06T20:40:42+00:00",
+  "generated_at": "2026-12-06T20:53:16+00:00",
   "sources": {
-    "behavioral_test_modules_sha256": "a22ff65aa38751f9ecc334b653087ebbd7c5083a65e5c5c8824cf52affb532cb",
+    "behavioral_test_modules_sha256": "de72d724f0e54bb4cecb73bd4a77aab75fbba66c6c940fd8aeb976db1a1843b6",
     "card_registry_sha256": "f7c6f1ec2253fc5b9435b3b24cef8223200cc79f1fc4be51336b0f693e319800",
     "exam_verdicts_sha256": "cd28b3154e124a8fbaff072704288cdc01f8db202f1888f14f7f5ec11394a143",
-    "lowering_coverage_sha256": "7fd2ca06cc2652ab04d494c5865f46b740972791318e78af3f3e0faf52baa186",
+    "lowering_coverage_sha256": "7b6ced128f0dbb605ea5e632b551a462e9cb4cc1782716eafad9be07d6316dc4",
     "validated_cards_dsl_sha256": "89c36eeeb7db1d5d1c08521375b0b5cd755a1b75aba5f7088b0e1bf27f366e73",
     "validated_cards_sha256": "1e68c609c7c1dd63cbf9abbee52fd28cebcc0ab4104033b28d36880944ea246e"
   },

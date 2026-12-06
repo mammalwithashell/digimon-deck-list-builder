@@ -1,0 +1,47 @@
+# Source: data/card_bundles/BT13-097.md (official Bandai DB text + Q&A).
+#
+# Printed text (official):
+#   [Start of Your Turn] If you have 2 or fewer memory, set it to 3.
+#   [Your Turn] When one of your Digimon with [Gaomon] or [GaoGamon] in its name
+#   attacks, by suspending this Tamer, both players draw 1 card from their decks.
+#
+# Security Effect:
+#   [Security] Play this card without paying the cost.
+
+card: BT13-097
+name: "Thomas H. Norstein"
+kind: tamer
+color: [blue]
+cost: 4
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or fewer memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or fewer memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[Your Turn] When one of your Digimon with [Gaomon] or [GaoGamon] in its name attacks, by suspending this Tamer, both players draw 1 card from their decks."
+    when: on_ally_attack
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_kind: digimon
+        - any_of:
+            - event_target_name_contains: "Gaomon"
+            - event_target_name_contains: "Gaogamon"
+    condition:
+      source_is_unsuspended: true
+    summary: "[Your Turn] When your [Gaomon]/[Gaogamon]-named Digimon attacks, by suspending this Tamer, both players draw 1"
+    process:
+      - activation_cost: { suspend_self: true }
+      - draw: { of: you, count: 1 }
+      - draw: { of: opponent, count: 1 }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}
