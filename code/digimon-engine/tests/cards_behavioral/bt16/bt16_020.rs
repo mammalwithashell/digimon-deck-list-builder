@@ -93,10 +93,11 @@ fn digivolves_from_blue_or_night_claw_or_light_fang_lv3_for_cost_2() {
 #[test]
 fn when_digivolving_draws_both_then_gains_memory_if_opp_hand_reaches_8() {
     // Opponent starts with 6 -> draws to 7 (<8), 1 digivolution source (<3) -> no memory gain.
+    // Player 0 started with [BT16-020], digivolved (-1), rule digivolution bonus (+1), effect draw (+1) = 2.
     let mut r = runner(&[ID], 6, 5);
     let h = r.place_on_field(0, "BLUE3", Some(0));
     assert!(try_digivolve(&mut r, h));
-    assert_eq!(r.hand_size(0), 1);
+    assert_eq!(r.hand_size(0), 2);
     assert_eq!(r.hand_size(1), 7);
     assert_eq!(r.memory(), 3);
 
@@ -104,7 +105,7 @@ fn when_digivolving_draws_both_then_gains_memory_if_opp_hand_reaches_8() {
     let mut r = runner(&[ID], 7, 5);
     let h = r.place_on_field(0, "BLUE3", Some(0));
     assert!(try_digivolve(&mut r, h));
-    assert_eq!(r.hand_size(0), 1);
+    assert_eq!(r.hand_size(0), 2);
     assert_eq!(r.hand_size(1), 8);
     assert_eq!(r.memory(), 4, "opponent reached 8 cards after both drew -> +1 memory");
 }
