@@ -170,6 +170,7 @@ def run_bootstrap(args: argparse.Namespace) -> int:
     greedy = _quick_policy_vs_greedy_eval(
         out_onnx,
         decks_json=args.heldout_decks,
+        profile="standard_v3",
         games=40,
         seed=args.seed + 777,
     )
@@ -348,7 +349,13 @@ def run_coevolve(args: argparse.Namespace) -> int:
                 device=args.device,
                 seed=args.seed + gen,
             )
-            greedy = _quick_policy_vs_greedy_eval(gen_onnx, decks_json=args.heldout_decks, games=40, seed=args.seed + gen * 31)
+            greedy = _quick_policy_vs_greedy_eval(
+                gen_onnx,
+                decks_json=args.heldout_decks,
+                profile="standard_v3",
+                games=40,
+                seed=args.seed + gen * 31,
+            )
             (work / f"gen{gen}" / "summary.json").write_text(
                 json.dumps(
                     {"gen": gen, "distill_seconds": round(time.time() - t0, 1), "distill": distill_sum, "vs_greedy": greedy},
