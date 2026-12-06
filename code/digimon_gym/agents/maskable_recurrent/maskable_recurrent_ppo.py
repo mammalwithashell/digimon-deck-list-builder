@@ -96,11 +96,15 @@ class MaskableRecurrentPPO(RecurrentPPO):
         kl_anchor_path: Optional[str] = None,
         kl_coef: float = 0.0,
         breeding_kl_mult: float = 1.0,
+        mulligan_kl_mult: float = 1.0,
+        binary_phase_ent_coef: float = 0.0,
         _init_setup_model: bool = True,
     ):
         self.kl_anchor_path = kl_anchor_path
         self.kl_coef = float(kl_coef)
         self.breeding_kl_mult = float(breeding_kl_mult)
+        self.mulligan_kl_mult = float(mulligan_kl_mult)
+        self.binary_phase_ent_coef = float(binary_phase_ent_coef)
         self._kl_anchor_policy: Optional[MaskableRecurrentActorCriticPolicy] = None
         self._last_ref_lstm_states_pi: Optional[tuple[th.Tensor, th.Tensor]] = None
         super().__init__(
@@ -548,12 +552,34 @@ class MaskableRecurrentPPO(RecurrentPPO):
                     + self.vf_coef * value_loss
                 )
 
+                legal = rollout_data.action_masks > 0.5
+                is_breeding_choice = (
+                    (legal[:, 61] & legal[:, 62])
+                    if legal.shape[-1] > 62
+                    else th.zeros_like(mask)
+                )
+                is_mulligan_choice = (
+                    (
+                        (rollout_data.episode_starts > 0.5)
+                        & legal[:, 0]
+                        & legal[:, 1]
+                        & (legal.sum(dim=-1) == 2)
+                    )
+                    if legal.shape[-1] > 1
+                    else th.zeros_like(mask)
+                )
+
+                binary_ent_coef = float(getattr(self, "binary_phase_ent_coef", 0.0) or 0.0)
+                if binary_ent_coef > 0.0 and entropy is not None:
+                    binary_mask = mask & (is_breeding_choice | is_mulligan_choice)
+                    if bool(binary_mask.any()):
+                        loss = loss - binary_ent_coef * th.mean(entropy[binary_mask])
+
                 if (
                     self._kl_anchor_policy is not None
                     and kl_coef > 0.0
                     and rollout_data.ref_log_probs is not None
                 ):
-                    legal = rollout_data.action_masks > 0.5
                     masked_logits = action_logits.masked_fill(
                         ~legal, th.finfo(action_logits.dtype).min
                     )
@@ -567,13 +593,21 @@ class MaskableRecurrentPPO(RecurrentPPO):
                         )
                     ).sum(dim=-1)
                     breeding_mult = float(getattr(self, "breeding_kl_mult", 1.0) or 1.0)
-                    if breeding_mult != 1.0 and legal.shape[-1] > 62:
-                        is_breeding_choice = legal[:, 61] & legal[:, 62]
-                        step_weights = th.where(
-                            is_breeding_choice,
-                            th.full_like(kl_per_step, breeding_mult),
-                            th.ones_like(kl_per_step),
-                        )
+                    mulligan_mult = float(getattr(self, "mulligan_kl_mult", 1.0) or 1.0)
+                    if breeding_mult != 1.0 or mulligan_mult != 1.0:
+                        step_weights = th.ones_like(kl_per_step)
+                        if breeding_mult != 1.0:
+                            step_weights = th.where(
+                                is_breeding_choice,
+                                th.full_like(step_weights, breeding_mult),
+                                step_weights,
+                            )
+                        if mulligan_mult != 1.0:
+                            step_weights = th.where(
+                                is_mulligan_choice,
+                                th.full_like(step_weights, mulligan_mult),
+                                step_weights,
+                            )
                         anchor_kl = th.mean((kl_per_step * step_weights)[mask])
                     else:
                         anchor_kl = th.mean(kl_per_step[mask])

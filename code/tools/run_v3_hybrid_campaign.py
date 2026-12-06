@@ -71,6 +71,7 @@ class V3CampaignConfig:
     full_search_fraction: float = 0.25
     worlds: int = 4
     eval_batch_size: int = 4
+    full_search_strategic_phases: bool = False
     macro_substeps: int = 16
     macro_substep_min_prior: float = 0.85
     decision_cap: int = 1200
@@ -689,6 +690,8 @@ def _run_scheduled_selfplay(
             cmd += ["--macro-substep-min-prior", str(cfg.macro_substep_min_prior)]
     if include_forced_selection_value:
         cmd.append("--include-forced-selection-value")
+    if cfg.full_search_strategic_phases:
+        cmd.append("--full-search-strategic-phases")
     if uniform:
         cmd.append("--uniform")
     else:
@@ -724,6 +727,7 @@ def _run_scheduled_selfplay(
             "macro_substeps": 0 if uniform else cfg.macro_substeps,
             "macro_substep_min_prior": 0.0 if uniform else cfg.macro_substep_min_prior,
             "include_forced_selection_value": include_forced_selection_value,
+            "full_search_strategic_phases": cfg.full_search_strategic_phases,
             "uniform": uniform,
         },
     }
@@ -1340,6 +1344,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--phase1-gens", type=int, default=3)
     p.add_argument("--total-gens", type=int, default=6)
     p.add_argument("--games-per-gen", type=int, default=1500)
+    p.add_argument("--sims", type=int, default=320)
+    p.add_argument("--worlds", type=int, default=4)
+    p.add_argument("--eval-batch-size", type=int, default=4)
+    p.add_argument("--full-search-strategic-phases", action="store_true", default=False)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--chunk-games", type=int, default=4)
     p.add_argument("--decision-cap", type=int, default=1200)
@@ -1377,6 +1385,10 @@ def main(argv: list[str] | None = None) -> int:
         phase1_gens=args.phase1_gens,
         total_gens=args.total_gens,
         games_per_gen=args.games_per_gen,
+        sims_per_move=args.sims,
+        worlds=args.worlds,
+        eval_batch_size=args.eval_batch_size,
+        full_search_strategic_phases=args.full_search_strategic_phases,
         workers=args.workers,
         chunk_games=args.chunk_games,
         decision_cap=args.decision_cap,
