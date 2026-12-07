@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-full-search-strategic-phases", dest="full_search_strategic_phases", action="store_false")
     ap.add_argument("--selfplay-prob", type=float, default=None, help="Override self-play probability (default: 0.45).")
     ap.add_argument("--legacy-share", type=float, default=None, help="Override league share among non-selfplay games (default: 0.40).")
+    ap.add_argument("--generalist-league-weight", type=float, default=1.0, help="Relative raw weight for non-_spec generalist models in live_league/.")
     ap.add_argument("--model-prefix", default="v34_gen", help="Prefix for rolling history checkpoints in models/.")
     ap.add_argument("--out-subdir", default=None, help="Relative output subdir under work-dir (defaults to gen<gen>).")
     ap.add_argument("--tar-name", default=None, help="Output tarball name under work-dir (defaults to gen<gen>_shards.tar.gz).")
@@ -110,7 +111,11 @@ def main(argv: list[str] | None = None) -> int:
                     for cid, cp in hist_ckpts[-5:]
                     if cp.resolve() != prev_onnx.resolve()
                 ]
-                league_entries = [(p.stem, p, "search", 1.0) for p in league_models]
+                gen_w = max(0.01, float(args.generalist_league_weight))
+                league_entries = [
+                    (p.stem, p, "search", 1.0 if p.stem.endswith("_spec") else gen_w)
+                    for p in league_models
+                ]
 
                 build_cross_profile_opponent_manifest(
                     out_path=opp_pool_path,

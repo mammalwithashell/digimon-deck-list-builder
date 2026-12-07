@@ -252,6 +252,8 @@ def _build_remote_selfplay_cmd(
         parts.append("--full-search-strategic-phases")
     else:
         parts.append("--no-full-search-strategic-phases")
+    if getattr(args, "generalist_league_weight", 1.0) != 1.0:
+        parts += ["--generalist-league-weight", str(args.generalist_league_weight)]
     if remote_model_onnx:
         parts += ["--model-onnx", remote_model_onnx]
     if out_subdir:
@@ -311,6 +313,18 @@ def run_coevolve(args: argparse.Namespace) -> int:
 
         win_start = max(1, gen - args.window_gens + 1)
         window_procs: list[Path] = []
+        n_cur_gens = gen - win_start + 1
+        seed_roots = list(getattr(args, "seed_window_shards", []) or [])
+        seed_need = max(0, args.window_gens - n_cur_gens)
+        if seed_need > 0 and seed_roots:
+            chosen_seeds = seed_roots[-seed_need:]
+            for sr in chosen_seeds:
+                window_procs.extend(_collect_shard_dirs([sr]))
+            print(
+                f"[v3.4:gen{gen}] Warm-seeded {len(chosen_seeds)} prior gen(s) into window "
+                f"({len(window_procs)} seed shard dirs + gens {win_start}..{gen})",
+                flush=True,
+            )
         for gw in range(win_start, gen + 1):
             window_procs.extend(sorted((work / f"gen{gw}" / "shards").glob("proc*")))
 
@@ -573,6 +587,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--heldout-decks", type=Path, required=True)
     ap.add_argument("--league-dir", type=Path, default=None)
     ap.add_argument("--bootstrap-shards", type=Path, nargs="*", default=[])
+    ap.add_argument("--seed-window-shards", type=Path, nargs="*", default=[], help="Ordered (oldest->newest) prior-gen shard roots used to fill early sliding-window slots until window-gens fills with new gens.")
     ap.add_argument("--extra-shards", type=Path, nargs="*", default=[])
     ap.add_argument("--base-checkpoint", type=Path, default=None)
     ap.add_argument("--archetype", type=str, default=None)
@@ -605,6 +620,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-full-search-strategic-phases", dest="full_search_strategic_phases", action="store_false")
     ap.add_argument("--selfplay-prob", type=float, default=0.45)
     ap.add_argument("--legacy-share", type=float, default=0.40)
+    ap.add_argument("--generalist-league-weight", type=float, default=1.0, help="Relative weight multiplier for non-specialist generalist models in live_league/.")
 
     # Distillation & PPO defaults
     ap.add_argument("--start-gen", type=int, default=1)
