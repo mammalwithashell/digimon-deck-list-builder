@@ -312,6 +312,7 @@ impl Game {
             current_dna_origin: None,
             parked_replacement: Vec::new(),
             parked_replacement_floor: 0,
+            active_replacement_effects: Vec::new(),
             dsl_replacement_outcome: None,
             in_counter_window: false,
             effect_driven_option_use: false,
@@ -534,6 +535,7 @@ impl Game {
         self.current_dna_origin = None;
         self.parked_replacement.clear();
         self.parked_replacement_floor = 0;
+        self.active_replacement_effects.clear();
         self.dsl_replacement_outcome = None;
         self.in_counter_window = false;
         self.active_deletion_batch = None;
