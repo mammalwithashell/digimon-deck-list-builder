@@ -790,7 +790,7 @@ class EntityAttentionTrunk(nn.Module):
             choice_tok = self._compact_cross_attention_onnx(
                 choice_tok, choice_present, comp_core, comp_core_valid
             )
-        elif bsz > 4:
+        elif not obs.is_cuda and bsz > 4:
             has_choice_rows = (choice_present.sum(dim=1) > 0.5).nonzero(as_tuple=False).squeeze(-1)
             if has_choice_rows.numel() == 0:
                 choice_tok = choice_tok.new_zeros(choice_tok.shape)

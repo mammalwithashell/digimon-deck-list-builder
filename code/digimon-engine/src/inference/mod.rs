@@ -8,6 +8,7 @@ pub mod inspector;
 pub mod lstm;
 pub mod lstm_evaluator;
 pub mod mlp;
+pub mod remote_evaluator;
 
 pub use evaluator::{masked_softmax, BatchedPolicyValueEvaluator, EvalResult};
 pub use inspector::{
@@ -18,6 +19,7 @@ pub use inspector::{
 pub use lstm::OnnxLstmPolicy;
 pub use lstm_evaluator::{is_lstm_onnx, BatchedLstmPolicyValueEvaluator};
 pub use mlp::OnnxMlpPolicy;
+pub use remote_evaluator::RemoteLstmPolicyValueEvaluator;
 
 #[derive(Debug)]
 pub enum InferenceError {
