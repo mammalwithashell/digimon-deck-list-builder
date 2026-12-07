@@ -23,6 +23,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 from typing import Any
@@ -307,7 +308,8 @@ def run_coevolve(args: argparse.Namespace) -> int:
         local_tar = work / tar_name
         _scp_from(args.host, args.ssh_key, f"{args.remote_work}/{tar_name}", local_tar, dry_run=args.dry_run)
         if not args.dry_run:
-            subprocess.run(["tar", "-xzf", str(local_tar), "-C", str(work)], check=True)
+            with tarfile.open(local_tar, "r:gz") as tf:
+                tf.extractall(path=work)
             local_tar.unlink(missing_ok=True)
         _run_ssh(args.host, args.ssh_key, f"rm -f {shlex.quote(args.remote_work)}/{tar_name}", dry_run=args.dry_run)
 
@@ -446,7 +448,8 @@ def run_specialist_loop(args: argparse.Namespace) -> int:
         local_tar = spec_work / tar_name
         _scp_from(args.host, args.ssh_key, f"{args.remote_work}/{tar_name}", local_tar, dry_run=args.dry_run)
         if not args.dry_run:
-            subprocess.run(["tar", "-xzf", str(local_tar), "-C", str(args.work_dir)], check=True)
+            with tarfile.open(local_tar, "r:gz") as tf:
+                tf.extractall(path=args.work_dir)
             local_tar.unlink(missing_ok=True)
         _run_ssh(args.host, args.ssh_key, f"rm -f {shlex.quote(args.remote_work)}/{tar_name}", dry_run=args.dry_run)
 
