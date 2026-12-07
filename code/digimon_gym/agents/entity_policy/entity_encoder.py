@@ -523,14 +523,24 @@ class EntityAttentionTrunk(nn.Module):
         present: torch.Tensor,
         out_dim: int,
     ) -> torch.Tensor:
-        """Apply `module` only to occupied slots (`present > 0.5`) during batched training.
+        """Apply `module` only to occupied slots (`present > 0.5`).
 
         Mathematically identical to `module(x) * present.unsqueeze(-1)` (zero gradient
         on empty slots), while avoiding 80-97% wasted MLP/LayerNorm compute on empty
         permanents, digivolution sources, hand, trash, and pending-choice slots.
-        Skipped during ONNX export to keep exported graphs completely static.
+        Used both for CPU training batches and ONNX inference export.
         """
-        if x.is_cuda or torch.onnx.is_in_onnx_export() or x.shape[0] <= 4:
+        if torch.onnx.is_in_onnx_export():
+            lead_shape = present.shape
+            flat_x = x.reshape(-1, x.shape[-1])
+            idx = torch.nonzero(present.reshape(-1) > 0.5, as_tuple=False).squeeze(-1)
+            out_valid = module(flat_x.index_select(0, idx))
+            out_flat = torch.zeros(
+                (flat_x.shape[0], out_dim), dtype=out_valid.dtype, device=out_valid.device
+            )
+            out_flat = out_flat.index_copy(0, idx, out_valid)
+            return out_flat.reshape(*lead_shape, out_dim)
+        if x.is_cuda or x.shape[0] <= 4:
             return module(x) * present.unsqueeze(-1)
         lead_shape = present.shape
         flat_pres = present.reshape(-1) > 0.5
@@ -544,6 +554,54 @@ class EntityAttentionTrunk(nn.Module):
         out_valid = module(flat_x)
         out_flat = out_valid.new_zeros((total_n, out_dim)).index_copy(0, idx, out_valid)
         return out_flat.reshape(*lead_shape, out_dim)
+
+    def _compact_core_attention_onnx(
+        self,
+        core_tokens: torch.Tensor,
+        core_valid: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Lossless dynamic token compaction before ONNX self-attention blocks.
+
+        Compacts `(B, 68, D)` down to `(B, k, D)` where `k = max(1, max_b sum(core_valid))`
+        using `TopK` + 2D flat `index_select`/`index_copy` (avoiding 3D ScatterElements),
+        runs all Pre-LN Transformer blocks on the occupied tokens only, and scatters back
+        to the original 68 positions while returning `(comp_core, comp_valid)` for direct
+        reuse by `choice_cross_attn`.
+        """
+        bsz, n_tok, d = core_tokens.shape
+        k = core_valid.sum(dim=1).max().long().clamp(min=1)
+        comp_valid, comp_idx = torch.topk(core_valid, k, dim=1, largest=True, sorted=False)
+        batch_offsets = (
+            torch.arange(bsz, device=core_tokens.device, dtype=comp_idx.dtype) * n_tok
+        ).unsqueeze(1)
+        flat_idx = (comp_idx + batch_offsets).reshape(-1)
+        comp_x = core_tokens.reshape(bsz * n_tok, d).index_select(0, flat_idx).reshape(bsz, k, d)
+        for blk in self.attn_blocks:
+            comp_x = blk(comp_x, comp_valid)
+        out_flat = torch.zeros((bsz * n_tok, d), dtype=comp_x.dtype, device=comp_x.device)
+        out_flat = out_flat.index_copy(0, flat_idx, comp_x.reshape(bsz * k, d))
+        return out_flat.reshape(bsz, n_tok, d), comp_x, comp_valid
+
+    def _compact_cross_attention_onnx(
+        self,
+        choice_tok: torch.Tensor,
+        choice_present: torch.Tensor,
+        comp_core: torch.Tensor,
+        comp_core_valid: torch.Tensor,
+    ) -> torch.Tensor:
+        """Compact active pending-choice queries `(B, 32, D) -> (B, k_q, D)` before cross-attention."""
+        bsz, n_q, d = choice_tok.shape
+        k_q = choice_present.sum(dim=1).max().long().clamp(min=1)
+        cq_valid, cq_idx = torch.topk(choice_present, k_q, dim=1, largest=True, sorted=False)
+        batch_offsets = (
+            torch.arange(bsz, device=choice_tok.device, dtype=cq_idx.dtype) * n_q
+        ).unsqueeze(1)
+        flat_idx = (cq_idx + batch_offsets).reshape(-1)
+        cq = choice_tok.reshape(bsz * n_q, d).index_select(0, flat_idx).reshape(bsz, k_q, d)
+        co = self.choice_cross_attn(cq, cq_valid, comp_core, comp_core_valid)
+        out_flat = torch.zeros((bsz * n_q, d), dtype=co.dtype, device=co.device)
+        out_flat = out_flat.index_copy(0, flat_idx, co.reshape(bsz * k_q, d))
+        return out_flat.reshape(bsz, n_q, d)
 
     def forward(self, obs: torch.Tensor) -> dict[str, torch.Tensor]:
         s = self.slices
@@ -704,8 +762,15 @@ class EntityAttentionTrunk(nn.Module):
             dim=1,
         )
         core_tokens = (core_tokens + self.role_embedding(self.core_role_ids).unsqueeze(0)) * core_valid.unsqueeze(-1)
-        for blk in self.attn_blocks:
-            core_tokens = blk(core_tokens, core_valid)
+        comp_core = None
+        comp_core_valid = None
+        if torch.onnx.is_in_onnx_export():
+            core_tokens, comp_core, comp_core_valid = self._compact_core_attention_onnx(
+                core_tokens, core_valid
+            )
+        else:
+            for blk in self.attn_blocks:
+                core_tokens = blk(core_tokens, core_valid)
 
         # 6. Pending choice tokens (32) + cross-attention onto core tokens
         pc_raw = obs[
@@ -721,7 +786,11 @@ class EntityAttentionTrunk(nn.Module):
             choice_present,
             self.d_model,
         )
-        if not torch.onnx.is_in_onnx_export() and bsz > 4:
+        if torch.onnx.is_in_onnx_export():
+            choice_tok = self._compact_cross_attention_onnx(
+                choice_tok, choice_present, comp_core, comp_core_valid
+            )
+        elif bsz > 4:
             has_choice_rows = (choice_present.sum(dim=1) > 0.5).nonzero(as_tuple=False).squeeze(-1)
             if has_choice_rows.numel() == 0:
                 choice_tok = choice_tok.new_zeros(choice_tok.shape)
