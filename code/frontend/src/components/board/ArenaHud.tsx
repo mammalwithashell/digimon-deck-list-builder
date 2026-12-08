@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ThemeSwitch, StylePresetSwitch } from '@/design/components/ThemeSwitch';
 import { SleevePickerModal } from '@/components/settings/SleevePicker';
 import { useUiStore, type BattleLanes, type BotSpeed, type Motion } from '@/stores/uiStore';
+import { useWasmAiTelemetryStore } from '@/wasm/wasmEngineClient';
 import type { PlayerState } from '@/types/game';
 
 export interface ArenaHudProps {
@@ -37,7 +38,7 @@ const LANE_OPTIONS: { value: BattleLanes; label: string; testId: string }[] = [
 
 /**
  * Compact Aegis/Hearthstone corner HUD replacing the 4 stacked top/bottom bars:
- * - Top-left: Opponent identity + Egg / Hand / Deck / Trash counters
+ * - Top-left: Opponent identity + Egg / Hand / Deck / Trash counters + Private AI telemetry
  * - Top-right: Turn pill, Settings gear popover (Theme, Style, Speed, Motion, Seed, Undo), Surrender
  * - Bottom-left: Your identity + quick Mulligan/Hatch/Undo hooks
  * - Bottom-right: Skip-animation pill (while presenting) + Your Egg / Hand / Deck / Trash counters
@@ -64,6 +65,9 @@ export function ArenaHud({
   const setMotion = useUiStore((s) => s.setMotion);
   const battleLanes = useUiStore((s) => s.battleLanes);
   const setBattleLanes = useUiStore((s) => s.setBattleLanes);
+  const aiThinking = useWasmAiTelemetryStore((s) => s.isThinking);
+  const activeModel = useWasmAiTelemetryStore((s) => s.activeModel);
+  const lastTelemetry = useWasmAiTelemetryStore((s) => s.lastTelemetry);
 
   const handleCopySeed = () => {
     if (!gameSeed) return;
@@ -106,6 +110,20 @@ export function ArenaHud({
             <strong>{player2.trashIds.length}</strong>
           </span>
         </div>
+        {activeModel && (
+          <div
+            className={`hs-ai-pill${aiThinking ? ' is-thinking' : ''}`}
+            title={`Private ONNX inference (${activeModel.model_type.toUpperCase()} · ${activeModel.observation_profile})`}
+          >
+            <span className="hs-ai-pill__dot" aria-hidden="true" />
+            <span>{aiThinking ? 'AI Thinking…' : activeModel.model_type.toUpperCase()}</span>
+            {lastTelemetry && !aiThinking && (
+              <span className="hs-ai-pill__metric">
+                {Math.round(lastTelemetry.inferenceMs)}ms
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Top-right: Turn chip + Settings popover + Undo + Surrender */}

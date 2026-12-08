@@ -32,6 +32,7 @@ mod dirichlet;
 mod evaluator;
 mod mcts;
 mod memoized;
+#[cfg(feature = "native-inference")]
 mod onnx_adapter;
 pub mod opportunity;
 
@@ -42,6 +43,7 @@ pub use determinized::{
 pub use evaluator::{EvalRequest, Evaluation, PolicyValueFn, RecurrentState, UniformEvaluator};
 pub use mcts::{decision_player, Mcts, SearchConfig, SearchResult};
 pub use memoized::MemoizedEvaluator;
+#[cfg(feature = "native-inference")]
 pub use onnx_adapter::load_search_evaluator_for_profile;
 
 /// Opt-in native search timing diagnostics.

@@ -43,7 +43,8 @@ impl ModelContract {
     }
 }
 
-pub(crate) fn validate_session_contract(
+#[cfg(feature = "native-inference")]
+pub fn validate_session_contract(
     session: &ort::session::Session,
     profile: &TensorProfile,
 ) -> Result<(), super::InferenceError> {
@@ -74,7 +75,8 @@ pub(crate) fn validate_session_contract(
     )
 }
 
-pub(crate) fn validate_value_session_contract(
+#[cfg(feature = "native-inference")]
+pub fn validate_value_session_contract(
     session: &ort::session::Session,
     profile: &TensorProfile,
 ) -> Result<(), super::InferenceError> {
@@ -109,6 +111,7 @@ pub(crate) fn validate_value_session_contract(
     Ok(())
 }
 
+#[cfg(feature = "native-inference")]
 fn validate_outlet(
     dtype: Option<&ort::value::ValueType>,
     expected: usize,
@@ -129,7 +132,7 @@ fn validate_outlet(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "native-inference"))]
 mod dimension_tests {
     use super::*;
     use ort::value::{TensorElementType, ValueType};

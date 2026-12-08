@@ -50,6 +50,7 @@ pub mod permanent;
 pub mod phases;
 pub mod player;
 pub mod player_cost_reducer;
+#[cfg(feature = "native-inference")]
 pub mod playin;
 pub mod policies;
 pub mod recorder;
@@ -62,6 +63,7 @@ pub mod runners;
 pub mod scheduled_effects;
 pub mod search;
 pub mod selection;
+#[cfg(feature = "native-inference")]
 pub mod selfplay;
 pub mod tensor_profiles;
 pub mod view;
@@ -94,6 +96,7 @@ pub use effect::{CardEffect, Effect, EffectBuilder};
 pub use effect_context::{CountCappedZone, DistinctByMode, EffectContext, EffectReadContext};
 pub use enums::*;
 pub use game::{Game, TerminalOutcomeReason};
+#[cfg(feature = "native-inference")]
 pub use inference::{load_policy, InferenceError, OnnxLstmPolicy, OnnxMlpPolicy, OnnxPolicy};
 pub use logger::{GameLogger, SilentLogger, VerboseLogger};
 pub use modifiers::{ModifierEntry, ModifierRegistry, PlayerModifierEntry};

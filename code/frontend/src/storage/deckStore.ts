@@ -10,7 +10,8 @@
 
 import { invoke } from '@tauri-apps/api/core';
 
-import { httpJson, isInTauriRuntime } from '@/api/engineRuntime';
+import { httpJson, isInTauriRuntime, isWasmRuntime } from '@/api/engineRuntime';
+import * as browserDeckStore from './browserDeckStore';
 import type { DeckFolder, DeckResponse, DeckSummary } from '@/types/deck';
 
 export type Deck = DeckResponse;
@@ -20,6 +21,7 @@ export type Deck = DeckResponse;
 export type { DeckSummary } from '@/types/deck';
 
 export async function listDecks(): Promise<DeckSummary[]> {
+  if (isWasmRuntime()) return browserDeckStore.listDecks();
   if (!isInTauriRuntime()) {
     return httpJson<DeckSummary[]>('/desktop-decks');
   }
@@ -27,6 +29,7 @@ export async function listDecks(): Promise<DeckSummary[]> {
 }
 
 export async function listDeckFolders(): Promise<DeckFolder[]> {
+  if (isWasmRuntime()) return browserDeckStore.listDeckFolders();
   if (!isInTauriRuntime()) {
     return httpJson<DeckFolder[]>('/desktop-decks/folders');
   }
@@ -34,6 +37,7 @@ export async function listDeckFolders(): Promise<DeckFolder[]> {
 }
 
 export async function createDeckFolder(name: string): Promise<DeckFolder> {
+  if (isWasmRuntime()) return browserDeckStore.createDeckFolder(name);
   return invoke<DeckFolder>('deck_folders_create', { name });
 }
 
@@ -41,6 +45,7 @@ export async function updateDeckFolder(
   folderId: string,
   params: { name?: string; sort_order?: number },
 ): Promise<DeckFolder> {
+  if (isWasmRuntime()) return browserDeckStore.updateDeckFolder(folderId, params);
   return invoke<DeckFolder>('deck_folders_update', {
     folderId,
     name: params.name,
@@ -49,10 +54,15 @@ export async function updateDeckFolder(
 }
 
 export async function deleteDeckFolder(folderId: string): Promise<boolean> {
+  if (isWasmRuntime()) {
+    await browserDeckStore.deleteDeckFolder(folderId);
+    return true;
+  }
   return invoke<boolean>('deck_folders_delete', { folderId });
 }
 
 export async function getDeck(deckId: string): Promise<Deck> {
+  if (isWasmRuntime()) return browserDeckStore.getDeck(deckId);
   if (!isInTauriRuntime()) {
     return httpJson<Deck>(`/desktop-decks/${encodeURIComponent(deckId)}`);
   }
@@ -65,6 +75,9 @@ export async function putDeck(deck: Partial<Deck> & {
   main_deck: string[];
   egg_deck: string[];
 }): Promise<Deck> {
+  if (isWasmRuntime()) {
+    return browserDeckStore.putDeck(deck);
+  }
   // Re-run validation against the engine on every save so the `is_valid`
   // flag and `validation_errors` always reflect the current card lists.
   // Without this, a deck saved while incomplete keeps `is_valid: false`
@@ -125,6 +138,10 @@ export async function putDeck(deck: Partial<Deck> & {
 }
 
 export async function deleteDeck(deckId: string): Promise<boolean> {
+  if (isWasmRuntime()) {
+    await browserDeckStore.deleteDeck(deckId);
+    return true;
+  }
   if (!isInTauriRuntime()) {
     return httpJson<boolean>(`/desktop-decks/${encodeURIComponent(deckId)}`, { method: 'DELETE' });
   }
@@ -135,6 +152,9 @@ export async function updateDeckLibraryFields(
   deckId: string,
   params: { folder_id?: string | null; is_pinned?: boolean },
 ): Promise<Deck> {
+  if (isWasmRuntime()) {
+    return browserDeckStore.updateDeckLibraryFields(deckId, params);
+  }
   return invoke<Deck>('decks_update_library', {
     deckId,
     folderId: params.folder_id ?? undefined,

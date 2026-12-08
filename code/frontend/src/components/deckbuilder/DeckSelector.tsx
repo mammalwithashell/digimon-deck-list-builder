@@ -8,7 +8,8 @@ import type { DeckEntry } from '@/types/deck';
 // Keep the deck selector's source in lockstep with DeckBuilderPage's
 // save path — desktop reads/writes the local store, web hits the API.
 const IS_DESKTOP = import.meta.env.VITE_BUILD_TARGET === 'desktop';
-const decks = IS_DESKTOP ? deckStore : deckApi;
+const IS_WASM = import.meta.env.VITE_BUILD_TARGET === 'wasm';
+const decks = IS_DESKTOP || IS_WASM ? deckStore : deckApi;
 
 /** Group a flat array of card IDs + parallel alt-art bool array into
  *  DeckEntry objects, keeping base and alt printings as separate entries. */
