@@ -820,7 +820,7 @@ def start_remote_gpu_server(
     if preload:
         args += ["--preload", *preload]
     launch = (
-        f"pkill -f 'gpu_eval_server.py.*--port {host.gpu_port}' 2>/dev/null || true; "
+        f"pkill -f '[g]pu_eval_server.py.*--port {host.gpu_port}' 2>/dev/null || true; "
         f"rm -f {shlex.quote(log_path)}; "
         f"PYTHONPATH={shlex.quote(host.repo_dir + '/code')} nohup "
         + " ".join(shlex.quote(a) for a in args)
@@ -922,6 +922,36 @@ def provision_fleet(
                     last_err = exc
                     print(f"[fleet] RunPod {cand['display_name']} ({cand['cloud_type']}) unavailable: {exc}", flush=True)
             if pod is None:
+                # Re-query fresh stock once (recently released capacity often returns within ~15s)
+                time.sleep(10.0)
+                fresh = rp.find_best_available_gpu(min_vcpu=runpod_min_vcpu, max_price_per_hr=runpod_max_price)
+                for cand in fresh:
+                    pod_name = f"digimon-{ts_tag}-rp{idx+1}"
+                    try:
+                        pod = rp.create_pod(
+                            name=pod_name,
+                            gpu_type_id=cand["gpu_type_id"],
+                            cloud_type=cand["cloud_type"],
+                            ssh_pub_key=ssh_pub,
+                            min_vcpu=runpod_min_vcpu,
+                        )
+                        guard.track_runpod(pod["id"])
+                        print(
+                            f"[fleet] Created RunPod pod {pod['id']} ({cand['display_name']} {cand['cloud_type']} "
+                            f"${pod.get('costPerHr', cand['price_per_hr']):.2f}/hr, vcpu={pod.get('vcpuCount')})",
+                            flush=True,
+                        )
+                        break
+                    except Exception as exc:
+                        last_err = exc
+            if pod is None:
+                if idx > 0 or hosts:
+                    print(
+                        f"[fleet] Warning: only provisioned {idx}/{runpod_count} RunPod pod(s) "
+                        f"({last_err}); continuing with available fleet.",
+                        flush=True,
+                    )
+                    break
                 raise RuntimeError(f"Failed to provision RunPod pod {idx+1}/{runpod_count}: {last_err}")
 
             ip, port, vcpus = rp.wait_for_ssh(pod["id"], timeout=240.0)
