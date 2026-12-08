@@ -264,6 +264,77 @@ def _gate_worker(task: dict[str, Any]) -> dict[str, int]:
     return res
 
 
+def _run_gate_task_subprocess(task: dict[str, Any], *, timeout: int = 300) -> dict[str, int] | None:
+    """Run one gate task inside a completely isolated Python subprocess so a Rust panic never kills the coordinator."""
+    with tempfile.TemporaryDirectory(prefix="spec_gate_") as td:
+        in_path = Path(td) / "task.json"
+        out_path = Path(td) / "res.json"
+        in_path.write_text(json.dumps(task), encoding="utf-8")
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(_REPO_CODE)
+        res = subprocess.run(
+            [sys.executable, "-u", str(Path(__file__).resolve()), "--gate-worker-json", str(in_path), "--gate-worker-out", str(out_path)],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        if res.returncode != 0 or not out_path.is_file():
+            return None
+        return json.loads(out_path.read_text(encoding="utf-8"))
+
+
+def _run_gate_task_safe(task: dict[str, Any]) -> dict[str, int]:
+    """Execute a gate chunk in an isolated subprocess; on a hard crash, binary-bisect to isolate the bad seed fast."""
+    res = _run_gate_task_subprocess(task)
+    if res is not None:
+        return res
+
+    f_games = list(task.get("field_games", []))
+    m_games = list(task.get("mirror_games", []))
+    total = len(f_games) + len(m_games)
+    if total <= 1:
+        agg: dict[str, int] = defaultdict(int)
+        if f_games:
+            fg = f_games[0]
+            print(f"[gate] WARNING: isolated engine crash on field seed={fg.get('seed')} seat={fg.get('seat')}; counting as draw.", flush=True)
+            agg["cand_field_d"] += 1
+            agg["inc_field_d"] += 1
+            agg["base_field_d"] += 1
+        elif m_games:
+            mg = m_games[0]
+            print(f"[gate] WARNING: isolated engine crash on mirror seed={mg.get('seed')}; counting pair as draw.", flush=True)
+            agg["mirror_inc_d"] += 2
+            agg["mirror_base_d"] += 2
+        return dict(agg)
+
+    # Split field/mirror first, or split the non-empty list in half
+    if f_games and m_games:
+        halves = [
+            {**task, "field_games": f_games, "mirror_games": []},
+            {**task, "field_games": [], "mirror_games": m_games},
+        ]
+    elif len(f_games) > 1:
+        mid = len(f_games) // 2
+        halves = [
+            {**task, "field_games": f_games[:mid], "mirror_games": []},
+            {**task, "field_games": f_games[mid:], "mirror_games": []},
+        ]
+    else:
+        mid = len(m_games) // 2
+        halves = [
+            {**task, "field_games": [], "mirror_games": m_games[:mid]},
+            {**task, "field_games": [], "mirror_games": m_games[mid:]},
+        ]
+
+    agg_out: dict[str, int] = defaultdict(int)
+    for h_task in halves:
+        for k, v in _run_gate_task_safe(h_task).items():
+            agg_out[k] += v
+    return dict(agg_out)
+
+
 def evaluate_specialist_crn_gate(
     *,
     archetype: str,
@@ -325,21 +396,10 @@ def evaluate_specialist_crn_gate(
         )
 
     agg: dict[str, int] = defaultdict(int)
-    if w_cnt == 1:
-        for k, v in _gate_worker(tasks[0]).items():
-            agg[k] += v
-    else:
-        try:
-            with concurrent.futures.ProcessPoolExecutor(max_workers=w_cnt) as ex:
-                for partial in ex.map(_gate_worker, tasks):
-                    for k, v in partial.items():
-                        agg[k] += v
-        except Exception as exc:
-            print(f"[gate] ProcessPool failed ({exc}); falling back to sequential in-process gate.", flush=True)
-            agg.clear()
-            for t in tasks:
-                for k, v in _gate_worker(t).items():
-                    agg[k] += v
+    with concurrent.futures.ThreadPoolExecutor(max_workers=w_cnt) as ex:
+        for partial in ex.map(_run_gate_task_safe, tasks):
+            for k, v in partial.items():
+                agg[k] += v
 
     def _wr(w: int, l: int, d: int) -> float:
         tot = w + l + d
@@ -566,10 +626,12 @@ def _write_markdown_report(work: Path, progress: dict[str, Any]) -> Path:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Lockstep multi-host fleet specialist league trainer.")
-    ap.add_argument("--work-dir", type=Path, required=True)
-    ap.add_argument("--base-checkpoint", type=Path, required=True, help="Starting generalist .zip (sibling .onnx & .onnx.meta.json required).")
-    ap.add_argument("--decks", type=Path, required=True, help="Source deck pool JSON.")
-    ap.add_argument("--heldout-decks", type=Path, required=True, help="Heldout deck pool JSON.")
+    ap.add_argument("--work-dir", type=Path, default=None)
+    ap.add_argument("--base-checkpoint", type=Path, default=None, help="Starting generalist .zip (sibling .onnx & .onnx.meta.json required).")
+    ap.add_argument("--decks", type=Path, default=None, help="Source deck pool JSON.")
+    ap.add_argument("--heldout-decks", type=Path, default=None, help="Heldout deck pool JSON.")
+    ap.add_argument("--gate-worker-json", type=Path, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--gate-worker-out", type=Path, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--seed-league-dir", type=Path, default=None, help="Existing pruned live_league/ directory to seed opponents.")
     ap.add_argument("--gpu-only-league", action="store_true", default=False, help="Drop legacy CPU-only .onnx models from seed league; keep only GPU-batched (.zip) models for ~2x faster self-play.")
     ap.add_argument("--remote-gpu-max-slots", type=int, default=12, help="CUDA-graph LRU slot cap on remote RunPod GPU eval servers.")
@@ -626,6 +688,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.gate_worker_json is not None:
+        task = json.loads(args.gate_worker_json.read_text(encoding="utf-8"))
+        out = _gate_worker(task)
+        args.gate_worker_out.write_text(json.dumps(out), encoding="utf-8")
+        return 0
+    for req_name in ("work_dir", "base_checkpoint", "decks", "heldout_decks"):
+        if getattr(args, req_name) is None:
+            raise SystemExit(f"--{req_name.replace('_', '-')} is required.")
     work = args.work_dir.resolve()
     work.mkdir(parents=True, exist_ok=True)
     stop_sentinel = work / "STOP_AFTER_ROUND"
