@@ -1,0 +1,88 @@
+"""Unit tests for lockstep fleet specialist league helpers & opponent manifest exclusion."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from tools.run_fleet_specialists import (
+    DEFAULT_STRATIFIED_8,
+    build_pure_bt27_deck_pool,
+    tag_specialist_meta,
+)
+from tools.run_v3_hybrid_campaign import build_cross_profile_opponent_manifest
+
+
+def test_build_pure_bt27_deck_pool_canonicalizes_and_balances(tmp_path: Path) -> None:
+    src = tmp_path / "src_decks.json"
+    out = tmp_path / "pure_decks.json"
+    entries = [
+        {"name": "Virus Busters:bt27:sha256:aaa", "cards": ["BT27-001"]},
+        {"name": "Virus Busters:bt27:sha256:bbb", "cards": ["BT27-002"]},
+        {"name": "Virus Busters:sha256:old1", "cards": ["OLD-001"]},
+        {"name": "Virus Busters:sha256:old2", "cards": ["OLD-002"]},
+        {"name": "Royal Knights:sha256:rk1", "cards": ["RK-1"]},
+        {"name": "Royal Knights:sha256:rk2", "cards": ["RK-2"]},
+        {"name": "Royal Knights:sha256:rk3", "cards": ["RK-3"]},
+        {"name": "Royal Knights:sha256:rk4", "cards": ["RK-4"]},
+    ]
+    src.write_text(json.dumps(entries), encoding="utf-8")
+
+    archs = build_pure_bt27_deck_pool(src, out)
+    assert archs == ["Royal Knights", "Virus Busters"]
+
+    loaded = json.loads(out.read_text(encoding="utf-8"))
+    assert len(loaded) == 8
+    vb = [e for e in loaded if e["name"].startswith("Virus Busters:sha256:")]
+    assert len(vb) == 4
+    assert all(e["cards"][0].startswith("BT27-") for e in vb)
+
+
+def test_specialist_manifest_omits_same_archetype_specialist_instead_of_unrestricting(tmp_path: Path) -> None:
+    def _mk_model(name: str, spec_arch: str | None) -> Path:
+        p = tmp_path / f"{name}.onnx"
+        p.write_bytes(f"weights-{name}".encode("utf-8"))
+        meta = {"observation_profile": "standard_v3", "value_semantics": "terminal_outcome"}
+        if spec_arch:
+            meta["specialist_archetype"] = spec_arch
+        Path(f"{p}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        return p
+
+    rk_spec = _mk_model("royal-knights_r1_spec", "Royal Knights")
+    gm_spec = _mk_model("galacticmon_r1_spec", "Galacticmon")
+    gen_base = _mk_model("v35_gen10_base", None)
+
+    out_manifest = tmp_path / "opp_pool.json"
+    build_cross_profile_opponent_manifest(
+        out_path=out_manifest,
+        selfplay_probability=0.0,
+        v3_history=[],
+        frozen_v2_league=[
+            ("royal-knights_r1_spec", rk_spec, "search", 1.0),
+            ("galacticmon_r1_spec", gm_spec, "search", 1.0),
+            ("v35_gen10_base", gen_base, "search", 6.0),
+        ],
+        legacy_share=1.0,
+        learner_decks=["Royal Knights"],
+        available_archetypes=["Royal Knights", "Galacticmon", "TS Mervamon"],
+    )
+
+    payload = json.loads(out_manifest.read_text(encoding="utf-8"))
+    assert payload["learner_decks"] == ["Royal Knights"]
+    ids = {e["id"]: e for e in payload["opponents"]}
+    # Same-archetype specialist MUST be omitted (never converted into an unrestricted generalist!)
+    assert "royal-knights_r1_spec" not in ids
+    assert ids["galacticmon_r1_spec"]["decks"] == ["Galacticmon"]
+    assert "decks" not in ids["v35_gen10_base"]
+    # Weights renormalize cleanly to 1.0
+    assert abs(sum(e["weight"] for e in payload["opponents"]) - 1.0) < 1e-6
+
+
+def test_tag_specialist_meta_and_default_stratified_8(tmp_path: Path) -> None:
+    p = tmp_path / "chronicle_r1.onnx"
+    p.write_bytes(b"dummy")
+    Path(f"{p}.meta.json").write_text(json.dumps({"observation_profile": "standard_v3"}), encoding="utf-8")
+    mp = tag_specialist_meta(p, "Chronicle")
+    meta = json.loads(mp.read_text(encoding="utf-8"))
+    assert meta["specialist_archetype"] == "Chronicle"
+    assert meta["specialist_archetypes"] == ["Chronicle"]
+    assert len(DEFAULT_STRATIFIED_8) == 8

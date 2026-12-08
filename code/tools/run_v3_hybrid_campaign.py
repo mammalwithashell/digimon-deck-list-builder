@@ -291,8 +291,32 @@ def build_cross_profile_opponent_manifest(
     ) -> None:
         if not group or target_mass <= 0.0:
             return
-        total_raw = sum(max(1e-6, w) for _, _, _, w, _, _ in group)
+        resolved_items: list[tuple[str, Path, str, float, str, str, Optional[list[str]]]] = []
         for opp_id, onnx_path, mode, raw_w, digest, meta_digest in group:
+            inferred: Optional[list[str]] = None
+            if infer_specialist_decks:
+                unfiltered = infer_opponent_decks(
+                    opp_id,
+                    onnx_path,
+                    archetypes,
+                    exclude_archetypes=None,
+                )
+                inferred = infer_opponent_decks(
+                    opp_id,
+                    onnx_path,
+                    archetypes,
+                    exclude_archetypes=learner_decks,
+                )
+                # If this opponent is a specialist whose only archetype(s) were
+                # excluded because they overlap learner_decks, omit it instead
+                # of letting a specialist pilot arbitrary non-trained decks.
+                if unfiltered and not inferred:
+                    continue
+            resolved_items.append((opp_id, onnx_path, mode, raw_w, digest, meta_digest, inferred))
+        if not resolved_items:
+            return
+        total_raw = sum(max(1e-6, w) for _, _, _, w, _, _, _ in resolved_items)
+        for opp_id, onnx_path, mode, raw_w, digest, meta_digest, inferred in resolved_items:
             entry: dict[str, Any] = {
                 "id": opp_id,
                 "path": str(onnx_path.resolve()),
@@ -302,15 +326,8 @@ def build_cross_profile_opponent_manifest(
                 "mode": mode,
                 "observation_profile": _detect_profile(onnx_path),
             }
-            if infer_specialist_decks:
-                inferred = infer_opponent_decks(
-                    opp_id,
-                    onnx_path,
-                    archetypes,
-                    exclude_archetypes=learner_decks,
-                )
-                if inferred:
-                    entry["decks"] = inferred
+            if inferred:
+                entry["decks"] = inferred
             entries.append(entry)
 
     v3_kept = _filter_group(v3_history)

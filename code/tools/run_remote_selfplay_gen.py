@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tar-name", default=None, help="Output tarball name under work-dir (defaults to gen<gen>_shards.tar.gz).")
     ap.add_argument("--eval-server", default="", help="Optional DIGIMON_EVAL_SERVER=host:port for GPU-batched workers.")
     ap.add_argument("--no-tar", action="store_true", default=False, help="Skip tarball packaging (used by local fleet workers).")
+    ap.add_argument("--learner-decks", nargs="*", default=None, help="Optional specialist archetype(s) for learner seat (sets OpponentManifest.learner_decks).")
+    ap.add_argument("--no-v3-history", action="store_true", default=False, help="Skip rolling models/<prefix>*.onnx history opponents (use only --league-dir).")
     ap.add_argument("--d-model", type=int, default=192)
     ap.add_argument("--ffn-dim", type=int, default=384)
     ap.add_argument("--n-heads", type=int, default=6)
@@ -108,21 +110,24 @@ def main(argv: list[str] | None = None) -> int:
                     for p in league_dir.glob("*.onnx")
                     if p.is_file() and not p.name.endswith(".value.onnx") and Path(f"{p}.meta.json").is_file()
                 )
-                hist_ckpts = [
-                    (f"{args.model_prefix}{g}", models_dir / f"{args.model_prefix}{g}.onnx")
-                    for g in range(0, gen)
-                    if (models_dir / f"{args.model_prefix}{g}.onnx").is_file()
-                ]
-                v3_hist = [
-                    (cid, cp, "search", 1.0)
-                    for cid, cp in hist_ckpts[-5:]
-                    if cp.resolve() != prev_onnx.resolve()
-                ]
+                v3_hist = []
+                if not args.no_v3_history:
+                    hist_ckpts = [
+                        (f"{args.model_prefix}{g}", models_dir / f"{args.model_prefix}{g}.onnx")
+                        for g in range(0, gen)
+                        if (models_dir / f"{args.model_prefix}{g}.onnx").is_file()
+                    ]
+                    v3_hist = [
+                        (cid, cp, "search", 1.0)
+                        for cid, cp in hist_ckpts[-5:]
+                        if cp.resolve() != prev_onnx.resolve()
+                    ]
                 gen_w = max(0.01, float(args.generalist_league_weight))
                 league_entries = [
                     (p.stem, p, "search", 1.0 if p.stem.endswith("_spec") else gen_w)
                     for p in league_models
                 ]
+                learner_decks = list(args.learner_decks) if args.learner_decks else None
 
                 build_cross_profile_opponent_manifest(
                     out_path=opp_pool_path,
@@ -130,6 +135,7 @@ def main(argv: list[str] | None = None) -> int:
                     v3_history=v3_hist,
                     frozen_v2_league=league_entries,
                     legacy_share=legacy_share,
+                    learner_decks=learner_decks,
                     exclude_sha256=_sha256_file(prev_onnx),
                     available_archetypes=available_archetypes,
                 )
