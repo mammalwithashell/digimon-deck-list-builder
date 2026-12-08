@@ -389,8 +389,14 @@ def _stage_initial_league(
     league_zip_dirs: list[Path],
     dst_league_dir: Path,
     dst_league_zips_dir: Path,
+    gpu_only_league: bool = False,
 ) -> tuple[list[Path], list[Path]]:
-    """Populate specialist campaign `live_league/` and `live_league_zips/`."""
+    """Populate specialist campaign `live_league/` and `live_league_zips/`.
+
+    When `gpu_only_league=True`, only seed models from `seed_league_dir` that have a
+    matching `.zip` checkpoint in `league_zip_dirs` so 100% of opponent games execute
+    on GPU eval servers (avoiding slow legacy CPU-only `.onnx` fallbacks).
+    """
     dst_league_dir.mkdir(parents=True, exist_ok=True)
     dst_league_zips_dir.mkdir(parents=True, exist_ok=True)
 
@@ -400,21 +406,34 @@ def _stage_initial_league(
     shutil.copy2(Path(f"{base_onnx}.meta.json"), dst_league_dir / f"{base_stem}.onnx.meta.json")
     shutil.copy2(base_zip, dst_league_zips_dir / f"{base_stem}.zip")
 
-    if seed_league_dir and seed_league_dir.is_dir():
-        for p in sorted(seed_league_dir.iterdir()):
-            if p.is_file() and (p.name.endswith(".onnx") or p.name.endswith(".onnx.meta.json")):
-                if p.name.endswith(".value.onnx"):
-                    continue
-                dst = dst_league_dir / p.name
-                if not dst.exists():
-                    shutil.copy2(p, dst)
+    def _find_zip(stem: str) -> Optional[Path]:
         for zdir in league_zip_dirs:
             if not zdir.is_dir():
                 continue
-            for lf in sorted(dst_league_dir.glob("*.onnx")):
-                cand_zip = zdir / f"{lf.stem}.zip"
+            cand = zdir / f"{stem}.zip"
+            if cand.is_file():
+                return cand
+        return None
+
+    if seed_league_dir and seed_league_dir.is_dir():
+        for p in sorted(seed_league_dir.glob("*.onnx")):
+            if not p.is_file() or p.name.endswith(".value.onnx"):
+                continue
+            meta_p = Path(f"{p}.meta.json")
+            if not meta_p.is_file():
+                continue
+            cand_zip = _find_zip(p.stem)
+            if gpu_only_league and cand_zip is None:
+                continue
+            dst_onnx = dst_league_dir / p.name
+            dst_meta = dst_league_dir / meta_p.name
+            if not dst_onnx.exists():
+                shutil.copy2(p, dst_onnx)
+            if not dst_meta.exists():
+                shutil.copy2(meta_p, dst_meta)
+            if cand_zip is not None:
                 dst_zip = dst_league_zips_dir / cand_zip.name
-                if cand_zip.is_file() and not dst_zip.exists():
+                if not dst_zip.exists():
                     shutil.copy2(cand_zip, dst_zip)
 
     l_files = sorted(
@@ -536,6 +555,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--decks", type=Path, required=True, help="Source deck pool JSON.")
     ap.add_argument("--heldout-decks", type=Path, required=True, help="Heldout deck pool JSON.")
     ap.add_argument("--seed-league-dir", type=Path, default=None, help="Existing pruned live_league/ directory to seed opponents.")
+    ap.add_argument("--gpu-only-league", action="store_true", default=False, help="Drop legacy CPU-only .onnx models from seed league; keep only GPU-batched (.zip) models for ~2x faster self-play.")
+    ap.add_argument("--remote-gpu-max-slots", type=int, default=12, help="CUDA-graph LRU slot cap on remote RunPod GPU eval servers.")
+    ap.add_argument("--min-batch-slices", type=int, default=4, help="Minimum 4-game slices per host batch to avoid tiny startup-dominated tail trips.")
     ap.add_argument("--fleet-league-zip-dirs", type=Path, nargs="*", default=[])
     ap.add_argument("--extra-shards", type=Path, nargs="*", default=[])
     ap.add_argument("--archetypes", nargs="*", default=None, help="Explicit subset of archetypes to specialize.")
@@ -637,7 +659,9 @@ def main(argv: list[str] | None = None) -> int:
         league_zip_dirs=list(args.fleet_league_zip_dirs or []),
         dst_league_dir=league_dir,
         dst_league_zips_dir=league_zips_dir,
+        gpu_only_league=args.gpu_only_league,
     )
+    print(f"[specialists] Staged live_league: {len(league_files)//2} ONNX models ({len(league_zips)} GPU-batched .zip, gpu_only={args.gpu_only_league})", flush=True)
     # Copy base checkpoint into models_dir so round-1 workers always find it
     shutil.copy2(base_onnx, models_dir / base_onnx.name)
     shutil.copy2(base_meta, models_dir / base_meta.name)
@@ -712,7 +736,7 @@ def main(argv: list[str] | None = None) -> int:
                         model_dirs=[f"{h.work_dir}/models", f"{h.work_dir}/live_league_zips"],
                         preload=[f"{h.work_dir}/models/{base_onnx.name}"],
                         buckets=buckets_str,
-                        max_slots=8,
+                        max_slots=args.remote_gpu_max_slots,
                     ): h
                     for h in remote_gpu_hosts
                 }
@@ -904,6 +928,7 @@ def main(argv: list[str] | None = None) -> int:
                         _exec_spec_batch,
                         item_units_fn=lambda _ci: chunk_games,
                         host_batch_size_fn=lambda h: max(4, min(h.workers, 24)),
+                        min_batch_items=args.min_batch_slices,
                         max_host_failures=2,
                         max_item_retries=3,
                         log_interval_s=20.0,

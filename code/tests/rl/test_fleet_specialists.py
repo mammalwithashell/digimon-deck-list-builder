@@ -6,6 +6,7 @@ from pathlib import Path
 
 from tools.run_fleet_specialists import (
     DEFAULT_STRATIFIED_8,
+    _stage_initial_league,
     build_pure_bt27_deck_pool,
     tag_specialist_meta,
 )
@@ -86,3 +87,41 @@ def test_tag_specialist_meta_and_default_stratified_8(tmp_path: Path) -> None:
     assert meta["specialist_archetype"] == "Chronicle"
     assert meta["specialist_archetypes"] == ["Chronicle"]
     assert len(DEFAULT_STRATIFIED_8) == 8
+
+
+def test_stage_initial_league_gpu_only_drops_cpu_only_onnx(tmp_path: Path) -> None:
+    base_onnx = tmp_path / "base.onnx"
+    base_onnx.write_bytes(b"base")
+    Path(f"{base_onnx}.meta.json").write_text("{}", encoding="utf-8")
+    base_zip = tmp_path / "base.zip"
+    base_zip.write_bytes(b"zip")
+
+    seed_league = tmp_path / "seed_league"
+    seed_league.mkdir()
+    zip_dir = tmp_path / "zips"
+    zip_dir.mkdir()
+
+    # Model WITH companion .zip (kept in gpu_only mode)
+    (seed_league / "ts-mervamon_r3_spec.onnx").write_bytes(b"m1")
+    (seed_league / "ts-mervamon_r3_spec.onnx.meta.json").write_text("{}", encoding="utf-8")
+    (zip_dir / "ts-mervamon_r3_spec.zip").write_bytes(b"z1")
+
+    # Legacy model WITHOUT .zip (dropped in gpu_only mode)
+    (seed_league / "legacy_old_spec.onnx").write_bytes(b"m2")
+    (seed_league / "legacy_old_spec.onnx.meta.json").write_text("{}", encoding="utf-8")
+
+    dst_l = tmp_path / "dst_league"
+    dst_z = tmp_path / "dst_zips"
+    l_files, l_zips = _stage_initial_league(
+        base_onnx=base_onnx,
+        base_zip=base_zip,
+        seed_league_dir=seed_league,
+        league_zip_dirs=[zip_dir],
+        dst_league_dir=dst_l,
+        dst_league_zips_dir=dst_z,
+        gpu_only_league=True,
+    )
+    onnx_names = {p.name for p in l_files if p.name.endswith(".onnx")}
+    assert onnx_names == {"v35_gen10_base.onnx", "ts-mervamon_r3_spec.onnx"}
+    assert {p.name for p in l_zips} == {"v35_gen10_base.zip", "ts-mervamon_r3_spec.zip"}
+

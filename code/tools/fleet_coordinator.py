@@ -205,6 +205,7 @@ def run_work_queue(
     on_result: Optional[Callable[[FleetHost, TItem, TResult], None]] = None,
     item_units_fn: Callable[[TItem], int] = lambda _x: 1,
     host_batch_size_fn: Optional[Callable[[FleetHost], int]] = None,
+    min_batch_items: int = 1,
     max_host_failures: int = 2,
     max_item_retries: int = 3,
     log_interval_s: float = 20.0,
@@ -274,8 +275,9 @@ def run_work_queue(
                         cond.wait(timeout=0.5)
                     if fatal_error or (not pending and done_items >= total_items):
                         return
-                    # Shrink tail batch cleanly so all active hosts share the final items.
-                    fair_cap = max(1, (len(pending) + max(1, active_hosts) - 1) // max(1, active_hosts))
+                    # Shrink tail batch cleanly so all active hosts share the final items,
+                    # bounded below by `min_batch_items` to avoid tiny startup-dominated tail trips.
+                    fair_cap = max(max(1, int(min_batch_items)), (len(pending) + max(1, active_hosts) - 1) // max(1, active_hosts))
                     take = min(max_bs, fair_cap, len(pending))
                     batch_entries = pending[:take]
                     del pending[:take]
