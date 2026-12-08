@@ -54,12 +54,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model-prefix", default="v34_gen", help="Prefix for rolling history checkpoints in models/.")
     ap.add_argument("--out-subdir", default=None, help="Relative output subdir under work-dir (defaults to gen<gen>).")
     ap.add_argument("--tar-name", default=None, help="Output tarball name under work-dir (defaults to gen<gen>_shards.tar.gz).")
+    ap.add_argument("--eval-server", default="", help="Optional DIGIMON_EVAL_SERVER=host:port for GPU-batched workers.")
+    ap.add_argument("--no-tar", action="store_true", default=False, help="Skip tarball packaging (used by local fleet workers).")
     ap.add_argument("--d-model", type=int, default=192)
     ap.add_argument("--ffn-dim", type=int, default=384)
     ap.add_argument("--n-heads", type=int, default=6)
     ap.add_argument("--n-attn-layers", type=int, default=3)
     ap.add_argument("--lstm-hidden-size", type=int, default=256)
     args = ap.parse_args(argv)
+
+    if args.eval_server:
+        import os
+
+        os.environ["DIGIMON_EVAL_SERVER"] = args.eval_server
 
     work = args.work_dir
     gen = args.gen
@@ -183,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"[{sub_name}:selfplay] Reusing completed shards in {gen_dir}", flush=True)
 
+    if args.no_tar:
+        return 0
     print(f"[{sub_name}:selfplay] Creating {tar_name}...", flush=True)
     subprocess.run(
         f"cd {work} && tar -cf - {sub_name}/shards {sub_name}/selfplay_stats.json | gzip -1 > {tar_name}",

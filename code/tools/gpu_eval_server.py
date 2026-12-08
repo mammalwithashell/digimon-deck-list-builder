@@ -365,6 +365,7 @@ class GpuBatchServer:
         model_dirs: Sequence[Path],
         preload: Sequence[str],
         stats_interval: float,
+        max_slots: int = 8,
     ):
         self.host = host
         self.port = port
@@ -376,6 +377,7 @@ class GpuBatchServer:
         self.model_dirs = [d.resolve() for d in model_dirs]
         self.preload = list(preload)
         self.stats_interval = stats_interval
+        self.max_slots = max(0, int(max_slots))
 
         self._cond = threading.Condition()
         self._stop = False
@@ -383,6 +385,9 @@ class GpuBatchServer:
         self._eval_queues: Dict[int, collections.deque[PendingEval]] = {}
         self._slot_order: collections.deque[int] = collections.deque()
         self._queued_leaves: Dict[int, int] = {}
+        self._slot_refcount: Dict[int, int] = {}
+        self._slot_last_used: Dict[int, float] = {}
+        self._next_slot_id = 0
 
         # Owned exclusively by the GPU worker thread:
         self._slots_by_id: Dict[int, CudaGraphSlot] = {}
@@ -454,10 +459,14 @@ class GpuBatchServer:
                     flush=True,
                 )
                 return STATUS_UNSUPPORTED, None
+            self._slot_last_used[existing.slot_id] = time.perf_counter()
             return STATUS_OK, existing
 
+        self._maybe_evict_lru_slots()
+
         try:
-            slot_id = len(self._slots_by_id)
+            slot_id = self._next_slot_id
+            self._next_slot_id += 1
             slot = CudaGraphSlot(
                 slot_id=slot_id,
                 zip_path=zip_path,
@@ -476,6 +485,8 @@ class GpuBatchServer:
             self._slot_by_zip[zip_path] = slot
             self._eval_queues[slot_id] = collections.deque()
             self._queued_leaves[slot_id] = 0
+            self._slot_refcount.setdefault(slot_id, 0)
+            self._slot_last_used[slot_id] = time.perf_counter()
             return STATUS_OK, slot
         except Exception as exc:
             self._unsupported_paths.add(requested_path)
@@ -485,6 +496,32 @@ class GpuBatchServer:
                 flush=True,
             )
             return STATUS_UNSUPPORTED, None
+
+    def _maybe_evict_lru_slots(self) -> None:
+        if self.max_slots <= 0 or len(self._slots_by_id) < self.max_slots:
+            return
+        with self._cond:
+            evictable = [
+                (self._slot_last_used.get(sid, 0.0), sid)
+                for sid in list(self._slots_by_id.keys())
+                if self._slot_refcount.get(sid, 0) <= 0 and self._queued_leaves.get(sid, 0) == 0
+            ]
+        evictable.sort()
+        evicted_any = False
+        for _ts, sid in evictable:
+            if len(self._slots_by_id) < self.max_slots:
+                break
+            slot = self._slots_by_id.pop(sid, None)
+            if slot is not None:
+                self._slot_by_zip.pop(slot.zip_path, None)
+                self._eval_queues.pop(sid, None)
+                self._queued_leaves.pop(sid, None)
+                self._slot_last_used.pop(sid, None)
+                print(f"[gpu-eval] Evicted idle LRU slot={sid} ({slot.zip_path.name})", flush=True)
+                del slot
+                evicted_any = True
+        if evicted_any and torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
     def _gpu_worker_loop(self) -> None:
         torch.backends.cuda.matmul.allow_tf32 = True
@@ -614,6 +651,7 @@ class GpuBatchServer:
     def _handle_client(self, conn: socket.socket) -> None:
         bound_obs_size = 0
         bound_h_size = 0
+        bound_slot_id: Optional[int] = None
         try:
             while True:
                 op_mv = _recv_exact(conn, 1)
@@ -648,6 +686,11 @@ class GpuBatchServer:
                     if load_req.status == STATUS_OK:
                         bound_obs_size = profile_obs_size
                         bound_h_size = load_req.hidden_size
+                        with self._cond:
+                            if bound_slot_id is not None:
+                                self._slot_refcount[bound_slot_id] = max(0, self._slot_refcount.get(bound_slot_id, 1) - 1)
+                            bound_slot_id = load_req.slot_id
+                            self._slot_refcount[bound_slot_id] = self._slot_refcount.get(bound_slot_id, 0) + 1
                     else:
                         return
                 elif op == OP_EVAL:
@@ -689,6 +732,10 @@ class GpuBatchServer:
         except (ConnectionResetError, BrokenPipeError, EOFError, OSError):
             return
         finally:
+            if bound_slot_id is not None:
+                with self._cond:
+                    self._slot_refcount[bound_slot_id] = max(0, self._slot_refcount.get(bound_slot_id, 1) - 1)
+                    self._slot_last_used[bound_slot_id] = time.perf_counter()
             try:
                 conn.close()
             except OSError:
@@ -711,6 +758,7 @@ def main() -> None:
     parser.add_argument("--model-dirs", nargs="*", default=[], help="Extra directories to search for companion .zip checkpoints")
     parser.add_argument("--preload", nargs="*", default=[], help="Optional model paths to preload & capture CUDA Graphs before accepting clients")
     parser.add_argument("--stats-interval", type=float, default=10.0, help="Stats print interval in seconds (0=disable)")
+    parser.add_argument("--max-slots", type=int, default=8, help="Max simultaneously resident CUDA-Graph model slots (LRU evicts idle slots; 0=unlimited)")
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
@@ -727,6 +775,7 @@ def main() -> None:
         model_dirs=[Path(d) for d in args.model_dirs],
         preload=args.preload,
         stats_interval=args.stats_interval,
+        max_slots=args.max_slots,
     )
 
     def _sig(_signum, _frame):
