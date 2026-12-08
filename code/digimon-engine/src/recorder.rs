@@ -422,11 +422,16 @@ fn player_initial_json(p: &PlayerInitialState, py_pid: &dyn Fn(PlayerId) -> i64)
 /// Uses a manual epoch-to-calendar conversion (Howard Hinnant's
 /// `civil_from_days` algorithm) to avoid external crate dependencies.
 fn timestamp_iso8601() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    #[cfg(not(target_arch = "wasm32"))]
+    let secs = {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    };
+    #[cfg(target_arch = "wasm32")]
+    let secs: u64 = 0;
     let days = (secs / 86_400) as i64;
     let time_of_day = secs % 86_400;
     let hour = (time_of_day / 3600) as u32;

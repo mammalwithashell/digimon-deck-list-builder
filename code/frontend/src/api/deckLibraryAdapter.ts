@@ -1,27 +1,21 @@
 import * as deckApi from '@/api/deckApi';
+import { isWasmRuntime } from '@/api/engineRuntime';
+import * as browserDeckStore from '@/storage/browserDeckStore';
 import * as deckStore from '@/storage/deckStore';
 import type { DeckFolder, DeckResponse, DeckSummary } from '@/types/deck';
 
 const IS_DESKTOP = import.meta.env.VITE_BUILD_TARGET === 'desktop';
 
-/**
- * Route deck CRUD through the local-file backend (`deckStore`) whenever
- * we're in the desktop *build* — that's true whether the bundle is
- * running inside Tauri (uses `invoke()` directly) or in a plain browser
- * (uses the FastAPI `/desktop-decks` HTTP fallback baked into
- * `deckStore`). Either way the same local JSON files are the source of
- * truth, so the deckbuilder behaves identically across runtimes.
- *
- * Previously this also required a Tauri-bridge runtime check via
- * `globalThis.isTauri`, which forced browser-dev sessions to fall
- * through to `deckApi` (the DB-backed hosted-API path) and 401 on auth.
- * Removed — `deckStore`'s own runtime detection handles both cases.
- */
 function usesDesktopStorage(): boolean {
   return IS_DESKTOP;
 }
 
+function usesBrowserStorage(): boolean {
+  return isWasmRuntime();
+}
+
 function deckBackend() {
+  if (usesBrowserStorage()) return browserDeckStore;
   return usesDesktopStorage() ? deckStore : deckApi;
 }
 
@@ -56,6 +50,18 @@ export function updateDeck(
   deckId: string,
   params: Parameters<typeof deckApi.updateDeck>[1],
 ): Promise<DeckResponse> {
+  if (usesBrowserStorage()) {
+    return browserDeckStore.getDeck(deckId).then((existing) =>
+      browserDeckStore.putDeck({
+        ...existing,
+        ...params,
+        main_deck: params.main_deck ?? existing.main_deck,
+        egg_deck: params.egg_deck ?? existing.egg_deck,
+        name: params.name ?? existing.name,
+        game_mode: params.game_mode ?? existing.game_mode,
+      }),
+    );
+  }
   if (usesDesktopStorage()) {
     return deckStore.getDeck(deckId).then((existing) =>
       deckStore.putDeck({
@@ -81,6 +87,17 @@ export function updateDeckLibraryFields(
 export async function duplicateDeck(deckId: string): Promise<DeckResponse> {
   const source = await getDeck(deckId);
   const name = `${source.name} Copy`;
+  if (usesBrowserStorage()) {
+    return browserDeckStore.putDeck({
+      ...source,
+      id: '',
+      name,
+      is_builtin: false,
+      is_pinned: false,
+      created_at: '',
+      updated_at: '',
+    });
+  }
   if (usesDesktopStorage()) {
     return deckStore.putDeck({
       ...source,

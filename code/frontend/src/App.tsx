@@ -28,6 +28,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useUiStore, applyMotionAttribute, applyTextScaleVar } from '@/stores/uiStore';
 
 const IS_DESKTOP = import.meta.env.VITE_BUILD_TARGET === 'desktop';
+const IS_WASM = import.meta.env.VITE_BUILD_TARGET === 'wasm';
 // Feature flag for Board-State Studio (add-board-state-studio): enabled in dev
 // builds and when VITE_ENABLE_STUDIO=true, tree-shaken out of production
 // desktop releases unless explicitly opted in.
@@ -37,6 +38,7 @@ const ENABLE_STUDIO =
     : import.meta.env.DEV;
 
 const LauncherPage = lazy(() => import('@/components/launcher/LauncherPage').then(m => ({ default: m.LauncherPage })));
+const WasmPlayPage = lazy(() => import('@/pages/WasmPlayPage').then(m => ({ default: m.WasmPlayPage })));
 const StudioPage = lazy(() => import('@/pages/StudioPage').then(m => ({ default: m.StudioPage })));
 
 // Desktop-only in-app design-system kitchen sink (add-desktop-design-system).
@@ -159,6 +161,30 @@ function WebRoutes() {
   );
 }
 
+/**
+ * Split-WASM zero-login public web route tree.
+ *
+ * Wraps the Play Launchpad and Deck Builder inside the Aegis-inspired
+ * persistent `MenuShell` with no `AuthGuard`, and renders `/game/:id`
+ * full-bleed. Gameplay + deck tools run in `digimon-engine-wasm`; private
+ * ONNX models are evaluated remotely via `digimon-infer-server`.
+ */
+function WasmRoutes() {
+  return (
+    <Routes>
+      <Route path="/game/:id" element={<GamePage />} />
+      <Route element={<MenuShell />}>
+        <Route path="/" element={suspended(WasmPlayPage)} />
+        <Route path="/play" element={suspended(WasmPlayPage)} />
+        <Route path="/deckbuilder" element={<DeckLibraryPage />} />
+        <Route path="/deckbuilder/new" element={<DeckBuilderPage />} />
+        <Route path="/deckbuilder/:id" element={<DeckBuilderPage />} />
+        <Route path="*" element={suspended(WasmPlayPage)} />
+      </Route>
+    </Routes>
+  );
+}
+
 export function App() {
   const hydrate = useAuthStore((s) => s.hydrate);
   // Hide the custom title bar in fullscreen so the canvas fills the whole
@@ -171,6 +197,8 @@ export function App() {
   const textScale = useUiStore((s) => s.textScale);
 
   useEffect(() => {
+    // Split-WASM web mode is zero-login guest play (no auth backend).
+    if (IS_WASM) return;
     void hydrate();
   }, [hydrate]);
 
@@ -208,15 +236,15 @@ export function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
-        <UpdaterBridge />
+        {!IS_WASM && <UpdaterBridge />}
         {IS_DESKTOP && import.meta.env.DEV && <DebugBridgeNav />}
         {IS_DESKTOP && !fullscreen && <TitleBar />}
         <CanvasScaler>
-          {IS_DESKTOP ? <DesktopRoutes /> : <WebRoutes />}
+          {IS_DESKTOP ? <DesktopRoutes /> : IS_WASM ? <WasmRoutes /> : <WebRoutes />}
         </CanvasScaler>
         {/* Mounted outside CanvasScaler so its fixed positioning is in real
             viewport pixels, not the scaled canvas space. */}
-        {IS_DESKTOP && <GraphicsSettingsModal />}
+        {(IS_DESKTOP || IS_WASM) && <GraphicsSettingsModal />}
       </ThemeProvider>
     </BrowserRouter>
   );

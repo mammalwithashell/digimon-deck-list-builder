@@ -10,7 +10,13 @@
 // DP tooltips) will appear empty until the engine surfaces them.
 
 import { invoke } from '@tauri-apps/api/core';
-import { httpJson, isInTauriRuntime } from './engineRuntime';
+import { httpJson, isInTauriRuntime, isWasmRuntime } from './engineRuntime';
+import {
+  callWasmWorker,
+  useWasmAiTelemetryStore,
+  wasmCreateGame,
+} from '@/wasm/wasmEngineClient';
+import type { AiTelemetry } from '@/wasm/wasmEngineWorker';
 import type {
   ActionTrace,
   DecodedAction,
@@ -529,6 +535,34 @@ export function toActionTraces(
 export async function createGame(
   params: CreateGameParams,
 ): Promise<CreateGameResponse> {
+  if (isWasmRuntime()) {
+    const kinds = params.player_kinds ?? deriveKinds(params) ?? ['human', 'greedy'];
+    const modelIds: [string | null, string | null] = [
+      params.player_model_ids?.[0] ?? params.player1_model ?? null,
+      params.player_model_ids?.[1] ?? params.player2_model ?? null,
+    ];
+    const p1Kind = kinds[0] ?? 'human';
+    const p2Kind = kinds[1] ?? 'greedy';
+    const resp = await wasmCreateGame({
+      deck1: params.deck1 ?? [],
+      deck2: params.deck2 ?? [],
+      playerKinds: [p1Kind, p2Kind],
+      playerModelIds: modelIds,
+      seed: normalizeSeedInput(params.seed),
+      paced: params.paced ?? false,
+    });
+    return {
+      game_id: resp.game_id,
+      seed: resp.seed,
+      state: resp.state as GameState,
+      action_mask: resp.action_mask,
+      logs: resp.logs ?? [],
+      events: normalizeGameEvents(resp.events as GameEvent[]),
+      player_labels: resp.player_labels,
+      agent_pending: resp.agent_pending,
+    };
+  }
+
   // Browser-dev path: hit the FastAPI `/games` endpoint. The Rust
   // engine's `to_ui_json()` already returns the camelCase `GameState`
   // shape so no DTO translation is needed; the response slots directly
@@ -640,6 +674,38 @@ export async function sendAction(
   opts?: { paced?: boolean; expectedCardChoice?: CardChoiceToken },
 ): Promise<ActionResponse> {
   const paced = opts?.paced ?? false;
+  if (isWasmRuntime()) {
+    const telemetryStore = useWasmAiTelemetryStore.getState();
+    if (!paced) telemetryStore.setThinking(true);
+    try {
+      const wasmResp = await callWasmWorker<{
+        state: GameState;
+        action_mask: number[];
+        is_game_over: boolean;
+        logs: string[];
+        events: GameEvent[];
+        action_context?: Record<string, unknown>;
+        action_traces?: ActionTraceDto[];
+        agent_pending?: boolean;
+        seed?: string;
+        ai_telemetry?: AiTelemetry;
+      }>('game_send_action', { action, paced });
+      telemetryStore.recordTelemetry(wasmResp.ai_telemetry);
+      return {
+        state: wasmResp.state,
+        action_mask: wasmResp.action_mask,
+        is_game_over: wasmResp.is_game_over,
+        seed: wasmResp.seed,
+        logs: wasmResp.logs ?? [],
+        events: normalizeGameEvents(wasmResp.events),
+        action_context: wasmResp.action_context,
+        action_traces: toActionTraces(wasmResp.action_traces),
+        agent_pending: wasmResp.agent_pending,
+      };
+    } finally {
+      if (!paced) telemetryStore.setThinking(false);
+    }
+  }
   if (!isInTauriRuntime()) {
     const httpResp = await httpJson<{
       state: GameState;
@@ -691,6 +757,38 @@ export async function stepGame(
   opts?: { paced?: boolean },
 ): Promise<StepResponse> {
   const paced = opts?.paced ?? false;
+  if (isWasmRuntime()) {
+    const telemetryStore = useWasmAiTelemetryStore.getState();
+    telemetryStore.setThinking(true);
+    try {
+      const wasmResp = await callWasmWorker<{
+        state: GameState;
+        action_mask: number[];
+        is_game_over: boolean;
+        logs: string[];
+        events: GameEvent[];
+        is_human_turn: boolean;
+        action_traces?: ActionTraceDto[];
+        agent_pending?: boolean;
+        seed?: string;
+        ai_telemetry?: AiTelemetry;
+      }>('game_step', { paced });
+      telemetryStore.recordTelemetry(wasmResp.ai_telemetry);
+      return {
+        state: wasmResp.state,
+        action_mask: wasmResp.action_mask,
+        seed: wasmResp.seed,
+        logs: wasmResp.logs ?? [],
+        events: normalizeGameEvents(wasmResp.events),
+        is_human_turn: wasmResp.is_human_turn,
+        is_game_over: wasmResp.is_game_over,
+        action_traces: toActionTraces(wasmResp.action_traces),
+        agent_pending: wasmResp.agent_pending,
+      };
+    } finally {
+      telemetryStore.setThinking(false);
+    }
+  }
   if (!isInTauriRuntime()) {
     // Paced beats go through the dedicated one-action route; unpaced keeps
     // the legacy drain-to-human `/steps`.
@@ -745,6 +843,9 @@ export async function getBoardTensorSummary(
 }
 
 export async function getState(gameId: string): Promise<GameState> {
+  if (isWasmRuntime()) {
+    return callWasmWorker<GameState>('game_state');
+  }
   if (!isInTauriRuntime()) {
     // Browser-dev path: FastAPI returns the camelCase `to_ui_json()`
     // shape directly (already a `GameState` payload), no DTO mapping.
@@ -755,6 +856,9 @@ export async function getState(gameId: string): Promise<GameState> {
 }
 
 export async function getMask(gameId: string): Promise<number[]> {
+  if (isWasmRuntime()) {
+    return callWasmWorker<number[]>('game_action_mask');
+  }
   if (!isInTauriRuntime()) {
     // FastAPI wraps the mask in `{ action_mask }`; the Tauri path returns
     // the bare array. Unwrap so callers see one shape regardless of runtime.
@@ -776,6 +880,10 @@ export async function getMask(gameId: string): Promise<number[]> {
 export async function getDecodedActions(
   gameId: string,
 ): Promise<DecodedAction[]> {
+  if (isWasmRuntime()) {
+    const dtos = await callWasmWorker<DecodedActionDto[]>('game_decoded_actions');
+    return dtos.map(toDecodedAction);
+  }
   if (!isInTauriRuntime()) {
     const resp = await httpJson<{ decoded_actions: DecodedActionDto[] }>(
       `/games/${gameId}/decoded-actions`,
@@ -787,6 +895,9 @@ export async function getDecodedActions(
 }
 
 export async function getLog(_gameId: string): Promise<string[]> {
+  if (isWasmRuntime()) {
+    return [];
+  }
   if (!isInTauriRuntime()) {
     // No dedicated log endpoint in the browser-dev FastAPI surface — the
     // per-step logs flow through action/step responses instead. Returning
@@ -800,6 +911,26 @@ export async function surrenderGame(
   gameId: string,
   playerId: number,
 ): Promise<SurrenderResponse> {
+  if (isWasmRuntime()) {
+    const wasmResp = await callWasmWorker<{
+      state: GameState;
+      action_mask: number[];
+      logs: string[];
+      events: GameEvent[];
+      is_game_over: boolean;
+      surrendered_by: number;
+      seed?: string;
+    }>('game_surrender', { player_id: playerId });
+    return {
+      state: wasmResp.state,
+      action_mask: wasmResp.action_mask,
+      seed: wasmResp.seed,
+      logs: wasmResp.logs ?? [],
+      events: normalizeGameEvents(wasmResp.events),
+      is_game_over: wasmResp.is_game_over,
+      surrendered_by: wasmResp.surrendered_by,
+    };
+  }
   if (!isInTauriRuntime()) {
     const httpResp = await httpJson<{
       state: GameState;
@@ -837,13 +968,32 @@ export async function surrenderGame(
 }
 
 /**
- * Debug-only: roll the session back by one human action. Available in
- * browser-dev mode (FastAPI replays the saved decks + seed minus the
- * last action) and is intentionally a no-op in the Tauri runtime —
- * the desktop engine doesn't expose undo, and we don't want UI to make
- * promises gameplay can't keep on the shipping build.
+ * Roll the session back by one human action. Supported in both browser-dev
+ * (FastAPI) and Split-WASM (replays seed/decks minus last human action and
+ * resets AI recurrent state). Intentionally a no-op in Tauri desktop runtime.
  */
 export async function undoGame(gameId: string): Promise<StepResponse | null> {
+  if (isWasmRuntime()) {
+    const wasmResp = await callWasmWorker<{
+      state: GameState;
+      action_mask: number[];
+      is_game_over: boolean;
+      logs: string[];
+      events: GameEvent[];
+      is_human_turn: boolean;
+      seed?: string;
+    }>('game_undo');
+    return {
+      state: wasmResp.state,
+      action_mask: wasmResp.action_mask,
+      seed: wasmResp.seed,
+      logs: wasmResp.logs ?? [],
+      events: normalizeGameEvents(wasmResp.events),
+      is_human_turn: wasmResp.is_human_turn,
+      is_game_over: wasmResp.is_game_over,
+      action_traces: [],
+    };
+  }
   if (!isInTauriRuntime()) {
     const httpResp = await httpJson<{
       state: GameState;
@@ -867,6 +1017,11 @@ export async function undoGame(gameId: string): Promise<StepResponse | null> {
 }
 
 export async function deleteGame(gameId: string): Promise<void> {
+  if (isWasmRuntime()) {
+    useWasmAiTelemetryStore.getState().reset();
+    await callWasmWorker('game_delete');
+    return;
+  }
   if (!isInTauriRuntime()) {
     await httpJson<{ status: string }>(`/games/${gameId}`, { method: 'DELETE' });
     return;

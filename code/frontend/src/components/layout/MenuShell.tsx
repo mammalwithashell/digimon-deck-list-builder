@@ -87,28 +87,48 @@ function MenuShellInner() {
       ? import.meta.env.VITE_ENABLE_STUDIO === 'true'
       : import.meta.env.DEV;
 
-  const groups: NavGroup[] = [
-    {
-      key: 'main',
-      title: 'Main',
-      items: [
-        { to: '/', label: 'Home', glyph: 'H', exact: true },
-        { to: '/play', label: 'Play', glyph: 'P' },
-        { to: '/deckbuilder', label: 'Decks', glyph: 'D', badge: deckCount },
-        { to: '/patch-notes', label: 'Patch Notes', glyph: 'N' },
-      ],
-    },
-    {
-      key: 'tools',
-      title: 'Tools',
-      items: [
-        { to: '/models', label: 'AI Models', glyph: 'M' },
-        { to: '/watch', label: 'Watch AI', glyph: 'W' },
-        ...(enableStudio ? [{ to: '/studio', label: 'Studio', glyph: 'S' }] : []),
-        { to: '/settings/graphics', label: 'Graphics', glyph: 'G' },
-      ],
-    },
-  ];
+  const isWasm = import.meta.env.VITE_BUILD_TARGET === 'wasm';
+
+  const groups: NavGroup[] = isWasm
+    ? [
+        {
+          key: 'main',
+          title: 'Arena',
+          items: [
+            { to: '/', label: 'Play vs AI', glyph: 'P', exact: true },
+            { to: '/deckbuilder', label: 'Decks', glyph: 'D', badge: deckCount },
+          ],
+        },
+        {
+          key: 'tools',
+          title: 'Settings',
+          items: [
+            { to: '/settings/graphics', label: 'Graphics', glyph: 'G' },
+          ],
+        },
+      ]
+    : [
+        {
+          key: 'main',
+          title: 'Main',
+          items: [
+            { to: '/', label: 'Home', glyph: 'H', exact: true },
+            { to: '/play', label: 'Play', glyph: 'P' },
+            { to: '/deckbuilder', label: 'Decks', glyph: 'D', badge: deckCount },
+            { to: '/patch-notes', label: 'Patch Notes', glyph: 'N' },
+          ],
+        },
+        {
+          key: 'tools',
+          title: 'Tools',
+          items: [
+            { to: '/models', label: 'AI Models', glyph: 'M' },
+            { to: '/watch', label: 'Watch AI', glyph: 'W' },
+            ...(enableStudio ? [{ to: '/studio', label: 'Studio', glyph: 'S' }] : []),
+            { to: '/settings/graphics', label: 'Graphics', glyph: 'G' },
+          ],
+        },
+      ];
 
   return (
     <div className="menu-shell" data-collapsed={collapsed ? 'true' : 'false'}>

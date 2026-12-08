@@ -6,8 +6,11 @@
   "scripts": {
     "dev": "vite",
     "dev:desktop": "vite --mode desktop",
+    "dev:wasm": "vite --mode wasm",
     "build": "tsc -b && vite build",
     "build:desktop": "tsc -b && vite build --mode desktop",
+    "build:wasm": "vite build --mode wasm",
+    "build:wasm-engine": "bash ../../scripts/build_wasm.sh",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
