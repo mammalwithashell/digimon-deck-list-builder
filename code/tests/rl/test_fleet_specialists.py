@@ -125,3 +125,55 @@ def test_stage_initial_league_gpu_only_drops_cpu_only_onnx(tmp_path: Path) -> No
     assert onnx_names == {"v35_gen10_base.onnx", "ts-mervamon_r3_spec.onnx"}
     assert {p.name for p in l_zips} == {"v35_gen10_base.zip", "ts-mervamon_r3_spec.zip"}
 
+
+def test_rectangular_8x27_matrix_planning_and_specialist_discovery(tmp_path: Path) -> None:
+    from tools.run_matchup_matrix import (
+        SliceResult,
+        build_matrix_outputs,
+        discover_specialist_map,
+        plan_missing_slices,
+    )
+
+    archs = [f"Arch{i:02d}" for i in range(27)]
+    rows = archs[:8]
+    slices = plan_missing_slices(
+        archs,
+        games_per_pair=20,
+        games_per_slice=4,
+        base_seed=1000,
+        completed_keys=set(),
+        row_archetypes=rows,
+    )
+    # 8*7/2 (28 spec-vs-spec) + 8*19 (152 spec-vs-field) = 180 pairs * 5 slices = 900 slices (3,600 games)
+    assert len(slices) == 180 * 5
+    assert sum(s.games for s in slices) == 3600
+
+    ldir = tmp_path / "league"
+    ldir.mkdir()
+    m = ldir / "arch00_r3_spec.onnx"
+    m.write_bytes(b"x")
+    Path(f"{m}.meta.json").write_text(json.dumps({"specialist_archetype": "Arch00"}), encoding="utf-8")
+    smap = discover_specialist_map(ldir)
+    assert list(smap.keys()) == ["Arch00"]
+
+    sample_res = [
+        SliceResult(0, "Arch00", "Arch01", 0, 4, 1, 3, 1, 0, 0, "local", 1.0),
+        SliceResult(1, "Arch00", "Arch08", 0, 4, 2, 4, 0, 0, 0, "local", 1.0),
+    ]
+    jp, pp, mp = build_matrix_outputs(
+        archs=archs[:10],
+        results=sample_res,
+        out_dir=tmp_path / "out",
+        model_label="v3.5 Wave1 Specs",
+        sims=640,
+        worlds=6,
+        reduced_sims=64,
+        games_per_pair=4,
+        row_archetypes=archs[:2],
+        specialist_archetypes=["Arch00", "Arch01"],
+    )
+    assert jp.is_file() and pp.is_file() and mp.is_file()
+    md = mp.read_text(encoding="utf-8")
+    assert "2×10" in md and "[SPEC]" in md
+
+
