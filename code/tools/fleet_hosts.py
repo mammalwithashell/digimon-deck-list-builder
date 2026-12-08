@@ -804,6 +804,7 @@ def start_remote_gpu_server(
     """Start (or restart) `gpu_eval_server.py` on a remote GPU host and wait until listening."""
     assert host.use_gpu_server and not host.is_local
     log_path = f"{host.work_dir}/gpu_eval_server.log"
+    pid_path = f"{host.work_dir}/gpu_eval_server.pid"
     args = [
         "python3", "-u", f"{host.repo_dir}/code/tools/gpu_eval_server.py",
         "--host", "127.0.0.1",
@@ -820,20 +821,25 @@ def start_remote_gpu_server(
     if preload:
         args += ["--preload", *preload]
     launch = (
-        f"pkill -f '[g]pu_eval_server.py.*--port {host.gpu_port}' 2>/dev/null || true; "
-        f"rm -f {shlex.quote(log_path)}; "
+        f"if [ -f {shlex.quote(pid_path)} ]; then kill $(cat {shlex.quote(pid_path)}) 2>/dev/null || true; fi; "
+        f"rm -f {shlex.quote(log_path)} {shlex.quote(pid_path)}; "
         f"PYTHONPATH={shlex.quote(host.repo_dir + '/code')} nohup "
         + " ".join(shlex.quote(a) for a in args)
         + f" > {shlex.quote(log_path)} 2>&1 < /dev/null & "
+        f"SRVPID=$!; echo $SRVPID > {shlex.quote(pid_path)}; "
         f"for i in $(seq 1 90); do "
         f"  grep -q 'Listening on' {shlex.quote(log_path)} && echo GPU_READY && exit 0; "
+        f"  if ! kill -0 $SRVPID 2>/dev/null; then cat {shlex.quote(log_path)}; exit 1; fi; "
         f"  sleep 1; "
         f"done; "
         f"tail -n 40 {shlex.quote(log_path)}; exit 1"
     )
-    res = host.run_ssh(launch, check=False, timeout=120)
+    res = host.run_ssh(launch, check=False, timeout=150)
     if res.returncode != 0 or "GPU_READY" not in res.stdout:
-        raise RuntimeError(f"[{host.id}] Remote gpu_eval_server failed to start:\n{res.stdout[-800:]}\n{res.stderr[-400:]}")
+        raise RuntimeError(
+            f"[{host.id}] Remote gpu_eval_server failed (rc={res.returncode}):\n"
+            f"STDOUT:\n{res.stdout[-1200:]}\nSTDERR:\n{res.stderr[-600:]}"
+        )
     print(f"[{host.id}] Remote gpu_eval_server listening on 127.0.0.1:{host.gpu_port} ({host.gpu_dtype})", flush=True)
 
 
