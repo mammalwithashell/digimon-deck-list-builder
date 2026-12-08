@@ -750,6 +750,17 @@ def bootstrap_linux_host(
         res = host.run_ssh(dep_cmd, check=False, timeout=300)
         if res.returncode != 0:
             raise RuntimeError(f"[{host.id}] Python GPU deps install failed:\n{res.stderr[-800:]}")
+    else:
+        # CPU-only hosts still need numpy for self-play shard truncation checks.
+        res = host.run_ssh(
+            "python3 -c 'import numpy' 2>/dev/null || (apt-get update -qq && apt-get install -y -qq python3-numpy >/dev/null)",
+            check=False,
+            timeout=180,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"[{host.id}] python3-numpy install failed:\n{res.stderr[-600:]}")
+
+    if host.use_gpu_server:
 
         if prebuilt_py_wheel is not None and prebuilt_py_wheel.is_file():
             host.upload_files([prebuilt_py_wheel], f"{host.work_dir}/bin")
