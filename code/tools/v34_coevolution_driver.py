@@ -395,6 +395,359 @@ def run_coevolve(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_coevolve_fleet(args: argparse.Namespace) -> int:
+    """Multi-host deep-search co-evolution across Local RTX 4070 + Hetzner + RunPod with local distillation."""
+    import concurrent.futures
+    import tempfile
+
+    from tools.fleet_coordinator import (
+        bootstrap_fleet_hosts,
+        run_work_queue,
+        sync_files_to_fleet,
+    )
+    from tools.fleet_hosts import (
+        FleetGuard,
+        FleetHost,
+        LocalGpuServerHandle,
+        provision_fleet,
+        start_remote_gpu_server,
+    )
+
+    work = args.work_dir
+    models_dir = work / "models"
+    extra_dirs = _collect_shard_dirs(list(args.extra_shards))
+    stop_sentinel = work / "STOP_AFTER_GEN"
+
+    start_model = models_dir / f"v34_gen{args.start_gen - 1}.onnx"
+    start_files = [
+        models_dir / f"v34_gen{args.start_gen - 1}.zip",
+        start_model,
+        models_dir / f"v34_gen{args.start_gen - 1}.meta.json",
+        models_dir / f"v34_gen{args.start_gen - 1}.onnx.meta.json",
+    ]
+    missing = [str(p) for p in start_files if not p.is_file()]
+    if missing:
+        raise FileNotFoundError(f"Missing starting checkpoint files: {missing}")
+
+    # Collect last 5 historical checkpoints + optional live_league files to sync once to remote hosts
+    hist_sync: list[Path] = []
+    for g in range(max(0, args.start_gen - 5), args.start_gen):
+        for suf in (".zip", ".onnx", ".meta.json", ".onnx.meta.json"):
+            p = models_dir / f"v34_gen{g}{suf}"
+            if p.is_file():
+                hist_sync.append(p)
+
+    league_dir = args.league_dir or (work / "live_league")
+    league_files: list[Path] = []
+    league_zips: list[Path] = []
+    if league_dir.is_dir():
+        for p in sorted(league_dir.iterdir()):
+            if p.is_file() and (p.name.endswith(".onnx") or p.name.endswith(".onnx.meta.json")):
+                league_files.append(p)
+        # Look for companion .zip checkpoints for league generalists so GPU hosts evaluate them on GPU too
+        for extra_zdir in list(args.fleet_league_zip_dirs or []):
+            zd = Path(extra_zdir)
+            if zd.is_dir():
+                for lf in league_files:
+                    if lf.name.endswith(".onnx") and not lf.name.endswith(".value.onnx"):
+                        cand_zip = zd / f"{lf.stem}.zip"
+                        if cand_zip.is_file() and cand_zip not in league_zips:
+                            league_zips.append(cand_zip)
+
+    with FleetGuard(keep_cloud=args.fleet_keep_cloud) as guard:
+        hosts = provision_fleet(
+            guard,
+            local_gpu_workers=args.fleet_local_gpu_workers,
+            local_cli_bin=args.fleet_local_cli_bin,
+            local_work_dir=work / "_fleet_local",
+            hetzner_spec=args.fleet_hetzner,
+            hetzner_location=args.fleet_hetzner_location,
+            runpod_count=args.fleet_runpod,
+            runpod_min_vcpu=args.fleet_runpod_min_vcpu,
+            runpod_max_price=args.fleet_runpod_max_price,
+            ssh_key_path=args.ssh_key,
+            ssh_pub_key_path=args.fleet_ssh_pub_key,
+            run_tag="coevolve",
+        )
+        if not hosts:
+            raise SystemExit("No fleet hosts enabled for --fleet co-evolution.")
+
+        bootstrap_fleet_hosts(
+            hosts,
+            prebuilt_linux_cli=args.fleet_prebuilt_linux_cli,
+            prebuilt_linux_wheel=args.fleet_prebuilt_linux_wheel,
+        )
+
+        # Sync pools, historical models, and live_league to all remote hosts once
+        sync_files_to_fleet(hosts, [args.decks.resolve(), args.heldout_decks.resolve()], "pools")
+        sync_files_to_fleet(hosts, list(dict.fromkeys(p.resolve() for p in hist_sync)), "models")
+        if league_files:
+            sync_files_to_fleet(hosts, league_files, "live_league")
+        if league_zips:
+            sync_files_to_fleet(hosts, league_zips, "live_league_zips")
+
+        # Start remote GPU eval servers once (they dynamically load each new gen's .zip on handshake, LRU capped)
+        buckets_str = f"{args.worlds},{args.worlds*2},{args.worlds*3},{args.worlds*4},{args.worlds*6},{args.worlds*8},64,96,128,192"
+        remote_gpu_hosts = [h for h in hosts if not h.is_local and h.use_gpu_server]
+        if remote_gpu_hosts:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(remote_gpu_hosts)) as ex:
+                futs = [
+                    ex.submit(
+                        start_remote_gpu_server,
+                        h,
+                        model_dirs=[f"{h.work_dir}/models", f"{h.work_dir}/live_league_zips"],
+                        preload=[f"{h.work_dir}/models/v34_gen{args.start_gen - 1}.onnx"],
+                        buckets=buckets_str,
+                        max_slots=8,
+                    )
+                    for h in remote_gpu_hosts
+                ]
+                for f in futs:
+                    f.result()
+
+        local_gpu_hosts = [h for h in hosts if h.is_local and h.use_gpu_server]
+        if local_gpu_hosts:
+            local_model_dirs = [models_dir] + [Path(d) for d in (args.fleet_league_zip_dirs or [])]
+            guard.local_gpu = LocalGpuServerHandle(
+                port=local_gpu_hosts[0].gpu_port,
+                dtype=local_gpu_hosts[0].gpu_dtype,
+                buckets=buckets_str,
+                model_dirs=local_model_dirs,
+                max_slots=8,
+            )
+
+        for gen in range(args.start_gen, args.end_gen + 1):
+            gen_zip = models_dir / f"v34_gen{gen}.zip"
+            gen_onnx = models_dir / f"v34_gen{gen}.onnx"
+            summary_path = work / f"gen{gen}" / "summary.json"
+            if summary_path.is_file() and gen_zip.is_file() and gen_onnx.is_file():
+                print(f"[v3.4:gen{gen}] Already complete, skipping.", flush=True)
+                continue
+
+            print(f"\n================ [v3.4 FLEET CO-EVO] GEN {gen}/{args.end_gen} ================", flush=True)
+            prev_onnx = models_dir / f"v34_gen{gen - 1}.onnx"
+            gen_shards_dir = work / f"gen{gen}" / "shards"
+            gen_shards_dir.mkdir(parents=True, exist_ok=True)
+
+            # Check existing completed chunks for clean resume
+            existing_chunks = sorted(gen_shards_dir.glob("proc*"))
+            chunk_games = 4
+            n_chunks = max(1, (args.games_per_gen + chunk_games - 1) // chunk_games)
+            existing_ids = {p.name for p in existing_chunks}
+            pending_chunk_ids = [ci for ci in range(n_chunks) if f"proc{ci * chunk_games:08d}" not in existing_ids]
+
+            if pending_chunk_ids:
+                if guard.local_gpu is not None:
+                    guard.local_gpu.start(preload_override=[prev_onnx])
+
+                def _exec_selfplay_batch(host: FleetHost, chunk_ids: list[int]) -> list[int]:
+                    first_ci = chunk_ids[0]
+                    batch_games = len(chunk_ids) * chunk_games
+                    batch_seed = args.seed + gen * 100_000 + first_ci * 997
+                    sub_name = f"gen{gen}_b{first_ci:04d}"
+                    tar_name = f"{sub_name}.tar.gz"
+
+                    if host.is_local:
+                        env = os.environ.copy()
+                        env["PYTHONPATH"] = str(_REPO_CODE)
+                        cmd = [
+                            sys.executable, "-u", str(_REPO_CODE / "tools" / "run_remote_selfplay_gen.py"),
+                            "--work-dir", str(work),
+                            "--gen", str(gen),
+                            "--seed", str(batch_seed),
+                            "--decks-json", str(args.decks),
+                            "--heldout-decks-json", str(args.heldout_decks),
+                            "--cli-bin", host.cli_bin,
+                            "--cards-json", host.cards_json,
+                            "--games", str(batch_games),
+                            "--workers", str(host.workers),
+                            "--sims", str(args.sims),
+                            "--worlds", str(args.worlds),
+                            "--eval-batch-size", str(args.eval_batch_size),
+                            "--reduced-sims", str(args.reduced_sims),
+                            "--cheap-sims", str(args.cheap_sims),
+                            "--full-search-fraction", str(args.full_search_fraction),
+                            "--selfplay-prob", str(args.selfplay_prob),
+                            "--legacy-share", str(args.legacy_share),
+                            "--generalist-league-weight", str(args.generalist_league_weight),
+                            "--d-model", str(args.d_model),
+                            "--ffn-dim", str(args.ffn_dim),
+                            "--n-heads", str(args.n_heads),
+                            "--n-attn-layers", str(args.n_attn_layers),
+                            "--lstm-hidden-size", str(args.lstm_hidden_size),
+                            "--out-subdir", sub_name,
+                            "--no-tar",
+                        ]
+                        if league_dir.is_dir():
+                            cmd += ["--league-dir", str(league_dir)]
+                        cmd.append("--full-search-strategic-phases" if args.full_search_strategic_phases else "--no-full-search-strategic-phases")
+                        if host.use_gpu_server:
+                            cmd += ["--eval-server", f"127.0.0.1:{host.gpu_port}"]
+                        res = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                        if res.returncode != 0:
+                            raise RuntimeError(f"local selfplay batch failed:\n{res.stderr[-800:] or res.stdout[-800:]}")
+                        src_shards = sorted((work / sub_name / "shards").glob("proc*"))
+                        for ci, sp in zip(chunk_ids, src_shards):
+                            dst = gen_shards_dir / f"proc{ci * chunk_games:08d}"
+                            if dst.exists():
+                                shutil.rmtree(dst)
+                            shutil.move(str(sp), str(dst))
+                        shutil.rmtree(work / sub_name, ignore_errors=True)
+                        return list(chunk_ids)
+
+                    # Remote Linux host (Hetzner CPU or RunPod GPU)
+                    parts = [
+                        "python3", "-u", f"{host.repo_dir}/code/tools/run_remote_selfplay_gen.py",
+                        "--work-dir", host.work_dir,
+                        "--gen", str(gen),
+                        "--seed", str(batch_seed),
+                        "--decks-json", f"{host.work_dir}/pools/{args.decks.name}",
+                        "--heldout-decks-json", f"{host.work_dir}/pools/{args.heldout_decks.name}",
+                        "--cli-bin", host.cli_bin,
+                        "--cards-json", host.cards_json,
+                        "--games", str(batch_games),
+                        "--workers", str(host.workers),
+                        "--sims", str(args.sims),
+                        "--worlds", str(args.worlds),
+                        "--eval-batch-size", str(args.eval_batch_size),
+                        "--reduced-sims", str(args.reduced_sims),
+                        "--cheap-sims", str(args.cheap_sims),
+                        "--full-search-fraction", str(args.full_search_fraction),
+                        "--selfplay-prob", str(args.selfplay_prob),
+                        "--legacy-share", str(args.legacy_share),
+                        "--generalist-league-weight", str(args.generalist_league_weight),
+                        "--d-model", str(args.d_model),
+                        "--ffn-dim", str(args.ffn_dim),
+                        "--n-heads", str(args.n_heads),
+                        "--n-attn-layers", str(args.n_attn_layers),
+                        "--lstm-hidden-size", str(args.lstm_hidden_size),
+                        "--out-subdir", sub_name,
+                        "--tar-name", tar_name,
+                    ]
+                    parts.append("--full-search-strategic-phases" if args.full_search_strategic_phases else "--no-full-search-strategic-phases")
+                    if host.use_gpu_server:
+                        parts += ["--eval-server", f"127.0.0.1:{host.gpu_port}"]
+                    rcmd = f"PYTHONPATH={shlex.quote(host.repo_dir + '/code')} " + " ".join(shlex.quote(p) for p in parts)
+                    res = host.run_ssh(rcmd, check=False, timeout=2400)
+                    if res.returncode != 0:
+                        raise RuntimeError(f"remote selfplay rc={res.returncode}: {res.stderr[-800:] or res.stdout[-800:]}")
+
+                    with tempfile.TemporaryDirectory(prefix=f"fl_{sub_name}_") as td:
+                        local_tar = Path(td) / tar_name
+                        host.download_file(f"{host.work_dir}/{tar_name}", local_tar)
+                        host.run_ssh(
+                            f"rm -rf {shlex.quote(host.work_dir + '/' + sub_name)} {shlex.quote(host.work_dir + '/' + tar_name)}",
+                            check=False,
+                            timeout=60,
+                        )
+                        with tarfile.open(local_tar, "r:gz") as tf:
+                            tf.extractall(path=Path(td))
+                        src_shards = sorted((Path(td) / sub_name / "shards").glob("proc*"))
+                        for ci, sp in zip(chunk_ids, src_shards):
+                            dst = gen_shards_dir / f"proc{ci * chunk_games:08d}"
+                            if dst.exists():
+                                shutil.rmtree(dst)
+                            shutil.move(str(sp), str(dst))
+                    return list(chunk_ids)
+
+                sp_report = run_work_queue(
+                    hosts,
+                    pending_chunk_ids,
+                    _exec_selfplay_batch,
+                    item_units_fn=lambda _ci: chunk_games,
+                    host_batch_size_fn=lambda h: max(4, h.workers),
+                    max_host_failures=2,
+                    max_item_retries=3,
+                    log_interval_s=20.0,
+                    unit_label="games",
+                )
+                (work / f"gen{gen}" / "fleet_selfplay_stats.json").write_text(
+                    json.dumps(sp_report.to_dict(), indent=2) + "\n", encoding="utf-8"
+                )
+                print(
+                    f"[v3.4:gen{gen}:fleet] {sp_report.total_units} games in {sp_report.elapsed_seconds:.1f}s "
+                    f"({sp_report.fleet_units_per_hr:.0f} g/hr, est cloud ${sp_report.estimated_cloud_cost_usd:.2f})",
+                    flush=True,
+                )
+
+            # Stop local GPU eval server before local RTX 4070 distillation so 100% VRAM is free!
+            if guard.local_gpu is not None:
+                guard.local_gpu.stop()
+
+            win_start = max(1, gen - args.window_gens + 1)
+            window_procs: list[Path] = []
+            n_cur_gens = gen - win_start + 1
+            seed_roots = list(getattr(args, "seed_window_shards", []) or [])
+            seed_need = max(0, args.window_gens - n_cur_gens)
+            if seed_need > 0 and seed_roots:
+                for sr in seed_roots[-seed_need:]:
+                    window_procs.extend(_collect_shard_dirs([sr]))
+            for gw in range(win_start, gen + 1):
+                window_procs.extend(sorted((work / f"gen{gw}" / "shards").glob("proc*")))
+
+            prev_zip = models_dir / f"v34_gen{gen - 1}.zip"
+            t0 = time.time()
+            distill_sum = distill_lstm(
+                shard_dirs=window_procs,
+                out=gen_zip,
+                export_onnx=gen_onnx,
+                init_from=prev_zip,
+                policy_kind="entity",
+                d_model=args.d_model,
+                card_dim=48,
+                n_heads=args.n_heads,
+                n_attn_layers=args.n_attn_layers,
+                ffn_dim=args.ffn_dim,
+                lstm_hidden_size=args.lstm_hidden_size,
+                epochs=args.distill_epochs,
+                seq_batch_size=args.seq_batch_size,
+                lr=args.distill_lr,
+                cosine_lr=True,
+                weight_decay=3e-4,
+                value_label_smoothing=0.05,
+                consistency_coef=0.25,
+                q_mix=args.q_mix,
+                kl_anchor_coef=args.kl_anchor_coef,
+                holdout_fraction=0.15,
+                extra_shards=extra_dirs or None,
+                max_extra_shard_share=0.15,
+                device=args.device,
+                seed=args.seed + gen,
+            )
+            greedy = _quick_policy_vs_greedy_eval(
+                gen_onnx,
+                decks_json=args.heldout_decks,
+                profile="standard_v3",
+                games=40,
+                seed=args.seed + gen * 31,
+            )
+            summary_path.write_text(
+                json.dumps(
+                    {"gen": gen, "distill_seconds": round(time.time() - t0, 1), "distill": distill_sum, "vs_greedy": greedy},
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+            push_files = [
+                gen_zip,
+                gen_onnx,
+                models_dir / f"v34_gen{gen}.meta.json",
+                models_dir / f"v34_gen{gen}.onnx.meta.json",
+            ]
+            sync_files_to_fleet(hosts, push_files, "models")
+
+            if stop_sentinel.is_file():
+                print(f"[v3.4:gen{gen}] Found {stop_sentinel.name}; stopping fleet cleanly.", flush=True)
+                break
+
+    return 0
+
+
 def run_specialist_loop(args: argparse.Namespace) -> int:
     """Phase 2: Dedicated AlphaZero searched specialist loop + Breeding/Mulligan-protected PPO sharpen."""
     if not args.archetype:
@@ -646,6 +999,20 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--seed", type=int, default=3400)
     ap.add_argument("--dry-run", action="store_true", default=False)
+
+    # Multi-host fleet options (enables run_coevolve_fleet when any > 0 / set)
+    ap.add_argument("--fleet-local-gpu-workers", type=int, default=0)
+    ap.add_argument("--fleet-local-cli-bin", type=Path, default=Path(r"E:\cargo-target\mlp_lstm_model_distillation\release\digimon-engine-cli.exe"))
+    ap.add_argument("--fleet-hetzner", type=str, default=None, help="e.g. 'ccx53:1'")
+    ap.add_argument("--fleet-hetzner-location", type=str, default="hel1")
+    ap.add_argument("--fleet-runpod", type=int, default=0)
+    ap.add_argument("--fleet-runpod-min-vcpu", type=int, default=24)
+    ap.add_argument("--fleet-runpod-max-price", type=float, default=1.25)
+    ap.add_argument("--fleet-ssh-pub-key", type=Path, default=Path.home() / ".ssh" / "digimon_deploy.pub")
+    ap.add_argument("--fleet-prebuilt-linux-cli", type=Path, default=None)
+    ap.add_argument("--fleet-prebuilt-linux-wheel", type=Path, default=None)
+    ap.add_argument("--fleet-league-zip-dirs", type=Path, nargs="*", default=[])
+    ap.add_argument("--fleet-keep-cloud", action="store_true", default=False)
     return ap
 
 
@@ -654,6 +1021,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "bootstrap":
         return run_bootstrap(args)
     if args.mode == "coevolve":
+        if args.fleet_local_gpu_workers > 0 or args.fleet_hetzner or args.fleet_runpod > 0:
+            return run_coevolve_fleet(args)
         return run_coevolve(args)
     return run_specialist_loop(args)
 
