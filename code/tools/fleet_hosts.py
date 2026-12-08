@@ -383,7 +383,7 @@ class RunPodClient:
                 )
                 seen.add((gid, cloud))
 
-        # Add any other affordable >=min_vcpu, >=12GB VRAM options as fallback sorted by price.
+        # Add any other affordable >=min_vcpu, >=12GB VRAM options as fallback; prefer SECURE over COMMUNITY.
         extras: List[Dict[str, Any]] = []
         for g in gpu_types:
             if int(g.get("memoryInGb") or 0) < 12:
@@ -404,7 +404,7 @@ class RunPodClient:
                             "stock": slot.get("stockStatus") or "Unknown",
                         }
                     )
-        extras.sort(key=lambda x: x["price_per_hr"])
+        extras.sort(key=lambda x: (0 if x["cloud_type"] == "SECURE" else 1, x["price_per_hr"]))
         return candidates + extras
 
     def create_pod(
@@ -544,6 +544,28 @@ class FleetGuard:
 
     def register_host(self, host: FleetHost) -> None:
         self.hosts.append(host)
+
+    def terminate_host(self, host: FleetHost) -> None:
+        """Immediately terminate a single failed cloud host and stop billing on it."""
+        if self.keep_cloud or host.is_local or not host.cloud_resource_id:
+            return
+        res_id = host.cloud_resource_id
+        with self._lock:
+            if host.kind == "runpod" and res_id in self._provisioned_runpod:
+                self._provisioned_runpod.remove(res_id)
+            elif host.kind == "hetzner" and res_id in self._provisioned_hetzner:
+                self._provisioned_hetzner.remove(res_id)
+        try:
+            if host.kind == "runpod":
+                if self.runpod is None:
+                    self.runpod = RunPodClient()
+                print(f"[fleet] Immediately terminating unhealthy RunPod pod {res_id} ({host.id})...", flush=True)
+                self.runpod.terminate_pod(res_id)
+            elif host.kind == "hetzner":
+                print(f"[fleet] Immediately deleting unhealthy Hetzner server {res_id} ({host.id})...", flush=True)
+                self.hetzner.delete_server(res_id)
+        except Exception as exc:
+            print(f"[fleet] Warning terminating unhealthy host {host.id}: {exc}", flush=True)
 
     def __enter__(self) -> "FleetGuard":
         atexit.register(self.cleanup)

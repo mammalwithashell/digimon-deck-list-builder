@@ -703,8 +703,9 @@ def main(argv: list[str] | None = None) -> int:
         buckets_str = f"{args.worlds},{args.worlds*2},{args.worlds*3},{args.worlds*4},{args.worlds*6},{args.worlds*8},64,96,128,192"
         remote_gpu_hosts = [h for h in hosts if not h.is_local and h.use_gpu_server]
         if remote_gpu_hosts:
+            dropped_ids: set[str] = set()
             with concurrent.futures.ThreadPoolExecutor(max_workers=len(remote_gpu_hosts)) as ex:
-                futs = [
+                fut_map = {
                     ex.submit(
                         start_remote_gpu_server,
                         h,
@@ -712,11 +713,20 @@ def main(argv: list[str] | None = None) -> int:
                         preload=[f"{h.work_dir}/models/{base_onnx.name}"],
                         buckets=buckets_str,
                         max_slots=8,
-                    )
+                    ): h
                     for h in remote_gpu_hosts
-                ]
-                for f in futs:
-                    f.result()
+                }
+                for f, h in fut_map.items():
+                    try:
+                        f.result()
+                    except Exception as exc:
+                        print(f"[fleet] WARNING: dropping unhealthy GPU host {h.id} ({exc}); continuing with healthy fleet.", flush=True)
+                        guard.terminate_host(h)
+                        dropped_ids.add(h.id)
+            if dropped_ids:
+                hosts = [h for h in hosts if h.id not in dropped_ids]
+                if not hosts:
+                    raise SystemExit("All fleet hosts failed during GPU eval server startup.")
 
         local_gpu_hosts = [h for h in hosts if h.is_local and h.use_gpu_server]
         if local_gpu_hosts:
