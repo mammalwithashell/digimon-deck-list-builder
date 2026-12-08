@@ -383,9 +383,11 @@ class RunPodClient:
                 )
                 seen.add((gid, cloud))
 
-        # Add any other affordable >=min_vcpu options as fallback sorted by price.
+        # Add any other affordable >=min_vcpu, >=12GB VRAM options as fallback sorted by price.
         extras: List[Dict[str, Any]] = []
         for g in gpu_types:
+            if int(g.get("memoryInGb") or 0) < 12:
+                continue
             for cloud, key in (("SECURE", "sec"), ("COMMUNITY", "comm")):
                 if (g["id"], cloud) in seen:
                     continue
