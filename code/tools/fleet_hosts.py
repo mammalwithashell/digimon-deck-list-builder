@@ -103,10 +103,13 @@ class FleetHost:
 
     def ssh_base_cmd(self) -> List[str]:
         assert self.ssh_host, f"Host {self.id} missing ssh_host"
+        null_kh = "NUL" if sys.platform == "win32" else "/dev/null"
         cmd = [
             "ssh",
+            "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=no",
-            "-o", "UserKnownHostsFile=/dev/null",
+            "-o", f"UserKnownHostsFile={null_kh}",
+            "-o", "LogLevel=ERROR",
             "-o", "ConnectTimeout=15",
             "-o", "ServerAliveInterval=20",
             "-o", "ServerAliveCountMax=3",
@@ -119,10 +122,13 @@ class FleetHost:
 
     def scp_base_cmd(self) -> List[str]:
         assert self.ssh_host, f"Host {self.id} missing ssh_host"
+        null_kh = "NUL" if sys.platform == "win32" else "/dev/null"
         cmd = [
             "scp",
+            "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=no",
-            "-o", "UserKnownHostsFile=/dev/null",
+            "-o", f"UserKnownHostsFile={null_kh}",
+            "-o", "LogLevel=ERROR",
             "-o", "ConnectTimeout=15",
             "-P", str(self.ssh_port),
         ]
@@ -130,11 +136,18 @@ class FleetHost:
             cmd += ["-i", str(self.ssh_key)]
         return cmd
 
-    def run_ssh(self, remote_cmd: str, *, check: bool = True, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
+    def run_ssh(self, remote_cmd: str, *, check: bool = True, timeout: Optional[float] = 180.0) -> subprocess.CompletedProcess:
         cmd = self.ssh_base_cmd() + [remote_cmd]
-        return subprocess.run(cmd, capture_output=True, text=True, check=check, timeout=timeout)
+        return subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=check,
+            timeout=timeout,
+        )
 
-    def upload_files(self, local_paths: Sequence[Path], remote_dir: str) -> None:
+    def upload_files(self, local_paths: Sequence[Path], remote_dir: str, *, timeout: float = 300.0) -> None:
         if self.is_local:
             dst = Path(remote_dir)
             dst.mkdir(parents=True, exist_ok=True)
@@ -145,13 +158,13 @@ class FleetHost:
                 if p.resolve() != target.resolve():
                     shutil.copy2(p, target)
             return
-        self.run_ssh(f"mkdir -p {shlex.quote(remote_dir)}", check=True)
+        self.run_ssh(f"mkdir -p {shlex.quote(remote_dir)}", check=True, timeout=60.0)
         cmd = self.scp_base_cmd() + [str(p) for p in local_paths] + [f"{self.ssh_host}:{remote_dir}/"]
-        res = subprocess.run(cmd, capture_output=True, text=True)
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
         if res.returncode != 0:
             raise RuntimeError(f"[{self.id}] scp upload failed: {res.stderr[-600:]}")
 
-    def download_file(self, remote_path: str, local_path: Path) -> None:
+    def download_file(self, remote_path: str, local_path: Path, *, timeout: float = 300.0) -> None:
         if self.is_local:
             import shutil
 
@@ -162,7 +175,7 @@ class FleetHost:
             return
         local_path.parent.mkdir(parents=True, exist_ok=True)
         cmd = self.scp_base_cmd() + [f"{self.ssh_host}:{remote_path}", str(local_path)]
-        res = subprocess.run(cmd, capture_output=True, text=True)
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
         if res.returncode != 0:
             raise RuntimeError(f"[{self.id}] scp download failed: {res.stderr[-600:]}")
 

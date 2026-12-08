@@ -674,6 +674,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--ssh-key", type=Path, default=Path.home() / ".ssh" / "digimon_deploy")
     ap.add_argument("--ssh-pub-key", type=Path, default=Path.home() / ".ssh" / "digimon_deploy.pub")
     ap.add_argument("--prebuilt-linux-cli", type=Path, default=None, help="Optional prebuilt Linux digimon-engine-cli path.")
+    ap.add_argument("--prebuilt-linux-wheel", type=Path, default=None, help="Optional prebuilt Linux digimon_engine .whl path.")
     ap.add_argument("--keep-cloud", action="store_true", default=False, help="Keep provisioned cloud nodes alive after exit (debug only).")
 
     # Internal worker-batch mode (invoked on remote hosts via SSH)
@@ -740,7 +741,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 raise SystemExit("No fleet hosts enabled (set --local-gpu-workers > 0, --hetzner, or --runpod).")
 
             # 1. Bootstrap remote Linux hosts (single portable compile + parallel upload)
-            bootstrap_fleet_hosts(hosts, prebuilt_linux_cli=args.prebuilt_linux_cli)
+            bootstrap_fleet_hosts(
+                hosts,
+                prebuilt_linux_cli=args.prebuilt_linux_cli,
+                prebuilt_linux_wheel=args.prebuilt_linux_wheel,
+            )
 
             # 2. Collect model + dummy + decks files to sync to remote hosts
             model_files = [

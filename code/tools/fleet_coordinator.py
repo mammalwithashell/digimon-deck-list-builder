@@ -104,11 +104,12 @@ def bootstrap_fleet_hosts(
     *,
     cache_dir: Path = Path(r"E:\digimon-runs\fleet_cache"),
     prebuilt_linux_cli: Optional[Path] = None,
+    prebuilt_linux_wheel: Optional[Path] = None,
 ) -> Optional[Path]:
     """Bootstrap all remote Linux hosts in `hosts`, compiling `digimon-engine-cli` at most once.
 
-    Prefers building on Ubuntu 22.04 (RunPod) when present so the resulting glibc 2.35 binary
-    runs seamlessly on both Ubuntu 22.04 (RunPod) and Ubuntu 24.04 (Hetzner).
+    Prefers building on Ubuntu 24.04 RunPod when present so the resulting binary & wheel
+    run seamlessly on both RunPod and Hetzner.
     """
     remote_hosts = [h for h in hosts if not h.is_local]
     if not remote_hosts:
@@ -121,7 +122,11 @@ def bootstrap_fleet_hosts(
     cached_bin = prebuilt_linux_cli or (sha_cache / "digimon-engine-cli")
     cached_whls = sorted(sha_cache.glob("digimon_engine-*.whl"))
     use_bin: Optional[Path] = cached_bin if cached_bin.is_file() else None
-    use_whl: Optional[Path] = cached_whls[-1] if cached_whls else None
+    use_whl: Optional[Path] = (
+        prebuilt_linux_wheel
+        if (prebuilt_linux_wheel is not None and prebuilt_linux_wheel.is_file())
+        else (cached_whls[-1] if cached_whls else None)
+    )
 
     repo_tar = sha_cache / "repo_src.tar.gz"
     create_repo_source_tarball(repo_tar)
