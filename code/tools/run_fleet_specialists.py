@@ -803,9 +803,20 @@ def main(argv: list[str] | None = None) -> int:
             prebuilt_linux_wheel=args.fleet_prebuilt_linux_wheel,
         )
 
-        # Sync pools, base model, and initial league once
+        # Sync pools, base model, all currently active specialist models (for clean resume), and initial league once
+        init_model_sync = [models_dir / base_onnx.name, models_dir / base_meta.name, models_dir / base_zip.name]
+        for st in progress["specialists"].values():
+            for p_str in (st.get("active_onnx"), st.get("active_zip")):
+                if p_str:
+                    p = Path(p_str)
+                    if p.is_file():
+                        init_model_sync.append(p)
+                        mp = Path(f"{p}.meta.json")
+                        if mp.is_file():
+                            init_model_sync.append(mp)
+        init_model_sync = list(dict.fromkeys(p.resolve() for p in init_model_sync if p.is_file()))
         sync_files_to_fleet(hosts, [decks_json, args.heldout_decks.resolve()], "pools")
-        sync_files_to_fleet(hosts, [models_dir / base_onnx.name, models_dir / base_meta.name, models_dir / base_zip.name], "models")
+        sync_files_to_fleet(hosts, init_model_sync, "models")
         sync_files_to_fleet(hosts, league_files, "live_league")
         if league_zips:
             sync_files_to_fleet(hosts, league_zips, "live_league_zips")
