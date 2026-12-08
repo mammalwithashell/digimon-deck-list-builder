@@ -735,9 +735,10 @@ def bootstrap_linux_host(
 
     if host.use_gpu_server:
         # Install SB3/sb3_contrib + digimon_engine Python wheel for gpu_eval_server.py
+        # Ubuntu 24.04 enforces PEP 668 on system pip, so pass --break-system-packages inside container.
         dep_cmd = (
             "python3 -c 'import torch, sb3_contrib, stable_baselines3' 2>/dev/null || "
-            "pip install -q --no-cache-dir stable-baselines3 sb3-contrib gymnasium"
+            "pip install -q --no-cache-dir --break-system-packages stable-baselines3 sb3-contrib gymnasium"
         )
         res = host.run_ssh(dep_cmd, check=False, timeout=300)
         if res.returncode != 0:
@@ -746,7 +747,7 @@ def bootstrap_linux_host(
         if prebuilt_py_wheel is not None and prebuilt_py_wheel.is_file():
             host.upload_files([prebuilt_py_wheel], f"{host.work_dir}/bin")
             res = host.run_ssh(
-                f"pip install -q --force-reinstall {shlex.quote(host.work_dir + '/bin/' + prebuilt_py_wheel.name)}",
+                f"pip install -q --break-system-packages --force-reinstall {shlex.quote(host.work_dir + '/bin/' + prebuilt_py_wheel.name)}",
                 check=False,
                 timeout=120,
             )
@@ -755,11 +756,16 @@ def bootstrap_linux_host(
         elif build_py_wheel_here:
             print(f"[{host.id}] Building digimon_engine Python wheel (reusing target/release)...", flush=True)
             whl_cmd = (
-                "set -e; export PATH=\"$HOME/.cargo/bin:$PATH\"; "
-                "pip install -q --no-cache-dir maturin; "
+                "set -e; "
+                "if ! command -v cargo >/dev/null 2>&1; then "
+                "  apt-get update -qq && apt-get install -y -qq build-essential pkg-config libssl-dev curl python3-dev >/dev/null; "
+                "  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null; "
+                "fi; "
+                "export PATH=\"$HOME/.cargo/bin:$PATH\"; "
+                "pip install -q --no-cache-dir --break-system-packages maturin; "
                 f"cd {shlex.quote(host.repo_dir)} && "
                 "maturin build --release -m code/digimon-engine-py/Cargo.toml --interpreter python3 --out /tmp/digimon_wheels && "
-                "pip install -q --force-reinstall /tmp/digimon_wheels/*.whl && "
+                "pip install -q --break-system-packages --force-reinstall /tmp/digimon_wheels/*.whl && "
                 "ls -1 /tmp/digimon_wheels/*.whl | head -n 1"
             )
             res = host.run_ssh(whl_cmd, check=False, timeout=600)
