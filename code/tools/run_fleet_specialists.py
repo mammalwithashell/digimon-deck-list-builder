@@ -329,9 +329,16 @@ def evaluate_specialist_crn_gate(
         for k, v in _gate_worker(tasks[0]).items():
             agg[k] += v
     else:
-        with concurrent.futures.ProcessPoolExecutor(max_workers=w_cnt) as ex:
-            for partial in ex.map(_gate_worker, tasks):
-                for k, v in partial.items():
+        try:
+            with concurrent.futures.ProcessPoolExecutor(max_workers=w_cnt) as ex:
+                for partial in ex.map(_gate_worker, tasks):
+                    for k, v in partial.items():
+                        agg[k] += v
+        except Exception as exc:
+            print(f"[gate] ProcessPool failed ({exc}); falling back to sequential in-process gate.", flush=True)
+            agg.clear()
+            for t in tasks:
+                for k, v in _gate_worker(t).items():
                     agg[k] += v
 
     def _wr(w: int, l: int, d: int) -> float:
@@ -435,6 +442,15 @@ def _stage_initial_league(
                 dst_zip = dst_league_zips_dir / cand_zip.name
                 if not dst_zip.exists():
                     shutil.copy2(cand_zip, dst_zip)
+
+    if gpu_only_league:
+        # Remove any legacy CPU-only .onnx files already present in dst_league_dir that lack a .zip companion
+        for existing in list(dst_league_dir.glob("*.onnx")):
+            if existing.name.endswith(".value.onnx"):
+                continue
+            if not (dst_league_zips_dir / f"{existing.stem}.zip").is_file():
+                existing.unlink(missing_ok=True)
+                Path(f"{existing}.meta.json").unlink(missing_ok=True)
 
     l_files = sorted(
         p for p in dst_league_dir.iterdir()
@@ -772,6 +788,9 @@ def main(argv: list[str] | None = None) -> int:
                 st = progress["specialists"][arch]
                 sl = st["slug"]
                 if str(r_idx) in st["rounds"]:
+                    # On resume mid-round, ensure already-promoted winners from this round enter the lockstep barrier
+                    if st.get("promoted_round") == r_idx and not (league_dir / f"{sl}_r{r_idx}_spec.onnx").is_file():
+                        round_promotions.append((sl, Path(st["active_onnx"]), Path(st["active_zip"])))
                     print(f"[R{r_idx}:{arch}] Already complete, skipping.", flush=True)
                     continue
 
