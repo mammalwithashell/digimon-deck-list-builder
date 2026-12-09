@@ -555,3 +555,98 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ── Mobile & Tablet Responsive Layout ──────────────────────────────────── */
+@media (max-width: 767px) {
+  .wasm-play {
+    padding: 16px 14px 28px;
+    gap: 14px;
+  }
+
+  .wasm-play__hero {
+    padding-bottom: 14px;
+    gap: 12px;
+  }
+
+  .wasm-play__title {
+    font-size: 22px;
+  }
+
+  .wasm-play__subtitle {
+    font-size: 12px;
+  }
+
+  .wasm-play__status-cluster {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .wasm-status-pill {
+    min-height: 36px;
+    padding: 6px 11px;
+    font-size: 11px;
+  }
+
+  .wasm-panel {
+    padding: 14px;
+    gap: 12px;
+    border-radius: 12px;
+  }
+
+  .wasm-panel__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .wasm-panel__head-actions {
+    width: 100%;
+  }
+
+  .wasm-panel__head-actions .wasm-btn {
+    flex: 1 1 0;
+    min-height: 40px;
+  }
+
+  .wasm-btn,
+  .wasm-seg__btn,
+  .wasm-input,
+  .wasm-select {
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  .wasm-deck-grid {
+    grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+    gap: 8px;
+  }
+
+  .wasm-deck-card {
+    padding: 8px 9px;
+    gap: 9px;
+  }
+
+  .wasm-model-card {
+    padding: 12px;
+  }
+
+  .wasm-model-card__top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .wasm-launch-btn {
+    position: sticky;
+    bottom: 8px;
+    z-index: 15;
+    min-height: 48px;
+    font-size: 15px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media (max-width: 420px) {
+  .wasm-deck-grid {
+    grid-template-columns: 1fr;
+  }
+}
