@@ -59,6 +59,10 @@ pub struct ParityReport {
     pub by_quirk: BTreeMap<String, u32>,
     /// Triaged game_ids with the proof that matched, sorted by game_id.
     pub quirk_games: Vec<QuirkGame>,
+    /// Breakdown of recordings by source simulator (`"dcgo"` vs `"aegis"`),
+    /// inferred from the `aegis:` game_id prefix emitted by `aegis-replay`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub by_simulator: BTreeMap<String, u32>,
     /// Failure count keyed by kind name: "illegal_action", "actor_mismatch",
     /// "winner_mismatch", "engine_error".
     pub by_kind: BTreeMap<String, u32>,
@@ -99,6 +103,7 @@ pub fn aggregate_triaged(
         quirk: 0,
         by_quirk: BTreeMap::new(),
         quirk_games: Vec::new(),
+        by_simulator: BTreeMap::new(),
         by_kind: BTreeMap::new(),
         per_card: BTreeMap::new(),
         failed_games: Vec::new(),
@@ -106,6 +111,12 @@ pub fn aggregate_triaged(
     };
 
     for (recording, outcome) in entries {
+        let sim = if recording.start.game_id.starts_with("aegis:") {
+            "aegis"
+        } else {
+            "dcgo"
+        };
+        *report.by_simulator.entry(sim.to_string()).or_insert(0) += 1;
         match outcome {
             ReplayOutcome::Pass { skipped_actions, .. } => {
                 report.pass += 1;

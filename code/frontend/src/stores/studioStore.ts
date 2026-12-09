@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import { getStudioTransport } from '@/api/studioApi';
 import type {
   DeckTemplate,
+  ExamReviewNote,
   LocalModelInfo,
+  SearchExamReviewItem,
   SeatConfig,
   StepEvalSnapshot,
   StudioBoardPayload,
@@ -17,9 +19,17 @@ import type {
 } from '@/api/studioTransport';
 import { useGameStore } from './gameStore';
 
-export type StudioView = 'library' | 'workspace' | 'replay';
+export type StudioView = 'library' | 'exams' | 'workspace' | 'replay';
 export type StudioMode = 'compose' | 'play';
 export type PlayoutSpeed = 'slow' | 'normal' | 'fast';
+export type ExamReviewFilterMode =
+  | 'all'
+  | 'ex13'
+  | 'unreviewed'
+  | 'approved'
+  | 'needs_fix'
+  | 'flagged'
+  | 'has_notes';
 
 export const PLAYOUT_SPEED_MS: Record<PlayoutSpeed, number> = {
   slow: 1600,
@@ -63,6 +73,14 @@ interface StudioState {
   inspectBusy: boolean;
   assertionResults: Array<{ kind: string; passed: boolean; message: string }> | null;
 
+  // Exam Review persistent UI state (preserved across tab switches)
+  examReviewExams: SearchExamReviewItem[];
+  examReviewNotesPath: string;
+  examReviewLoaded: boolean;
+  examReviewSelectedId: string | null;
+  examReviewSearch: string;
+  examReviewFilter: ExamReviewFilterMode;
+
   // Actions
   setView: (view: StudioView) => void;
   setMode: (mode: StudioMode) => void;
@@ -70,6 +88,11 @@ interface StudioState {
   setPlayoutRunning: (running: boolean) => void;
   setPlayoutSpeed: (speed: PlayoutSpeed) => void;
   setSelectedStepIndex: (idx: number | null) => void;
+  setExamReviewData: (exams: SearchExamReviewItem[], notesPath: string) => void;
+  setExamReviewSelectedId: (id: string | null) => void;
+  setExamReviewSearch: (search: string) => void;
+  setExamReviewFilter: (filter: ExamReviewFilterMode) => void;
+  patchExamReviewNote: (examId: string, review: ExamReviewNote) => void;
   setPuzzleMeta: (patch: Partial<Pick<StudioState, 'puzzleId' | 'puzzleTitle' | 'puzzleDescription' | 'puzzleFolder' | 'puzzleTags' | 'puzzleSeat' | 'rlGoal'>>) => void;
   addExpectation: (exp: StudioExpectation) => void;
   removeExpectation: (idx: number) => void;
@@ -162,12 +185,38 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   inspectBusy: false,
   assertionResults: null,
 
+  examReviewExams: [],
+  examReviewNotesPath: 'qa/search-exams/_review_notes.json',
+  examReviewLoaded: false,
+  examReviewSelectedId: null,
+  examReviewSearch: '',
+  examReviewFilter: 'all',
+
   setView: (view) => set({ view, playoutRunning: false }),
   setMode: (mode) => set({ mode, playoutRunning: false }),
   toggleFlipped: () => set((s) => ({ flipped: !s.flipped })),
   setPlayoutRunning: (playoutRunning) => set({ playoutRunning }),
   setPlayoutSpeed: (playoutSpeed) => set({ playoutSpeed }),
   setSelectedStepIndex: (selectedStepIndex) => set({ selectedStepIndex }),
+  setExamReviewData: (examReviewExams, examReviewNotesPath) =>
+    set((s) => ({
+      examReviewExams,
+      examReviewNotesPath,
+      examReviewLoaded: true,
+      examReviewSelectedId:
+        s.examReviewSelectedId && examReviewExams.some((e) => e.id === s.examReviewSelectedId)
+          ? s.examReviewSelectedId
+          : (examReviewExams[0]?.id ?? null),
+    })),
+  setExamReviewSelectedId: (examReviewSelectedId) => set({ examReviewSelectedId }),
+  setExamReviewSearch: (examReviewSearch) => set({ examReviewSearch }),
+  setExamReviewFilter: (examReviewFilter) => set({ examReviewFilter }),
+  patchExamReviewNote: (examId, review) =>
+    set((s) => ({
+      examReviewExams: s.examReviewExams.map((item) =>
+        item.id === examId ? { ...item, review } : item,
+      ),
+    })),
   setPuzzleMeta: (patch) => set(patch),
   addExpectation: (exp) => set((s) => ({ expectations: [...s.expectations, exp] })),
   removeExpectation: (idx) =>

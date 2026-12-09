@@ -325,6 +325,7 @@ def quarantine_truncations(proc_dirs: list[Path]) -> list[dict]:
     Capped games are engine/search pathologies to investigate, never data;
     the list is returned so the caller can record it next to the summary."""
     import hashlib
+    import numpy as np
     from tools.selfplay_scheduler import atomic_json
     out = []
     for directory in proc_dirs:
@@ -333,6 +334,20 @@ def quarantine_truncations(proc_dirs: list[Path]) -> list[dict]:
         if not manifest["truncated_games"]:
             continue
         ids = [r["game_id"] for r in manifest.get("opponent_games", []) if r["truncated"]]
+        if len(ids) != manifest["truncated_games"]:
+            # Pure self-play (no --opponent-pool) omits `opponent_games`; identify
+            # decision-capped games directly from `terminated.npy == 0` + `game_id.npy`.
+            found: set[int] = set()
+            for shard in manifest.get("shards", []):
+                sdir = directory / shard["dir"]
+                term_p = sdir / "terminated.npy"
+                gid_p = sdir / "game_id.npy"
+                if term_p.is_file() and gid_p.is_file():
+                    term = np.load(term_p)
+                    gids = np.load(gid_p)
+                    for gid in np.unique(gids[term == 0]).tolist():
+                        found.add(int(gid))
+            ids = sorted(found)
         if len(ids) != manifest["truncated_games"]:
             raise ValueError(f"{directory}: cannot identify capped games for quarantine")
         target = directory / "training_exclusions.json"
@@ -343,9 +358,17 @@ def quarantine_truncations(proc_dirs: list[Path]) -> list[dict]:
         if target.exists() and json.loads(target.read_text()) != entry:
             raise ValueError(f"{target}: existing exclusions differ")
         atomic_json(target, entry)
-        names = manifest["deck_names"]
-        decks = dict(zip((r["game_id"] for r in manifest["opponent_games"]), manifest["game_decks"]))
-        out.extend(dict(directory=str(directory), game_id=i, decks=[names[d] for d in decks[i]]) for i in ids)
+        names = manifest.get("deck_names") or []
+        game_start = int(manifest.get("game_start", 0))
+        game_decks = manifest.get("game_decks") or []
+        if manifest.get("opponent_games"):
+            decks = dict(zip((r["game_id"] for r in manifest["opponent_games"]), game_decks))
+        else:
+            decks = {game_start + idx: pair for idx, pair in enumerate(game_decks)}
+        for i in ids:
+            pair = decks.get(i)
+            deck_pair = [names[d] for d in pair] if (pair and names) else []
+            out.append(dict(directory=str(directory), game_id=i, decks=deck_pair))
     return out
 
 
@@ -450,6 +473,7 @@ def _run_one_generation(args: argparse.Namespace, gen: int, prev: dict | None) -
     extra_shard_paths = [Path(p) for p in raw_extra] if raw_extra else None
     max_extra_share = float(getattr(args, "max_extra_shard_share", 0.10))
     consistency_coef = float(getattr(args, "consistency_coef", 0.25))
+    kl_anchor_coef = float(getattr(args, "kl_anchor_coef", 0.0))
     if trainer_kind == "lstm":
         from digimon_gym.agents.azero_lstm_distill import distill_lstm  # noqa: E402
 
@@ -462,6 +486,7 @@ def _run_one_generation(args: argparse.Namespace, gen: int, prev: dict | None) -
             lr=args.lr,
             value_coef=args.value_coef,
             consistency_coef=consistency_coef,
+            kl_anchor_coef=kl_anchor_coef,
             holdout_fraction=getattr(args, "value_holdout_fraction", 0.15),
             weight_decay=getattr(args, "weight_decay", 0.0),
             value_label_smoothing=getattr(args, "value_label_smoothing", 0.0),
@@ -647,6 +672,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--value-coef", type=float, default=1.0)
     p.add_argument("--consistency-coef", type=float, default=0.25,
                    help="continuation-consistency critic MSE weight across non-RNG PendingSelection chains (0 disables)")
+    p.add_argument("--kl-anchor-coef", type=float, default=0.0,
+                   help="masked forward KL weight anchoring LSTM distillation to warm-start policy on non-extra rows")
     p.add_argument("--value-holdout-fraction", type=float, default=0.0,
                    help="hold out this share of WHOLE games from fitting and save the best held-out epoch")
     p.add_argument("--value-activation", choices=("identity", "tanh"), default=None,

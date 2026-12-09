@@ -1,0 +1,352 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-glowing-dawn-aegis-t4-play-epulse-before-swing",
+  "title": "Glowing Dawn (AEGIS T4): Play e-Pulse Setup Before Blind Security Swing",
+  "description": "Extracted from human replay 3d013876-650c-45a8-bf93-814ff09213c6.jsonl at step 42 (Turn 4, Seat 1). Human line: T4 P1 [Main] Play e-Pulse from hand 3",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "glowing-dawn",
+    "human-replay",
+    "tactical-setup"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "3d013876-650c-45a8-bf93-814ff09213c6.jsonl",
+    "step": 42,
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "BT25-057",
+      "ST23-09",
+      "ST23-06",
+      "ST23-12",
+      "BT25-035",
+      "BT26-031",
+      "ST23-03",
+      "BT25-041",
+      "BT27-091",
+      "ST23-13",
+      "ST23-13",
+      "ST23-15",
+      "ST23-02",
+      "ST23-03",
+      "ST23-15",
+      "ST23-08",
+      "BT27-044",
+      "BT25-049",
+      "BT25-057",
+      "ST23-08",
+      "ST23-15",
+      "BT27-052",
+      "ST23-06",
+      "BT26-031",
+      "BT27-067",
+      "BT25-041",
+      "BT25-049",
+      "BT25-035",
+      "BT27-052",
+      "ST23-09",
+      "BT25-090",
+      "BT25-090",
+      "ST23-06",
+      "BT27-091",
+      "ST23-02",
+      "ST23-03",
+      "BT25-049",
+      "ST23-06",
+      "BT25-049",
+      "P-236",
+      "ST23-10",
+      "ST23-13",
+      "BT27-052",
+      "BT25-057",
+      "ST23-13",
+      "P-236",
+      "ST23-03",
+      "BT25-041",
+      "ST23-15",
+      "BT27-067"
+    ],
+    "2": [
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "ST23-01",
+      "BT25-035",
+      "BT25-032",
+      "ST23-06",
+      "BT26-089",
+      "ST23-15",
+      "ST23-13",
+      "ST23-13",
+      "BT25-035",
+      "BT25-057",
+      "BT25-032",
+      "EX13-077",
+      "BT26-095",
+      "BT25-043",
+      "BT25-057",
+      "BT25-041",
+      "BT26-089",
+      "ST23-03",
+      "ST23-12",
+      "ST23-15",
+      "BT25-032",
+      "ST23-03",
+      "ST23-12",
+      "ST23-06",
+      "BT25-035",
+      "ST23-06",
+      "ST23-15",
+      "BT27-082",
+      "ST23-13",
+      "ST23-03",
+      "ST23-09",
+      "BT25-041",
+      "BT26-095",
+      "BT26-089",
+      "ST23-06",
+      "BT25-043",
+      "ST23-04",
+      "ST23-15",
+      "BT26-093",
+      "ST23-04",
+      "EX13-077",
+      "BT25-032",
+      "BT26-093",
+      "ST23-03",
+      "BT27-082",
+      "BT26-089",
+      "ST23-04",
+      "BT25-041",
+      "BT27-082",
+      "BT25-041",
+      "ST23-09"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 1,
+      "phase": "Main",
+      "turn": 4
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "ST23-08",
+          "ST23-15",
+          "BT27-052",
+          "ST23-06",
+          "BT26-031",
+          "BT27-067",
+          "BT25-041",
+          "BT25-049",
+          "BT25-035",
+          "BT27-052",
+          "ST23-09",
+          "BT25-090",
+          "BT25-090",
+          "ST23-06",
+          "BT27-091",
+          "ST23-02",
+          "ST23-03",
+          "BT25-049",
+          "ST23-06",
+          "BT25-049",
+          "P-236",
+          "ST23-10",
+          "ST23-13",
+          "BT27-052",
+          "BT25-057",
+          "ST23-13",
+          "P-236",
+          "ST23-03",
+          "BT25-041",
+          "ST23-15",
+          "BT27-067"
+        ],
+        "egg_deck": [
+          "ST23-01",
+          "ST23-01",
+          "ST23-01"
+        ],
+        "field": [
+          {
+            "is_suspended": true,
+            "stack": [
+              "ST23-13"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "ST23-01",
+              "ST23-06",
+              "BT25-035",
+              "ST23-08",
+              "ST23-09"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT25-057",
+          "ST23-12",
+          "ST23-03",
+          "ST23-15",
+          "BT25-049",
+          "BT25-057"
+        ],
+        "security": [
+          "ST23-13",
+          "BT27-091",
+          "BT25-041",
+          "ST23-03",
+          "BT26-031"
+        ],
+        "trash": [
+          "BT27-044",
+          "ST23-15",
+          "ST23-02"
+        ]
+      },
+      "2": {
+        "breeding": [
+          "ST23-01",
+          "ST23-06"
+        ],
+        "deck_top": [
+          "BT25-032",
+          "ST23-03",
+          "ST23-12",
+          "ST23-06",
+          "BT25-035",
+          "ST23-06",
+          "ST23-15",
+          "BT27-082",
+          "ST23-13",
+          "ST23-03",
+          "ST23-09",
+          "BT25-041",
+          "BT26-095",
+          "BT26-089",
+          "ST23-06",
+          "BT25-043",
+          "ST23-04",
+          "ST23-15",
+          "BT26-093",
+          "ST23-04",
+          "EX13-077",
+          "BT25-032",
+          "BT26-093",
+          "ST23-03",
+          "BT27-082",
+          "BT26-089",
+          "ST23-04",
+          "BT25-041",
+          "BT27-082",
+          "BT25-041",
+          "ST23-09",
+          "ST23-03",
+          "BT25-032"
+        ],
+        "egg_deck": [
+          "ST23-01",
+          "ST23-01",
+          "ST23-01"
+        ],
+        "field": [
+          {
+            "is_suspended": true,
+            "stack": [
+              "ST23-12",
+              "BT26-095",
+              "ST23-15",
+              "BT26-089"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": true,
+            "stack": [
+              "ST23-15",
+              "BT26-089"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "BT25-035",
+          "EX13-077",
+          "BT25-043",
+          "BT25-057",
+          "BT25-041"
+        ],
+        "security": [
+          "BT25-035",
+          "ST23-13",
+          "ST23-13"
+        ],
+        "trash": [
+          "BT25-032",
+          "BT25-057"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Glowing Dawn (AEGIS T4): Play e-Pulse Setup Before Blind Security Swing",
+      "role": "target",
+      "actions": [
+        3
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        3
+      ],
+      "label": "Human root move: Play e-Pulse from hand 3"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

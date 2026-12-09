@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::inference::OnnxPolicy;
+use crate::observation::ObservationProfileId;
 use crate::search::PolicyValueFn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -34,13 +35,21 @@ pub struct OpponentEntry {
     pub metadata_sha256: String,
     pub weight: f64,
     /// Archetypes this opponent pilots (deck-name prefix before `:sha256:`).
-    /// Only meaningful with `learner_decks`; None = any non-learner archetype.
+    /// In specialist mode (`learner_decks` set), `None` means any non-learner
+    /// archetype; in generalist mode (`learner_decks` unset), `None` means any
+    /// archetype in the pool while `Some(...)` locks this opponent to those
+    /// archetypes (e.g. specialist sparring models in a generalist league).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decks: Option<Vec<String>>,
     /// Execution mode when this opponent controls Seat B (`search` default, or
     /// `policy_lstm` for recurrent policy-only sparring opponents).
     #[serde(default, skip_serializing_if = "OpponentMode::is_default")]
     pub mode: OpponentMode,
+    /// Optional explicit observation profile for cross-profile league opponents
+    /// (e.g., frozen `standard_lite_v2` models sparring against a `standard_v3`
+    /// learner). When omitted, auto-resolved from the opponent's metadata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_profile: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -109,7 +118,9 @@ impl OpponentManifest {
             }
             for entry in &self.opponents {
                 if let Some(decks) = &entry.decks {
-                    if decks.is_empty() || decks.iter().any(|a| learner.contains(a)) {
+                    if decks.is_empty()
+                        || decks.iter().any(|a| a.trim().is_empty() || learner.contains(a))
+                    {
                         return Err(format!(
                             "opponent {} decks must be nonempty and exclude the learner archetypes",
                             entry.id
@@ -117,8 +128,17 @@ impl OpponentManifest {
                     }
                 }
             }
-        } else if self.opponents.iter().any(|e| e.decks.is_some()) {
-            return Err("opponent deck restrictions require learner_decks".into());
+        } else {
+            for entry in &self.opponents {
+                if let Some(decks) = &entry.decks {
+                    if decks.is_empty() || decks.iter().any(|a| a.trim().is_empty()) {
+                        return Err(format!(
+                            "opponent {} decks must name nonempty archetypes",
+                            entry.id
+                        ));
+                    }
+                }
+            }
         }
         if !self
             .opponents
@@ -204,6 +224,36 @@ impl OpponentManifest {
         }
         Ok(Some(SpecialistDecks { learner: learner_idx, per_opponent, selfplay: others }))
     }
+
+    /// Per-opponent restricted deck-pool indices for generalist mode (`learner_decks == None`).
+    /// Entries with `decks == None` resolve to `None` (unrestricted across the full pool);
+    /// entries with `decks == Some(...)` resolve to `Some(indices)` and error if no matching
+    /// deck exists in `deck_names`.
+    pub fn generalist_opponent_decks(
+        &self,
+        deck_names: &[String],
+    ) -> Result<Vec<Option<Vec<usize>>>, String> {
+        let mut per_opponent = Vec::with_capacity(self.opponents.len());
+        for entry in &self.opponents {
+            let resolved = match &entry.decks {
+                None => None,
+                Some(decks) => {
+                    let idx: Vec<usize> = (0..deck_names.len())
+                        .filter(|&i| {
+                            let arch = deck_archetype(&deck_names[i]);
+                            decks.iter().any(|d| d == arch)
+                        })
+                        .collect();
+                    if idx.is_empty() {
+                        return Err(format!("opponent {} has no decks in the pool", entry.id));
+                    }
+                    Some(idx)
+                }
+            };
+            per_opponent.push(resolved);
+        }
+        Ok(per_opponent)
+    }
 }
 
 /// Deck-pool indices each seat may pilot in specialist mode.
@@ -220,13 +270,28 @@ pub struct HistoricalOpponents {
     /// Parallel recurrent policy runners for `OpponentMode::PolicyLstm` entries.
     /// May be empty when all entries use `OpponentMode::Search`.
     pub policies: Vec<Option<Box<dyn OnnxPolicy>>>,
+    /// Optional per-opponent observation profile for cross-profile league play
+    /// (e.g., frozen `standard_lite_v2` opponents vs. `standard_v3` learner).
+    /// Empty means every opponent uses the learner's active observation profile.
+    pub profiles: Vec<ObservationProfileId>,
 }
 
 impl HistoricalOpponents {
+    pub fn profile_for(
+        &self,
+        index: usize,
+        fallback: ObservationProfileId,
+    ) -> ObservationProfileId {
+        self.profiles.get(index).copied().unwrap_or(fallback)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         self.manifest.validate()?;
         if self.evaluators.len() != self.manifest.opponents.len() {
             return Err("opponent evaluator count mismatch".into());
+        }
+        if !self.profiles.is_empty() && self.profiles.len() != self.manifest.opponents.len() {
+            return Err("opponent observation profile count mismatch".into());
         }
         if self.policies.is_empty() {
             if self

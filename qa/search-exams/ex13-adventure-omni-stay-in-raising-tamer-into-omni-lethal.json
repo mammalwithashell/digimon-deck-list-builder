@@ -1,0 +1,362 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-adventure-omni-stay-in-raising-tamer-into-omni-lethal",
+  "title": "Adventure Omni: Stay in Raising (Action 62) to Drop EX13-073 Tai & Matt Before Promoting ST20-10 Agumon Into WarGreymon + Assembly Omnimon Lethal",
+  "why": "Adventure Omni (Seat 1) enters Turn 3 Breeding at 2 memory with ST20-10 Agumon in Breeding, 5 non-bomb security, AD1-019 Matt & T.K. (2 Tamer colors) on field, WarGreymon + MetalGarurumon in trash, and EX13-073 Tai & Matt + AD1-004 WarGreymon + AD1-025 Omnimon in hand. Opponent (Gallantmon) controls 8000 DP EX13-013 WarGrowlmon (<10000 DP, with [When Attacking] delete <=5000 DP) and 2 non-bomb security. Prematurely promoting Agumon (action 61) fails to unlock Agumon's 3-color/10k-DP warp before playing EX13-073 passes turn, letting EX13-013 delete Agumon on Turn 4. Staying in Raising (action 62), playing EX13-073 (reaching 4 Tamer colors + granting Lv.5+ ADVENTURE <Rush>), absorbing 1 security check safely (5 -> 4), and promoting on Turn 5 gains +2 memory (3 -> 5), warps Agumon into 16000 DP <Security A. +1> WarGreymon to delete EX13-013 and clear both security (2 -> 0), then Assembly-plays AD1-025 Omnimon with <Rush> for WarGreymon's [End of Your Turn] lethal attack.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Adventure Omni vs Gallantmon",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-004",
+        "AD1-004",
+        "AD1-004",
+        "AD1-004",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "AD1-025",
+        "AD1-025",
+        "AD1-025",
+        "BT21-102",
+        "BT21-102",
+        "BT21-102",
+        "BT21-102",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-08",
+        "ST20-08",
+        "ST20-10",
+        "ST20-10",
+        "ST20-10",
+        "ST21-05",
+        "ST21-05",
+        "ST21-05",
+        "ST21-05",
+        "ST21-06",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-10",
+        "ST21-10",
+        "ST21-10"
+      ],
+      [
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-008",
+        "AD1-008",
+        "AD1-008",
+        "BT17-080",
+        "BT17-080",
+        "BT17-080",
+        "BT19-080",
+        "BT19-080",
+        "BT21-013",
+        "BT21-064",
+        "BT21-064",
+        "BT21-064",
+        "BT21-068",
+        "BT23-014",
+        "EX13-007",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-013",
+        "EX13-013",
+        "EX13-013",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-068",
+        "EX13-068",
+        "EX13-076",
+        "EX2-008",
+        "EX2-008",
+        "EX2-008",
+        "EX8-009",
+        "EX8-009",
+        "EX8-009",
+        "EX8-012",
+        "EX8-015",
+        "EX8-073",
+        "EX8-073",
+        "LM-027",
+        "LM-055",
+        "LM-055",
+        "LM-057",
+        "LM-057",
+        "ST7-03",
+        "ST7-03",
+        "ST7-05",
+        "ST7-05",
+        "ST7-05"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "ST21-01",
+            "ST20-10"
+          ],
+          "deck_top": [
+            "ST20-02",
+            "ST20-02",
+            "ST20-02",
+            "AD1-004",
+            "AD1-004",
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "AD1-025",
+            "AD1-025",
+            "BT21-102",
+            "BT21-102",
+            "BT21-102",
+            "BT21-102",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "EX13-077",
+            "EX13-077",
+            "ST20-08",
+            "ST20-08",
+            "ST20-10",
+            "ST20-10",
+            "ST21-05",
+            "ST21-05",
+            "ST21-05",
+            "ST21-05",
+            "ST21-06",
+            "ST21-10",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-019"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "EX13-073",
+            "AD1-004",
+            "AD1-025"
+          ],
+          "security": [
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST20-02"
+          ],
+          "trash": [
+            "AD1-004",
+            "AD1-014"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "EX13-076",
+            "EX13-015",
+            "EX13-015",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "AD1-008",
+            "AD1-008",
+            "AD1-008",
+            "BT17-080",
+            "BT17-080",
+            "BT17-080",
+            "BT19-080",
+            "BT19-080",
+            "BT21-013",
+            "BT21-064",
+            "BT21-064",
+            "BT21-064",
+            "BT21-068",
+            "BT23-014",
+            "EX13-007",
+            "EX13-010",
+            "EX13-010",
+            "EX13-010",
+            "EX13-013",
+            "EX13-013",
+            "EX13-015",
+            "EX13-068",
+            "EX13-068",
+            "EX2-008",
+            "EX8-009",
+            "EX8-009",
+            "EX8-009",
+            "EX8-012",
+            "EX8-015",
+            "EX8-073",
+            "EX8-073",
+            "LM-027",
+            "LM-055",
+            "LM-055",
+            "LM-057",
+            "LM-057",
+            "ST7-03",
+            "ST7-03",
+            "ST7-05",
+            "ST7-05",
+            "ST7-05"
+          ],
+          "egg_deck": [],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-013"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "EX2-008",
+            "EX2-008"
+          ],
+          "trash": [
+            "EX13-001",
+            "EX13-001",
+            "EX13-001",
+            "EX13-001"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (root action 62) to protect ST20-10 Agumon and set up 4 Tamer colors"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising patience line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote ST20-10 Agumon before 3+ Tamer colors are online"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_play_tai_matt_next_turn_warp_omni_lethal": [
+      62,
+      0,
+      62,
+      61,
+      30,
+      402,
+      30,
+      100,
+      62,
+      144,
+      0,
+      1150,
+      1151,
+      30,
+      62,
+      103,
+      159
+    ],
+    "avoid_premature_promote_agumon": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

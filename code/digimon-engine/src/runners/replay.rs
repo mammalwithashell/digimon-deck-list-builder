@@ -443,6 +443,23 @@ impl ReplayRunner {
         self.game.winner
     }
 
+    /// Enable opt-in capture of non-forced `(obs, legal_actions, chosen_action, mover)`
+    /// decisions as the replay advances. Used by `dcgo-replay --emit-shards`.
+    pub fn enable_decision_capture(
+        &mut self,
+        registry: std::sync::Arc<crate::card_registry::CardRegistry>,
+        profile: crate::observation::ObservationProfileId,
+    ) {
+        self.game.enable_decision_capture(registry, profile);
+    }
+
+    /// Drain captured decisions accumulated on the live replay game.
+    pub fn take_captured_decisions(
+        &mut self,
+    ) -> Vec<std::sync::Arc<crate::game::CapturedDecision>> {
+        self.game.take_captured_decisions()
+    }
+
     /// Apply exactly one replayable action and return a `ReplayStepResult`.
     /// Returns a no-op result when called past completion (matches the spec).
     pub fn step(&mut self) -> ReplayStepResult {
@@ -18144,6 +18161,23 @@ impl ReplaySession {
 
     pub fn winner_id(&self) -> Option<PlayerId> {
         self.game.winner
+    }
+
+    /// Enable opt-in capture of non-forced `(obs, legal_actions, chosen_action, mover)`
+    /// decisions as the replay advances. Used by `dcgo-replay --emit-shards`.
+    pub fn enable_decision_capture(
+        &mut self,
+        registry: std::sync::Arc<crate::card_registry::CardRegistry>,
+        profile: crate::observation::ObservationProfileId,
+    ) {
+        self.game.enable_decision_capture(registry, profile);
+    }
+
+    /// Drain captured decisions accumulated on the live replay game.
+    pub fn take_captured_decisions(
+        &mut self,
+    ) -> Vec<std::sync::Arc<crate::game::CapturedDecision>> {
+        self.game.take_captured_decisions()
     }
 
     /// Apply exactly one replayable step. No-op once complete or paused.

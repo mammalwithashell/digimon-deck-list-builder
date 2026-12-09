@@ -277,6 +277,58 @@ export interface StudioPuzzleDoc {
   rl_goal: StudioRlGoal;
 }
 
+export type ExamReviewStatus = 'unreviewed' | 'approved' | 'needs_fix' | 'flagged';
+
+export interface ExamReviewNote {
+  status: ExamReviewStatus;
+  notes: string;
+  updated_at: string | null;
+}
+
+export interface SearchExamZoneSummary {
+  field: StudioFieldStack[];
+  breeding: string[];
+  hand: string[];
+  security: string[];
+  trash: string[];
+  deck_count: number;
+  egg_deck_count: number;
+}
+
+export interface SearchExamReviewItem {
+  id: string;
+  title: string;
+  why: string;
+  matchup: string;
+  source_kind: string;
+  turn_count: number | null;
+  staged_state: {
+    memory?: number;
+    phase?: string;
+    turn?: number;
+    first_player?: number;
+  } | null;
+  zones: Record<string, SearchExamZoneSummary>;
+  expectations: Array<{
+    kind: string;
+    plan?: number[];
+    share?: number;
+    min_share?: number;
+    label?: string;
+  }>;
+  lines: Array<{ name: string; actions: number[] }>;
+  search: Record<string, unknown>;
+  tags: string[];
+  has_puzzle: boolean;
+  ref: string;
+  review: ExamReviewNote;
+}
+
+export interface SearchExamsListResponse {
+  exams: SearchExamReviewItem[];
+  notes_path: string;
+}
+
 export interface StudioTransport {
   // Sessions
   createSession(req: {
@@ -376,4 +428,11 @@ export interface StudioTransport {
       assertions: StudioEngineAssertion[];
     };
   }>;
+
+  // Search Exam Review & Notes
+  listSearchExams(): Promise<SearchExamsListResponse>;
+  updateSearchExamReview(
+    examId: string,
+    req: { status: ExamReviewStatus; notes: string },
+  ): Promise<{ exam_id: string; review: ExamReviewNote }>;
 }

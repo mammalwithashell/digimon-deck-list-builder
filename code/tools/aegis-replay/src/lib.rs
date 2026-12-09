@@ -1,8 +1,10 @@
-//! `aegis-replay` — replay Aegis `.aegis-replay` (gzipped JSON v1/v2) recordings
-//! through `digimon-engine` and report action/memory/winner parity.
+//! `aegis-replay` — Aegis normalized trace converter (`encoder`, `trace`) and
+//! direct `.aegis-replay` (gzipped JSON v1/v2) parity runner (`format`, `replay`).
 
+pub mod encoder;
 pub mod format;
 pub mod replay;
+pub mod trace;
 
 pub use format::{
     load_aegis_file, parse_aegis_bytes, reconstruct_initial_zones, AegisDeck, AegisFrame,

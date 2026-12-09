@@ -1,0 +1,387 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-jesmon-sistermon-swarm-lethal",
+  "title": "Jesmon: Digivolve EX13-014 Jesmon First, Play BT6-084 Sistermon Ciel (+3 Memory Refund) to Delete 15k Blocker & Spawn Token, Alliance Wipe 2 Security, and Swing Sistermon Blanc for Lethal",
+  "why": "Jesmon (Seat 1) enters Turn 4 Main at 4 memory with unsuspended EX13-012 SaviorHuckmon (over BT13-013 BaoHuckmon / EX13-009 Huckmon / BT8-001 Gurimon), unsuspended ST12-12 Sistermon Blanc, and EX13-075 Mon on field, holding EX13-014 Jesmon and BT6-084 Sistermon Ciel in hand. Opponent (TS Mervamon) controls unsuspended BT26-081 Mervamon (15000 DP Blocker) and 2 non-bomb security (BT24-031 Elecmon). Swinging before clearing Mervamon gets blocked and deleted; playing Sistermon Ciel before digivolving EX13-014 misses Jesmon's [All Turns] Blocker deletion. Digivolving EX13-014 Jesmon first (cost 3 -> 1 mem), then playing BT6-084 Sistermon Ciel (cost 4 refunded +3 mem to 0 via BT6-084 + EX13-009 + BT13-013) triggers EX13-014 to delete the 15k Blocker and play an [Atho, René & Por] Token, letting Jesmon Alliance-check 2 security (suspending Ciel) and Sistermon Blanc finish for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Jesmon vs TS Mervamon",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT8-001",
+        "BT8-001",
+        "BT8-001",
+        "BT8-001",
+        "BT10-085",
+        "BT13-013",
+        "BT13-013",
+        "BT13-013",
+        "BT13-013",
+        "BT20-008",
+        "BT20-008",
+        "BT20-014",
+        "BT20-014",
+        "BT20-084",
+        "BT23-006",
+        "BT23-006",
+        "BT23-006",
+        "BT23-006",
+        "BT23-013",
+        "BT23-076",
+        "BT23-076",
+        "BT23-076",
+        "BT6-084",
+        "BT6-084",
+        "BT8-097",
+        "EX13-009",
+        "EX13-009",
+        "EX13-009",
+        "EX13-009",
+        "EX13-011",
+        "EX13-011",
+        "EX13-012",
+        "EX13-012",
+        "EX13-012",
+        "EX13-012",
+        "EX13-014",
+        "EX13-014",
+        "EX13-014",
+        "EX13-014",
+        "EX13-065",
+        "EX13-065",
+        "EX13-065",
+        "EX13-065",
+        "EX13-066",
+        "EX13-066",
+        "EX13-066",
+        "EX13-075",
+        "EX13-075",
+        "ST12-12",
+        "ST12-12",
+        "ST12-15",
+        "ST12-15",
+        "ST12-15",
+        "ST12-15"
+      ],
+      [
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT24-031",
+        "BT24-031",
+        "BT24-031",
+        "BT24-034",
+        "BT24-034",
+        "BT24-035",
+        "BT24-037",
+        "BT24-037",
+        "BT24-037",
+        "BT24-040",
+        "BT24-041",
+        "BT24-041",
+        "BT24-041",
+        "BT24-041",
+        "BT24-051",
+        "BT24-102",
+        "BT24-102",
+        "BT24-102",
+        "BT24-102",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-011",
+        "BT25-013",
+        "BT25-022",
+        "BT25-022",
+        "BT25-022",
+        "BT25-022",
+        "BT25-026",
+        "BT25-028",
+        "BT25-039",
+        "BT25-039",
+        "BT25-077",
+        "BT25-077",
+        "BT25-086",
+        "BT26-009",
+        "BT26-022",
+        "BT26-022",
+        "BT26-067",
+        "BT26-073",
+        "BT26-080",
+        "BT26-081",
+        "BT26-081",
+        "BT26-081",
+        "BT26-081",
+        "BT26-092",
+        "BT26-092",
+        "BT8-097",
+        "BT8-097",
+        "EX13-077"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 4,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "BT20-008",
+            "BT20-008",
+            "BT10-085",
+            "BT13-013",
+            "BT13-013",
+            "BT13-013",
+            "BT20-014",
+            "BT20-014",
+            "BT20-084",
+            "BT23-006",
+            "BT23-013",
+            "BT23-076",
+            "BT23-076",
+            "BT23-076",
+            "BT6-084",
+            "BT8-097",
+            "EX13-009",
+            "EX13-009",
+            "EX13-009",
+            "EX13-011",
+            "EX13-011",
+            "EX13-012",
+            "EX13-012",
+            "EX13-012",
+            "EX13-014",
+            "EX13-014",
+            "EX13-014",
+            "EX13-065",
+            "EX13-065",
+            "EX13-065",
+            "EX13-065",
+            "EX13-066",
+            "EX13-066",
+            "EX13-066",
+            "EX13-075",
+            "ST12-12"
+          ],
+          "egg_deck": [
+            "BT8-001",
+            "BT8-001",
+            "BT8-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT8-001",
+                "EX13-009",
+                "BT13-013",
+                "EX13-012"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST12-12"
+              ],
+              "turn_played": 3
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-075"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "EX13-014",
+            "BT6-084"
+          ],
+          "security": [
+            "BT23-006",
+            "BT23-006",
+            "BT23-006"
+          ],
+          "trash": [
+            "ST12-15",
+            "ST12-15",
+            "ST12-15",
+            "ST12-15"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "BT8-097",
+            "BT24-031",
+            "BT24-034",
+            "BT24-034",
+            "BT24-035",
+            "BT24-037",
+            "BT24-037",
+            "BT24-037",
+            "BT24-040",
+            "BT24-041",
+            "BT24-041",
+            "BT24-041",
+            "BT24-041",
+            "BT24-051",
+            "BT24-102",
+            "BT24-102",
+            "BT24-102",
+            "BT24-102",
+            "BT25-008",
+            "BT25-008",
+            "BT25-008",
+            "BT25-011",
+            "BT25-013",
+            "BT25-022",
+            "BT25-022",
+            "BT25-022",
+            "BT25-022",
+            "BT25-026",
+            "BT25-028",
+            "BT25-039",
+            "BT25-039",
+            "BT25-077",
+            "BT25-077",
+            "BT25-086",
+            "BT26-009",
+            "BT26-022",
+            "BT26-022",
+            "BT26-067",
+            "BT26-073",
+            "BT26-080",
+            "BT26-081",
+            "BT26-081",
+            "BT26-081",
+            "BT26-092",
+            "BT26-092",
+            "BT8-097",
+            "EX13-077"
+          ],
+          "egg_deck": [
+            "BT25-001",
+            "BT25-001",
+            "BT25-001",
+            "BT25-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT26-081"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT24-031",
+            "BT24-031"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve EX13-014 Jesmon onto SaviorHuckmon first (root action 400)"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "EX13-014 Jesmon digivolution line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing SaviorHuckmon into 15000 DP Blocker"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT play Sistermon Ciel before EX13-014 Jesmon is on field"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play EX13-014 Jesmon"
+    }
+  ],
+  "lines": {
+    "jesmon_evo_sistermon_ciel_clear_blocker_alliance_swarm_lethal": [
+      400,
+      0,
+      30,
+      31,
+      31,
+      100,
+      30,
+      114,
+      30,
+      103,
+      129
+    ],
+    "avoid_saviorhuckmon_into_blocker": [
+      114
+    ],
+    "avoid_blanc_into_blocker": [
+      129
+    ],
+    "avoid_play_ciel_before_jesmon_evo": [
+      1
+    ],
+    "avoid_hard_play_jesmon": [
+      0
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

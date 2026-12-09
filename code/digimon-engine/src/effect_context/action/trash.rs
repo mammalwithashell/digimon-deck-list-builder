@@ -456,10 +456,9 @@ impl<'a> EffectContext<'a> {
     /// Token cards (`is_token == true`) are still pushed to trash; the
     /// caller's gate is responsible for any token-aware filtering.
     pub fn trash_card_source(&mut self, perm: PermanentHandle, card: CardHandle) -> bool {
-        // §15-15-5-1 / DCGO `ITrashDigivolutionCards` (CardController.cs:5279):
-        // a permanent unaffected by this effect (e.g. EX13-062 Craniamon's
-        // opponent-effect immunity or <Progress> while attacking) cannot have
-        // its digivolution cards trashed by it.
+        // CR 4.3 §15-15-5-1 / DCGO `ITrashDigivolutionCards`
+        // (`CardController.cs:5624-5625`): an effect cannot trash digivolution
+        // cards of a permanent that is unaffected by that effect.
         if !self.can_affect_permanent(perm) {
             return false;
         }
@@ -749,7 +748,7 @@ impl<'a> EffectContext<'a> {
     /// sources and then stops. Missing/stale targets and zero-source stacks
     /// soft-fail with no mutation.
     pub fn trash_bottom_sources(&mut self, target: PermanentHandle, count: u8) -> u8 {
-        if count == 0 {
+        if count == 0 || !self.can_affect_permanent(target) {
             return 0;
         }
         if self.stack_trash_blocked(target) {
@@ -887,6 +886,9 @@ impl<'a> EffectContext<'a> {
     /// ST24-01 Koromon, ST24-06 RizeGreymon, ST24-10 Lilamon, ST24-11 Rosemon,
     /// ST24-12 Falcomon.
     pub fn trash_bottom_face_down_source(&mut self, target: PermanentHandle) -> bool {
+        if !self.can_affect_permanent(target) {
+            return false;
+        }
         let Some((index, card)) = self
             .game
             .player(target.player)
@@ -943,6 +945,9 @@ impl<'a> EffectContext<'a> {
             }
         }
         for &(target, n) in &per_target {
+            if !self.can_affect_permanent(target) {
+                return false;
+            }
             let Some(permanent) = self
                 .game
                 .player(target.player)

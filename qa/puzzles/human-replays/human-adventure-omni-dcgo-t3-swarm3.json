@@ -1,0 +1,342 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "human-adventure-omni-dcgo-t3-swarm3",
+  "title": "Adventure Omni (DCGO T3): SWARM+3 - Promote -> Play(BT25-008 Coronamon)",
+  "description": "Extracted from human replay raw-20261124T071011Z-g29.v1.jsonl at step 9 (Turn 3, Seat 1). Opponent security moves 5 -> 5. Human line: T3 P1 [Main] Play Coronamon from hand 2",
+  "folder": "human-replays",
+  "tags": [
+    "ex13",
+    "human-replay"
+  ],
+  "source": {
+    "kind": "human-replay",
+    "replay_file": "raw-20261124T071011Z-g29.v1.jsonl",
+    "step": 9,
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST20-08",
+      "ST20-10",
+      "EX13-073",
+      "AD1-004",
+      "EX13-077",
+      "ST20-02",
+      "ST21-06",
+      "AD1-025",
+      "AD1-004",
+      "AD1-019",
+      "AD1-022",
+      "ST21-07",
+      "ST20-02",
+      "AD1-022",
+      "ST20-10",
+      "AD1-014",
+      "ST20-02",
+      "ST21-10",
+      "BT21-102",
+      "EX13-077",
+      "AD1-022",
+      "ST21-05",
+      "AD1-019",
+      "ST21-07",
+      "ST20-10",
+      "AD1-004",
+      "AD1-022",
+      "BT21-102",
+      "ST21-05",
+      "ST21-07",
+      "AD1-014",
+      "AD1-025",
+      "ST21-05",
+      "AD1-025",
+      "AD1-014",
+      "AD1-004",
+      "ST20-02",
+      "ST21-07",
+      "EX13-073",
+      "EX13-073",
+      "ST21-05",
+      "ST20-08",
+      "EX13-073",
+      "EX13-077",
+      "BT21-102",
+      "AD1-014",
+      "EX13-077",
+      "ST21-10",
+      "BT21-102",
+      "ST21-10"
+    ],
+    "2": [
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT25-008",
+      "BT26-016",
+      "BT26-096",
+      "BT24-034",
+      "BT26-016",
+      "BT26-087",
+      "BT24-058",
+      "BT26-011",
+      "BT26-073",
+      "P-198",
+      "BT25-008",
+      "P-198",
+      "BT26-009",
+      "BT26-009",
+      "BT26-092",
+      "BT24-091",
+      "BT26-060",
+      "BT26-015",
+      "BT24-088",
+      "BT26-060",
+      "BT26-015",
+      "BT26-009",
+      "BT26-092",
+      "BT26-011",
+      "EX1-066",
+      "BT25-008",
+      "BT25-022",
+      "BT24-088",
+      "BT26-009",
+      "BT26-016",
+      "BT26-085",
+      "BT26-033",
+      "BT26-073",
+      "BT24-034",
+      "BT26-078",
+      "BT26-011",
+      "BT26-073",
+      "BT25-022",
+      "BT26-011",
+      "BT26-016",
+      "BT26-029",
+      "P-213",
+      "BT26-085",
+      "BT26-056",
+      "BT24-034",
+      "BT26-015",
+      "BT24-034",
+      "BT26-087",
+      "BT26-078",
+      "BT26-092"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "first_player": 1,
+      "memory": 1,
+      "phase": "Main",
+      "turn": 3
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT26-009",
+          "BT26-092",
+          "BT24-091",
+          "BT26-060",
+          "BT26-015",
+          "BT24-088",
+          "BT26-060",
+          "BT26-015",
+          "BT26-009",
+          "BT26-092",
+          "BT26-011",
+          "EX1-066",
+          "BT25-008",
+          "BT25-022",
+          "BT24-088",
+          "BT26-009",
+          "BT26-016",
+          "BT26-085",
+          "BT26-033",
+          "BT26-073",
+          "BT24-034",
+          "BT26-078",
+          "BT26-011",
+          "BT26-073",
+          "BT25-022",
+          "BT26-011",
+          "BT26-016",
+          "BT26-029",
+          "P-213",
+          "BT26-085",
+          "BT26-056",
+          "BT24-034",
+          "BT26-015",
+          "BT24-034",
+          "BT26-087",
+          "BT26-078",
+          "BT26-092"
+        ],
+        "egg_deck": [
+          "BT26-001",
+          "BT26-001",
+          "BT26-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT26-001",
+              "BT25-008",
+              "BT24-034"
+            ],
+            "turn_played": 1
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT26-096"
+            ],
+            "turn_played": 3
+          }
+        ],
+        "hand": [
+          "BT26-016",
+          "BT26-016",
+          "BT25-008",
+          "P-198",
+          "BT26-009",
+          "P-198"
+        ],
+        "security": [
+          "BT26-073",
+          "BT26-011",
+          "BT24-058",
+          "BT26-087"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": [
+          "ST21-01",
+          "ST20-10"
+        ],
+        "deck_top": [
+          "ST20-02",
+          "AD1-022",
+          "ST20-10",
+          "AD1-014",
+          "ST20-02",
+          "ST21-10",
+          "BT21-102",
+          "EX13-077",
+          "AD1-022",
+          "ST21-05",
+          "AD1-019",
+          "ST21-07",
+          "ST20-10",
+          "AD1-004",
+          "AD1-022",
+          "BT21-102",
+          "ST21-05",
+          "ST21-07",
+          "AD1-014",
+          "AD1-025",
+          "ST21-05",
+          "AD1-025",
+          "AD1-014",
+          "AD1-004",
+          "ST20-02",
+          "ST21-07",
+          "EX13-073",
+          "EX13-073",
+          "ST21-05",
+          "ST20-08",
+          "EX13-073",
+          "EX13-077",
+          "BT21-102",
+          "AD1-014",
+          "EX13-077",
+          "ST21-10",
+          "BT21-102",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-022"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "ST20-08",
+          "EX13-073",
+          "AD1-004",
+          "EX13-077",
+          "ST21-07"
+        ],
+        "security": [
+          "AD1-019",
+          "AD1-004",
+          "AD1-025",
+          "ST21-06",
+          "ST20-02"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "human_replay_line",
+      "name": "Adventure Omni (DCGO T3): SWARM+3 - Promote -> Play(BT25-008 Coronamon)",
+      "role": "target",
+      "actions": [
+        2
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        2
+      ],
+      "label": "Human root move: Play Coronamon from hand 2"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

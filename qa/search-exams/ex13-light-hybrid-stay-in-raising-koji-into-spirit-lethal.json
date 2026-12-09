@@ -1,0 +1,364 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-light-hybrid-stay-in-raising-koji-into-spirit-lethal",
+  "title": "Light Hybrid: Stay in Raising on Turn 3 to Play BT18-088 Takuya & Koji, Absorb Turn-4 Hit, Then Promote P-249 Strabimon on Turn 5 Into Warp-Spirit Beowolfmon Lethal",
+  "why": "Light Hybrid (Seat 1) enters Turn 3 Breeding at 2 memory with P-249 Strabimon in Breeding, empty field, 5 own security, BT18-037 Lobomon + BT18-076 Loweemon in trash, and BT18-088 Takuya Kanbara & Koji Minamoto + AD1-015 Beowolfmon in hand. Opponent (SW) controls EX12-076 Susanoomon (16000 DP) and unsuspended EX12-029 Sagomon (7000 DP <Blocker>) with 1 high-DP non-bomb security (EX12-057 Takutoumon, 12000 DP). Prematurely promoting P-249 Strabimon (action 61) on Turn 3 lacks a Tamer on board for a 2nd attacker or Warp-Spirit evolution and exposes Strabimon to Susanoomon's [When Attacking] security-tuck removal on Turn 4. Staying in Raising (action 62), playing BT18-088 Takuya & Koji (2 -> -3), absorbing 1 security hit on Turn 4 (5 -> 4), and promoting P-249 Strabimon on Turn 5 loads 2 Hybrid sources under BT18-088 and Warp-Spirit-evolves it into AD1-015 Beowolfmon for 1 memory (3 - 2 = 1), giving Sagomon -8000 DP across [When Digivolving] + [When Attacking] to delete the Blocker before BlockTiming, surviving the 12000 DP security via <Jamming>, and letting promoted P-249 Strabimon swing directly for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Light Hybrid vs SW",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX7-002",
+        "EX7-002",
+        "EX7-002",
+        "EX7-002",
+        "AD1-015",
+        "AD1-015",
+        "AD1-015",
+        "AD1-015",
+        "AD1-023",
+        "AD1-023",
+        "AD1-023",
+        "AD1-023",
+        "BT17-020",
+        "BT17-020",
+        "BT17-020",
+        "BT17-020",
+        "BT17-023",
+        "BT17-023",
+        "BT17-023",
+        "BT17-094",
+        "BT18-037",
+        "BT18-042",
+        "BT18-042",
+        "BT18-042",
+        "BT18-063",
+        "BT18-063",
+        "BT18-067",
+        "BT18-067",
+        "BT18-076",
+        "BT18-076",
+        "BT18-076",
+        "BT18-077",
+        "BT18-077",
+        "BT18-081",
+        "BT18-081",
+        "BT18-088",
+        "BT18-088",
+        "BT18-088",
+        "BT18-094",
+        "BT18-094",
+        "BT18-097",
+        "BT18-097",
+        "BT21-091",
+        "BT4-104",
+        "BT6-022",
+        "BT6-022",
+        "BT7-038",
+        "BT7-081",
+        "P-153",
+        "P-153",
+        "P-249",
+        "P-249",
+        "P-249",
+        "P-249"
+      ],
+      [
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "EX12-002",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "BT26-104",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-006",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-012",
+        "EX12-015",
+        "EX12-015",
+        "EX12-019",
+        "EX12-022",
+        "EX12-022",
+        "EX12-029",
+        "EX12-029",
+        "EX12-029",
+        "EX12-034",
+        "EX12-034",
+        "EX12-034",
+        "EX12-039",
+        "EX12-039",
+        "EX12-039",
+        "EX12-039",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-043",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-045",
+        "EX12-048",
+        "EX12-048",
+        "EX12-048",
+        "EX12-056",
+        "EX12-056",
+        "EX12-056",
+        "EX12-057",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-071",
+        "EX12-074",
+        "EX12-074",
+        "EX12-075",
+        "EX12-076"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 2,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "EX7-002",
+            "P-249"
+          ],
+          "deck_top": [
+            "BT17-094",
+            "AD1-015",
+            "AD1-015",
+            "AD1-015",
+            "AD1-023",
+            "AD1-023",
+            "AD1-023",
+            "AD1-023",
+            "BT17-023",
+            "BT17-023",
+            "BT17-023",
+            "BT18-042",
+            "BT18-042",
+            "BT18-042",
+            "BT18-063",
+            "BT18-063",
+            "BT18-067",
+            "BT18-067",
+            "BT18-076",
+            "BT18-076",
+            "BT18-077",
+            "BT18-077",
+            "BT18-081",
+            "BT18-081",
+            "BT18-088",
+            "BT18-088",
+            "BT18-094",
+            "BT18-094",
+            "BT18-097",
+            "BT18-097",
+            "BT21-091",
+            "BT4-104",
+            "BT6-022",
+            "BT7-038",
+            "BT7-081",
+            "P-153",
+            "P-153",
+            "P-249",
+            "P-249",
+            "P-249"
+          ],
+          "egg_deck": [
+            "EX7-002",
+            "EX7-002",
+            "EX7-002"
+          ],
+          "field": [],
+          "hand": [
+            "BT18-088",
+            "AD1-015"
+          ],
+          "security": [
+            "BT17-020",
+            "BT17-020",
+            "BT17-020",
+            "BT17-020",
+            "BT6-022"
+          ],
+          "trash": [
+            "BT18-037",
+            "BT18-076"
+          ]
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "EX12-075",
+            "BT26-104",
+            "BT26-104",
+            "BT26-104",
+            "BT26-104",
+            "EX12-006",
+            "EX12-006",
+            "EX12-006",
+            "EX12-006",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-012",
+            "EX12-015",
+            "EX12-015",
+            "EX12-019",
+            "EX12-022",
+            "EX12-022",
+            "EX12-029",
+            "EX12-029",
+            "EX12-034",
+            "EX12-034",
+            "EX12-034",
+            "EX12-039",
+            "EX12-039",
+            "EX12-039",
+            "EX12-039",
+            "EX12-043",
+            "EX12-043",
+            "EX12-043",
+            "EX12-043",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-045",
+            "EX12-048",
+            "EX12-048",
+            "EX12-048",
+            "EX12-056",
+            "EX12-056",
+            "EX12-056",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-071",
+            "EX12-074",
+            "EX12-074"
+          ],
+          "egg_deck": [],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-076"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX12-029"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "EX12-057"
+          ],
+          "trash": [
+            "EX12-002",
+            "EX12-002",
+            "EX12-002",
+            "EX12-002"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to play BT18-088 Takuya & Koji"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising Koji setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote P-249 Strabimon on Turn 3"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_koji_into_beowolfmon_spirit_lethal": [
+      62,
+      0,
+      61,
+      30,
+      1150,
+      1150,
+      100,
+      0,
+      101,
+      114,
+      30,
+      101,
+      62,
+      129
+    ],
+    "avoid_premature_promote_strabimon": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "EX12-076",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    },
+    {
+      "phase": "BlockTiming",
+      "accept_optional": true
+    }
+  ]
+}

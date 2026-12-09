@@ -164,3 +164,89 @@ fn bt26_079_decode_plays_plutomon_source() {
     let _ = r.auto_resolve();
     assert_eq!(field_ids(&r, 0), vec!["PLUTO".to_string()]);
 }
+
+#[test]
+fn bt26_079_trash_main_hidden_under_cannot_play_from_trash_or_full_field() {
+    use digimon_engine::action::build_action_mask;
+    use digimon_engine::action::space::TRASH_EFFECT_START;
+    use digimon_engine::enums::{Expiry, ModifierType};
+    use digimon_engine::modifiers::PlayerModifierEntry;
+
+    // 1) Gallantmon BT23-014 `CannotPlayFromTrash` lock: must NOT expose bit 1150+idx
+    //    (otherwise activating it rolls back to trash and loops forever until decision_cap).
+    let mut r = setup();
+    push_trash(&mut r, 0, CARD_ID);
+    let idx = trash_index(&r, 0, CARD_ID);
+    let bit = (TRASH_EFFECT_START as usize) + idx;
+    assert_eq!(build_action_mask(&r.game, 0)[bit], 1.0, "offered before lock");
+
+    r.game.modifiers.add_player_modifier(
+        0,
+        PlayerModifierEntry::simple(
+            ModifierType::CannotPlayFromTrash,
+            0,
+            Expiry::Permanent,
+            None,
+            1,
+        ),
+    );
+    assert_eq!(
+        build_action_mask(&r.game, 0)[bit],
+        0.0,
+        "hidden when CannotPlayFromTrash holds"
+    );
+    assert!(!r.game.activate_trash_main(0, idx));
+
+    // 2) Full battle area (14 slots): must NOT expose bit 1150+idx.
+    let mut r2 = setup();
+    push_trash(&mut r2, 0, CARD_ID);
+    let idx2 = trash_index(&r2, 0, CARD_ID);
+    let bit2 = (TRASH_EFFECT_START as usize) + idx2;
+    for _ in 0..14 {
+        r2.place_on_field(0, "FILLER", Some(0));
+    }
+    assert_eq!(
+        build_action_mask(&r2.game, 0)[bit2],
+        0.0,
+        "hidden when battle area is full"
+    );
+    assert!(!r2.game.activate_trash_main(0, idx2));
+}
+
+#[test]
+fn bt26_079_trash_main_hidden_when_unaffordable_under_cannot_reduce_cost() {
+    use digimon_engine::action::build_action_mask;
+    use digimon_engine::action::space::TRASH_EFFECT_START;
+    use digimon_engine::enums::{Expiry, ModifierType};
+    use digimon_engine::modifiers::PlayerModifierEntry;
+
+    // BT26-079 has cost 12 (-4 = 8). Under CannotReduceCost at memory 0, cost is 12
+    // which exceeds max spend (0 - (-10) = 10) -> play_from_trash would roll back!
+    let mut r = setup();
+    r.game.set_memory(0);
+    push_trash(&mut r, 0, CARD_ID);
+    let idx = trash_index(&r, 0, CARD_ID);
+    let bit = (TRASH_EFFECT_START as usize) + idx;
+    assert_eq!(
+        build_action_mask(&r.game, 0)[bit],
+        1.0,
+        "affordable at -4 (cost 8 <= 10)"
+    );
+
+    r.game.modifiers.add_player_modifier(
+        0,
+        PlayerModifierEntry::simple(
+            ModifierType::CannotReduceCost,
+            0,
+            Expiry::Permanent,
+            None,
+            1,
+        ),
+    );
+    assert_eq!(
+        build_action_mask(&r.game, 0)[bit],
+        0.0,
+        "hidden when CannotReduceCost makes cost 12 unaffordable at 0 memory"
+    );
+    assert!(!r.game.activate_trash_main(0, idx));
+}

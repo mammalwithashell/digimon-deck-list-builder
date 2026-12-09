@@ -196,42 +196,65 @@ def train(args: argparse.Namespace) -> None:
     if card_constraints:
         print(f"Constraints: {len(card_constraints)} cards constrained")
 
-    # --- Create optimizer ---
-    optimizer = MetaOptimizer(
-        archetype_name=args.archetype,
-        base_deck=base_deck,
-        meta_config=meta_config,
-        pilot_policy_path=args.pilot,
-        output_dir=args.output_dir,
-        extra_cards=extra_cards,
-        custom_pool=custom_pool,
-        card_constraints=card_constraints,
-        use_restricted_list=args.use_restricted_list,
-        training_gate=True,  # rule 34: this CLI trains
-    )
+    if getattr(args, "arch", "dqn") == "attention_v2":
+        results = train_attention_v2(
+            archetype_name=args.archetype,
+            base_deck=base_deck,
+            meta_config=meta_config,
+            pilot_policy_path=args.pilot,
+            output_dir=args.output_dir,
+            episodes=args.episodes,
+            games_per_eval=args.games_per_eval,
+            max_swaps=args.max_swaps,
+            reward_amplification=args.reward_amp,
+            extra_cards=extra_cards,
+            custom_pool=custom_pool,
+            card_constraints=card_constraints,
+            use_restricted_list=args.use_restricted_list,
+            use_hmr=bool(getattr(args, "hmr", True)),
+            hmr_k=int(getattr(args, "hmr_k", 16)),
+            warm_start_prior=getattr(args, "warm_start_prior", None),
+            surrogate_model_path=getattr(args, "surrogate_model", None),
+            pilot_encoder_path=getattr(args, "pilot_encoder", None),
+            seed=args.seed if args.seed is not None else 42,
+        )
+    else:
+        # --- Create legacy DQN optimizer ---
+        optimizer = MetaOptimizer(
+            archetype_name=args.archetype,
+            base_deck=base_deck,
+            meta_config=meta_config,
+            pilot_policy_path=args.pilot,
+            output_dir=args.output_dir,
+            extra_cards=extra_cards,
+            custom_pool=custom_pool,
+            card_constraints=card_constraints,
+            use_restricted_list=args.use_restricted_list,
+            training_gate=True,  # rule 34: this CLI trains
+        )
 
-    # --- Train ---
-    print(f"\nStarting architect training...")
-    print(f"  Episodes:       {args.episodes}")
-    print(f"  Games/eval:     {args.games_per_eval}")
-    print(f"  Max swaps:      {args.max_swaps}")
-    print(f"  Workers:        {args.workers}")
-    print(f"  Pilot:          {args.pilot}")
-    print(f"  Reward amp:     {args.reward_amp}")
-    print(f"  Checkpoint:     every {args.checkpoint_freq} episodes")
-    if args.seed is not None:
-        print(f"  Seed:           {args.seed}")
-    print()
+        # --- Train ---
+        print(f"\nStarting architect training...")
+        print(f"  Episodes:       {args.episodes}")
+        print(f"  Games/eval:     {args.games_per_eval}")
+        print(f"  Max swaps:      {args.max_swaps}")
+        print(f"  Workers:        {args.workers}")
+        print(f"  Pilot:          {args.pilot}")
+        print(f"  Reward amp:     {args.reward_amp}")
+        print(f"  Checkpoint:     every {args.checkpoint_freq} episodes")
+        if args.seed is not None:
+            print(f"  Seed:           {args.seed}")
+        print()
 
-    results = optimizer.train(
-        episodes=args.episodes,
-        games_per_eval=args.games_per_eval,
-        max_swaps=args.max_swaps,
-        n_workers=args.workers,
-        reward_amplification=args.reward_amp,
-        checkpoint_freq=args.checkpoint_freq,
-        seed=args.seed,
-    )
+        results = optimizer.train(
+            episodes=args.episodes,
+            games_per_eval=args.games_per_eval,
+            max_swaps=args.max_swaps,
+            n_workers=args.workers,
+            reward_amplification=args.reward_amp,
+            checkpoint_freq=args.checkpoint_freq,
+            seed=args.seed,
+        )
 
     # --- Summary ---
     print()
@@ -243,6 +266,229 @@ def train(args: argparse.Namespace) -> None:
     print(f"Best WR:      {results.get('best_win_rate', 0):.3f}")
     print(f"Pilot:        {args.pilot}")
     print(f"Output:       {results.get('output_dir', args.output_dir)}")
+
+
+def train_attention_v2(
+    *,
+    archetype_name: str,
+    base_deck: List[str],
+    meta_config: dict,
+    pilot_policy_path: str = "greedy",
+    output_dir: str = "architect_runs",
+    episodes: int = 100,
+    games_per_eval: int = 20,
+    max_swaps: int = 6,
+    reward_amplification: float = 10.0,
+    extra_cards: Optional[List[str]] = None,
+    custom_pool: Optional[List[str]] = None,
+    card_constraints: Optional[Dict[str, CardConstraint]] = None,
+    use_restricted_list: bool = False,
+    use_hmr: bool = True,
+    hmr_k: int = 16,
+    warm_start_prior: Optional[str] = None,
+    surrogate_model_path: Optional[str] = None,
+    pilot_encoder_path: Optional[str] = None,
+    seed: int = 42,
+) -> dict:
+    """Train a ``MetaAttentionSwapPolicy`` with optional Hindsight Meta Replay (Rule 34 gated)."""
+    import math
+    from datetime import datetime, timezone
+
+    import numpy as np
+
+    from digimon_gym.agents.architect_admission import card_admissibility, require_training_gate
+    from digimon_gym.agents.architect_card_features import CardFeatureBank
+    from digimon_gym.agents.architect_curve import split_deck_counts
+    from digimon_gym.agents.architect_field import FieldBuilderConfig, build_field_from_library
+    from digimon_gym.agents.architect_hmr import (
+        HindsightMetaReplayBuffer,
+        MetaIndependentMatchupStore,
+        SwapTransitionRecord,
+    )
+    from digimon_gym.agents.architect_policy import MetaAttentionDQNAgent, build_policy_state
+    from digimon_gym.agents.architect_pool import CandidatePool
+    from digimon_gym.agents.architect_search import FieldDeckScorer, counts_to_deck_list
+    from digimon_gym.agents.architect_simulator import DeckSimulator
+    from digimon_gym.agents.architect_surrogate import PairwiseMatchupSurrogate
+    from digimon_gym.agents.gauntlet import validate_admissible_deck
+
+    require_training_gate()
+    validate_admissible_deck(
+        list(base_deck), card_admissibility(), label=f"architect_v2 base deck {archetype_name!r}"
+    )
+
+    rng = np.random.default_rng(seed)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    run_dir = Path(output_dir) / f"{archetype_name}_attn_v2_{ts}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    bank = CardFeatureBank(pilot_model_path=pilot_encoder_path or (
+        pilot_policy_path if pilot_policy_path.endswith((".onnx", ".pt", ".zip")) else None
+    ))
+    pool = CandidatePool(
+        base_deck,
+        archetype_name,
+        extra_cards=extra_cards,
+        custom_pool=custom_pool,
+        card_constraints=card_constraints,
+        use_restricted_list=use_restricted_list,
+        training_gate=True,
+    )
+    field_snap = build_field_from_library(
+        exclude_archetypes=[archetype_name],
+        config=FieldBuilderConfig(training_gate=True, walkin_prior=1.0, min_plays=0),
+    )
+
+    surrogate = (
+        PairwiseMatchupSurrogate.load(surrogate_model_path)
+        if surrogate_model_path and Path(surrogate_model_path).is_file()
+        else None
+    )
+    scorer = FieldDeckScorer(
+        feature_bank=bank,
+        field_snapshot=field_snap,
+        surrogate=surrogate,
+        pilot_id=pilot_policy_path,
+    )
+
+    if warm_start_prior and Path(warm_start_prior).is_file():
+        agent = MetaAttentionDQNAgent.load(warm_start_prior)
+    else:
+        agent = MetaAttentionDQNAgent()
+    agent.policy.provenance = bank.provenance()
+
+    hmr_buf = HindsightMetaReplayBuffer(
+        hmr_k=hmr_k if use_hmr else 1,
+        reward_amplification=reward_amplification,
+        seed=seed,
+    )
+    matchup_store = MetaIndependentMatchupStore(run_dir / "matchup_cache.sqlite")
+
+    sim = (
+        None
+        if surrogate is not None
+        else DeckSimulator(
+            pilot_policy_path=pilot_policy_path,
+            opponent_policy="greedy",
+            games_per_eval=games_per_eval,
+            max_turns=160,
+            n_workers=1,
+            seed=seed,
+        )
+    )
+
+    base_main_counts, egg_counts = split_deck_counts(base_deck, cards_db=bank.cards_db)
+    egg_list = counts_to_deck_list(egg_counts)
+
+    def _eval_wr_by_arch(m_counts: Dict[str, int]):
+        if sim is not None:
+            rep = sim.evaluate_deck_detailed(
+                egg_list + counts_to_deck_list(m_counts), field_snap, collect_card_telemetry=False
+            )
+            matchup_store.record_eval_report(
+                egg_list + counts_to_deck_list(m_counts), field_snap, rep
+            )
+            return rep.weighted_wr, {k: m.wr for k, m in rep.matchups.items()}, rep
+        w_wr, _unc, per_arch = scorer.score_deck(m_counts, egg_counts)
+        return w_wr, per_arch, None
+
+    base_wr, base_by_arch, base_rep = _eval_wr_by_arch(base_main_counts)
+    best_wr = base_wr
+    best_deck = list(base_deck)
+    last_wr = base_wr
+
+    for _ep in range(episodes):
+        cur_counts = dict(base_main_counts)
+        cur_wr, cur_by_arch, cur_rep = base_wr, dict(base_by_arch), base_rep
+
+        for step_i in range(max_swaps):
+            state = build_policy_state(
+                pool=pool,
+                deck_counts=cur_counts,
+                egg_counts=egg_counts,
+                field_snapshot=field_snap,
+                feature_bank=bank,
+                step=step_i,
+                max_swaps=max_swaps,
+                baseline_diagnostics=cur_rep,
+            )
+            action = agent.select_action(state, deterministic=False, rng=rng)
+            if action == 0:
+                hmr_buf.add(
+                    SwapTransitionRecord(
+                        deck_before=dict(cur_counts),
+                        deck_after=dict(cur_counts),
+                        egg_counts=dict(egg_counts),
+                        action_id=0,
+                        step=step_i,
+                        max_swaps=max_swaps,
+                        done=True,
+                        wr_before_by_arch=dict(cur_by_arch),
+                        wr_after_by_arch=dict(cur_by_arch),
+                        field_snapshot=field_snap,
+                        diag_before=cur_rep,
+                        diag_after=cur_rep,
+                    )
+                )
+                break
+
+            decoded = pool.decode_action(action)
+            if decoded is None:
+                break
+            rem_id, add_id = decoded
+            nxt_counts = dict(cur_counts)
+            nxt_counts[rem_id] = nxt_counts.get(rem_id, 0) - 1
+            if nxt_counts[rem_id] <= 0:
+                nxt_counts.pop(rem_id, None)
+            nxt_counts[add_id] = nxt_counts.get(add_id, 0) + 1
+
+            nxt_wr, nxt_by_arch, nxt_rep = _eval_wr_by_arch(nxt_counts)
+            done = (step_i + 1) >= max_swaps
+            hmr_buf.add(
+                SwapTransitionRecord(
+                    deck_before=dict(cur_counts),
+                    deck_after=dict(nxt_counts),
+                    egg_counts=dict(egg_counts),
+                    action_id=action,
+                    step=step_i,
+                    max_swaps=max_swaps,
+                    done=done,
+                    wr_before_by_arch=dict(cur_by_arch),
+                    wr_after_by_arch=dict(nxt_by_arch),
+                    field_snapshot=field_snap,
+                    diag_before=cur_rep,
+                    diag_after=nxt_rep,
+                )
+            )
+            cur_counts, cur_wr, cur_by_arch, cur_rep = nxt_counts, nxt_wr, nxt_by_arch, nxt_rep
+            if cur_wr > best_wr:
+                best_wr = cur_wr
+                best_deck = egg_list + counts_to_deck_list(cur_counts)
+
+            batch = hmr_buf.sample_batch(batch_size=16, pool=pool, feature_bank=bank)
+            agent.train_on_transitions(batch)
+
+        last_wr = cur_wr
+        agent.decay_epsilon()
+
+    agent.save(run_dir / "architect_attention_v2.pt", metadata={"archetype": archetype_name})
+    (run_dir / "candidate_pool.json").write_text(
+        json.dumps(pool.to_json(), indent=2), encoding="utf-8"
+    )
+    meta_out = {
+        "archetype": archetype_name,
+        "arch": "attention_v2",
+        "episodes": episodes,
+        "base_win_rate": float(base_wr),
+        "final_win_rate": float(last_wr),
+        "best_win_rate": float(best_wr),
+        "optimized_deck": best_deck,
+        "output_dir": str(run_dir),
+        "provenance": bank.provenance(),
+    }
+    (run_dir / "metadata.json").write_text(json.dumps(meta_out, indent=2), encoding="utf-8")
+    matchup_store.close()
+    return meta_out
 
 
 def main() -> None:
@@ -343,6 +589,39 @@ def main() -> None:
         "--use-restricted-list",
         action="store_true",
         help="Enforce official ban/restricted list",
+    )
+    parser.add_argument(
+        "--arch",
+        choices=("dqn", "attention_v2"),
+        default="dqn",
+        help="Architect policy architecture (default: dqn; attention_v2 enables Architect v2)",
+    )
+    parser.add_argument(
+        "--hmr",
+        action="store_true",
+        default=True,
+        help="Enable Hindsight Meta Replay when --arch attention_v2 (default: enabled)",
+    )
+    parser.add_argument(
+        "--hmr-k",
+        type=int,
+        default=16,
+        help="Number of synthetic meta weight vectors per HMR transition (default: 16)",
+    )
+    parser.add_argument(
+        "--warm-start-prior",
+        default=None,
+        help="Optional generalist MetaAttentionSwapPolicy .pt checkpoint to fine-tune",
+    )
+    parser.add_argument(
+        "--surrogate-model",
+        default=None,
+        help="Optional PairwiseMatchupSurrogate .pt for fast surrogate rollouts",
+    )
+    parser.add_argument(
+        "--pilot-encoder",
+        default=None,
+        help="Optional v3 .onnx/.pt/.zip pilot path for frozen SharedCardEncoder table",
     )
     parser.add_argument(
         "--verbose",

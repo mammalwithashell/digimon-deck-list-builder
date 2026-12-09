@@ -1,0 +1,313 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-examon-select-union-free-play-breakdramon",
+  "title": "Examon: DNA EX13-045 Examon -> Win Battle -> Accept SelectUnion Free Play (EX13-044 Breakdramon) Over Decline",
+  "description": "Examon (Seat 1) DNAs EX13-045 Examon against an opponent with 4 security and 2 bodies. After winning its battle, EX13-045 triggers SelectUnion to play a cost <= 12 [Dracomon]/[Examon]-text card from hand or sources for free. Models currently decline this prompt (action 62) 58%-91% of the time; this puzzle enforces committing free EX13-044 Breakdramon to suspend/lock the opponent's field and push massive tempo.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "examon",
+    "dna-digivolve",
+    "select-union",
+    "free-play"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Examon vs Adventure Omni",
+    "turn_count": 5
+  },
+  "decks": {
+    "1": [
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "BT1-090",
+      "BT20-007",
+      "BT20-093",
+      "BT20-093",
+      "BT20-093",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT23-047",
+      "BT23-047",
+      "BT3-093",
+      "BT3-093",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-024",
+      "EX13-024",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-044",
+      "EX13-044",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX3-024",
+      "EX3-037",
+      "EX3-037",
+      "EX3-037",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-057"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 5,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "EX13-005",
+              "EX13-008",
+              "EX13-018",
+              "EX13-021",
+              "EX13-024"
+            ],
+            "suspended": false
+          },
+          {
+            "stack": [
+              "EX13-039",
+              "EX13-041",
+              "EX13-044"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "EX13-045",
+          "EX13-044",
+          "EX13-021"
+        ],
+        "security": [
+          "EX13-008",
+          "EX13-008"
+        ],
+        "deck_top": [
+          "EX13-008",
+          "EX13-018",
+          "EX13-021",
+          "EX13-039"
+        ],
+        "egg_deck": [
+          "EX13-005",
+          "EX13-005"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "field": [
+          {
+            "stack": [
+              "ST21-01",
+              "ST21-07",
+              "ST21-08",
+              "ST21-09"
+            ],
+            "suspended": false
+          },
+          {
+            "stack": [
+              "ST21-06"
+            ],
+            "suspended": false
+          }
+        ],
+        "hand": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "security": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "target_line",
+      "name": "DNA EX13-045 -> Attack & Win Battle -> Commit Free EX13-044 Breakdramon on SelectUnion",
+      "role": "target",
+      "actions": [
+        63,
+        0,
+        1,
+        114,
+        100,
+        30,
+        59,
+        30,
+        59,
+        100,
+        100,
+        30,
+        30,
+        100,
+        101,
+        30,
+        0
+      ]
+    },
+    {
+      "id": "avoid_pass",
+      "name": "Do not pass instead of DNAing EX13-045 Examon",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        63
+      ],
+      "label": "Root target: DNA EX13-045 -> Attack & Win Battle -> Commit Free EX13-044 Breakdramon on SelectUnion"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        63
+      ],
+      "min_share": 0.5,
+      "label": "Target root receives >=50% visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        62
+      ],
+      "label": "Do not pass instead of DNAing EX13-045 Examon"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": []
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

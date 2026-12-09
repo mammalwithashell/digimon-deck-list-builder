@@ -1,0 +1,355 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-gallantmon-stay-in-raising-takato-into-blitz-lethal",
+  "title": "Gallantmon: Stay in Raising (Action 62) to Set Up BT19-080 Takato Attack-on-Evo Before Promoting EX13-010 Growlmon Into EX13-015 Lethal",
+  "why": "Gallantmon (Seat 1) enters Turn 3 Breeding at 3 memory with EX13-010 Growlmon in Breeding, 5 non-bomb security, BT17-080 Takato Matsuki on field, and BT19-080 Takato Matsuki + EX13-013 WarGrowlmon + EX13-015 Gallantmon in hand. Opponent (Royal Knights) controls unsuspended 16000 DP <Raid> <Blocker> BT20-102 Omnimon (X Antibody) and 1 non-bomb security. Prematurely promoting Growlmon (action 61) either climbs into EX13-015 at -2 memory WITHOUT BT19-080 Takato on board (ending the turn unable to attack!) or plays BT19-080 first and strands Growlmon/WarGrowlmon to be eaten by BT20-102's 16000 DP <Raid>/<Blocker>. Staying in Raising (action 62), playing BT19-080 Takato (cost 4 -> -1 memory), absorbing 1 security check safely (5 -> 4), and promoting on Turn 5 gains +1 memory from BT17-080 (3 -> 4), climbs EX13-013 (4 -> 1) into EX13-015 (1 -> -2) to delete BT20-102, trashes opponent's last security via EX13-013 inherited, and suspends BT19-080 Takato to attack through passed memory for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Gallantmon vs Royal Knights",
+    "turn_count": 3
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-008",
+        "AD1-008",
+        "AD1-008",
+        "BT17-080",
+        "BT17-080",
+        "BT17-080",
+        "BT19-080",
+        "BT19-080",
+        "BT21-013",
+        "BT21-064",
+        "BT21-064",
+        "BT21-064",
+        "BT21-068",
+        "BT23-014",
+        "EX13-007",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-013",
+        "EX13-013",
+        "EX13-013",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-068",
+        "EX13-068",
+        "EX13-076",
+        "EX2-008",
+        "EX2-008",
+        "EX2-008",
+        "EX8-009",
+        "EX8-009",
+        "EX8-009",
+        "EX8-012",
+        "EX8-015",
+        "EX8-073",
+        "EX8-073",
+        "LM-027",
+        "LM-055",
+        "LM-055",
+        "LM-057",
+        "LM-057",
+        "ST7-03",
+        "ST7-03",
+        "ST7-05",
+        "ST7-05",
+        "ST7-05"
+      ],
+      [
+        "BT13-007",
+        "BT13-007",
+        "BT13-007",
+        "BT13-007",
+        "AD1-017",
+        "AD1-018",
+        "BT13-093",
+        "BT13-093",
+        "BT13-110",
+        "BT13-112",
+        "BT13-112",
+        "BT13-112",
+        "BT13-112",
+        "BT20-060",
+        "BT20-060",
+        "BT20-060",
+        "BT20-083",
+        "BT20-083",
+        "BT20-091",
+        "BT20-091",
+        "BT20-091",
+        "BT20-091",
+        "BT20-100",
+        "BT20-100",
+        "BT20-100",
+        "BT20-100",
+        "BT20-102",
+        "BT20-102",
+        "BT20-102",
+        "BT20-102",
+        "BT22-052",
+        "BT22-052",
+        "BT22-052",
+        "BT23-054",
+        "BT23-054",
+        "BT8-097",
+        "EX11-053",
+        "EX11-053",
+        "EX11-053",
+        "EX11-053",
+        "EX11-071",
+        "EX11-071",
+        "EX11-071",
+        "EX11-071",
+        "EX13-014",
+        "EX13-014",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-023",
+        "EX13-023",
+        "EX13-036",
+        "EX13-037",
+        "EX13-037"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Breeding",
+        "turn": 3,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": [
+            "EX13-001",
+            "EX13-007",
+            "EX13-010"
+          ],
+          "deck_top": [
+            "ST7-05",
+            "ST7-05",
+            "ST7-05",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "AD1-008",
+            "AD1-008",
+            "AD1-008",
+            "BT17-080",
+            "BT17-080",
+            "BT19-080",
+            "BT21-013",
+            "BT21-064",
+            "BT21-064",
+            "BT21-064",
+            "BT21-068",
+            "BT23-014",
+            "EX13-010",
+            "EX13-010",
+            "EX13-013",
+            "EX13-013",
+            "EX13-015",
+            "EX13-015",
+            "EX13-068",
+            "EX13-068",
+            "EX13-076",
+            "EX8-009",
+            "EX8-012",
+            "EX8-015",
+            "EX8-073",
+            "EX8-073",
+            "LM-027",
+            "LM-055",
+            "LM-055",
+            "LM-057",
+            "LM-057",
+            "ST7-03",
+            "ST7-03"
+          ],
+          "egg_deck": [
+            "EX13-001",
+            "EX13-001",
+            "EX13-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT17-080"
+              ],
+              "turn_played": 1
+            }
+          ],
+          "hand": [
+            "BT19-080",
+            "EX13-013",
+            "EX13-015"
+          ],
+          "security": [
+            "EX2-008",
+            "EX2-008",
+            "EX2-008",
+            "EX8-009",
+            "EX8-009"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "BT20-102",
+            "BT20-102",
+            "BT13-112",
+            "BT13-112",
+            "AD1-017",
+            "AD1-018",
+            "BT13-093",
+            "BT13-093",
+            "BT13-110",
+            "BT13-112",
+            "BT13-112",
+            "BT20-060",
+            "BT20-060",
+            "BT20-060",
+            "BT20-083",
+            "BT20-091",
+            "BT20-091",
+            "BT20-091",
+            "BT20-091",
+            "BT20-100",
+            "BT20-100",
+            "BT20-100",
+            "BT20-100",
+            "BT20-102",
+            "BT22-052",
+            "BT22-052",
+            "BT22-052",
+            "BT23-054",
+            "BT23-054",
+            "BT8-097",
+            "EX11-053",
+            "EX11-053",
+            "EX11-053",
+            "EX11-053",
+            "EX11-071",
+            "EX11-071",
+            "EX11-071",
+            "EX11-071",
+            "EX13-014",
+            "EX13-014",
+            "EX13-015",
+            "EX13-015",
+            "EX13-015",
+            "EX13-023",
+            "EX13-023",
+            "EX13-036",
+            "EX13-037",
+            "EX13-037"
+          ],
+          "egg_deck": [],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT20-102"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "BT20-083"
+          ],
+          "trash": [
+            "BT13-007",
+            "BT13-007",
+            "BT13-007",
+            "BT13-007"
+          ]
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (root action 62) to play BT19-080 Takato Matsuki before promoting"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        62
+      ],
+      "share": 0.5,
+      "label": "Stay-in-Raising + Takato setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote EX13-010 Growlmon without BT19-080 Takato on field"
+    }
+  ],
+  "lines": {
+    "stay_in_raising_play_takato_next_turn_gallantmon_lethal": [
+      62,
+      0,
+      61,
+      402,
+      30,
+      62,
+      402,
+      30,
+      100,
+      30,
+      144
+    ],
+    "avoid_premature_promote_growlmon": [
+      61
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    }
+  ]
+}

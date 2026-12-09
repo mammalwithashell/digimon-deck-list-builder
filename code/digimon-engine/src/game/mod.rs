@@ -709,6 +709,113 @@ pub struct CollapsedRefire {
     pub first_seen_row: Option<u32>,
 }
 
+/// Pre-step decision captured during a replay for training shard emission.
+///
+/// Only populated when `Game::enable_decision_capture` is active (used by
+/// `dcgo-replay --emit-shards`). Excluded from gameplay, observations, and
+/// verification digests.
+#[derive(Debug, Clone)]
+pub struct CapturedDecision {
+    pub obs: Vec<f32>,
+    pub legal_actions: Vec<u16>,
+    pub chosen_action: u16,
+    pub mover: PlayerId,
+    /// `(mover_security - opp_security) / 5.0` clamped to `[-1, 1]` at decision time.
+    pub sec_margin: f32,
+}
+
+#[derive(Clone)]
+pub(crate) struct DecisionCapture {
+    pub(crate) registry: std::sync::Arc<crate::card_registry::CardRegistry>,
+    pub(crate) profile: crate::observation::ObservationProfileId,
+    pub(crate) decisions: Vec<std::sync::Arc<CapturedDecision>>,
+}
+
+impl std::fmt::Debug for DecisionCapture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DecisionCapture")
+            .field("profile", &self.profile)
+            .field("decisions", &self.decisions.len())
+            .finish()
+    }
+}
+
+impl Game {
+    /// Enable opt-in capture of non-forced `(obs, legal_actions, chosen_action, mover)`
+    /// tuples before each real action in `decode_action`. Used by `dcgo-replay --emit-shards`.
+    pub fn enable_decision_capture(
+        &mut self,
+        registry: std::sync::Arc<crate::card_registry::CardRegistry>,
+        profile: crate::observation::ObservationProfileId,
+    ) {
+        self.decision_capture = Some(DecisionCapture {
+            registry,
+            profile,
+            decisions: Vec::new(),
+        });
+    }
+
+    /// Borrow all non-forced decisions captured so far on this game.
+    pub fn captured_decisions(&self) -> &[std::sync::Arc<CapturedDecision>] {
+        self.decision_capture
+            .as_ref()
+            .map(|c| c.decisions.as_slice())
+            .unwrap_or(&[])
+    }
+
+    /// Drain all non-forced decisions captured so far on this game.
+    pub fn take_captured_decisions(&mut self) -> Vec<std::sync::Arc<CapturedDecision>> {
+        self.decision_capture
+            .as_mut()
+            .map(|c| std::mem::take(&mut c.decisions))
+            .unwrap_or_default()
+    }
+
+    /// Snapshot the pre-step observation and legal-action mask if decision
+    /// capture is enabled and `action_id` is a legal non-forced choice.
+    pub(crate) fn capture_decision_before_step(&mut self, action_id: u16, player_id: PlayerId) {
+        let Some((registry, profile)) = self
+            .decision_capture
+            .as_ref()
+            .map(|c| (std::sync::Arc::clone(&c.registry), c.profile))
+        else {
+            return;
+        };
+        let mask = crate::action::build_action_mask(self, player_id);
+        let Some(&chosen_bit) = mask.get(action_id as usize) else {
+            return;
+        };
+        if chosen_bit <= 0.5 {
+            return;
+        }
+        let legal_actions: Vec<u16> = mask
+            .iter()
+            .enumerate()
+            .filter(|(_, &v)| v > 0.5)
+            .map(|(i, _)| i as u16)
+            .collect();
+        if legal_actions.len() <= 1 {
+            return;
+        }
+        let obs = crate::observation::build_observation_tensor_with_mask(
+            self, player_id, &registry, profile, &mask,
+        );
+        let opp_id = self.next_clockwise(player_id);
+        let my_sec = self.player(player_id).security.len() as f32;
+        let opp_sec = self.player(opp_id).security.len() as f32;
+        let sec_margin = ((my_sec - opp_sec) / 5.0).clamp(-1.0, 1.0);
+        if let Some(cap) = &mut self.decision_capture {
+            cap.decisions.push(std::sync::Arc::new(CapturedDecision {
+                obs,
+                legal_actions,
+                chosen_action: action_id,
+                mover: player_id,
+                sec_margin,
+            }));
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Game {
     /// Inactive world-level obligation. Independent of replaceable trigger contexts.
@@ -722,6 +829,10 @@ pub struct Game {
     /// Exam-only recorder state; cloned but excluded from gameplay/digests.
     pub(crate) movement_observer:
         std::cell::RefCell<Option<crate::movement_observation::MovementObserver>>,
+    /// Opt-in replay decision capture for shard emission; Arc-backed so probe
+    /// clones are O(1) and accepted lookahead branches retain exact history.
+    /// Excluded from gameplay, observations, and verification digests.
+    pub(crate) decision_capture: Option<DecisionCapture>,
     pub rules: Rules,
     /// Per-game memo for `effects_for_card` (see `EffectsCache`). Not part of
     /// the observable game state — pure derived data, never snapshotted.

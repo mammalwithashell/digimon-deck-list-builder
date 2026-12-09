@@ -368,7 +368,28 @@ fn p_220_alt_paths_cover_digivolve_dna_and_assembly() {
         .iter()
         .find(|p| p.kind == CompiledAltPathKind::Assembly)
         .expect("Assembly -6 alt path");
-    assert_eq!(assembly.materials.len(), 3, "Assembly needs 3 materials");
+    assert_eq!(
+        assembly.materials.len(),
+        1,
+        "Assembly uses a single repeated 3-card material element so distinct_by: level applies across all 3"
+    );
+    let mat = &assembly.materials[0];
+    assert_eq!(
+        mat.repeat,
+        Some(digimon_dsl::compiled::CompiledRepeat::Range { min: 3, max: 3 }),
+        "Assembly requires exactly 3 materials"
+    );
+    assert_eq!(
+        mat.distinct_by,
+        Some(digimon_dsl::compiled::CompiledDistinctBy::Level),
+        "Assembly materials must have pairwise-different levels"
+    );
+    assert_eq!(
+        mat.zones,
+        vec![digimon_dsl::compiled::CompiledZone::Trash],
+        "Assembly materials come from trash"
+    );
+    assert!(mat.stack_under, "Assembly materials stack under P-220");
     assert_eq!(
         assembly.cost,
         Some(CompiledCost::Literal(6)),
@@ -1047,3 +1068,190 @@ fn p_220_cannot_digivolve_from_unrelated_base_with_no_standard_route() {
 // structural test already above. No engine/DSL vocab gap is filed for this:
 // production DNA digivolve for P-220 is unaffected; it is a test-fixture
 // coverage note only, not a card-authoring defect.
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Section 7 — Assembly -6 behavioral execution (distinct levels, trash Digimon)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Regression test (`P-220.yaml:139-159`): Assembly -6 requires 3
+/// [Composite]/[Ver.3]/[Ver.5] trait Digimon cards with different levels from
+/// trash (`zones: [trash]`, `stack_under: true`, `repeat: 3..=3`,
+/// `distinct_by: level`, `kind: digimon`). At memory 2, unreduced cost 14 is
+/// unaffordable (2 - 14 = -12 < -10), so the play is legal ONLY because
+/// Assembly reduces the cost to 8 (2 - 8 = -6 >= -10), and declining Assembly
+/// must be disallowed.
+#[test]
+fn p_220_assembly_play_at_memory_2_with_three_distinct_level_trash_digimon() {
+    use digimon_engine::action::mask::build_action_mask;
+    use digimon_engine::action::space::PLAY_HAND_START;
+
+    let mut v3 = make_test_card("ASM-V3-L4", "Ver3 Lv4");
+    v3.card_kind = CardKind::Digimon;
+    v3.level = Some(4);
+    v3.dp = Some(5000);
+    v3.play_cost = 5;
+    v3.traits = vec!["Ver.3".to_string()];
+
+    let mut comp = composite_digimon("ASM-COMP-L5", "Composite Lv5", 5, 7000);
+    comp.traits = vec!["Composite".to_string()];
+
+    let mut v5 = make_test_card("ASM-V5-L6", "Ver5 Lv6");
+    v5.card_kind = CardKind::Digimon;
+    v5.level = Some(6);
+    v5.dp = Some(11000);
+    v5.play_cost = 11;
+    v5.traits = vec!["Ver.5".to_string()];
+
+    let mut runner = DebugRunner::builder()
+        .dsl_card("P-220")
+        .expect("P-220 in embedded pack")
+        .add_card(v3)
+        .add_card(comp)
+        .add_card(v5)
+        .add_card(composite_digimon("FILL", "Filler", 3, 2000))
+        .hand(0, &["P-220"])
+        .deck(0, &["FILL"; 4])
+        .deck(1, &["FILL"; 4])
+        .memory(2)
+        .start();
+    runner.skip_mulligan();
+    push_to_trash(&mut runner, 0, "ASM-V3-L4");
+    push_to_trash(&mut runner, 0, "ASM-COMP-L5");
+    push_to_trash(&mut runner, 0, "ASM-V5-L6");
+
+    let mask = build_action_mask(&runner.game, 0);
+    assert_eq!(
+        mask[PLAY_HAND_START as usize], 1.0,
+        "P-220 must be playable at memory 2 via Assembly -6 (reduced cost 8 -> -6)"
+    );
+
+    runner.game.decode_action(PLAY_HAND_START, 0);
+    let ps = runner
+        .game
+        .pending_selection
+        .as_ref()
+        .expect("Assembly selection must install");
+    assert!(
+        !ps.is_optional,
+        "Assembly cannot be declined when unreduced cost 14 is unaffordable at memory 2"
+    );
+    assert_eq!(
+        build_action_mask(&runner.game, 0)[PASS as usize],
+        0.0,
+        "PASS must be masked while mandatory Assembly materials remain"
+    );
+
+    for step in 0..3 {
+        let valid = runner
+            .game
+            .pending_selection
+            .as_ref()
+            .unwrap_or_else(|| panic!("expected Assembly pick #{}", step + 1))
+            .valid_action_ids
+            .clone();
+        assert_eq!(
+            valid.len(),
+            3 - step,
+            "each distinct-level trash Digimon must be offered once (step {})",
+            step
+        );
+        runner.game.decode_action(valid[0], 0);
+    }
+
+    // P-220's [On Play] "Then, you may delete 1 Digimon" offers P-220 itself
+    // as an optional AnyField pick; decline it so the play finishes cleanly.
+    if let Some(ps) = runner.game.pending_selection.as_ref() {
+        assert_eq!(ps.kind, SelectionKind::AnyField);
+        assert!(ps.is_optional);
+        runner.game.decode_action(PASS, 0);
+    }
+
+    assert!(runner.game.pending_selection.is_none());
+    assert!(runner.game.players[0].hand.is_empty());
+    assert!(runner.game.players[0].trash.is_empty());
+    assert_eq!(
+        runner.game.players[0].battle_area[0].card_sources.len(),
+        4,
+        "P-220 + 3 Assembly trash sources must form a 4-card stack"
+    );
+    assert_eq!(
+        runner.game.turn_player(),
+        1,
+        "paying reduced cost 8 from memory 2 crosses to -6 and passes turn"
+    );
+    assert_eq!(
+        runner.game.memory, 6,
+        "opponent receives 6 memory (2 - (14 - 6) = -6)"
+    );
+}
+
+/// Negative guard: 3 [Composite] Digimon in trash where two share a level
+/// (only 2 distinct levels) must NOT satisfy P-220's `distinct_by: level`
+/// Assembly -6 requirement.
+#[test]
+fn p_220_assembly_rejects_duplicate_level_trash_digimon() {
+    use digimon_engine::action::mask::build_action_mask;
+    use digimon_engine::action::space::PLAY_HAND_START;
+
+    let mut runner = DebugRunner::builder()
+        .dsl_card("P-220")
+        .expect("P-220 in embedded pack")
+        .add_card(composite_digimon("DUP-L5-A", "Comp Five A", 5, 7000))
+        .add_card(composite_digimon("DUP-L5-B", "Comp Five B", 5, 8000))
+        .add_card(composite_digimon("DUP-L6", "Comp Six", 6, 11000))
+        .add_card(composite_digimon("FILL", "Filler", 3, 2000))
+        .hand(0, &["P-220"])
+        .deck(0, &["FILL"; 4])
+        .deck(1, &["FILL"; 4])
+        .memory(2)
+        .start();
+    runner.skip_mulligan();
+    push_to_trash(&mut runner, 0, "DUP-L5-A");
+    push_to_trash(&mut runner, 0, "DUP-L5-B");
+    push_to_trash(&mut runner, 0, "DUP-L6");
+
+    let mask = build_action_mask(&runner.game, 0);
+    assert_eq!(
+        mask[PLAY_HAND_START as usize], 0.0,
+        "2 distinct levels cannot fulfill Assembly -6 (3 different levels required)"
+    );
+}
+
+/// Negative guard: a non-Digimon [Composite] Option card in trash must NOT
+/// count toward P-220's Assembly -6 ("3 [Composite]/[Ver.3]/[Ver.5] trait
+/// Digimon cards w/different levels").
+#[test]
+fn p_220_assembly_rejects_non_digimon_in_trash() {
+    use digimon_engine::action::mask::build_action_mask;
+    use digimon_engine::action::space::PLAY_HAND_START;
+
+    let mut opt = make_test_card("COMP-OPT", "Composite Option");
+    opt.card_kind = CardKind::Option;
+    opt.level = None;
+    opt.dp = None;
+    opt.play_cost = 2;
+    opt.traits = vec!["Composite".to_string()];
+
+    let mut runner = DebugRunner::builder()
+        .dsl_card("P-220")
+        .expect("P-220 in embedded pack")
+        .add_card(composite_digimon("DIGI-L5", "Comp Five", 5, 7000))
+        .add_card(composite_digimon("DIGI-L6", "Comp Six", 6, 11000))
+        .add_card(opt)
+        .add_card(composite_digimon("FILL", "Filler", 3, 2000))
+        .hand(0, &["P-220"])
+        .deck(0, &["FILL"; 4])
+        .deck(1, &["FILL"; 4])
+        .memory(2)
+        .start();
+    runner.skip_mulligan();
+    push_to_trash(&mut runner, 0, "DIGI-L5");
+    push_to_trash(&mut runner, 0, "DIGI-L6");
+    push_to_trash(&mut runner, 0, "COMP-OPT");
+
+    let mask = build_action_mask(&runner.game, 0);
+    assert_eq!(
+        mask[PLAY_HAND_START as usize], 0.0,
+        "a non-Digimon Option card must not satisfy P-220's Digimon-only Assembly filter"
+    );
+}

@@ -1,0 +1,427 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-three-musketeers-beelstarmon-option-chain-lethal",
+  "title": "Three Musketeers: Asuna Shiroki Option-Trash Discount Into BT25-085 BeelStarmon + Free Der Blitz + EX7-073 BeelStarmon X + Free Bind Red Trigger Double-Blocker & 2-Sec Wipe Lethal",
+  "description": "Three Musketeers (Seat 1) enters Turn 4 Main at 3 memory with unsuspended BT25-083 LadyDevimon (7000 DP) and unsuspended BT25-092 Asuna Shiroki on field, and BT25-085 BeelStarmon + EX7-073 BeelStarmon (X Antibody) + 2x EX7-070 Der Blitz + P-180 Bind Red Trigger in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon (12000 DP <Blocker>) and 2 non-bomb security (ST20-02, ST21-10). Normal-digivolving BT25-085 for 3 memory (3 -> 0) leaves 0 memory so X-digivolving into EX7-073 passes turn (-1 memory) right before the lethal swing; raw-casting Fly Bullet (cost 6) or attacking LadyDevimon into a 12k Blocker also fails. Activating BT25-092 Asuna Shiroki's [Main] (root action 1012) to trash Der Blitz #2 and digivolve LadyDevimon into BT25-085 BeelStarmon for cost 2 (3 -> 1 memory) free-casts Der Blitz #1 to delete BlitzGreymon #1 and tuck under BeelStarmon, preserves 1 memory to alt-digivolve EX7-073 BeelStarmon (X Antibody) (1 -> 0 memory), free-casts P-180 Bind Red Trigger to trash security #1 and tuck, trashes 2 Three Musketeers sources to delete BlitzGreymon #2 and trash security #2, and swings directly for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "three-musketeers",
+    "beelstarmon",
+    "beelstarmon-x",
+    "asuna-shiroki",
+    "free-option",
+    "blocker-removal",
+    "security-trash",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Three Musketeers vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT21-071",
+      "BT21-071",
+      "BT21-071",
+      "BT24-088",
+      "BT24-088",
+      "BT24-088",
+      "BT24-088",
+      "BT25-078",
+      "BT25-078",
+      "BT25-078",
+      "BT25-078",
+      "BT25-082",
+      "BT25-082",
+      "BT25-082",
+      "BT25-082",
+      "BT25-083",
+      "BT25-083",
+      "BT25-083",
+      "BT25-083",
+      "BT25-085",
+      "BT25-085",
+      "BT25-085",
+      "BT25-085",
+      "BT25-092",
+      "BT25-092",
+      "BT25-092",
+      "BT25-092",
+      "BT26-083",
+      "EX7-008",
+      "EX7-008",
+      "EX7-008",
+      "EX7-051",
+      "EX7-051",
+      "EX7-051",
+      "EX7-070",
+      "EX7-070",
+      "EX7-071",
+      "EX7-071",
+      "EX7-071",
+      "EX7-073",
+      "EX7-073",
+      "EX7-073",
+      "LM-063",
+      "LM-067",
+      "LM-067",
+      "P-130",
+      "P-180",
+      "P-180",
+      "P-180",
+      "P-180"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-009",
+      "AD1-009",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "BT21-075",
+      "BT21-075",
+      "BT21-102",
+      "BT21-102",
+      "EX1-066",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX13-077",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-06",
+      "ST20-06",
+      "ST20-06",
+      "ST21-05",
+      "ST21-05",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 3,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "BT25-078",
+          "BT21-071",
+          "EX7-008",
+          "BT21-071",
+          "BT24-088",
+          "BT24-088",
+          "BT24-088",
+          "BT24-088",
+          "BT25-078",
+          "BT25-082",
+          "BT25-082",
+          "BT25-082",
+          "BT25-083",
+          "BT25-083",
+          "BT25-083",
+          "BT25-085",
+          "BT25-085",
+          "BT25-085",
+          "BT25-092",
+          "BT25-092",
+          "BT25-092",
+          "BT26-083",
+          "EX7-008",
+          "EX7-051",
+          "EX7-051",
+          "EX7-051",
+          "EX7-071",
+          "EX7-071",
+          "EX7-071",
+          "EX7-073",
+          "EX7-073",
+          "LM-063",
+          "LM-067",
+          "LM-067",
+          "P-130",
+          "P-180",
+          "P-180",
+          "P-180"
+        ],
+        "egg_deck": [
+          "BT25-005",
+          "BT25-005",
+          "BT25-005",
+          "BT25-005"
+        ],
+        "field": [
+          {
+            "stack": [
+              "BT25-078",
+              "BT25-082",
+              "BT25-083"
+            ],
+            "is_suspended": false,
+            "turn_played": 2
+          },
+          {
+            "stack": [
+              "BT25-092"
+            ],
+            "is_suspended": false,
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT25-085",
+          "EX7-073",
+          "EX7-070",
+          "P-180",
+          "EX7-070"
+        ],
+        "security": [
+          "BT25-078",
+          "BT21-071",
+          "EX7-008"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "BT21-075",
+          "BT21-075",
+          "BT21-102",
+          "BT21-102",
+          "EX1-066",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX13-077",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-06",
+          "ST20-06",
+          "ST20-06",
+          "ST21-05",
+          "ST21-05",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "stack": [
+              "AD1-009"
+            ],
+            "is_suspended": false,
+            "turn_played": 2
+          },
+          {
+            "stack": [
+              "AD1-009"
+            ],
+            "is_suspended": false,
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-10"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "asuna_discount_beelstar_der_blitz_beelstar_x_bind_red_lethal",
+      "name": "Activate BT25-092 Asuna Shiroki [Main] (1012) trashing Der Blitz #2 -> digivolve BT25-085 BeelStarmon for cost 2 (3->1 mem) -> free Der Blitz #1 deletes Blocker #1 & tucks -> digivolve EX7-073 BeelStarmon X (1->0 mem) -> free P-180 trashes sec #1 & tucks -> trash 2 TM sources to delete Blocker #2 & trash sec #2 -> direct lethal",
+      "role": "target",
+      "actions": [
+        1012,
+        33,
+        100,
+        30,
+        30,
+        30,
+        100,
+        100,
+        400,
+        30,
+        0,
+        100,
+        30,
+        30,
+        100,
+        114,
+        62
+      ]
+    },
+    {
+      "id": "avoid_unreduced_beelstarmon_evo",
+      "name": "Digivolve BT25-085 BeelStarmon directly for cost 3 without Asuna discount (leaves 0 memory so EX7-073 X-evo passes turn)",
+      "role": "avoid",
+      "actions": [
+        400
+      ]
+    },
+    {
+      "id": "avoid_ladydevimon_into_blocker",
+      "name": "Swing 7000 DP BT25-083 LadyDevimon into 12000 DP BlitzGreymon <Blocker>",
+      "role": "avoid",
+      "actions": [
+        114
+      ]
+    },
+    {
+      "id": "avoid_hard_cast_fly_bullet",
+      "name": "Hard-use BT25-085 Fly Bullet for 6 memory (passes turn at -3 memory)",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of executing Asuna + BeelStarmon + BeelStarmon X Option-chain lethal",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        1012
+      ],
+      "label": "Activate BT25-092 Asuna Shiroki [Main] (root action 1012) to save 1 memory for EX7-073 BeelStarmon (X Antibody)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        1012
+      ],
+      "min_share": 0.5,
+      "label": "Asuna Shiroki discount Option-chain lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        400
+      ],
+      "label": "Do NOT digivolve BT25-085 BeelStarmon unreduced for 3 memory (strands EX7-073 at -1 memory)"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing LadyDevimon into 12000 DP BlitzGreymon <Blocker>"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

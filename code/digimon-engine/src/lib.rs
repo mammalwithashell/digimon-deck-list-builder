@@ -50,6 +50,7 @@ pub mod permanent;
 pub mod phases;
 pub mod player;
 pub mod player_cost_reducer;
+#[cfg(feature = "native-inference")]
 pub mod playin;
 pub mod policies;
 pub mod recorder;
@@ -62,6 +63,7 @@ pub mod runners;
 pub mod scheduled_effects;
 pub mod search;
 pub mod selection;
+#[cfg(feature = "native-inference")]
 pub mod selfplay;
 pub mod tensor_profiles;
 pub mod view;
@@ -70,7 +72,9 @@ pub use tensor_profiles as tensor_profile;
 // (read-only port — see its module doc). Re-exported here so the crate-root
 // paths `crate::tensor`, `crate::tensor_v1`, … (used by PyO3 + Tauri) are
 // preserved unchanged.
-pub use observation::{tensor, tensor_v1, tensor_v2_full, tensor_v2_lite, tensor_v2_lite_deck};
+pub use observation::{
+    tensor, tensor_v1, tensor_v2_full, tensor_v2_lite, tensor_v2_lite_deck, tensor_v3,
+};
 pub mod token_registry;
 pub mod trigger_context;
 
@@ -92,6 +96,7 @@ pub use effect::{CardEffect, Effect, EffectBuilder};
 pub use effect_context::{CountCappedZone, DistinctByMode, EffectContext, EffectReadContext};
 pub use enums::*;
 pub use game::{Game, TerminalOutcomeReason};
+#[cfg(feature = "native-inference")]
 pub use inference::{load_policy, InferenceError, OnnxLstmPolicy, OnnxMlpPolicy, OnnxPolicy};
 pub use logger::{GameLogger, SilentLogger, VerboseLogger};
 pub use modifiers::{ModifierEntry, ModifierRegistry, PlayerModifierEntry};

@@ -75,6 +75,34 @@ def test_capped_games_are_quarantined_with_manifest_bound_exclusions(tmp_path):
         quarantine_truncations([proc])
 
 
+def test_capped_games_quarantined_without_opponent_games_via_terminated_npy(tmp_path):
+    import hashlib
+    import numpy as np
+    from tools.run_selfplay_generation import quarantine_truncations
+
+    proc = tmp_path / "proc00001108"
+    shard = proc / "shard-000"
+    shard.mkdir(parents=True)
+    # Pure self-play manifest omits `opponent_games`; capped game 1109 has terminated == 0.
+    manifest = dict(
+        truncated_games=1,
+        game_start=1108,
+        deck_names=["A:sha256:1", "B:sha256:2"],
+        game_decks=[[0, 1], [1, 0]],
+        shards=[dict(dir="shard-000", rows=5)],
+    )
+    (proc / "manifest.json").write_text(json.dumps(manifest))
+    np.save(shard / "game_id.npy", np.array([1108, 1108, 1109, 1109, 1109], dtype=np.int32))
+    np.save(shard / "terminated.npy", np.array([1, 1, 0, 0, 0], dtype=np.uint8))
+
+    out = quarantine_truncations([proc])
+    assert [(r["game_id"], r["decks"]) for r in out] == [(1109, ["B:sha256:2", "A:sha256:1"])]
+    exclusion = json.loads((proc / "training_exclusions.json").read_text())
+    assert exclusion["manifest_sha256"] == hashlib.sha256((proc / "manifest.json").read_bytes()).hexdigest()
+    assert [g["game_id"] for g in exclusion["games"]] == [1109]
+    assert quarantine_truncations([proc]) == out  # idempotent on resume
+
+
 def gated_league(tmp_path):
     inputs = tmp_path / "inputs"
     model(inputs / "opponents/cp8.onnx", "cp8")

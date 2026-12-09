@@ -17721,11 +17721,10 @@
     "predicate:all_of",
     "predicate:all_turns",
     "predicate:any_of",
+    "predicate:attacker_trait_has",
     "predicate:can_play_from_effect_without_cost",
     "predicate:color_is",
     "predicate:dp_lte",
-    "predicate:event_target_owner",
-    "predicate:event_target_trait_has",
     "predicate:kind",
     "predicate:level_eq",
     "predicate:trait_has",
@@ -31031,13 +31030,16 @@
     "verb:select_opponent_permanent",
     "verb:trash_from_hand_by_index",
     "verb:trash_opponent_hand_to_count",
+    "predicate:affordable_with_cost_reduce",
     "predicate:all_of",
     "predicate:all_turns",
     "predicate:any_of",
+    "predicate:can_play_from_effect_without_cost",
     "predicate:count_gte",
     "predicate:count_lte",
     "predicate:event_target_kind",
     "predicate:event_target_owner",
+    "predicate:is_source_card",
     "predicate:kind",
     "predicate:level_eq",
     "predicate:level_lte",
@@ -80627,6 +80629,9 @@
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect": [
      "fixture"
     ],
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes": [
+     "fixture"
+    ],
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main": [
      "fixture"
     ],
@@ -81587,6 +81592,7 @@
     "rules_conformance::ch15_14_effect_icons.rs::then_may_effect_with_both_halves_declined_keeps_its_once_per_turn",
     "rules_conformance::ch15_14_effect_icons.rs::then_may_effect_with_one_half_executed_spends_its_once_per_turn",
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect",
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_tamer_and_own_effects",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_option_security_activation",
@@ -95363,6 +95369,9 @@
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect": [
      "fixture"
     ],
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes": [
+     "fixture"
+    ],
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_blocks_a_digimon_tokens_effect": [
      "fixture"
     ],
@@ -95999,6 +96008,7 @@
     "rules_conformance::ch15_08_effect_categories.rs::trigger_reference_uses_state_at_processing",
     "rules_conformance::ch15_08_effect_categories.rs::trigger_type_waits_for_causing_effect_to_finish",
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect",
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_blocks_a_digimon_tokens_effect",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_tamer_and_own_effects",
@@ -98623,6 +98633,9 @@
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect": [
      "fixture"
     ],
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes": [
+     "fixture"
+    ],
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main": [
      "fixture"
     ],
@@ -98771,6 +98784,7 @@
     "rules_conformance::ch15_08_effect_categories.rs::processing_condition_is_still_read_at_activation",
     "rules_conformance::ch15_08_effect_categories.rs::trigger_qualifier_reads_live_state_of_a_present_referent",
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect",
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_tamer_and_own_effects",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_option_security_activation",
@@ -105229,6 +105243,9 @@
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect": [
      "fixture"
     ],
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes": [
+     "fixture"
+    ],
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_blocks_a_digimon_tokens_effect": [
      "fixture"
     ],
@@ -105278,6 +105295,7 @@
     "dsl::effect_immunity_step.rs::dsl_grants_opponent_digimon_effect_immunity_to_self",
     "dsl::parse_minimal.rs::parses_st23_09_docs_example",
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect",
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_blocks_a_digimon_tokens_effect",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_tamer_and_own_effects",
@@ -112035,6 +112053,9 @@
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect": [
      "fixture"
     ],
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes": [
+     "fixture"
+    ],
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main": [
      "fixture"
     ],
@@ -112449,6 +112470,7 @@
     "rules_conformance::ch15_14_effect_icons.rs::then_may_effect_with_both_halves_declined_keeps_its_once_per_turn",
     "rules_conformance::ch15_14_effect_icons.rs::then_may_effect_with_one_half_executed_spends_its_once_per_turn",
     "rules_conformance::ch15_15_unaffected.rs::departed_tokens_deferred_effect_is_still_a_digimon_effect",
+    "rules_conformance::ch15_15_unaffected.rs::digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_option_main",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_opponent_tamer_and_own_effects",
     "rules_conformance::ch15_15_unaffected.rs::digimon_only_immunity_is_affected_by_option_security_activation",
@@ -116494,7 +116516,7 @@
  ],
  "schema_version": 1,
  "summary": {
-  "behavioural_tests": 2379,
+  "behavioural_tests": 2380,
   "cards": {
    "behaviourally_covered": 2356,
    "lowering_covered": 2358,
@@ -116658,7 +116680,7 @@
    "tests/rules_conformance/support.rs"
   ],
   "scanned_files": 433,
-  "scanned_tests": 2805,
+  "scanned_tests": 2806,
   "top_untested": [
    {
     "cards_blocked": 13,

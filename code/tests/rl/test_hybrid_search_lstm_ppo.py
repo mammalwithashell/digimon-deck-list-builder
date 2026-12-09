@@ -475,3 +475,79 @@ def test_campaign_cli_iterative_lstm_and_architecture_flags(tmp_path: Path):
     assert cfg.weight_decay == pytest.approx(1e-4)
     assert cfg.value_label_smoothing == pytest.approx(0.05)
 
+
+def test_distill_lstm_kl_anchor_and_cross_arch_student(tmp_path: Path):
+    from digimon_gym.agents.azero_lstm_distill import distill_lstm
+
+    shard_dir = _write_synthetic_shard_dir(tmp_path / "primary_shards", games=4, steps_per_seat=3)
+    extra_dir = _write_synthetic_shard_dir(tmp_path / "extra_shards", games=2, steps_per_seat=3)
+
+    # 1. Train a 32-unit teacher checkpoint
+    teacher_zip = tmp_path / "teacher_32.zip"
+    teacher_summary = distill_lstm(
+        shard_dirs=[shard_dir],
+        out=teacher_zip,
+        lstm_hidden_size=32,
+        net_arch=[32, 32],
+        features_dim=32,
+        embedding_dim=4,
+        epochs=1,
+        seq_batch_size=4,
+        lr=1e-3,
+        holdout_fraction=0.25,
+        device="cpu",
+        seed=13,
+    )
+    assert teacher_summary["lstm_hidden_size"] == 32
+
+    # 2. Same-architecture KL-anchored distillation (init_from + extra_shards)
+    anchored_zip = tmp_path / "anchored_32.zip"
+    anchored_summary = distill_lstm(
+        shard_dirs=[shard_dir],
+        extra_shards=[extra_dir],
+        max_extra_shard_share=0.45,
+        out=anchored_zip,
+        init_from=teacher_zip,
+        kl_anchor_coef=0.05,
+        epochs=2,
+        seq_batch_size=4,
+        lr=5e-4,
+        holdout_fraction=0.25,
+        device="cpu",
+        seed=17,
+    )
+    assert anchored_summary["kl_anchor_coef"] == pytest.approx(0.05)
+    assert anchored_summary["lstm_hidden_size"] == 32
+    assert all("kl_anchor_loss" in ep for ep in anchored_summary["epochs"])
+    assert anchored_summary["epochs"][0]["kl_anchor_loss"] >= -1e-6
+
+    # 3. Cross-architecture teacher (32) -> smaller student (16) distillation
+    student_zip = tmp_path / "student_16.zip"
+    student_onnx = tmp_path / "student_16.onnx"
+    student_summary = distill_lstm(
+        shard_dirs=[shard_dir],
+        extra_shards=[extra_dir],
+        max_extra_shard_share=0.45,
+        out=student_zip,
+        lstm_hidden_size=16,
+        net_arch=[16, 16],
+        features_dim=16,
+        embedding_dim=4,
+        kl_anchor_from=teacher_zip,
+        kl_anchor_coef=0.10,
+        epochs=2,
+        seq_batch_size=4,
+        lr=1e-3,
+        holdout_fraction=0.25,
+        device="cpu",
+        seed=19,
+        export_onnx=student_onnx,
+    )
+    assert student_summary["lstm_hidden_size"] == 16
+    assert student_summary["kl_anchor_coef"] == pytest.approx(0.10)
+    assert student_zip.exists()
+    assert student_onnx.exists()
+    assert Path(f"{student_onnx}.meta.json").exists()
+    assert all("kl_anchor_loss" in ep for ep in student_summary["epochs"])
+
+

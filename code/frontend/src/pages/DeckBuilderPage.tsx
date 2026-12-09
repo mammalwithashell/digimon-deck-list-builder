@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ImportExport } from '@/components/deckbuilder/ImportExport';
+import { ArchitectDrawer } from '@/components/deckbuilder/ArchitectDrawer';
+import { CurveStrip } from '@/components/deckbuilder/CurveStrip';
+import { computeCurve, type ProposedSwapPlan } from '@/api/architectApi';
 import {
   getBuilderDeck,
   saveBuilderDeck,
@@ -19,6 +22,7 @@ import {
 } from '@/features/deck-builder/deckBuilderView';
 import { getCardById, searchCards } from '@/api/digimonCardApi';
 import * as deckApi from '@/api/deckApi';
+import { useArchitectStore } from '@/stores/architectStore';
 import { useDeckBuilderStore } from '@/stores/deckBuilderStore';
 import { useUiStore } from '@/stores/uiStore';
 import type { DigimonCardData } from '@/types/cards';
@@ -180,6 +184,18 @@ export function DeckBuilderWorkbench({
 
   const deckBuilderView = useUiStore((state) => state.deckBuilderView);
   const setDeckBuilderView = useUiStore((state) => state.setDeckBuilderView);
+
+  const archDrawerOpen = useArchitectStore((state) => state.drawerOpen);
+  const setArchDrawerOpen = useArchitectStore((state) => state.setDrawerOpen);
+  const cardConstraints = useArchitectStore((state) => state.cardConstraints);
+  const toggleCardLock = useArchitectStore((state) => state.toggleCardLock);
+  const setLiveCurve = useArchitectStore((state) => state.setLiveCurve);
+  const setCurveLoading = useArchitectStore((state) => state.setCurveLoading);
+  const proposeResponse = useArchitectStore((state) => state.proposeResponse);
+  const activePreviewPlanId = useArchitectStore((state) => state.activePreviewPlanId);
+  const setActivePreviewPlanId = useArchitectStore((state) => state.setActivePreviewPlanId);
+  const lastAppliedMainDeck = useArchitectStore((state) => state.lastAppliedMainDeck);
+  const setLastAppliedMainDeck = useArchitectStore((state) => state.setLastAppliedMainDeck);
 
   const [formats, setFormats] = useState<DeckFormat[]>([]);
   const [legality, setLegality] = useState<Record<string, CardLegality>>({});
@@ -358,6 +374,120 @@ export function DeckBuilderWorkbench({
     deckIconCardId && [...mainDeck, ...eggDeck].some((entry) => entry.cardId === deckIconCardId && entry.count > 0),
   );
 
+  // Live analytical hypergeometric curve computation (debounced 250ms, page-mode only).
+  useEffect(() => {
+    if (embedded) return;
+    const mainSlots = deckEntriesToSlotArrays(mainDeck).ids;
+    const eggSlots = deckEntriesToSlotArrays(eggDeck).ids;
+    if (mainSlots.length === 0) {
+      setLiveCurve(null, null);
+      return;
+    }
+    let cancelled = false;
+    setCurveLoading(true);
+    const timer = window.setTimeout(() => {
+      computeCurve(mainSlots, eggSlots)
+        .then((res) => {
+          if (!cancelled) setLiveCurve(res, null);
+        })
+        .catch(() => {
+          if (!cancelled) setLiveCurve(null, 'Curve endpoint unavailable');
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [embedded, mainDeck, eggDeck, setLiveCurve, setCurveLoading]);
+
+  const handleFocusCard = (cardId: string) => {
+    const fromDeck = [...mainDeck, ...eggDeck].find((entry) => entry.cardId === cardId)?.cardData;
+    if (fromDeck) {
+      setPreviewCard(fromDeck);
+      return;
+    }
+    const fromPool = cardPool.find((card) => card.cardnumber === cardId);
+    if (fromPool) {
+      setPreviewCard(fromPool);
+      return;
+    }
+    void getCardById(cardId).then((fetched) => {
+      if (fetched) setPreviewCard(fetched);
+    });
+  };
+
+  // Phase 4b: compute swap plan diff overlay when previewing a proposed plan.
+  const previewDiff = useMemo(() => {
+    const empty = {
+      deltaByCardId: {} as Record<string, number>,
+      ghostAdds: [] as Array<{ cardId: string; delta: number; cardData?: DigimonCardData }>,
+    };
+    if (embedded || !activePreviewPlanId || !proposeResponse) return empty;
+    const plan = proposeResponse.plans.find((p) => p.plan_id === activePreviewPlanId);
+    if (!plan) return empty;
+
+    const currentCounts: Record<string, number> = {};
+    for (const entry of mainDeck) {
+      currentCounts[entry.cardId] = (currentCounts[entry.cardId] ?? 0) + entry.count;
+    }
+    const targetCounts: Record<string, number> = {};
+    for (const cid of plan.resulting_main_deck) {
+      targetCounts[cid] = (targetCounts[cid] ?? 0) + 1;
+    }
+
+    const deltaByCardId: Record<string, number> = {};
+    const ghostAdds: Array<{ cardId: string; delta: number; cardData?: DigimonCardData }> = [];
+    const allIds = new Set([...Object.keys(currentCounts), ...Object.keys(targetCounts)]);
+    for (const cid of allIds) {
+      const cur = currentCounts[cid] ?? 0;
+      const tgt = targetCounts[cid] ?? 0;
+      const d = tgt - cur;
+      if (d !== 0) {
+        deltaByCardId[cid] = d;
+        if (cur === 0 && d > 0) {
+          const fromPool = cardPool.find((c) => c.cardnumber === cid);
+          ghostAdds.push({ cardId: cid, delta: d, cardData: fromPool });
+        }
+      }
+    }
+    return { deltaByCardId, ghostAdds };
+  }, [embedded, activePreviewPlanId, proposeResponse, mainDeck, cardPool]);
+
+  const handleApplyPlan = async (plan: ProposedSwapPlan) => {
+    const snapshot = mainDeck.map((entry) => ({ ...entry }));
+    setLastAppliedMainDeck(snapshot);
+
+    const cardMap = new Map<string, DigimonCardData>();
+    for (const entry of mainDeck) {
+      if (entry.cardData) cardMap.set(entry.cardId, entry.cardData);
+    }
+    for (const card of cardPool) {
+      if (!cardMap.has(card.cardnumber)) cardMap.set(card.cardnumber, card);
+    }
+    const missingIds = [...new Set(plan.resulting_main_deck)].filter((cid) => !cardMap.has(cid));
+    if (missingIds.length > 0) {
+      const fetched = await loadCardMap(missingIds);
+      for (const [cid, data] of fetched.entries()) {
+        cardMap.set(cid, data);
+      }
+    }
+
+    const altArtFlags = plan.resulting_main_deck.map(() => false);
+    const nextMainEntries = slotArraysToDeckEntries(plan.resulting_main_deck, altArtFlags, cardMap);
+    loadDeck(deckId, deckName, nextMainEntries, eggDeck, gameMode, deckIconCardId);
+    setIsDirty(true);
+    setActivePreviewPlanId(null);
+    setNotice('Applied swap plan — click SAVE or UNDO');
+  };
+
+  const handleUndoAppliedPlan = () => {
+    if (!lastAppliedMainDeck) return;
+    loadDeck(deckId, deckName, lastAppliedMainDeck, eggDeck, gameMode, deckIconCardId);
+    setIsDirty(true);
+    setLastAppliedMainDeck(null);
+    setNotice('Reverted swap plan');
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setNotice('');
@@ -499,6 +629,16 @@ export function DeckBuilderWorkbench({
             </div>
 
             <div className="right">
+              {!embedded && (
+                <button
+                  type="button"
+                  className={`btn ${archDrawerOpen ? 'btn-primary' : 'btn-opp'}`}
+                  aria-pressed={archDrawerOpen}
+                  onClick={() => setArchDrawerOpen(!archDrawerOpen)}
+                >
+                  TUNE FOR META
+                </button>
+              )}
               <button type="button" className="btn btn-good" onClick={handleSave} disabled={saving || !isDirty}>
                 {saving ? 'SAVING...' : 'SAVE'}
               </button>
@@ -733,19 +873,29 @@ export function DeckBuilderWorkbench({
                 <button type="button" className={activeSection === 'main' ? 'on' : ''} onClick={() => setActiveSection('main')}>MAIN <span className="ct">{counts.main}</span></button>
                 <button type="button" className={activeSection === 'egg' ? 'on' : ''} onClick={() => setActiveSection('egg')}>EGG <span className="ct">{counts.egg}</span></button>
               </div>
+              {!embedded && <CurveStrip onFocusCard={handleFocusCard} />}
               <div className="bld-deck-list">
                   <section className="bld-section">
-                    <div className="bld-section-head"><span>{activeSection === 'egg' ? 'EGG DECK' : 'MAIN DECK'}</span><span className="ct">{activeCards.reduce((sum, entry) => sum + entry.count, 0)} / {activeExpected}</span></div>
+                    <div className="bld-section-head">
+                      <span>
+                        {activeSection === 'egg'
+                          ? (!embedded && archDrawerOpen ? 'EGG DECK (LOCKED)' : 'EGG DECK')
+                          : 'MAIN DECK'}
+                      </span>
+                      <span className="ct">{activeCards.reduce((sum, entry) => sum + entry.count, 0)} / {activeExpected}</span>
+                    </div>
                     {visibleSections.map((section) => (
                       <div key={section.label} className="bld-subsection">
                         <div className="bld-subsection-head">{section.label} <span>{section.total}</span></div>
                         {section.entries.map((entry) => {
                           const totalCount = cardCount([...mainDeck, ...eggDeck], entry.cardId);
                           const isDeckIcon = resolvedDeckIconCardId === entry.cardId;
+                          const isLocked = Boolean(cardConstraints[entry.cardId]?.locked);
+                          const diffDelta = activeSection === 'main' ? previewDiff.deltaByCardId[entry.cardId] ?? 0 : 0;
                           return (
                             <div
                               key={`${entry.cardId}-${entry.isAltArt ? 'alt' : 'base'}`}
-                              className={`bld-row ${isDeckIcon ? 'deck-icon-row' : ''}`}
+                              className={`bld-row ${isDeckIcon ? 'deck-icon-row' : ''} ${isLocked ? 'arch-locked-row' : ''}`}
                               onMouseEnter={() => entry.cardData && setPreviewCard(entry.cardData)}
                             >
                               <span className="ct">x{entry.count}</span>
@@ -756,9 +906,32 @@ export function DeckBuilderWorkbench({
                                   <span>{entry.cardId}</span>
                                 )}
                               </span>
-                              <div className="nm">{entry.cardData?.name ?? entry.cardId}<small>{entry.cardId} · {entry.cardData?.type?.toUpperCase() ?? 'CARD'}</small></div>
+                              <div className="nm">
+                                {entry.cardData?.name ?? entry.cardId}
+                                {diffDelta !== 0 && (
+                                  <span
+                                    className={`arch-diff-badge ${diffDelta > 0 ? 'add' : 'rem'}`}
+                                    aria-label={`Swap diff ${diffDelta > 0 ? `+${diffDelta}` : diffDelta}`}
+                                  >
+                                    {diffDelta > 0 ? `+${diffDelta}` : diffDelta}
+                                  </span>
+                                )}
+                                <small>{entry.cardId} · {entry.cardData?.type?.toUpperCase() ?? 'CARD'}</small>
+                              </div>
                               <span className="cost">{entry.cardData?.play_cost ? `C${entry.cardData.play_cost}` : '-'}</span>
                               <span className="lvl">{entry.cardData?.level ? `L${entry.cardData.level}` : entry.cardData?.type === 'Option' ? 'OPT' : 'TMR'}</span>
+                              {!embedded && archDrawerOpen && activeSection === 'main' && (
+                                <button
+                                  type="button"
+                                  className={`arch-lock-btn ${isLocked ? 'on' : ''}`}
+                                  title={isLocked ? `Locked at x${totalCount} (click to unlock)` : 'Lock card count for Architect tuning'}
+                                  aria-label={isLocked ? `Unlock ${entry.cardData?.name ?? entry.cardId}` : `Lock ${entry.cardData?.name ?? entry.cardId}`}
+                                  aria-pressed={isLocked}
+                                  onClick={() => toggleCardLock(entry.cardId, totalCount)}
+                                >
+                                  {isLocked ? '🔒' : '🔓'}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className={`icon-pick ${isDeckIcon ? 'on' : ''}`}
@@ -777,6 +950,37 @@ export function DeckBuilderWorkbench({
                         })}
                       </div>
                     ))}
+                    {activeSection === 'main' && previewDiff.ghostAdds.length > 0 && (
+                      <div className="bld-subsection" aria-label="Proposed additions">
+                        <div className="bld-subsection-head">PROPOSED ADDITIONS <span>+{previewDiff.ghostAdds.reduce((s, g) => s + g.delta, 0)}</span></div>
+                        {previewDiff.ghostAdds.map((ghost) => (
+                          <div
+                            key={`ghost-${ghost.cardId}`}
+                            className="bld-row arch-ghost-row"
+                            onClick={() => handleFocusCard(ghost.cardId)}
+                            onMouseEnter={() => ghost.cardData && setPreviewCard(ghost.cardData)}
+                          >
+                            <span className="ct">+{ghost.delta}</span>
+                            <span className={`bld-row-thumb ${builderCardColorClass(ghost.cardData)}`}>
+                              {ghost.cardData ? (
+                                <BuilderCardImage card={ghost.cardData} />
+                              ) : (
+                                <span>{ghost.cardId}</span>
+                              )}
+                            </span>
+                            <div className="nm">
+                              {ghost.cardData?.name ?? ghost.cardId}
+                              <span className="arch-diff-badge add">+{ghost.delta}</span>
+                              <small>{ghost.cardId} · PROPOSED ADD</small>
+                            </div>
+                            <span className="cost">{ghost.cardData?.play_cost ? `C${ghost.cardData.play_cost}` : '-'}</span>
+                            <span className="lvl">{ghost.cardData?.level ? `L${ghost.cardData.level}` : 'NEW'}</span>
+                            <span />
+                            <span />
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {activeCards.length === 0 && <div className="bld-empty">EMPTY</div>}
                   </section>
                 <ValidationPanelInline validationResult={validationResult} />
@@ -785,6 +989,16 @@ export function DeckBuilderWorkbench({
           </main>
         </div>
         <ImportExport isOpen={showImport} onClose={() => setShowImport(false)} />
+        {!embedded && (
+          <ArchitectDrawer
+            mainDeck={mainDeck}
+            eggDeck={eggDeck}
+            deckName={deckName}
+            onFocusCard={handleFocusCard}
+            onApplyPlan={(plan) => { void handleApplyPlan(plan); }}
+            onUndoAppliedPlan={handleUndoAppliedPlan}
+          />
+        )}
     </>
   );
 

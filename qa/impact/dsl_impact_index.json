@@ -14752,11 +14752,10 @@
         "all_of",
         "all_turns",
         "any_of",
+        "attacker_trait_has",
         "can_play_from_effect_without_cost",
         "color_is",
         "dp_lte",
-        "event_target_owner",
-        "event_target_trait_has",
         "kind",
         "level_eq",
         "trait_has",
@@ -26109,13 +26108,16 @@
     "BT26-079": {
       "path": "bt26/BT26-079.yaml",
       "predicates": [
+        "affordable_with_cost_reduce",
         "all_of",
         "all_turns",
         "any_of",
+        "can_play_from_effect_without_cost",
         "count_gte",
         "count_lte",
         "event_target_kind",
         "event_target_owner",
+        "is_source_card",
         "kind",
         "level_eq",
         "level_lte",
@@ -56754,6 +56756,7 @@
     "affordable_with_cost_reduce": [
       "BT17-020",
       "BT19-053",
+      "BT26-079",
       "BT26-084",
       "EX13-060",
       "EX5-062"
@@ -60399,6 +60402,7 @@
       "BT4-101"
     ],
     "attacker_trait_has": [
+      "BT21-025",
       "BT23-096"
     ],
     "attacking_by_execute": [
@@ -61508,6 +61512,7 @@
       "BT26-045",
       "BT26-054",
       "BT26-073",
+      "BT26-079",
       "BT26-081",
       "BT26-096",
       "BT26-097",
@@ -65415,7 +65420,6 @@
       "BT20-095",
       "BT21-003",
       "BT21-004",
-      "BT21-025",
       "BT21-026",
       "BT21-029",
       "BT21-042",
@@ -65693,7 +65697,6 @@
       "BT20-091",
       "BT20-095",
       "BT21-003",
-      "BT21-025",
       "BT21-061",
       "BT21-078",
       "BT21-080",
@@ -66324,6 +66327,7 @@
       "BT12-089",
       "BT17-080",
       "BT2-083",
+      "BT26-079",
       "BT27-042",
       "BT27-090",
       "LM-068"

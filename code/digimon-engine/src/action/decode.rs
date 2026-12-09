@@ -65,6 +65,9 @@ impl Game {
             self.concede(player_id);
             return;
         }
+        if !self.game_over && self.decision_capture.is_some() {
+            self.capture_decision_before_step(action_id, player_id);
+        }
         self.tick_declarative_effects();
         if self.pending_selection.is_some() {
             let _ = self.resolve_selection(player_id, action_id);

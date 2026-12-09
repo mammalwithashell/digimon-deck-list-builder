@@ -47,8 +47,12 @@ CORE_RULE_FAMILIES: tuple[str, ...] = (
     "linked_vs_unlinked",
 )
 
+EXTRA_RULE_FAMILIES: tuple[str, ...] = (
+    "lingering_blanket_ruin_mode",
+)
+
 SUPPORTED_ACTIVE_PROFILES: frozenset[str] = frozenset(
-    {"standard_lite_v2", "standard_lite_deck_v2", "standard_full_v2"}
+    {"standard_lite_v2", "standard_lite_deck_v2", "standard_full_v2", "standard_v3"}
 )
 
 VALID_AUDIT_VERDICTS: frozenset[str] = frozenset(
@@ -836,12 +840,110 @@ def _build_pair_linked_vs_unlinked(profile: str) -> _StatePairSpec:
     )
 
 
+def _build_pair_lingering_blanket_ruin_mode(profile: str) -> _StatePairSpec:
+    """Extra Family 6: EX4-074 ShineGreymon: Ruin Mode lingering -DP blanket active (`B`) vs absent (`A`) on empty boards."""
+    import digimon_engine as de
+
+    deck1 = ["ST1-01"] * 4 + ["ST1-03"] * 34 + ["ST1-07"] * 4 + ["BT4-038"] * 4 + ["P-035"] * 4 + ["ST1-02"] * 4
+    deck2 = ["ST3-01"] * 4 + ["ST3-11"] * 4 + ["EX4-074"] * 4 + ["ST3-02"] * 42
+
+    pre_b_setup = {
+        "state": {"memory": 5, "phase": "Main", "turn": 3, "first_player": 2},
+        "zones": {
+            "1": {
+                "breeding": ["ST1-01", "ST1-03"],
+                "hand": ["ST1-07", "P-035", "BT4-038"],
+                "field": [],
+                "security": ["ST1-03"] * 3,
+                "trash": [],
+                "deck_top": ["ST1-03"] * 30 + ["ST1-07"] * 3 + ["BT4-038"] * 3 + ["P-035"] * 3 + ["ST1-02"] * 4,
+                "egg_deck": ["ST1-01"] * 3,
+            },
+            "2": {
+                "breeding": None,
+                "hand": ["EX4-074"],
+                "field": [{"stack": ["ST3-11"], "is_suspended": False, "turn_played": 1}],
+                "security": [],
+                "trash": [],
+                "deck_top": ["ST3-02"] * 41 + ["ST3-11"] * 3 + ["EX4-074"] * 3,
+                "egg_deck": ["ST3-01"] * 4,
+            },
+        },
+    }
+    prefix_b = [400, 114, 62]
+
+    def _make_b() -> Any:
+        gb = de.RustHeadlessGame(deck1, deck2, seed=0, observation_profile=profile)
+        gb.skip_mulligan()
+        gb.apply_scenario(json.dumps(pre_b_setup))
+        for a in prefix_b:
+            gb.step(a)
+        return gb
+
+    game_b = _make_b()
+    scen_b = game_b.to_scenario()
+    state_a = dict(scen_b["state"])
+    state_a["first_player"] = 1
+    staged_a_payload = {"state": state_a, "zones": scen_b["zones"]}
+
+    def _make_a() -> Any:
+        ga = de.RustHeadlessGame(deck1, deck2, seed=0, observation_profile=profile)
+        ga.skip_mulligan()
+        ga.apply_scenario(json.dumps(staged_a_payload))
+        return ga
+
+    game_a = _make_a()
+
+    # Semantic divergence: promoting 2000 DP ST1-03 Agumon (action 61) survives in state_A vs instant 0-DP deletion in state_B.
+    probe_a = _make_a()
+    probe_b = _make_b()
+    probe_a.step(61)
+    probe_b.step(61)
+    survived_a = len(probe_a.to_scenario()["zones"]["1"]["field"]) == 1
+    deleted_b = len(probe_b.to_scenario()["zones"]["1"]["field"]) == 0
+    diverged = survived_a and deleted_b
+
+    return _StatePairSpec(
+        family="lingering_blanket_ruin_mode",
+        description=(
+            "Empty boards with 2000 DP ST1-03 Agumon in Raising and EX4-074 in opponent trash: "
+            "no lingering blanket (A) vs EX4-074 ShineGreymon: Ruin Mode lingering -DP FloatingMassModifier active (B)"
+        ),
+        focus_cards=["EX4-074", "ST1-03", "ST3-11"],
+        game_a=game_a,
+        game_b=game_b,
+        scenario_a={
+            "decks": {"1": deck1, "2": deck2},
+            "seed": 0,
+            "state": staged_a_payload["state"],
+            "zones": staged_a_payload["zones"],
+            "prefix_actions": [],
+        },
+        scenario_b={
+            "decks": {"1": deck1, "2": deck2},
+            "seed": 0,
+            "state": pre_b_setup["state"],
+            "zones": pre_b_setup["zones"],
+            "prefix_actions": prefix_b,
+        },
+        target_action_a=61,
+        avoid_actions_a=[],
+        target_action_b=62,
+        avoid_actions_b=[61],
+        semantic_divergence_verified=diverged,
+        semantic_divergence_detail=(
+            "Promoting 2000 DP ST1-03 Agumon (action 61) survives on field in state_A vs immediately dies at 0 DP under EX4-074 blanket in state_B"
+        ),
+    )
+
+
 _FAMILY_BUILDERS: dict[str, Callable[[str], _StatePairSpec]] = {
     "opt_spent_vs_unspent": _build_pair_opt_spent_vs_unspent,
     "delay_armed_vs_placing_turn": _build_pair_delay_armed_vs_placing_turn,
     "modifier_active_vs_absent": _build_pair_modifier_active_vs_absent,
     "facedown_vs_faceup_source": _build_pair_facedown_vs_faceup_source,
     "linked_vs_unlinked": _build_pair_linked_vs_unlinked,
+    "lingering_blanket_ruin_mode": _build_pair_lingering_blanket_ruin_mode,
 }
 
 

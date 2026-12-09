@@ -948,6 +948,17 @@
       "winner_id": null
     },
     {
+      "action_id": 59,
+      "is_game_over": false,
+      "memory_after": -3,
+      "memory_before": -3,
+      "phase": "SelectEffectChoice",
+      "player_id": 2,
+      "step": 89,
+      "turn": 7,
+      "winner_id": null
+    },
+    {
       "action_id": 104,
       "is_game_over": false,
       "memory_after": -3,

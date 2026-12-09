@@ -1210,3 +1210,109 @@ fn departed_tokens_deferred_effect_is_still_a_digimon_effect() {
     resolve_prompts(&mut r);
     assert_eq!(dp(&r, plain), 4000, "control: the chosen plain Digimon is affected");
 }
+
+// ─── §15-15-5-1 & §15-15-5-3: source-trash primitives respect effect immunity ──
+
+/// §15-15-5-1 (as above). §15-15-5-3 (as above).
+///
+/// An opponent's Digimon with "Your opponent's Digimon effects don't affect
+/// this Digimon" (`IMMUNE_DIGI_ONLY`) must not have its digivolution cards
+/// trashed by an opponent's Digimon effect (`trash_card_source`,
+/// `trash_bottom_sources`, `trash_all_sources`, `trash_bottom_face_down_source`),
+/// matching DCGO `ITrashDigivolutionCards` (`CardController.cs:5624-5625`).
+/// An opponent's Option effect (not covered by Digimon-only immunity) still
+/// trashes its digivolution cards normally.
+#[test]
+fn digimon_effect_immunity_blocks_source_trash_primitives_while_option_still_trashes() {
+    cite!(
+        "15-15-5-1",
+        "5f62baf83d024884f00e48e9464e881636542e141762f6036fdc9c43db57c3d2"
+    );
+    cite!(
+        "15-15-5-3",
+        "170d539a05566095ac27d28910127cd4991e960081e9eb56d89d9f94423b976d"
+    );
+    use digimon_engine::effect_context::EffectContext;
+
+    let mut r = board(&[], &[FILL; 3]);
+    let imm = r.place_stack(1, &[FILL, FILL, FILL, "IMMUNE_DIGI_ONLY"]);
+    // Mark the bottom source face-down so `trash_bottom_face_down_source` is
+    // exercised directly too.
+    r.game.players[1].battle_area[imm.index as usize].card_sources[0].face_down = true;
+    r.fire_on_play(1, imm.index as usize);
+    resolve_prompts(&mut r);
+
+    let opp_attacker = r.place_on_field(0, "DIGI_MINUS_3K", Some(0));
+    let opp_card = r.game.players[0].battle_area[opp_attacker.index as usize]
+        .top_card()
+        .handle();
+    let src_handle = r.game.players[1].battle_area[imm.index as usize].card_sources[1].handle();
+
+    // Opponent's Digimon effect: all 4 source-trash primitives must soft-fail.
+    {
+        let mut ctx = EffectContext::new_with_source_kind(
+            &mut r.game,
+            opp_card,
+            Some(opp_attacker),
+            EffectSourceKind::Digimon,
+            0,
+        );
+        assert!(
+            !ctx.trash_card_source(imm, src_handle),
+            "trash_card_source must soft-fail against Digimon-effect-immune host"
+        );
+        assert_eq!(
+            ctx.trash_bottom_sources(imm, 2),
+            0,
+            "trash_bottom_sources must soft-fail against Digimon-effect-immune host"
+        );
+        assert!(
+            !ctx.trash_all_sources(imm),
+            "trash_all_sources must soft-fail against Digimon-effect-immune host"
+        );
+        assert!(
+            !ctx.trash_bottom_face_down_source(imm),
+            "trash_bottom_face_down_source must soft-fail against Digimon-effect-immune host"
+        );
+    }
+    assert_eq!(
+        r.game.players[1].battle_area[imm.index as usize]
+            .card_sources
+            .len(),
+        4,
+        "all 3 digivolution cards + top card remain untouched"
+    );
+    assert_eq!(r.trash_size(1), 0, "no cards moved to trash");
+
+    // Control: opponent's Option effect is NOT blocked by Digimon-only immunity.
+    {
+        let mut ctx = EffectContext::new_with_source_kind(
+            &mut r.game,
+            opp_card,
+            None,
+            EffectSourceKind::Option,
+            0,
+        );
+        assert!(
+            ctx.trash_bottom_face_down_source(imm),
+            "Option effect can still trash bottom face-down source of Digimon-effect-immune host"
+        );
+        assert!(
+            ctx.trash_card_source(imm, src_handle),
+            "Option effect can still trash selected source of Digimon-effect-immune host"
+        );
+        assert_eq!(
+            ctx.trash_bottom_sources(imm, 1),
+            1,
+            "Option effect can still trash bottom sources of Digimon-effect-immune host"
+        );
+    }
+    assert_eq!(
+        r.game.players[1].battle_area[imm.index as usize]
+            .card_sources
+            .len(),
+        1,
+        "Option effect trashed all 3 digivolution cards, leaving top card"
+    );
+    assert_eq!(r.trash_size(1), 3, "all 3 sources moved to trash");
+}

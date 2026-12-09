@@ -220,6 +220,36 @@ impl HeadlessRunner {
         build_observation_tensor(&self.game, pid, &self.registry, self.observation_profile)
     }
 
+    /// Build both the observation tensor (from `player_id`'s perspective) and
+    /// the current decision player's action mask, computing `build_action_mask`
+    /// only once when `player_id` is the current decision player.
+    pub fn get_board_tensor_and_mask(&self, player_id: Option<PlayerId>) -> (Vec<f32>, Vec<f32>) {
+        let decision_pid = self.current_decision_player();
+        let pid = player_id.unwrap_or(decision_pid);
+        let mask = build_action_mask(&self.game, decision_pid);
+        let tensor = if pid == decision_pid {
+            crate::observation::build_observation_tensor_with_mask(
+                &self.game,
+                pid,
+                &self.registry,
+                self.observation_profile,
+                &mask,
+            )
+        } else {
+            build_observation_tensor(&self.game, pid, &self.registry, self.observation_profile)
+        };
+        (tensor, mask)
+    }
+
+    pub fn get_board_tensor_for_profile(
+        &self,
+        player_id: Option<PlayerId>,
+        profile: ObservationProfileId,
+    ) -> Vec<f32> {
+        let pid = player_id.unwrap_or_else(|| self.current_decision_player());
+        build_observation_tensor(&self.game, pid, &self.registry, profile)
+    }
+
     pub fn get_last_log(&self) -> Vec<String> {
         Vec::new()
     }

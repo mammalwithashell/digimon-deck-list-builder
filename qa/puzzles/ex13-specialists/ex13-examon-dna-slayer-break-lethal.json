@@ -1,0 +1,421 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-examon-dna-slayer-break-lethal",
+  "title": "Examon: DNA Digivolve Slayerdramon + Breakdramon into EX13-045 Examon (Cost 0) to Effect-Battle Delete 15k Blocker, Check 2 Security, Unsuspend, and Win",
+  "description": "Examon (Seat 1) enters Turn 4 Main at 1 memory with suspended EX13-024 Slayerdramon (carrying EX13-021 Wingdramon inherited unsuspend) and unsuspended EX13-044 Breakdramon (12000 DP) on field, plus EX13-045 Examon in hand. Opponent (Adventure Omni) controls unsuspended AD1-025 Omnimon (15000 DP <Blocker>) and 2 security (ST21-07 Palmon x2). Swinging Breakdramon gets blocked and deleted by 15000 DP Omnimon, and regular-digivolving EX13-045 for 5 memory passes turn without +10000 DP or attack. DNA digivolving Breakdramon + Slayerdramon into EX13-045 Examon for 0 memory declares an attack, grants +10000 DP (25000 DP), effect-battles and deletes 15000 DP Omnimon before BlockTiming, unsuspends via EX13-021 inherited, checks both security cards with <Security A. +1> (2 -> 0), and attacks again for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "examon",
+    "slayerdramon",
+    "breakdramon",
+    "dna-digivolve",
+    "blocker-bypass",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Examon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "EX13-005",
+      "BT20-007",
+      "BT20-093",
+      "BT20-093",
+      "BT20-093",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT21-046",
+      "BT23-047",
+      "BT23-047",
+      "BT3-093",
+      "BT3-093",
+      "BT3-093",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-008",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-018",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-021",
+      "EX13-024",
+      "EX13-024",
+      "EX13-024",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-039",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-041",
+      "EX13-044",
+      "EX13-044",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX13-045",
+      "EX3-037",
+      "EX3-037",
+      "EX3-037",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-051",
+      "LM-057"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 1,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-008",
+          "EX13-008",
+          "EX13-008",
+          "EX13-008",
+          "BT20-007",
+          "BT20-093",
+          "BT20-093",
+          "BT20-093",
+          "BT21-046",
+          "BT21-046",
+          "BT21-046",
+          "BT21-046",
+          "BT23-047",
+          "BT23-047",
+          "BT3-093",
+          "BT3-093",
+          "BT3-093",
+          "EX13-018",
+          "EX13-018",
+          "EX13-018",
+          "EX13-018",
+          "EX13-021",
+          "EX13-021",
+          "EX13-021",
+          "EX13-024",
+          "EX13-024",
+          "EX13-039",
+          "EX13-039",
+          "EX13-039",
+          "EX13-039",
+          "EX13-041",
+          "EX13-041",
+          "EX13-041",
+          "EX13-041",
+          "EX13-044",
+          "EX13-045",
+          "EX13-045",
+          "EX13-045",
+          "EX3-037",
+          "EX3-037",
+          "EX3-037",
+          "LM-051",
+          "LM-057"
+        ],
+        "egg_deck": [
+          "EX13-005",
+          "EX13-005",
+          "EX13-005",
+          "EX13-005"
+        ],
+        "field": [
+          {
+            "is_suspended": true,
+            "stack": [
+              "EX13-021",
+              "EX13-024"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX13-044"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "EX13-045"
+        ],
+        "security": [
+          "LM-051",
+          "LM-051",
+          "LM-051"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "AD1-004",
+          "AD1-004",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-077",
+          "EX13-077",
+          "EX9-019",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "AD1-025"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST21-07",
+          "ST21-07"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "dna_examon_battle_delete_blocker_unsuspend_lethal",
+      "name": "DNA digivolve Breakdramon + Slayerdramon -> EX13-045 Examon (+10k DP, effect-battle delete 15k Blocker, EX13-021 unsuspend, Sec A +1 clears 2 sec) -> second swing lethal",
+      "role": "target",
+      "actions": [
+        63,
+        1,
+        0,
+        114,
+        100,
+        30,
+        59,
+        30,
+        62,
+        62,
+        62,
+        114
+      ]
+    },
+    {
+      "id": "avoid_swing_breakdramon_into_omnimon",
+      "name": "Swing 12000 DP Breakdramon into 15000 DP Omnimon Blocker (deleted in battle)",
+      "role": "avoid",
+      "actions": [
+        129
+      ]
+    },
+    {
+      "id": "avoid_regular_digivolve_onto_slayerdramon",
+      "name": "Regular-digivolve EX13-045 onto Slayerdramon for 5 memory (passes turn, no DNA attack/+10k DP)",
+      "role": "avoid",
+      "actions": [
+        400
+      ]
+    },
+    {
+      "id": "avoid_regular_digivolve_onto_breakdramon",
+      "name": "Regular-digivolve EX13-045 onto Breakdramon for 5 memory (passes turn, no DNA attack/+10k DP)",
+      "role": "avoid",
+      "actions": [
+        401
+      ]
+    },
+    {
+      "id": "avoid_pass_turn",
+      "name": "Pass turn instead of DNA digivolving into EX13-045 Examon",
+      "role": "avoid",
+      "actions": [
+        62
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        63
+      ],
+      "label": "DNA digivolve Slayerdramon + Breakdramon into EX13-045 Examon (root action 63)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        63
+      ],
+      "min_share": 0.5,
+      "label": "EX13-045 DNA Examon lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        129
+      ],
+      "label": "Do NOT swing 12000 DP Breakdramon into 15000 DP Omnimon Blocker"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        400
+      ],
+      "label": "Do NOT regular-digivolve EX13-045 for 5 memory"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        401
+      ],
+      "label": "Do NOT regular-digivolve EX13-045 onto Breakdramon for 5 memory"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

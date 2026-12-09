@@ -1,0 +1,365 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-gallantmon-dp-delete-sec-trash-lethal",
+  "title": "Gallantmon: Chain EX13-015 (>=12k Delete + EX13-013 Sec Trash) Into EX8-073 Gallantmon X (2nd Sec Trash) + BT19-080 Takato Blitz-Style Lethal",
+  "why": "Gallantmon (Seat 1) enters Turn 4 Main at 3 memory with EX13-013 WarGrowlmon (over EX13-007 + EX13-010 for +4000 DP deletion threshold) and unsuspended BT19-080 Takato Matsuki on field, holding EX13-015 Gallantmon, EX8-073 Gallantmon (X Antibody), and ST7-03 Guilmon. Opponent (Adventure Omni) controls unsuspended 12000 DP <Blocker> AD1-009 BlitzGreymon and 2 non-bomb security (ST20-02). Swinging WarGrowlmon gets blocked and deleted; digivolving EX8-073 directly onto WarGrowlmon (cost 4 -> -1 memory) deletes AD1-009 and trashes 1 security (2 -> 1), but BT19-080's attack only breaks the 2nd security (1 -> 0) and EX8-073's [Once Per Turn] already fired so it cannot unsuspend. Digivolving EX13-015 first for cost 3 (3 -> 0 memory!) deletes 12k Blocker AD1-009 and triggers EX13-013 inherited to trash the 1st security (2 -> 1) while holding BT19-080 unsuspended; then digivolving EX8-073 onto EX13-015 for cost 1 (0 -> -1 memory) finds no Digimon to delete so it trashes the 2nd security (1 -> 0), and suspending BT19-080 Takato grants <Raid> and attacks directly through passed memory for lethal.",
+  "source": {
+    "kind": "composed",
+    "matchup": "Gallantmon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "EX13-001",
+        "AD1-003",
+        "AD1-003",
+        "AD1-003",
+        "AD1-008",
+        "AD1-008",
+        "AD1-008",
+        "BT17-080",
+        "BT17-080",
+        "BT17-080",
+        "BT19-080",
+        "BT19-080",
+        "BT21-013",
+        "BT21-064",
+        "BT21-064",
+        "BT21-064",
+        "BT21-068",
+        "BT23-014",
+        "EX13-007",
+        "EX13-010",
+        "EX13-010",
+        "EX13-010",
+        "EX13-013",
+        "EX13-013",
+        "EX13-013",
+        "EX13-015",
+        "EX13-015",
+        "EX13-015",
+        "EX13-068",
+        "EX13-068",
+        "EX13-076",
+        "EX2-008",
+        "EX2-008",
+        "EX2-008",
+        "EX8-009",
+        "EX8-009",
+        "EX8-009",
+        "EX8-012",
+        "EX8-015",
+        "EX8-073",
+        "EX8-073",
+        "LM-027",
+        "LM-055",
+        "LM-055",
+        "LM-057",
+        "LM-057",
+        "ST7-03",
+        "ST7-03",
+        "ST7-05",
+        "ST7-05",
+        "ST7-05"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-009",
+        "AD1-009",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "BT21-075",
+        "BT21-075",
+        "BT21-102",
+        "BT21-102",
+        "EX1-066",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-06",
+        "ST20-06",
+        "ST20-06",
+        "ST21-05",
+        "ST21-05",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "ST7-05",
+            "ST7-05",
+            "ST7-05",
+            "AD1-003",
+            "AD1-003",
+            "AD1-003",
+            "AD1-008",
+            "AD1-008",
+            "AD1-008",
+            "BT17-080",
+            "BT17-080",
+            "BT17-080",
+            "BT19-080",
+            "BT21-013",
+            "BT21-064",
+            "BT21-064",
+            "BT21-064",
+            "BT21-068",
+            "BT23-014",
+            "EX13-010",
+            "EX13-010",
+            "EX13-013",
+            "EX13-013",
+            "EX13-015",
+            "EX13-015",
+            "EX13-068",
+            "EX13-068",
+            "EX13-076",
+            "EX8-009",
+            "EX8-009",
+            "EX8-009",
+            "EX8-012",
+            "EX8-015",
+            "EX8-073",
+            "LM-027",
+            "LM-055",
+            "LM-055",
+            "LM-057",
+            "LM-057",
+            "ST7-03"
+          ],
+          "egg_deck": [
+            "EX13-001",
+            "EX13-001",
+            "EX13-001"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "EX13-001",
+                "EX13-007",
+                "EX13-010",
+                "EX13-013"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT19-080"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "EX13-015",
+            "EX8-073",
+            "ST7-03"
+          ],
+          "security": [
+            "EX2-008",
+            "EX2-008",
+            "EX2-008"
+          ],
+          "trash": []
+        },
+        "2": {
+          "breeding": null,
+          "deck_top": [
+            "AD1-009",
+            "AD1-014",
+            "AD1-014",
+            "AD1-014",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "BT21-075",
+            "BT21-075",
+            "BT21-102",
+            "BT21-102",
+            "EX1-066",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "EX13-077",
+            "EX13-077",
+            "EX13-077",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-06",
+            "ST20-06",
+            "ST20-06",
+            "ST21-05",
+            "ST21-05",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-08",
+            "ST21-09",
+            "ST21-10",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "AD1-009"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [],
+          "security": [
+            "ST20-02",
+            "ST20-02"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        400
+      ],
+      "label": "Digivolve EX13-015 Gallantmon onto EX13-013 WarGrowlmon first (root action 400) to keep 0 memory"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        400
+      ],
+      "share": 0.5,
+      "label": "EX13-015 -> EX8-073 double security-trash + Takato lethal chain receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        415
+      ],
+      "label": "Do NOT skip EX13-015 by digivolving EX8-073 directly for 4 memory"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        114
+      ],
+      "label": "Do NOT swing EX13-013 WarGrowlmon into 12000 DP Blocker"
+    }
+  ],
+  "lines": {
+    "ex13_gallantmon_into_gallantmon_x_double_sec_trash_takato_lethal": [
+      400,
+      30,
+      100,
+      62,
+      400,
+      30,
+      30,
+      30,
+      114
+    ],
+    "avoid_direct_gallantmon_x_onto_wargrowlmon_short_one_check": [
+      415
+    ],
+    "avoid_swing_wargrowlmon_into_12k_blocker": [
+      114
+    ],
+    "avoid_hard_play_gallantmon": [
+      0
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

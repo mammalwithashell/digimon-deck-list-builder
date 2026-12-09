@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional
 from uuid import uuid4
@@ -58,6 +59,8 @@ LIBRARY_INDEX_PATH = PUZZLES_DIR / "_library.json"
 REPLAY_ANALYSIS_CACHE_PATH = PUZZLES_DIR / "_replay_analysis_cache.json"
 SCENARIOS_DIR = QA_ROOT / "scenarios"
 SEARCH_EXAMS_DIR = QA_ROOT / "search-exams"
+EXAM_REVIEW_NOTES_PATH = SEARCH_EXAMS_DIR / "_review_notes.json"
+_EXAM_REVIEW_LOCK = threading.Lock()
 DCGO_RECORDINGS_DIR = QA_ROOT / "dcgo-mod-recordings"
 DEFAULT_DCGO_LIVE_DIR = Path.home() / "Documents" / "DCGO_Application" / "Game" / "UserData" / "DcgoRecorder"
 DEFAULT_DCGO_PRIVATE_DIR = Path(r"D:\dcgo-recordings-private")
@@ -2529,6 +2532,196 @@ def open_search_exam_in_studio(exam_id: str):
             "search": search_cfg,
         },
     }
+
+
+# ── Search Exam Review & Notes ────────────────────────────────────────────────
+
+ExamReviewStatus = Literal["unreviewed", "approved", "needs_fix", "flagged"]
+
+
+class ExamReviewUpdateRequest(BaseModel):
+    status: ExamReviewStatus = "unreviewed"
+    notes: str = ""
+
+
+def _load_exam_review_notes() -> dict[str, dict[str, Any]]:
+    with _EXAM_REVIEW_LOCK:
+        if not EXAM_REVIEW_NOTES_PATH.exists():
+            return {}
+        try:
+            raw = json.loads(EXAM_REVIEW_NOTES_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                entries = raw.get("exams") if isinstance(raw.get("exams"), dict) else raw
+                if isinstance(entries, dict):
+                    return {str(k): dict(v) for k, v in entries.items() if isinstance(v, dict)}
+        except Exception:
+            pass
+        return {}
+
+
+def _save_exam_review_notes(entries: dict[str, dict[str, Any]]) -> None:
+    with _EXAM_REVIEW_LOCK:
+        SEARCH_EXAMS_DIR.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "schema": "exam-review-notes-v1",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "exams": entries,
+        }
+        tmp = EXAM_REVIEW_NOTES_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(EXAM_REVIEW_NOTES_PATH)
+
+
+def _index_puzzle_tags_by_id() -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    if not PUZZLES_DIR.exists():
+        return out
+    for path in PUZZLES_DIR.rglob("*.json"):
+        if path.name.startswith("_"):
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        pid = str(doc.get("id") or path.stem)
+        tags = [str(t) for t in (doc.get("tags") or []) if isinstance(t, str) and t.strip()]
+        out[pid] = tags
+    return out
+
+
+def _summarize_exam_zones(staged: Any) -> dict[str, dict[str, Any]]:
+    if not isinstance(staged, dict):
+        return {}
+    raw_zones = staged.get("zones")
+    if not isinstance(raw_zones, dict):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for seat in ("1", "2"):
+        z = raw_zones.get(seat)
+        if not isinstance(z, dict):
+            continue
+        field_stacks: list[dict[str, Any]] = []
+        for perm in z.get("field") or []:
+            if isinstance(perm, dict):
+                field_stacks.append(
+                    {
+                        "stack": [str(c) for c in (perm.get("stack") or []) if isinstance(c, str)],
+                        "is_suspended": bool(perm.get("is_suspended", False)),
+                        "turn_played": int(perm.get("turn_played", 0) or 0),
+                        "linked_cards": [
+                            str(c) for c in (perm.get("linked_cards") or []) if isinstance(c, str)
+                        ],
+                    }
+                )
+            elif isinstance(perm, list):
+                field_stacks.append(
+                    {
+                        "stack": [str(c) for c in perm if isinstance(c, str)],
+                        "is_suspended": False,
+                        "turn_played": 0,
+                        "linked_cards": [],
+                    }
+                )
+        sec_cards: list[str] = []
+        for s in z.get("security") or []:
+            if isinstance(s, str):
+                sec_cards.append(s)
+            elif isinstance(s, dict) and isinstance(s.get("card_id"), str):
+                sec_cards.append(s["card_id"])
+        breeding_raw = z.get("breeding")
+        breeding = (
+            [str(c) for c in breeding_raw if isinstance(c, str)]
+            if isinstance(breeding_raw, list)
+            else []
+        )
+        out[seat] = {
+            "field": field_stacks,
+            "breeding": breeding,
+            "hand": [str(c) for c in (z.get("hand") or []) if isinstance(c, str)],
+            "security": sec_cards,
+            "trash": [str(c) for c in (z.get("trash") or []) if isinstance(c, str)],
+            "deck_count": len(z.get("deck_top") or []),
+            "egg_deck_count": len(z.get("egg_deck") or []),
+        }
+    return out
+
+
+@router.get("/search-exams")
+def list_search_exams():
+    """List all `qa/search-exams/*.json` exams with board summaries, expectations,
+    lines, and persisted review status/notes from `_review_notes.json`."""
+    review_notes = _load_exam_review_notes()
+    puzzle_tags = _index_puzzle_tags_by_id()
+    items: list[dict[str, Any]] = []
+    if SEARCH_EXAMS_DIR.exists():
+        for path in sorted(SEARCH_EXAMS_DIR.glob("*.json")):
+            if path.name.startswith("_"):
+                continue
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            eid = str(doc.get("id") or path.stem)
+            source = doc.get("source") if isinstance(doc.get("source"), dict) else {}
+            setup = doc.get("setup") if isinstance(doc.get("setup"), dict) else {}
+            staged = setup.get("staged") if isinstance(setup.get("staged"), dict) else None
+            staged_state = (
+                staged.get("state")
+                if isinstance(staged, dict) and isinstance(staged.get("state"), dict)
+                else None
+            )
+            raw_lines = doc.get("lines") if isinstance(doc.get("lines"), dict) else {}
+            lines_list = [
+                {"name": str(k), "actions": [int(a) for a in v]}
+                for k, v in raw_lines.items()
+                if isinstance(v, list)
+            ]
+            raw_review = review_notes.get(eid) or {}
+            status = str(raw_review.get("status") or "unreviewed")
+            if status not in ("unreviewed", "approved", "needs_fix", "flagged"):
+                status = "unreviewed"
+            items.append(
+                {
+                    "id": eid,
+                    "title": str(doc.get("title") or eid),
+                    "why": str(doc.get("why") or doc.get("description") or ""),
+                    "matchup": str(source.get("matchup") or ""),
+                    "source_kind": str(source.get("kind") or ""),
+                    "turn_count": source.get("turn_count"),
+                    "staged_state": staged_state,
+                    "zones": _summarize_exam_zones(staged),
+                    "expectations": list(doc.get("expectations") or []),
+                    "lines": lines_list,
+                    "search": dict(doc.get("search") or {}),
+                    "tags": puzzle_tags.get(eid, []),
+                    "has_puzzle": eid in puzzle_tags,
+                    "ref": str(path.relative_to(REPO_ROOT)).replace("\\", "/"),
+                    "review": {
+                        "status": status,
+                        "notes": str(raw_review.get("notes") or ""),
+                        "updated_at": raw_review.get("updated_at"),
+                    },
+                }
+            )
+    return {"exams": items, "notes_path": str(EXAM_REVIEW_NOTES_PATH.relative_to(REPO_ROOT)).replace("\\", "/")}
+
+
+@router.put("/search-exams/{exam_id}/review")
+def update_search_exam_review(exam_id: str, body: ExamReviewUpdateRequest):
+    """Persist review status and notes for a search exam in `qa/search-exams/_review_notes.json`."""
+    eid = _validate_slug(exam_id, "exam_id")
+    exam_path = _safe_under(SEARCH_EXAMS_DIR, f"{eid}.json")
+    if not exam_path.exists():
+        raise HTTPException(status_code=404, detail=f"Search exam not found: {eid}")
+    entries = _load_exam_review_notes()
+    review_entry = {
+        "status": body.status,
+        "notes": body.notes,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    entries[eid] = review_entry
+    _save_exam_review_notes(entries)
+    return {"exam_id": eid, "review": review_entry}
 
 
 @router.post("/scenarios/{scenario_id}/open")

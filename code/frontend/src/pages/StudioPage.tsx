@@ -3,7 +3,10 @@ import { GameBoard } from '@/components/board/GameBoard';
 import { SelectionPanel } from '@/components/game/SelectionPanel';
 import { CardOverlay } from '@/components/game/CardOverlay';
 import { CardDetailOverlay } from '@/components/game/CardDetailOverlay';
+import { Modal } from '@/components/shared/Modal';
+import { Card } from '@/components/shared/Card';
 import { StudioLibraryView } from '@/components/studio/StudioLibraryView';
+import { ExamReviewView } from '@/components/studio/ExamReviewView';
 import {
   CardSearchDrawer,
   type PlacementTarget,
@@ -70,10 +73,29 @@ export function StudioPage() {
   const [newAssertPlayer, setNewAssertPlayer] = useState<1 | 2>(1);
   const [inspectedPermanent, setInspectedPermanent] = useState<PermanentInfo | null>(null);
   const [inspectedCardId, setInspectedCardId] = useState<string | null>(null);
+  const [inspectZoneModal, setInspectZoneModal] = useState<{
+    player: 1 | 2;
+    kind: 'trash' | 'security';
+  } | null>(null);
+  const [selectedLineId, setSelectedLineId] = useState<string>('');
+  const [lineAutoPlaying, setLineAutoPlaying] = useState<boolean>(false);
+  const examReviewSelectedId = useStudioStore((s) => s.examReviewSelectedId);
+  const examReviewExams = useStudioStore((s) => s.examReviewExams);
+  const examReviewSearch = useStudioStore((s) => s.examReviewSearch);
+  const examReviewFilter = useStudioStore((s) => s.examReviewFilter);
+  const setExamReviewSelectedId = useStudioStore((s) => s.setExamReviewSelectedId);
+  const openSearchExam = useStudioStore((s) => s.openSearchExam);
 
   useEffect(() => {
     void loadBootstrap();
-  }, [loadBootstrap]);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const v = params.get('view');
+      if (v === 'exams' || v === 'library' || v === 'replay') {
+        setView(v);
+      }
+    }
+  }, [loadBootstrap, setView]);
 
   useEffect(() => {
     if (!playoutRunning || view !== 'workspace' || mode !== 'play' || !session || session.is_game_over) {
@@ -95,6 +117,71 @@ export function StudioPage() {
     });
     return out;
   }, [session]);
+
+  // Filtered exam list matching Exam Review sidebar so Prev/Next Exam works from Workspace too
+  const workspaceExamQueue = useMemo(() => {
+    const q = examReviewSearch.trim().toLowerCase();
+    return examReviewExams.filter((ex) => {
+      if (examReviewFilter === 'ex13' && !ex.id.startsWith('ex13-')) return false;
+      if (examReviewFilter === 'unreviewed' && ex.review.status !== 'unreviewed') return false;
+      if (examReviewFilter === 'approved' && ex.review.status !== 'approved') return false;
+      if (examReviewFilter === 'needs_fix' && ex.review.status !== 'needs_fix') return false;
+      if (examReviewFilter === 'flagged' && ex.review.status !== 'flagged') return false;
+      if (examReviewFilter === 'has_notes' && !ex.review.notes.trim()) return false;
+      if (!q) return true;
+      return [ex.id, ex.title, ex.matchup, ex.why, ex.review.notes, ...ex.tags]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [examReviewExams, examReviewFilter, examReviewSearch]);
+
+  const workspaceExamIdx = useMemo(
+    () => workspaceExamQueue.findIndex((e) => e.id === examReviewSelectedId),
+    [workspaceExamQueue, examReviewSelectedId],
+  );
+
+  // Default selected line for step-by-step playback (prefer first non-avoid line)
+  const activeLine = useMemo(() => {
+    if (!session || session.lines.length === 0) return null;
+    const found = session.lines.find((l) => l.id === selectedLineId);
+    if (found) return found;
+    return session.lines.find((l) => l.role !== 'avoid' && !l.name.toLowerCase().startsWith('avoid')) ?? session.lines[0] ?? null;
+  }, [session, selectedLineId]);
+
+  const lineStepInfo = useMemo(() => {
+    if (!session || !activeLine) return { onTrack: false, step: 0, total: 0, nextActionId: null as number | null, nextLabel: null as string | null };
+    const step = session.timeline.length;
+    const total = activeLine.actions.length;
+    const onTrack = session.timeline.every((t, i) => activeLine.actions[i] === t.action_id);
+    const nextActionId = onTrack && step < total ? (activeLine.actions[step] ?? null) : null;
+    const isLegal = nextActionId !== null && (session.action_mask[nextActionId] ?? 0) > 0.5;
+    const matchedLegal = nextActionId !== null
+      ? (session.legal_actions ?? []).find((a) => a.action_id === nextActionId)
+      : undefined;
+    return {
+      onTrack,
+      step,
+      total,
+      nextActionId: isLegal ? nextActionId : null,
+      rawNextActionId: nextActionId,
+      nextLabel: matchedLegal?.label ?? (nextActionId !== null ? `Action ${nextActionId}` : null),
+    };
+  }, [session, activeLine]);
+
+  // Stop auto-play when session changes, view leaves workspace, game ends, or line completes
+  useEffect(() => {
+    if (!lineAutoPlaying) return;
+    if (view !== 'workspace' || mode !== 'play' || !session || session.is_game_over || lineStepInfo.nextActionId === null) {
+      setLineAutoPlaying(false);
+      return;
+    }
+    const nextId = lineStepInfo.nextActionId;
+    const timer = window.setTimeout(() => {
+      void stepHuman(nextId);
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [lineAutoPlaying, view, mode, session, lineStepInfo.nextActionId, stepHuman]);
 
   const playableHandBySeat = useMemo(() => {
     const p1 = new Set<number>();
@@ -218,6 +305,14 @@ export function StudioPage() {
             </button>
             <button
               type="button"
+              data-testid="studio-tab-exams"
+              className={`studio-seg__btn ${view === 'exams' ? 'is-active' : ''}`}
+              onClick={() => setView('exams')}
+            >
+              EXAM REVIEW
+            </button>
+            <button
+              type="button"
               className={`studio-seg__btn ${view === 'workspace' ? 'is-active' : ''}`}
               disabled={!session}
               onClick={() => setView('workspace')}
@@ -263,6 +358,55 @@ export function StudioPage() {
             <button type="button" className="studio-btn" onClick={toggleFlipped}>
               Flip View
             </button>
+            {examReviewSelectedId && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <button
+                  type="button"
+                  className="studio-btn studio-btn--sm"
+                  disabled={workspaceExamIdx <= 0}
+                  onClick={() => {
+                    const prev = workspaceExamQueue[workspaceExamIdx - 1];
+                    if (prev) {
+                      setLineAutoPlaying(false);
+                      setSelectedLineId('');
+                      setExamReviewSelectedId(prev.id);
+                      void openSearchExam(prev.id, 'play');
+                    }
+                  }}
+                  title="Load previous exam in review list"
+                >
+                  ← Prev Exam
+                </button>
+                <button
+                  type="button"
+                  className="studio-btn"
+                  onClick={() => {
+                    setLineAutoPlaying(false);
+                    setView('exams');
+                  }}
+                  data-testid="studio-back-to-exams"
+                >
+                  ← Exam Review
+                </button>
+                <button
+                  type="button"
+                  className="studio-btn studio-btn--sm"
+                  disabled={workspaceExamIdx < 0 || workspaceExamIdx >= workspaceExamQueue.length - 1}
+                  onClick={() => {
+                    const next = workspaceExamQueue[workspaceExamIdx + 1];
+                    if (next) {
+                      setLineAutoPlaying(false);
+                      setSelectedLineId('');
+                      setExamReviewSelectedId(next.id);
+                      void openSearchExam(next.id, 'play');
+                    }
+                  }}
+                  title="Load next exam in review list"
+                >
+                  Next Exam →
+                </button>
+              </div>
+            )}
             <button
               type="button"
               data-testid="studio-open-save"
@@ -295,6 +439,7 @@ export function StudioPage() {
 
       <div className="studio-body">
         {view === 'library' && <StudioLibraryView />}
+        {view === 'exams' && <ExamReviewView />}
         {view === 'replay' && <ReplayStepperView />}
         {view === 'workspace' && session && (
           <>
@@ -398,6 +543,105 @@ export function StudioPage() {
                 </>
               ) : (
                 <>
+                  {activeLine && (
+                    <div className="studio-panel" data-testid="studio-line-stepper" style={{ borderColor: 'var(--good)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <span className="studio-panel__title" style={{ color: 'var(--good)' }}>
+                          Play Through Exam Line
+                        </span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--ink-2)' }}>
+                          Step {lineStepInfo.step} / {lineStepInfo.total}
+                        </span>
+                      </div>
+                      {session.lines.length > 1 && (
+                        <select
+                          className="studio-select"
+                          value={activeLine.id}
+                          onChange={(e) => {
+                            setLineAutoPlaying(false);
+                            setSelectedLineId(e.target.value);
+                          }}
+                        >
+                          {session.lines.map((ln) => (
+                            <option key={ln.id} value={ln.id}>
+                              {ln.name} ({ln.actions.length} steps)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button
+                          type="button"
+                          className="studio-btn studio-btn--sm"
+                          disabled={session.timeline.length === 0}
+                          onClick={() => {
+                            setLineAutoPlaying(false);
+                            void rewindTo(0);
+                          }}
+                          title="Reset to starting staged board"
+                        >
+                          ↺ Start
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-btn studio-btn--sm"
+                          disabled={session.timeline.length === 0}
+                          onClick={() => {
+                            setLineAutoPlaying(false);
+                            void rewindTo(session.timeline.length - 1);
+                          }}
+                          title="Step back 1 move"
+                        >
+                          ← Back
+                        </button>
+                        <button
+                          type="button"
+                          className="studio-btn studio-btn--sm studio-btn--primary"
+                          style={{ flex: 1 }}
+                          disabled={session.is_game_over || lineStepInfo.nextActionId === null}
+                          onClick={() => {
+                            if (lineStepInfo.nextActionId !== null) {
+                              void stepHuman(lineStepInfo.nextActionId);
+                            }
+                          }}
+                          data-testid="studio-line-step-next"
+                        >
+                          Step →
+                        </button>
+                        <button
+                          type="button"
+                          className={`studio-btn studio-btn--sm ${lineAutoPlaying ? 'studio-btn--danger' : 'studio-btn--signal'}`}
+                          disabled={!lineAutoPlaying && (session.is_game_over || lineStepInfo.nextActionId === null)}
+                          onClick={() => setLineAutoPlaying((v) => !v)}
+                          data-testid="studio-line-autoplay"
+                        >
+                          {lineAutoPlaying ? '⏸ Pause' : '▶ Play'}
+                        </button>
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--ink-1)', lineHeight: 1.35 }}>
+                        {session.is_game_over ? (
+                          <span style={{ color: 'var(--good)', fontWeight: 700 }}>
+                            Game Over — Winner: Player {session.state.winner ?? '?'}
+                          </span>
+                        ) : !lineStepInfo.onTrack ? (
+                          <span style={{ color: 'var(--warn)' }}>
+                            Custom branch (manual play) — click ↺ Start to replay exam line.
+                          </span>
+                        ) : lineStepInfo.nextActionId !== null ? (
+                          <span>
+                            Next (P{session.current_player}): <strong>[{lineStepInfo.nextActionId}]</strong> {lineStepInfo.nextLabel}
+                          </span>
+                        ) : lineStepInfo.step >= lineStepInfo.total ? (
+                          <span style={{ color: 'var(--good)' }}>End of recorded line.</span>
+                        ) : (
+                          <span style={{ color: 'var(--danger)' }}>
+                            Expected action [{lineStepInfo.rawNextActionId}] not legal at this step.
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="studio-panel" data-testid="studio-legal-actions" style={{ borderColor: 'var(--accent)' }}>
                     <div className="studio-panel__title" style={{ color: 'var(--accent)' }}>
                       Legal Actions — P{session.current_player} ({(session.legal_actions ?? legalActions).length})
@@ -406,22 +650,32 @@ export function StudioPage() {
                       {(session.legal_actions && session.legal_actions.length > 0
                         ? session.legal_actions
                         : legalActions.map((aid) => ({ action_id: aid, label: `Action ${aid}` }))
-                      ).map((act) => (
-                        <button
-                          key={act.action_id}
-                          type="button"
-                          className="studio-card-item"
-                          style={{ fontSize: 11, padding: '5px 7px' }}
-                          disabled={session.is_game_over}
-                          onClick={() => void stepHuman(act.action_id)}
-                          title={act.label}
-                        >
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--accent)' }}>
-                            [{act.action_id}]
-                          </span>
-                          <span style={{ color: 'var(--ink-0)', lineHeight: 1.3 }}>{act.label}</span>
-                        </button>
-                      ))}
+                      ).map((act) => {
+                        const isLineNext = lineStepInfo.nextActionId === act.action_id;
+                        return (
+                          <button
+                            key={act.action_id}
+                            type="button"
+                            className="studio-card-item"
+                            style={{
+                              fontSize: 11,
+                              padding: '5px 7px',
+                              borderColor: isLineNext ? 'var(--good)' : undefined,
+                            }}
+                            disabled={session.is_game_over}
+                            onClick={() => {
+                              setLineAutoPlaying(false);
+                              void stepHuman(act.action_id);
+                            }}
+                            title={act.label}
+                          >
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: isLineNext ? 'var(--good)' : 'var(--accent)' }}>
+                              {isLineNext ? '★ ' : ''}[{act.action_id}]
+                            </span>
+                            <span style={{ color: 'var(--ink-0)', lineHeight: 1.3 }}>{act.label}</span>
+                          </button>
+                        );
+                      })}
                       {legalActions.length === 0 && (
                         <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>No legal actions</span>
                       )}
@@ -496,6 +750,47 @@ export function StudioPage() {
                       >
                         Move
                       </button>
+                    </div>
+                  </div>
+
+                  <div className="studio-panel" data-testid="studio-play-inspect-zones">
+                    <div className="studio-panel__title">Inspect Zones (Play Mode)</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="studio-btn studio-btn--sm"
+                        onClick={() => setInspectZoneModal({ player: 1, kind: 'security' })}
+                        data-testid="studio-inspect-p1-sec"
+                      >
+                        P1 Security ({session.state.player1.securityCount})
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn studio-btn--sm"
+                        onClick={() => setInspectZoneModal({ player: 2, kind: 'security' })}
+                        data-testid="studio-inspect-p2-sec"
+                      >
+                        P2 Security ({session.state.player2.securityCount})
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn studio-btn--sm"
+                        onClick={() => setInspectZoneModal({ player: 1, kind: 'trash' })}
+                        data-testid="studio-inspect-p1-trash"
+                      >
+                        P1 Trash ({session.state.player1.trashIds.length})
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-btn studio-btn--sm"
+                        onClick={() => setInspectZoneModal({ player: 2, kind: 'trash' })}
+                        data-testid="studio-inspect-p2-trash"
+                      >
+                        P2 Trash ({session.state.player2.trashIds.length})
+                      </button>
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--ink-2)', fontFamily: 'var(--font-mono)' }}>
+                      Click or right-click any field/breeding stack or trash pile to inspect.
                     </div>
                   </div>
 
@@ -722,13 +1017,19 @@ export function StudioPage() {
                     if (cand !== null && (session.action_mask[cand] ?? 0) > 0.5) {
                       void stepHuman(cand);
                     }
-                  } else if (mode === 'play' && !session.pending_selection && pid === session.current_player) {
-                    // Activate a legal [Main] field/tamer effect on this slot when clicked directly
-                    const base = 1000 + slotIdx * 10;
-                    const slotEffects = legalActions.filter((aid) => aid >= base && aid < base + 10);
-                    if (slotEffects.length === 1 && slotEffects[0] != null) {
-                      void stepHuman(slotEffects[0]);
+                  } else if (mode === 'play' && !session.pending_selection) {
+                    if (pid === session.current_player) {
+                      // Activate a single legal [Main] field/tamer effect on this slot when clicked directly
+                      const base = 1000 + slotIdx * 10;
+                      const slotEffects = legalActions.filter((aid) => aid >= base && aid < base + 10);
+                      if (slotEffects.length === 1 && slotEffects[0] != null) {
+                        void stepHuman(slotEffects[0]);
+                        return;
+                      }
                     }
+                    // Otherwise left-clicking any stack in Play mode opens the stack inspector
+                    const p = isOpp ? session.state.player2 : session.state.player1;
+                    setInspectedPermanent(p.battleArea[slotIdx] ?? null);
                   }
                 }}
                 onSlotInspect={(isOpp, slotIdx) => {
@@ -741,13 +1042,27 @@ export function StudioPage() {
                     setInspectedPermanent(p.battleArea[slotIdx] ?? null);
                   }
                 }}
+                onBreedingClick={() => {
+                  if (mode === 'play' && !session.pending_selection) {
+                    const p = flipped ? session.state.player2 : session.state.player1;
+                    if (p.breedingArea) setInspectedPermanent(p.breedingArea);
+                  }
+                }}
                 onBreedingInspect={(isOpp) => {
                   const p = isOpp ? session.state.player2 : session.state.player1;
                   setInspectedPermanent(p.breedingArea ?? null);
                 }}
                 onHandCardInspect={(cid) => setInspectedCardId(cid)}
-                onOwnTrashClick={() => mode === 'compose' && setZoneModal({ player: 1, zone: 'trash' })}
-                onOpponentTrashClick={() => mode === 'compose' && setZoneModal({ player: 2, zone: 'trash' })}
+                onOwnTrashClick={() =>
+                  mode === 'compose'
+                    ? setZoneModal({ player: 1, zone: 'trash' })
+                    : setInspectZoneModal({ player: 1, kind: 'trash' })
+                }
+                onOpponentTrashClick={() =>
+                  mode === 'compose'
+                    ? setZoneModal({ player: 2, zone: 'trash' })
+                    : setInspectZoneModal({ player: 2, kind: 'trash' })
+                }
                 onHatch={() => mode === 'play' && void stepHuman(ACTION.HATCH)}
                 onMove={() => mode === 'play' && void stepHuman(ACTION.MOVE)}
                 canHatch={mode === 'play' && legalActions.includes(ACTION.HATCH)}
@@ -824,6 +1139,49 @@ export function StudioPage() {
           onClose={() => setZoneModal(null)}
         />
       )}
+
+      {inspectZoneModal && session && (() => {
+        const pState = inspectZoneModal.player === 1 ? session.state.player1 : session.state.player2;
+        const zoneSpec = session.board.zones[String(inspectZoneModal.player)];
+        const cards =
+          inspectZoneModal.kind === 'trash'
+            ? pState.trashIds
+            : (pState.securityIds && pState.securityIds.length > 0
+                ? pState.securityIds
+                : (zoneSpec?.security ?? []).map((s) => (typeof s === 'string' ? s : s.card_id)));
+        const title =
+          inspectZoneModal.kind === 'trash'
+            ? `Player ${inspectZoneModal.player} Trash (${cards.length})`
+            : `Player ${inspectZoneModal.player} Security — Top to Bottom (${cards.length})`;
+        return (
+          <Modal
+            isOpen
+            onClose={() => setInspectZoneModal(null)}
+            title={title}
+          >
+            {cards.length === 0 ? (
+              <div className="text-center text-[var(--ib-bone-dd)] py-8">
+                No cards in {inspectZoneModal.kind}
+              </div>
+            ) : (
+              <div className="grid grid-cols-5 gap-2">
+                {cards.map((cid, i) => (
+                  <Card
+                    key={`${cid}-${i}`}
+                    cardId={cid}
+                    size="md"
+                    onClick={() => setInspectedCardId(cid)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setInspectedCardId(cid);
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </Modal>
+        );
+      })()}
 
       {showSaveModal && (
         <PuzzleSaveExportModal onClose={() => setShowSaveModal(false)} />

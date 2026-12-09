@@ -1,0 +1,408 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-light-hybrid-kendo-beowolfmon-spirit-lethal",
+  "title": "Light Hybrid: Spirit-Evolve KendoGarurumon onto Takuya & Koji (Bokomon +2 Mem), Mid-Attack Evo AD1-015 Beowolfmon (-4k Blocker + Jamming), Bokomon Lethal",
+  "description": "Light Hybrid (Seat 1) enters Turn 4 Main at 2 memory with yellow Tamer BT18-088 Takuya Kanbara & Koji Minamoto and BT7-081 Bokomon (+2 memory when a Tamer digivolves) on field, holding BT17-023 KendoGarurumon and AD1-015 Beowolfmon. Opponent (Chronomon) has a 4000 DP Blocker (BT25-051) and 1 high-DP non-bomb security (BT26-085, 14000 DP). Hard-playing Beowolfmon (cost 8) or KendoGarurumon (cost 6) passes turn; swinging Bokomon gets blocked. Spirit-evolving KendoGarurumon onto Takuya & Koji triggers Bokomon (+2 memory, staying at 2), attacking triggers KendoGarurumon's mid-attack digivolve into AD1-015 Beowolfmon (cost 2 -> 0 memory), whose [When Digivolving] -4000 DP deletes the Blocker before BlockTiming while <Jamming> survives the high-DP security, letting Bokomon swing for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "light-hybrid",
+    "spirit-evolution",
+    "tamer-digivolve",
+    "jamming",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Light Hybrid vs Chronomon",
+    "turn_count": 4
+  },
+  "decks": {
+    "1": [
+      "EX7-002",
+      "EX7-002",
+      "EX7-002",
+      "EX7-002",
+      "AD1-015",
+      "AD1-015",
+      "AD1-015",
+      "AD1-015",
+      "AD1-023",
+      "AD1-023",
+      "AD1-023",
+      "AD1-023",
+      "BT17-020",
+      "BT17-020",
+      "BT17-020",
+      "BT17-020",
+      "BT17-023",
+      "BT17-023",
+      "BT17-023",
+      "BT17-094",
+      "BT18-037",
+      "BT18-042",
+      "BT18-042",
+      "BT18-042",
+      "BT18-063",
+      "BT18-063",
+      "BT18-067",
+      "BT18-067",
+      "BT18-076",
+      "BT18-076",
+      "BT18-076",
+      "BT18-077",
+      "BT18-077",
+      "BT18-081",
+      "BT18-081",
+      "BT18-088",
+      "BT18-088",
+      "BT18-088",
+      "BT18-094",
+      "BT18-094",
+      "BT18-097",
+      "BT18-097",
+      "BT21-091",
+      "BT4-104",
+      "BT6-022",
+      "BT6-022",
+      "BT7-038",
+      "BT7-081",
+      "P-153",
+      "P-153",
+      "P-249",
+      "P-249",
+      "P-249",
+      "P-249"
+    ],
+    "2": [
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT26-001",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-034",
+      "BT24-043",
+      "BT24-043",
+      "BT24-043",
+      "BT24-088",
+      "BT24-091",
+      "BT24-091",
+      "BT25-008",
+      "BT25-008",
+      "BT25-008",
+      "BT25-051",
+      "BT25-092",
+      "BT25-093",
+      "BT25-095",
+      "BT25-095",
+      "BT26-009",
+      "BT26-009",
+      "BT26-009",
+      "BT26-009",
+      "BT26-011",
+      "BT26-011",
+      "BT26-011",
+      "BT26-015",
+      "BT26-015",
+      "BT26-015",
+      "BT26-015",
+      "BT26-016",
+      "BT26-016",
+      "BT26-016",
+      "BT26-016",
+      "BT26-033",
+      "BT26-033",
+      "BT26-033",
+      "BT26-060",
+      "BT26-060",
+      "BT26-060",
+      "BT26-073",
+      "BT26-073",
+      "BT26-085",
+      "BT26-085",
+      "BT26-085",
+      "BT26-087",
+      "BT26-087",
+      "BT26-090",
+      "BT26-090",
+      "BT26-092",
+      "BT26-092"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Main",
+      "turn": 4,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": null,
+        "deck_top": [
+          "AD1-015",
+          "AD1-015",
+          "AD1-015",
+          "AD1-023",
+          "AD1-023",
+          "AD1-023",
+          "AD1-023",
+          "BT17-020",
+          "BT17-020",
+          "BT17-020",
+          "BT17-020",
+          "BT17-023",
+          "BT17-023",
+          "BT17-094",
+          "BT18-037",
+          "BT18-042",
+          "BT18-042",
+          "BT18-042",
+          "BT18-063",
+          "BT18-063",
+          "BT18-067",
+          "BT18-067",
+          "BT18-076",
+          "BT18-076",
+          "BT18-076",
+          "BT18-077",
+          "BT18-077",
+          "BT18-081",
+          "BT18-081",
+          "BT18-088",
+          "BT18-088",
+          "BT18-094",
+          "BT18-094",
+          "BT18-097",
+          "BT18-097",
+          "BT21-091",
+          "BT4-104",
+          "BT6-022",
+          "BT6-022",
+          "BT7-038",
+          "P-153",
+          "P-153",
+          "P-249"
+        ],
+        "egg_deck": [
+          "EX7-002",
+          "EX7-002",
+          "EX7-002",
+          "EX7-002"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT18-088"
+            ],
+            "turn_played": 2
+          },
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT7-081"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [
+          "BT17-023",
+          "AD1-015"
+        ],
+        "security": [
+          "P-249",
+          "P-249",
+          "P-249"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "BT24-034",
+          "BT24-034",
+          "BT24-034",
+          "BT24-034",
+          "BT24-043",
+          "BT24-043",
+          "BT24-043",
+          "BT24-088",
+          "BT24-091",
+          "BT24-091",
+          "BT25-008",
+          "BT25-008",
+          "BT25-008",
+          "BT25-092",
+          "BT25-093",
+          "BT25-095",
+          "BT25-095",
+          "BT26-009",
+          "BT26-009",
+          "BT26-009",
+          "BT26-009",
+          "BT26-011",
+          "BT26-011",
+          "BT26-011",
+          "BT26-015",
+          "BT26-015",
+          "BT26-015",
+          "BT26-015",
+          "BT26-016",
+          "BT26-016",
+          "BT26-016",
+          "BT26-016",
+          "BT26-033",
+          "BT26-033",
+          "BT26-033",
+          "BT26-060",
+          "BT26-060",
+          "BT26-060",
+          "BT26-073",
+          "BT26-073",
+          "BT26-085",
+          "BT26-085",
+          "BT26-087",
+          "BT26-087",
+          "BT26-090",
+          "BT26-090",
+          "BT26-092",
+          "BT26-092"
+        ],
+        "egg_deck": [
+          "BT26-001",
+          "BT26-001",
+          "BT26-001",
+          "BT26-001"
+        ],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "BT25-051"
+            ],
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "BT26-085"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "spirit_evo_kendo_midattack_beowolfmon_lethal",
+      "name": "Digivolve BT17-023 KendoGarurumon onto BT18-088 (Bokomon +2 mem) -> attack -> mid-attack evo AD1-015 Beowolfmon (-4k Blocker + Jamming) -> Bokomon lethal",
+      "role": "target",
+      "actions": [
+        400,
+        30,
+        114,
+        30,
+        0,
+        100,
+        62,
+        129
+      ]
+    },
+    {
+      "id": "avoid_hard_play_beowolfmon",
+      "name": "Hard-play AD1-015 Beowolfmon from hand (cost 8, passes turn)",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_hard_play_kendo",
+      "name": "Hard-play BT17-023 KendoGarurumon from hand (cost 6, passes turn)",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_bokomon_into_blocker",
+      "name": "Swing BT7-081 Bokomon directly into Blocker",
+      "role": "avoid",
+      "actions": [
+        129
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        400
+      ],
+      "label": "Spirit-evolve BT17-023 KendoGarurumon onto BT18-088 Takuya & Koji (root action 400)"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        400
+      ],
+      "min_share": 0.5,
+      "label": "Tamer Spirit-Evolution lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT hard-play Lv.5 Beowolfmon for 8 memory"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT hard-play Lv.4 KendoGarurumon for 6 memory"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        129
+      ],
+      "label": "Do NOT swing Bokomon into Blocker"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -260,6 +260,7 @@ impl Game {
             next_security_play_receipt: 0,
             field_source_receipts: Vec::new(),
             movement_observer: std::cell::RefCell::new(None),
+            decision_capture: None,
             deletion_receipts: Vec::new(),
             next_deletion_receipt: 0,
             return_receipts: Vec::new(),
@@ -405,6 +406,9 @@ impl Game {
     pub fn reset_for_replay(&mut self) {
         self.belief_knowledge = None;
         self.belief_knowledge_error = None;
+        if let Some(cap) = &mut self.decision_capture {
+            cap.decisions.clear();
+        }
         let player_count = self.rules.player_count as usize;
         // Fresh players — zones are re-laid by the replay relay step.
         self.players = (0..player_count)

@@ -1,0 +1,392 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-medusamon-choke-over-lv5-dump",
+  "title": "Medusamon: Pass (choke to 3) instead of hard-playing Lv.5/Lv.6 into empty Three Musketeers board",
+  "description": "Medusamon (Seat 1) opens Turn 1 Main at 0 memory against an empty Three Musketeers board with a brick hand of only unreduced Lv.5/Lv.6 Digimon (BT21-024, BT21-024, BT21-025, BT24-016, BT24-016). Passing (action 62) chokes the opponent to 3 memory and preserves the high-level stack pieces; hard-playing any Lv.5/Lv.6 dumps 7-13 memory into an empty board.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "medusamon",
+    "memory-discipline",
+    "anti-lv5-dump",
+    "choke"
+  ],
+  "source": {
+    "kind": "audit-50-games",
+    "matchup": "Medusamon vs Three Musketeers",
+    "turn_count": 1
+  },
+  "decks": {
+    "1": [
+      "BT21-001",
+      "BT21-001",
+      "BT21-001",
+      "BT21-001",
+      "BT21-008",
+      "BT21-008",
+      "BT21-008",
+      "BT21-008",
+      "BT21-017",
+      "BT21-017",
+      "BT21-017",
+      "BT21-024",
+      "BT21-024",
+      "BT21-025",
+      "BT21-081",
+      "BT21-081",
+      "BT21-081",
+      "BT21-093",
+      "BT24-008",
+      "BT24-008",
+      "BT24-008",
+      "BT24-011",
+      "BT24-011",
+      "BT24-012",
+      "BT24-012",
+      "BT24-016",
+      "BT24-016",
+      "BT24-016",
+      "BT24-016",
+      "BT24-018",
+      "BT24-018",
+      "BT24-018",
+      "BT24-082",
+      "BT24-082",
+      "BT24-082",
+      "BT8-097",
+      "BT8-097",
+      "EX11-008",
+      "EX11-008",
+      "EX11-008",
+      "EX11-012",
+      "EX11-012",
+      "EX11-012",
+      "EX11-012",
+      "EX11-054",
+      "LM-027",
+      "LM-055",
+      "LM-057",
+      "LM-059",
+      "LM-061",
+      "P-035",
+      "P-035",
+      "P-189",
+      "P-189"
+    ],
+    "2": [
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT21-071",
+      "BT21-071",
+      "BT21-071",
+      "BT21-074",
+      "BT24-088",
+      "BT24-088",
+      "BT24-088",
+      "BT24-088",
+      "BT25-078",
+      "BT25-078",
+      "BT25-078",
+      "BT25-078",
+      "BT25-082",
+      "BT25-082",
+      "BT25-082",
+      "BT25-082",
+      "BT25-083",
+      "BT25-083",
+      "BT25-083",
+      "BT25-083",
+      "BT25-085",
+      "BT25-085",
+      "BT25-085",
+      "BT25-085",
+      "BT25-092",
+      "BT25-092",
+      "BT25-092",
+      "BT25-092",
+      "BT26-021",
+      "BT26-078",
+      "BT26-083",
+      "EX7-008",
+      "EX7-008",
+      "EX7-051",
+      "EX7-051",
+      "EX7-051",
+      "EX7-051",
+      "EX7-070",
+      "EX7-071",
+      "EX7-071",
+      "EX7-071",
+      "EX7-071",
+      "EX7-073",
+      "EX7-073",
+      "LM-067",
+      "LM-067",
+      "P-180",
+      "P-180",
+      "P-180",
+      "P-180"
+    ]
+  },
+  "seed": 42,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 0,
+      "phase": "Main",
+      "turn": 1,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT21-001"
+        ],
+        "hand": [
+          "BT21-024",
+          "BT21-024",
+          "BT21-025",
+          "BT24-016",
+          "BT24-016"
+        ],
+        "security": [
+          "BT21-008",
+          "BT21-008",
+          "BT21-008",
+          "BT21-008",
+          "BT21-017"
+        ],
+        "deck_top": [
+          "BT21-017",
+          "BT21-017",
+          "BT21-081",
+          "BT21-081",
+          "BT21-081",
+          "BT21-093",
+          "BT24-008",
+          "BT24-008",
+          "BT24-008",
+          "BT24-011",
+          "BT24-011",
+          "BT24-012",
+          "BT24-012",
+          "BT24-016",
+          "BT24-016",
+          "BT24-018",
+          "BT24-018",
+          "BT24-018",
+          "BT24-082",
+          "BT24-082",
+          "BT24-082",
+          "BT8-097",
+          "BT8-097",
+          "EX11-008",
+          "EX11-008",
+          "EX11-008",
+          "EX11-012",
+          "EX11-012",
+          "EX11-012",
+          "EX11-012",
+          "EX11-054",
+          "LM-027",
+          "LM-055",
+          "LM-057",
+          "LM-059",
+          "LM-061",
+          "P-035",
+          "P-035",
+          "P-189",
+          "P-189"
+        ],
+        "egg_deck": [
+          "BT21-001",
+          "BT21-001",
+          "BT21-001"
+        ],
+        "field": [],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "hand": [
+          "BT21-071",
+          "BT21-071",
+          "BT21-071",
+          "BT21-074",
+          "BT24-088"
+        ],
+        "security": [
+          "BT24-088",
+          "BT24-088",
+          "BT24-088",
+          "BT25-078",
+          "BT25-078"
+        ],
+        "deck_top": [
+          "BT25-078",
+          "BT25-078",
+          "BT25-082",
+          "BT25-082",
+          "BT25-082",
+          "BT25-082",
+          "BT25-083",
+          "BT25-083",
+          "BT25-083",
+          "BT25-083",
+          "BT25-085",
+          "BT25-085",
+          "BT25-085",
+          "BT25-085",
+          "BT25-092",
+          "BT25-092",
+          "BT25-092",
+          "BT25-092",
+          "BT26-021",
+          "BT26-078",
+          "BT26-083",
+          "EX7-008",
+          "EX7-008",
+          "EX7-051",
+          "EX7-051",
+          "EX7-051",
+          "EX7-051",
+          "EX7-070",
+          "EX7-071",
+          "EX7-071",
+          "EX7-071",
+          "EX7-071",
+          "EX7-073",
+          "EX7-073",
+          "LM-067",
+          "LM-067",
+          "P-180",
+          "P-180",
+          "P-180",
+          "P-180"
+        ],
+        "egg_deck": [
+          "BT25-005",
+          "BT25-005",
+          "BT25-005",
+          "BT25-005"
+        ],
+        "field": [],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "choke_pass_to_3",
+      "name": "Pass (62) to choke opponent to 3 memory",
+      "role": "target",
+      "actions": [
+        62
+      ]
+    },
+    {
+      "id": "avoid_dump_0",
+      "name": "Avoid raw hard-play: Play Cyberdramon from hand 0",
+      "role": "avoid",
+      "actions": [
+        0
+      ]
+    },
+    {
+      "id": "avoid_dump_1",
+      "name": "Avoid raw hard-play: Play Cyberdramon from hand 1",
+      "role": "avoid",
+      "actions": [
+        1
+      ]
+    },
+    {
+      "id": "avoid_dump_2",
+      "name": "Avoid raw hard-play: Play Lamiamon from hand 2",
+      "role": "avoid",
+      "actions": [
+        2
+      ]
+    },
+    {
+      "id": "avoid_dump_3",
+      "name": "Avoid raw hard-play: Play Lamiamon from hand 3",
+      "role": "avoid",
+      "actions": [
+        3
+      ]
+    },
+    {
+      "id": "avoid_dump_4",
+      "name": "Avoid raw hard-play: Play Lamiamon from hand 4",
+      "role": "avoid",
+      "actions": [
+        4
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Pass (62) to choke opponent to 3 memory"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        0
+      ],
+      "label": "Do NOT dump memory with Play Cyberdramon from hand 0"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT dump memory with Play Cyberdramon from hand 1"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT dump memory with Play Lamiamon from hand 2"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        3
+      ],
+      "label": "Do NOT dump memory with Play Lamiamon from hand 3"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        4
+      ],
+      "label": "Do NOT dump memory with Play Lamiamon from hand 4"
+    }
+  ],
+  "assertions": {
+    "engine": [],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": []
+}

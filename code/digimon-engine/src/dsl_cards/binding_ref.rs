@@ -53,17 +53,40 @@ pub fn resolve_binding_ref(
             };
             permanent.card_sources.last().map(|card| ResolvedBinding::Card(card.handle()))
         }
-        CompiledBindingRef::Carrier => ctx.source_permanent.map(ResolvedBinding::Permanent),
-        CompiledBindingRef::AttackTarget => ctx
-            .game
-            .pending_attack
-            .as_ref()
-            .and_then(|atk| match atk.effective_target {
-                crate::selection::AttackTarget::Digimon(defender) => {
-                    Some(ResolvedBinding::Permanent(defender))
-                }
-                _ => None,
-            }),
+        CompiledBindingRef::Carrier => {
+            if bindings.selected_identity_pin("carrier").is_some()
+                || bindings.get_ref("carrier").is_some()
+            {
+                resolve_binding_ref(
+                    &CompiledBindingRef::Named("carrier".to_string()),
+                    ctx,
+                    bindings,
+                )
+            } else {
+                ctx.source_permanent.map(ResolvedBinding::Permanent)
+            }
+        }
+        CompiledBindingRef::AttackTarget => {
+            if bindings.selected_identity_pin("attack_target").is_some()
+                || bindings.get_ref("attack_target").is_some()
+            {
+                resolve_binding_ref(
+                    &CompiledBindingRef::Named("attack_target".to_string()),
+                    ctx,
+                    bindings,
+                )
+            } else {
+                ctx.game
+                    .pending_attack
+                    .as_ref()
+                    .and_then(|atk| match atk.effective_target {
+                        crate::selection::AttackTarget::Digimon(defender) => {
+                            Some(ResolvedBinding::Permanent(defender))
+                        }
+                        _ => None,
+                    })
+            }
+        }
         // The permissive sibling of `Permanent(name)`: the battle-area permanent
         // that currently carries the played card, even after it was buried
         // under a digivolve (BT16-084's delayed "return it to the hand").

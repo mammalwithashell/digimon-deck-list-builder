@@ -269,3 +269,102 @@ fn bt25_038_inherited_security_removed_clause_structure() {
         "inherited -4000 clause must be [Once Per Turn]"
     );
 }
+
+#[test]
+fn bt25_038_select_different_carrier_places_chosen_carriers_source_as_security() {
+    use digimon_engine::action::space::encode_attack;
+    use digimon_engine::selection::SelectionKind;
+
+    // Reproduces 77351796: BT25-038 (`bind_as: carrier`) selects a DIFFERENT
+    // own Digimon (`ally`, slot 1) that holds the [Angel] source, while
+    // `ctx.source_permanent` (`shak`, slot 0) has no [Angel] source.
+    // Explicit `bindings["carrier"]` must shadow `CompiledBindingRef::Carrier`.
+    let mut runner = base().start();
+    runner.game.turn_count = 1;
+    let shak = runner.place_stack(0, &["FILL", CARD_ID]);
+    let ally = runner.place_stack(0, &["ANGEL-LV4", "OPP-DIGI"]);
+    let sec_before = runner.security_count(0);
+
+    runner.fire_on_play(0, shak.index as usize);
+
+    // Step 0: optional clause accept prompt (Replacement -> yes).
+    if let Some(sel) = runner.pending_selection() {
+        if sel.kind == SelectionKind::Replacement {
+            let accept = sel.valid_action_ids[0];
+            runner
+                .game
+                .resolve_selection(0, accept)
+                .expect("accept optional BT25-038 [On Play]");
+        }
+    }
+
+    // Step 1: zone choice -> index 1 ("From your Digimon's digivolution cards").
+    let sel = runner.pending_selection().expect("zone choice prompt");
+    assert_eq!(sel.kind, SelectionKind::EffectChoice);
+    let from_sources_action = sel.valid_action_ids[1];
+    runner
+        .game
+        .resolve_selection(0, from_sources_action)
+        .expect("choose From your Digimon's digivolution cards");
+
+    // Step 2: select_own_permanent (bind_as: carrier) -> choose slot 1 (`ally`).
+    let sel = runner.pending_selection().expect("carrier prompt");
+    assert_eq!(sel.kind, SelectionKind::OwnField);
+    let ally_action = encode_attack(0, ally.index as u16);
+    assert!(
+        sel.valid_action_ids.contains(&ally_action),
+        "ally with [Angel] source must be a valid carrier: {:?}",
+        sel.valid_action_ids
+    );
+    runner
+        .game
+        .resolve_selection(0, ally_action)
+        .expect("choose ally as carrier");
+
+    // Step 3: select_material (of_permanent: carrier) -> must open on `ally`
+    // and offer ANGEL-LV4, NOT silently fall back to `shak` (`source_permanent`).
+    let sel = runner
+        .pending_selection()
+        .expect("select_material must open on the chosen carrier (ally)");
+    assert_eq!(sel.kind, SelectionKind::Material);
+    let mat_action = sel.valid_action_ids[0];
+    runner
+        .game
+        .resolve_selection(0, mat_action)
+        .expect("choose ANGEL-LV4 source from ally");
+
+    // Step 4: Top/Bottom security choice -> Top (index 0).
+    let sel = runner.pending_selection().expect("top/bottom security prompt");
+    assert_eq!(sel.kind, SelectionKind::EffectChoice);
+    let top_action = sel.valid_action_ids[0];
+    runner
+        .game
+        .resolve_selection(0, top_action)
+        .expect("place as top security card");
+
+    // Verify ANGEL-LV4 moved from `ally` to P0's top security while `shak` kept its source.
+    assert_eq!(runner.security_count(0), sec_before + 1);
+    assert_eq!(
+        runner.game.players[0].battle_area[ally.index as usize]
+            .card_sources
+            .len(),
+        1,
+        "ally gave up its ANGEL-LV4 digivolution card"
+    );
+    assert_eq!(
+        runner.game.players[0].battle_area[shak.index as usize]
+            .card_sources
+            .len(),
+        2,
+        "source BT25-038 kept its own digivolution card"
+    );
+    let top_sec = runner.game.players[0]
+        .security
+        .last()
+        .expect("top security present");
+    assert_eq!(
+        top_sec.card_id(&runner.game.card_data),
+        "ANGEL-LV4",
+        "ANGEL-LV4 from chosen carrier placed as top security card"
+    );
+}

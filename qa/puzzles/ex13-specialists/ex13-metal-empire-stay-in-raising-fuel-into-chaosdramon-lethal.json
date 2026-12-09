@@ -1,0 +1,396 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-metal-empire-stay-in-raising-fuel-into-chaosdramon-lethal",
+  "title": "Metal Empire: Stay in Raising (62) to Climb Megadramon Safely & Search HiAndromon Before Next-Turn Machinedramon + Chaosdramon DNA Lethal",
+  "description": "Metal Empire (Seat 1) enters Turn 3 Breeding at 5 memory with a Lv.4 Machine stack (EX12-054 Guardromon) in Breeding, 5 own security, and EX12-064 Megadramon + EX12-073 Giant Meat + EX12-060 Chaosdramon in hand (no Lv.6 yet). Opponent (SW) controls bare unsuspended 13000 DP <Raid> EX12-048 SeitenGokuumon (immune to <De-Digivolve>) and 2 non-bomb security. Prematurely promoting Guardromon (61) leaves at best a 7000 DP Megadramon exposed in the Battle Area to be <Raid>-deleted by 13000 DP SeitenGokuumon on Opponent's turn. Staying in Raising (62), digivolving Guardromon into Megadramon in Breeding (cost 3), and playing Giant Meat (cost 3) searches EX12-058 HiAndromon while choking Opponent to 1 memory; Seat 1 safely absorbs one security check (5 -> 4), then promotes on Turn 5 into HiAndromon -> free-play EX12-059 Machinedramon (trashing 2 Cyborgs to fuel source tucking) -> 23000 DP <Alliance> 2-security break -> 0-cost DNA into unsuspended Chaosdramon for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "metal-empire",
+    "patience",
+    "stay-in-raising",
+    "machinedramon",
+    "chaosdramon",
+    "dna-digivolve",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Metal Empire vs SW",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "EX12-003",
+      "EX12-003",
+      "EX12-003",
+      "EX12-003",
+      "EX12-008",
+      "EX12-008",
+      "EX12-008",
+      "EX12-008",
+      "EX12-010",
+      "EX12-010",
+      "EX12-010",
+      "EX12-016",
+      "EX12-016",
+      "EX12-016",
+      "EX12-035",
+      "EX12-035",
+      "EX12-035",
+      "EX12-038",
+      "EX12-038",
+      "EX12-038",
+      "EX12-038",
+      "EX12-041",
+      "EX12-041",
+      "EX12-041",
+      "EX12-041",
+      "EX12-053",
+      "EX12-053",
+      "EX12-053",
+      "EX12-053",
+      "EX12-054",
+      "EX12-054",
+      "EX12-054",
+      "EX12-054",
+      "EX12-055",
+      "EX12-055",
+      "EX12-055",
+      "EX12-055",
+      "EX12-058",
+      "EX12-058",
+      "EX12-059",
+      "EX12-059",
+      "EX12-059",
+      "EX12-060",
+      "EX12-060",
+      "EX12-060",
+      "EX12-064",
+      "EX12-064",
+      "EX12-072",
+      "EX12-072",
+      "EX12-072",
+      "EX12-073",
+      "EX12-073",
+      "EX12-073",
+      "EX13-054"
+    ],
+    "2": [
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "EX12-002",
+      "BT26-104",
+      "BT26-104",
+      "BT26-104",
+      "BT26-104",
+      "EX1-066",
+      "EX12-006",
+      "EX12-006",
+      "EX12-006",
+      "EX12-006",
+      "EX12-012",
+      "EX12-012",
+      "EX12-012",
+      "EX12-012",
+      "EX12-015",
+      "EX12-015",
+      "EX12-022",
+      "EX12-022",
+      "EX12-022",
+      "EX12-022",
+      "EX12-029",
+      "EX12-029",
+      "EX12-029",
+      "EX12-034",
+      "EX12-034",
+      "EX12-034",
+      "EX12-039",
+      "EX12-039",
+      "EX12-039",
+      "EX12-043",
+      "EX12-043",
+      "EX12-043",
+      "EX12-043",
+      "EX12-045",
+      "EX12-045",
+      "EX12-045",
+      "EX12-045",
+      "EX12-048",
+      "EX12-048",
+      "EX12-048",
+      "EX12-048",
+      "EX12-056",
+      "EX12-056",
+      "EX12-056",
+      "EX12-056",
+      "EX12-071",
+      "EX12-071",
+      "EX12-071",
+      "EX12-071",
+      "EX12-074",
+      "EX12-074"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 5,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "EX12-003",
+          "EX12-053",
+          "EX12-054"
+        ],
+        "deck_top": [
+          "EX12-054",
+          "EX12-058",
+          "EX12-010",
+          "EX12-010",
+          "EX12-041",
+          "EX12-041",
+          "EX12-059",
+          "EX12-064",
+          "EX12-055",
+          "EX12-041",
+          "EX12-016",
+          "EX12-016",
+          "EX12-035",
+          "EX12-035",
+          "EX12-035",
+          "EX12-038",
+          "EX12-038",
+          "EX12-038",
+          "EX12-038",
+          "EX12-041",
+          "EX12-053",
+          "EX12-053",
+          "EX12-053",
+          "EX12-054",
+          "EX12-054",
+          "EX12-055",
+          "EX12-055",
+          "EX12-058",
+          "EX12-059",
+          "EX12-059",
+          "EX12-060",
+          "EX12-060",
+          "EX12-072",
+          "EX12-072",
+          "EX12-072",
+          "EX12-073",
+          "EX12-073",
+          "EX13-054"
+        ],
+        "egg_deck": [
+          "EX12-003",
+          "EX12-003",
+          "EX12-003"
+        ],
+        "field": [],
+        "hand": [
+          "EX12-064",
+          "EX12-073",
+          "EX12-060"
+        ],
+        "security": [
+          "EX12-008",
+          "EX12-008",
+          "EX12-008",
+          "EX12-008",
+          "EX12-010"
+        ],
+        "trash": [
+          "EX12-055",
+          "EX12-016"
+        ]
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "EX12-048",
+          "BT26-104",
+          "BT26-104",
+          "BT26-104",
+          "BT26-104",
+          "EX1-066",
+          "EX12-006",
+          "EX12-006",
+          "EX12-006",
+          "EX12-012",
+          "EX12-012",
+          "EX12-012",
+          "EX12-012",
+          "EX12-015",
+          "EX12-015",
+          "EX12-022",
+          "EX12-022",
+          "EX12-022",
+          "EX12-029",
+          "EX12-029",
+          "EX12-029",
+          "EX12-034",
+          "EX12-034",
+          "EX12-034",
+          "EX12-039",
+          "EX12-039",
+          "EX12-039",
+          "EX12-043",
+          "EX12-043",
+          "EX12-043",
+          "EX12-043",
+          "EX12-045",
+          "EX12-045",
+          "EX12-045",
+          "EX12-045",
+          "EX12-048",
+          "EX12-048",
+          "EX12-056",
+          "EX12-056",
+          "EX12-056",
+          "EX12-056",
+          "EX12-071",
+          "EX12-071",
+          "EX12-071",
+          "EX12-071",
+          "EX12-074",
+          "EX12-074"
+        ],
+        "egg_deck": [],
+        "field": [
+          {
+            "is_suspended": false,
+            "stack": [
+              "EX12-048"
+            ],
+            "turn_played": 2
+          }
+        ],
+        "hand": [],
+        "security": [
+          "EX12-006",
+          "EX12-022"
+        ],
+        "trash": [
+          "EX12-002",
+          "EX12-002",
+          "EX12-002",
+          "EX12-002"
+        ]
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_setup_meat_into_next_turn_chaosdramon_lethal",
+      "name": "Stay in Raising (62) -> evo Megadramon in Breeding -> Giant Meat search HiAndromon -> absorb hit -> promote -> HiAndromon free-plays Machinedramon -> Alliance 2-check -> 0-cost DNA Chaosdramon lethal",
+      "role": "target",
+      "actions": [
+        62,
+        414,
+        30,
+        0,
+        30,
+        30,
+        30,
+        61,
+        431,
+        30,
+        100,
+        33,
+        33,
+        129,
+        102,
+        62,
+        63,
+        1,
+        2,
+        33,
+        33,
+        129,
+        100
+      ]
+    },
+    {
+      "id": "avoid_premature_promote_into_raid",
+      "name": "Prematurely promote Lv.4 Guardromon (61) into 13000 DP <Raid> SeitenGokuumon",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) to protect breeding stack and search HiAndromon"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising setup line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote Guardromon (action 61) into 13000 DP <Raid>"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    },
+    {
+      "source_card_id": "EX12-048",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "source_card_id": null,
+      "phase": "Main",
+      "accept_optional": false,
+      "prefer_label_contains": null
+    }
+  ]
+}

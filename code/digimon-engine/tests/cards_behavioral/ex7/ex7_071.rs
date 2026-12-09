@@ -553,6 +553,101 @@ effects:
     );
 }
 
+/// Regression test (`predicate.rs::trashed_source_card_id_is`):
+/// "When effects trash this card from digivolution cards, gain 1 memory"
+/// (DCGO `CanTriggerOnTrashSelfDigivolutionCard`) must trigger ONLY on the
+/// physical card instance that was trashed — NOT on another copy of EX7-071
+/// remaining in the same stack or under another Digimon on the battle area.
+#[test]
+fn ex7_071_trashing_one_copy_does_not_trigger_remaining_copies_on_field() {
+    const TRASHER_YAML: &str = r#"
+card: DSL-EX7-071-TRASHER-ONE
+name: Sources Trasher One
+kind: digimon
+level: 4
+color: [purple]
+cost: 0
+dp: 3000
+effects:
+  - when: on_play
+    summary: "[On Play] Trash 1 of your own digivolution sources"
+    process:
+      - select_own_sources:
+          min: 1
+          max: 1
+          bind_as: cost_sources
+          prompt: "Trash 1 digivolution source"
+          then:
+            - trash_selected_sources: { source_refs: cost_sources }
+"#;
+    let mut runner = base_builder()
+        .from_dsl_yaml(TRASHER_YAML)
+        .expect("inline trasher fixture compiles")
+        .memory(0)
+        .start();
+
+    // Two copies of EX7-071 under the trasher, plus a third copy under another Digimon.
+    let stack = runner.place_stack(0, &["EX7-071", "EX7-071", "DSL-EX7-071-TRASHER-ONE"]);
+    let _other = runner.place_stack(0, &["EX7-071", "TM-OWN"]);
+
+    let memory_before = runner.memory();
+    runner.fire_on_play(0, stack.index as usize);
+    drain_prompts(&mut runner);
+
+    assert_eq!(
+        runner.memory(),
+        memory_before + 1,
+        "trashing 1 EX7-071 while 2 other copies remain on the field must gain exactly +1 memory, not +3"
+    );
+}
+
+/// Simultaneous multi-trash guard: trashing 2 of 3 EX7-071 copies in the same
+/// source-trash event must trigger each trashed copy once (+2 memory total),
+/// and must NOT trigger the 3rd copy remaining under the host.
+#[test]
+fn ex7_071_trashing_two_copies_simultaneously_gains_two_memory() {
+    const TRASHER2_YAML: &str = r#"
+card: DSL-EX7-071-TRASHER-TWO
+name: Sources Trasher Two
+kind: digimon
+level: 4
+color: [purple]
+cost: 0
+dp: 3000
+effects:
+  - when: on_play
+    summary: "[On Play] Trash 2 of your own digivolution sources"
+    process:
+      - select_own_sources:
+          min: 2
+          max: 2
+          bind_as: cost_sources
+          prompt: "Trash 2 digivolution sources"
+          then:
+            - trash_selected_sources: { source_refs: cost_sources }
+"#;
+    let mut runner = base_builder()
+        .from_dsl_yaml(TRASHER2_YAML)
+        .expect("inline trasher-2 fixture compiles")
+        .memory(0)
+        .start();
+
+    let stack = runner.place_stack(
+        0,
+        &["EX7-071", "EX7-071", "EX7-071", "DSL-EX7-071-TRASHER-TWO"],
+    );
+
+    let memory_before = runner.memory();
+    runner.fire_on_play(0, stack.index as usize);
+    drain_prompts(&mut runner);
+
+    assert_eq!(
+        runner.memory(),
+        memory_before + 2,
+        "trashing 2 of 3 EX7-071 sources simultaneously must gain exactly +2 memory"
+    );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SECTION 5 — [Security]: same triple delete, no self-placement
 // ─────────────────────────────────────────────────────────────────────────────

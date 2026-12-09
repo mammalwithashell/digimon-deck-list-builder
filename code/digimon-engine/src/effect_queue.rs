@@ -1887,7 +1887,8 @@ impl Game {
             let mut guard: u16 = 0;
             loop {
                 self.capture_queued_effect_identities();
-                if self.pending_selection.is_some() || self.game_over {
+                if self.draining_deferred > 0 || self.pending_selection.is_some() || self.game_over
+                {
                     break;
                 }
                 // Explicit termination: a pass that acted but changed nothing
@@ -2002,7 +2003,10 @@ impl Game {
     /// resolution isn't parked on a selection — so it never fires between the
     /// sub-steps of one resolving effect (Q6/Q13/Q14).
     fn rules_check_between_queued_effects(&mut self) {
-        if self.effect_drain_depth == 1 && self.pending_selection.is_none() {
+        if self.effect_drain_depth == 1
+            && self.draining_deferred == 0
+            && self.pending_selection.is_none()
+        {
             // §15-4-3-3: a rule check's triggers trigger simultaneously with
             // the others at that timing -- release the finished effect's
             // window triggers BEFORE the rule check's nested drain stamps its
@@ -5587,9 +5591,25 @@ impl Game {
         }
 
         if let Some(process) = &effect.process {
+            let source_card_handle = qe.attribution_source_card.unwrap_or(qe.source_card);
+            let card_name = self
+                .card_data_for_handle(source_card_handle)
+                .map(|cd| cd.card_name.clone())
+                .unwrap_or_else(|| qe.card_id.clone());
+            let summary = (!effect.name.is_empty()).then(|| effect.name.clone());
+            let seq = self.next_event_seq();
+            self.events.push(crate::events::GameEvent::EffectActivated {
+                seq,
+                player: qe.controller,
+                source_card_id: qe.card_id.clone(),
+                source_card_name: card_name,
+                source_slot: qe.source_permanent.map(|p| p.index),
+                timing: format!("{:?}", qe.timing),
+                summary,
+            });
             let mut ctx = EffectContext::new_with_source_kind(
                 self,
-                qe.attribution_source_card.unwrap_or(qe.source_card),
+                source_card_handle,
                 qe.source_permanent,
                 qe.attribution_source_kind.unwrap_or(qe.source_kind),
                 qe.controller,
@@ -5638,9 +5658,25 @@ impl Game {
         }
 
         if let Some(process) = &effect.process {
+            let source_card_handle = qe.attribution_source_card.unwrap_or(qe.source_card);
+            let card_name = self
+                .card_data_for_handle(source_card_handle)
+                .map(|cd| cd.card_name.clone())
+                .unwrap_or_else(|| qe.card_id.clone());
+            let summary = (!effect.name.is_empty()).then(|| effect.name.clone());
+            let seq = self.next_event_seq();
+            self.events.push(crate::events::GameEvent::EffectActivated {
+                seq,
+                player: qe.controller,
+                source_card_id: qe.card_id.clone(),
+                source_card_name: card_name,
+                source_slot: qe.source_permanent.map(|p| p.index),
+                timing: format!("{:?}", qe.timing),
+                summary,
+            });
             let mut ctx = EffectContext::new_with_source_kind(
                 self,
-                qe.attribution_source_card.unwrap_or(qe.source_card),
+                source_card_handle,
                 qe.source_permanent,
                 qe.attribution_source_kind.unwrap_or(qe.source_kind),
                 qe.controller,

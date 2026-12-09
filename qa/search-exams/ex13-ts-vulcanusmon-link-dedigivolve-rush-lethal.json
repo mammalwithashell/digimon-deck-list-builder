@@ -1,0 +1,379 @@
+{
+  "schema": "search-exam-v1",
+  "id": "ex13-ts-vulcanusmon-link-dedigivolve-rush-lethal",
+  "title": "TS Vulcanusmon: Play Cost-Reduced Vulcanusmon (-5 Cost), Dual-Link Divine Arms \u03a9 + Tidal Stream to Mass <De-Digivolve 2> Both Blockers, Clear 2 Security & Cross Arts Unsuspend Lethal",
+  "why": "TS Vulcanusmon (Seat 1) enters Turn 4 Main at 3 memory controlling suspended BT25-064 ToyAgumon and unsuspended BT24-085 Dan Yuki & Kanan Yuki, with BT25-101 Divine Arms Version \u03a9 + BT24-091 Tidal Stream in trash and BT25-075 Vulcanusmon + BT26-101 Cross Arts + BT25-008 Coronamon in hand. Opponent (Adventure Omni) controls two unsuspended AD1-009 BlitzGreymon stacks (12000 DP <Blocker>) and 2 non-bomb security (ST20-02, ST21-10). Playing Coronamon first ties the Digimon count (2 == 2), shutting off Vulcanusmon's -5 play cost reduction; casting Cross Arts first passes turn at -1 memory. Playing Vulcanusmon first for 7 memory (3 -> -4) free-links Divine Arms Version \u03a9 (<Security A. +1>) and Tidal Stream (+2000 DP) onto Vulcanusmon to mass <De-Digivolve 2> both BlitzGreymon stacks down to Lv.4 vanillas (stripping both <Blocker>s), triggers Vulcanusmon's on-link <Rush> attack to clear both security (2 -> 0), and triggers Dan & Kanan at End of Turn to cast Cross Arts for free (cost 4 <= opponent's 4 memory), unsuspending Vulcanusmon for the lethal final swing.",
+  "source": {
+    "kind": "composed",
+    "matchup": "TS Vulcanusmon vs Adventure Omni",
+    "turn_count": 4
+  },
+  "model": {
+    "name": "generalist-benchmark",
+    "sha256": ""
+  },
+  "setup": {
+    "decks": [
+      [
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT25-001",
+        "BT24-010",
+        "BT24-058",
+        "BT24-058",
+        "BT24-058",
+        "BT24-085",
+        "BT24-085",
+        "BT24-085",
+        "BT24-091",
+        "BT24-091",
+        "BT24-091",
+        "BT24-091",
+        "BT24-095",
+        "BT24-100",
+        "BT24-100",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-008",
+        "BT25-020",
+        "BT25-020",
+        "BT25-062",
+        "BT25-062",
+        "BT25-064",
+        "BT25-064",
+        "BT25-064",
+        "BT25-064",
+        "BT25-075",
+        "BT25-075",
+        "BT25-075",
+        "BT25-075",
+        "BT25-091",
+        "BT25-100",
+        "BT25-100",
+        "BT25-101",
+        "BT25-101",
+        "BT25-101",
+        "BT25-101",
+        "BT25-102",
+        "BT25-102",
+        "BT25-102",
+        "BT26-067",
+        "BT26-067",
+        "BT26-090",
+        "BT26-090",
+        "BT26-101",
+        "BT26-101",
+        "BT8-097",
+        "BT8-097",
+        "BT9-103",
+        "BT9-103"
+      ],
+      [
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "ST21-01",
+        "AD1-009",
+        "AD1-009",
+        "AD1-014",
+        "AD1-014",
+        "AD1-014",
+        "AD1-019",
+        "AD1-019",
+        "AD1-019",
+        "AD1-022",
+        "AD1-022",
+        "AD1-022",
+        "BT21-061",
+        "BT21-061",
+        "BT21-067",
+        "BT21-075",
+        "BT21-075",
+        "BT21-075",
+        "BT21-102",
+        "BT21-102",
+        "EX1-066",
+        "EX13-073",
+        "EX13-073",
+        "EX13-073",
+        "EX13-077",
+        "EX13-077",
+        "EX13-077",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-02",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-03",
+        "ST20-06",
+        "ST20-06",
+        "ST20-06",
+        "ST21-05",
+        "ST21-05",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-07",
+        "ST21-08",
+        "ST21-08",
+        "ST21-08",
+        "ST21-09",
+        "ST21-10",
+        "ST21-10",
+        "ST21-10"
+      ]
+    ],
+    "game_seed": 0,
+    "actions": [],
+    "staged": {
+      "state": {
+        "memory": 3,
+        "phase": "Main",
+        "turn": 4,
+        "first_player": 1
+      },
+      "zones": {
+        "1": {
+          "breeding": null,
+          "deck_top": [
+            "BT25-075",
+            "BT25-075",
+            "BT25-020",
+            "BT25-020",
+            "BT24-091",
+            "BT24-091",
+            "BT24-010",
+            "BT24-058",
+            "BT24-058",
+            "BT24-058",
+            "BT24-085",
+            "BT24-085",
+            "BT24-091",
+            "BT24-095",
+            "BT24-100",
+            "BT24-100",
+            "BT25-008",
+            "BT25-008",
+            "BT25-062",
+            "BT25-062",
+            "BT25-064",
+            "BT25-064",
+            "BT25-064",
+            "BT25-075",
+            "BT25-091",
+            "BT25-100",
+            "BT25-100",
+            "BT25-101",
+            "BT25-101",
+            "BT25-101",
+            "BT25-102",
+            "BT25-102",
+            "BT25-102",
+            "BT26-067",
+            "BT26-067",
+            "BT26-090",
+            "BT26-090",
+            "BT26-101",
+            "BT8-097",
+            "BT8-097",
+            "BT9-103",
+            "BT9-103"
+          ],
+          "egg_deck": [
+            "BT25-001",
+            "BT25-001",
+            "BT25-001",
+            "BT25-001"
+          ],
+          "field": [
+            {
+              "is_suspended": true,
+              "stack": [
+                "BT25-064"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "BT24-085"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "BT25-075",
+            "BT26-101",
+            "BT25-008"
+          ],
+          "security": [
+            "BT25-008"
+          ],
+          "trash": [
+            "BT25-101",
+            "BT24-091"
+          ]
+        },
+        "2": {
+          "breeding": [
+            "ST21-01",
+            "AD1-014"
+          ],
+          "deck_top": [
+            "AD1-014",
+            "AD1-014",
+            "EX13-077",
+            "EX13-077",
+            "AD1-019",
+            "AD1-019",
+            "AD1-019",
+            "AD1-022",
+            "AD1-022",
+            "AD1-022",
+            "BT21-061",
+            "BT21-067",
+            "BT21-075",
+            "BT21-075",
+            "BT21-075",
+            "BT21-102",
+            "BT21-102",
+            "EX1-066",
+            "EX13-073",
+            "EX13-073",
+            "EX13-073",
+            "ST20-02",
+            "ST20-02",
+            "ST20-03",
+            "ST20-03",
+            "ST20-03",
+            "ST20-06",
+            "ST20-06",
+            "ST20-06",
+            "ST21-05",
+            "ST21-05",
+            "ST21-07",
+            "ST21-07",
+            "ST21-07",
+            "ST21-08",
+            "ST21-08",
+            "ST21-10",
+            "ST21-10"
+          ],
+          "egg_deck": [
+            "ST21-01",
+            "ST21-01",
+            "ST21-01"
+          ],
+          "field": [
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST20-02",
+                "ST20-03",
+                "BT21-061",
+                "AD1-009"
+              ],
+              "turn_played": 2
+            },
+            {
+              "is_suspended": false,
+              "stack": [
+                "ST21-07",
+                "ST21-08",
+                "ST21-09",
+                "AD1-009"
+              ],
+              "turn_played": 2
+            }
+          ],
+          "hand": [
+            "EX13-077"
+          ],
+          "security": [
+            "ST20-02",
+            "ST21-10"
+          ],
+          "trash": []
+        }
+      }
+    }
+  },
+  "search": {
+    "viewer": 0,
+    "regime": "open-list",
+    "simulations": 320,
+    "worlds": 4,
+    "batch": 4,
+    "search_seed": 2026
+  },
+  "expectations": [
+    {
+      "kind": "chosen",
+      "plan": [
+        0
+      ],
+      "label": "Play cost-reduced BT25-075 Vulcanusmon first (root action 0) while fewer Digimon than opponent"
+    },
+    {
+      "kind": "visit_share_at_least",
+      "plan": [
+        0
+      ],
+      "share": 0.5,
+      "label": "BT25-075 Vulcanusmon dual-link <De-Digivolve 2> lethal line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        2
+      ],
+      "label": "Do NOT play Coronamon first (action 2), which turns off Vulcanusmon's -5 cost reduction"
+    },
+    {
+      "kind": "not_chosen",
+      "plan": [
+        1
+      ],
+      "label": "Do NOT cast Cross Arts from hand before playing Vulcanusmon (action 1)"
+    }
+  ],
+  "lines": {
+    "vulcanusmon_dual_link_dedigivolve_cross_arts_lethal": [
+      0,
+      1150,
+      102,
+      1150,
+      102,
+      30,
+      144,
+      100,
+      30,
+      0,
+      31,
+      102,
+      102,
+      144
+    ],
+    "avoid_play_coronamon_first": [
+      2
+    ],
+    "avoid_cast_cross_arts_first": [
+      1
+    ],
+    "avoid_pass_turn": [
+      62
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "source_card_id": null,
+      "phase": "BlockTiming",
+      "accept_optional": true,
+      "prefer_label_contains": null
+    }
+  ]
+}

@@ -512,13 +512,7 @@ impl<'a> Mcts<'a> {
         if mask.is_empty() {
             mask = measure("mask", || build_action_mask(&game, mover));
         }
-        let legal: Vec<u16> = mask
-            .iter()
-            .enumerate()
-            .filter(|(_, &m)| m > 0.5)
-            .map(|(i, _)| i as u16)
-            .collect();
-        if legal.is_empty() {
+        if !mask.iter().any(|&m| m > 0.5) {
             // Defensive: a non-terminal state with an empty mask is
             // unreachable in a well-formed game. Treat as a drawn terminal
             // rather than poisoning the tree.

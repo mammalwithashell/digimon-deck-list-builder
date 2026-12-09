@@ -1,0 +1,387 @@
+{
+  "schema": "studio-puzzle-v1",
+  "id": "ex13-three-musketeers-stay-in-raising-asuna-into-lethal",
+  "title": "Three Musketeers: Stay in Raising (62) to Set Up BT25-092 Asuna Shiroki, Absorb Hit, Then Promote BlackGatomon Into BeelStarmon + Bind Red Trigger + BeelStarmon X Lethal",
+  "description": "Three Musketeers (Seat 1) enters Turn 3 Breeding at 2 memory with BT25-005 Pagumon + BT25-078 Gazimon + BT25-082 BlackGatomon in Breeding, 0 Tamers on field, 5 non-bomb security, and BT25-092 Asuna Shiroki + BT25-085 BeelStarmon + EX7-073 BeelStarmon (X Antibody) + P-180 Bind Red Trigger + EX7-070 Der Blitz + BT25-078 Gazimon in hand. Opponent (Adventure Omni) controls unsuspended AD1-004 WarGreymon (12000 DP <Raid>) and 2 non-bomb security (ST20-02, ST21-07). Promoting BlackGatomon prematurely on Turn 3 (action 61) has no Tamer on board to unlock BlackGatomon's warp into BeelStarmon, so playing Asuna passes turn (-2 memory) and exposes BlackGatomon to WarGreymon's <Raid>. Staying in Raising (action 62), playing BT25-092 Asuna Shiroki, absorbing 1 security hit on Turn 4 (5 -> 4), and promoting on Turn 5 triggers Asuna's [Start of Your Main Phase] discard (+1 memory -> 4), uses Asuna's [Main] Option-trash discount to warp BlackGatomon into BT25-085 BeelStarmon (cost 3 -> 1 memory), casts P-180 Bind Red Trigger for free to trash security #1 and tuck under BeelStarmon, triggers inherited Pagumon to free-digivolve into EX7-073 BeelStarmon (X Antibody), trashes 2 Three Musketeers sources to delete WarGreymon and trash security #2, and attacks for lethal.",
+  "folder": "ex13-specialists",
+  "tags": [
+    "ex13",
+    "three-musketeers",
+    "stay-in-raising",
+    "breeding-patience",
+    "asuna-shiroki",
+    "beelstarmon",
+    "option-cast",
+    "lethal"
+  ],
+  "source": {
+    "kind": "composed",
+    "matchup": "Three Musketeers vs Adventure Omni",
+    "turn_count": 3
+  },
+  "decks": {
+    "1": [
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT25-005",
+      "BT21-071",
+      "BT21-071",
+      "BT21-071",
+      "BT24-088",
+      "BT24-088",
+      "BT24-088",
+      "BT24-088",
+      "BT25-078",
+      "BT25-078",
+      "BT25-078",
+      "BT25-078",
+      "BT25-082",
+      "BT25-082",
+      "BT25-082",
+      "BT25-082",
+      "BT25-083",
+      "BT25-083",
+      "BT25-083",
+      "BT25-083",
+      "BT25-085",
+      "BT25-085",
+      "BT25-085",
+      "BT25-085",
+      "BT25-092",
+      "BT25-092",
+      "BT25-092",
+      "BT25-092",
+      "BT26-083",
+      "EX7-008",
+      "EX7-008",
+      "EX7-008",
+      "EX7-051",
+      "EX7-051",
+      "EX7-051",
+      "EX7-070",
+      "EX7-070",
+      "EX7-071",
+      "EX7-071",
+      "EX7-071",
+      "EX7-073",
+      "EX7-073",
+      "EX7-073",
+      "LM-063",
+      "LM-067",
+      "LM-067",
+      "P-130",
+      "P-180",
+      "P-180",
+      "P-180",
+      "P-180"
+    ],
+    "2": [
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "ST21-01",
+      "AD1-004",
+      "AD1-004",
+      "AD1-014",
+      "AD1-014",
+      "AD1-014",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-019",
+      "AD1-022",
+      "AD1-022",
+      "AD1-022",
+      "AD1-025",
+      "BT21-061",
+      "BT21-061",
+      "BT21-061",
+      "BT21-067",
+      "BT21-075",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-073",
+      "EX13-077",
+      "EX13-077",
+      "EX9-019",
+      "EX9-019",
+      "EX9-019",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-02",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-03",
+      "ST20-05",
+      "ST20-05",
+      "ST21-06",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-07",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-08",
+      "ST21-09",
+      "ST21-09",
+      "ST21-10",
+      "ST21-10"
+    ]
+  },
+  "seed": 0,
+  "seat": 1,
+  "setup": {
+    "kind": "staged",
+    "state": {
+      "memory": 2,
+      "phase": "Breeding",
+      "turn": 3,
+      "first_player": 1
+    },
+    "zones": {
+      "1": {
+        "breeding": [
+          "BT25-005",
+          "BT25-078",
+          "BT25-082"
+        ],
+        "deck_top": [
+          "BT25-078",
+          "BT21-071",
+          "EX7-008",
+          "EX7-051",
+          "BT21-071",
+          "BT24-088",
+          "BT24-088",
+          "BT24-088",
+          "BT24-088",
+          "BT25-082",
+          "BT25-082",
+          "BT25-083",
+          "BT25-083",
+          "BT25-083",
+          "BT25-083",
+          "BT25-085",
+          "BT25-085",
+          "BT25-085",
+          "BT25-092",
+          "BT25-092",
+          "BT25-092",
+          "BT26-083",
+          "EX7-008",
+          "EX7-051",
+          "EX7-070",
+          "EX7-071",
+          "EX7-071",
+          "EX7-071",
+          "EX7-073",
+          "EX7-073",
+          "LM-063",
+          "LM-067",
+          "LM-067",
+          "P-130",
+          "P-180",
+          "P-180",
+          "P-180"
+        ],
+        "egg_deck": [
+          "BT25-005",
+          "BT25-005",
+          "BT25-005"
+        ],
+        "field": [],
+        "hand": [
+          "BT25-092",
+          "BT25-085",
+          "EX7-073",
+          "P-180",
+          "EX7-070",
+          "BT25-078"
+        ],
+        "security": [
+          "BT25-078",
+          "BT21-071",
+          "EX7-008",
+          "EX7-051",
+          "BT25-082"
+        ],
+        "trash": []
+      },
+      "2": {
+        "breeding": null,
+        "deck_top": [
+          "EX13-077",
+          "EX13-077",
+          "AD1-025",
+          "AD1-004",
+          "AD1-014",
+          "AD1-014",
+          "AD1-014",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-019",
+          "AD1-022",
+          "AD1-022",
+          "AD1-022",
+          "BT21-061",
+          "BT21-061",
+          "BT21-061",
+          "BT21-067",
+          "BT21-075",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX13-073",
+          "EX9-019",
+          "EX9-019",
+          "EX9-019",
+          "ST20-02",
+          "ST20-02",
+          "ST20-02",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-03",
+          "ST20-05",
+          "ST20-05",
+          "ST21-06",
+          "ST21-07",
+          "ST21-07",
+          "ST21-07",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-08",
+          "ST21-09",
+          "ST21-09",
+          "ST21-10",
+          "ST21-10"
+        ],
+        "egg_deck": [
+          "ST21-01",
+          "ST21-01",
+          "ST21-01",
+          "ST21-01"
+        ],
+        "field": [
+          {
+            "stack": [
+              "AD1-004"
+            ],
+            "is_suspended": false,
+            "turn_played": 1
+          }
+        ],
+        "hand": [],
+        "security": [
+          "ST20-02",
+          "ST21-07"
+        ],
+        "trash": []
+      }
+    },
+    "prefix_actions": []
+  },
+  "lines": [
+    {
+      "id": "stay_in_raising_play_asuna_then_turn5_beelstar_x_lethal",
+      "name": "Stay in Raising (62) -> play BT25-092 Asuna Shiroki -> absorb Turn-4 hit -> Turn-5 promote BlackGatomon, Asuna SOMP +1 mem, Asuna [Main] warp BT25-085 BeelStarmon, free P-180 sec trash + Pagumon free EX7-073 evo, trash 2 TM sources to delete WarGreymon & last sec -> direct lethal",
+      "role": "target",
+      "actions": [
+        62,
+        0,
+        61,
+        59,
+        4,
+        1002,
+        32,
+        101,
+        30,
+        30,
+        101,
+        59,
+        0,
+        31,
+        30,
+        30,
+        100,
+        129,
+        62
+      ]
+    },
+    {
+      "id": "avoid_premature_promote_blackgatomon",
+      "name": "Prematurely promote BT25-082 BlackGatomon (61) before BT25-092 Asuna Shiroki is in play",
+      "role": "avoid",
+      "actions": [
+        61
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "choose",
+      "plan": [
+        62
+      ],
+      "label": "Stay in Raising (action 62) on Turn 3 to deploy BT25-092 Asuna Shiroki safely"
+    },
+    {
+      "kind": "visits",
+      "plan": [
+        62
+      ],
+      "min_share": 0.5,
+      "label": "Stay-in-Raising patience line receives at least 50% of root search visits"
+    },
+    {
+      "kind": "avoid",
+      "plan": [
+        61
+      ],
+      "label": "Do NOT prematurely promote BT25-082 BlackGatomon before Asuna Shiroki unlocks its warp"
+    }
+  ],
+  "assertions": {
+    "engine": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ],
+    "ui": []
+  },
+  "rl_goal": {
+    "mode": "playout_to_win",
+    "max_turns": null,
+    "max_actions": null,
+    "win_assertions": [
+      {
+        "kind": "winner",
+        "player": 1
+      }
+    ]
+  },
+  "refutation_triggers": [
+    {
+      "phase": "Breeding",
+      "accept_optional": false
+    },
+    {
+      "source_card_id": "AD1-004",
+      "phase": "Main",
+      "accept_optional": true,
+      "prefer_label_contains": "attacks security"
+    },
+    {
+      "phase": "Main",
+      "accept_optional": false
+    }
+  ]
+}
