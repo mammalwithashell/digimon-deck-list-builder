@@ -22,6 +22,7 @@ export interface CardActionPopoverProps {
   onCancelChoice: () => void;
   onCancelDigivolve: () => void;
   onActivateEffect: (actionId: number) => void;
+  onInspect?: () => void;
 }
 
 /**
@@ -39,6 +40,7 @@ export function CardActionPopover({
   onCancelChoice,
   onCancelDigivolve,
   onActivateEffect,
+  onInspect,
 }: CardActionPopoverProps) {
   const showCenter = Boolean(actionChoice) || isChoosingDigivolveTarget;
   const showMainEffects = !showCenter && activatableEffects.length > 0;
@@ -72,6 +74,16 @@ export function CardActionPopover({
                   className="hs-pill-btn hs-pill-btn--special"
                 >
                   DNA Digivolve
+                </button>
+              )}
+              {actionChoice.cardId && onInspect && (
+                <button
+                  type="button"
+                  data-testid="action-choice-inspect"
+                  onClick={onInspect}
+                  className="hs-pill-btn"
+                >
+                  Inspect
                 </button>
               )}
               <button

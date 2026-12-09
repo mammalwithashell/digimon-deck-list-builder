@@ -1812,3 +1812,79 @@
     height: 76px !important;
   }
 }
+
+/* ── Dynamic Board Card Fitting (ResizeObserver-driven) ───────────────── */
+.hs-battle-area[data-fitted='true'] .hs-perm-main-card > div {
+  width: var(--fitted-card-w) !important;
+  height: var(--fitted-card-h) !important;
+}
+
+/* ── Touch-Friendly Permanent Corner Inspect Button ───────────────────── */
+.hs-perm-inspect-btn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 20;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: italic;
+  font-family: Georgia, serif;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease, transform 140ms ease, background-color 140ms ease;
+  padding: 0;
+}
+
+.hs-perm-card-frame:hover .hs-perm-inspect-btn,
+.hs-perm-inspect-btn:focus-visible {
+  opacity: 1;
+}
+
+.hs-perm-inspect-btn:hover {
+  background: rgba(56, 189, 248, 0.92);
+  color: #0b1120;
+  transform: scale(1.08);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .hs-perm-inspect-btn {
+    opacity: 0.84;
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* ── Mobile Swipe-to-Dismiss Sheet Grabber ────────────────────────────── */
+.hs-sheet-grabber {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .hs-sheet-grabber {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    margin: 6px auto 0;
+  }
+}
+
+/* ── Compact Volume Slider in Look & Speed Popover ────────────────────── */
+.hs-volume-slider {
+  width: 100%;
+  height: 4px;
+  accent-color: var(--accent, #38bdf8);
+  cursor: pointer;
+}
+

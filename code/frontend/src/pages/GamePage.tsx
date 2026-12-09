@@ -32,8 +32,10 @@ import { GameLogDrawer } from '@/components/game/GameLogDrawer';
 import { SecurityRevealOverlay } from '@/components/board/SecurityRevealOverlay';
 import { EffectPopup } from '@/components/game/EffectPopup';
 import { DragOverlayCard } from '@/components/game/DragOverlayCard';
+import { DragTargetArrow } from '@/components/game/DragTargetArrow';
 import { ConnectionStatusScreen } from '@/components/game/ConnectionStatusScreen';
 import { usePresentationQueue } from '@/hooks/usePresentationQueue';
+import { useGameFeedback } from '@/hooks/useGameFeedback';
 import { isActivatableEffect } from '@/utils/effectLabel';
 import { useWebSocketGame, type UseWebSocketGameOptions } from '@/hooks/useWebSocketGame';
 import { connectionScreenState } from '@/utils/connectionScreen';
@@ -121,6 +123,16 @@ export function GamePage() {
   // local bot games one agent action per request, paced by the driver
   // effect below. WebSocket games are server-paced and never use this.
   const botSpeed = useUiStore((s) => s.botSpeed);
+  const motion = useUiStore((s) => s.motion);
+  useGameFeedback({
+    gameId: store.gameId,
+    events: store.events,
+    currentPlayer: store.currentPlayer,
+    turnCount: store.turnCount,
+    isGameOver: store.isGameOver,
+    winner: store.winner,
+    localPlayer: 1,
+  });
   const paced = !useWebSocket && botSpeed !== 'instant';
   // While the bot's beats or presentation animations are draining, all
   // mask-derived affordances are locked.
@@ -1408,6 +1420,21 @@ export function GamePage() {
           boardLayoutKey={`${(presentedState?.player1 ?? store.player1)?.battleArea.map((p) => p.topCardId).join(',')}|${(presentedState?.player2 ?? store.player2)?.battleArea.map((p) => p.topCardId).join(',')}`}
           containerRef={boardContainerRef}
         />
+        <DragTargetArrow
+          active={
+            motion !== 'off' &&
+            (draggedAttackerSlot !== null ||
+              (draggedHandIndex !== null && (dragValidDropSlots.size > 0 || dragCanBreeding)))
+          }
+          originSelector={
+            draggedAttackerSlot !== null
+              ? `[data-slot-id="player-${draggedAttackerSlot}"]`
+              : draggedHandIndex !== null
+                ? `[data-hand-index="${draggedHandIndex}"]`
+                : null
+          }
+          tone={draggedAttackerSlot !== null ? 'attack' : 'digivolve'}
+        />
         <DndContext
           sensors={sensors}
           onDragStart={handleDragStart}
@@ -1486,6 +1513,7 @@ export function GamePage() {
             actionChoice
               ? {
                   handIndex: actionChoice.handIndex,
+                  cardId: store.player1?.handIds[actionChoice.handIndex],
                   canPlay: actionChoice.canPlay,
                   canDigivolve:
                     actionChoice.digivolveTargets.size > 0 || actionChoice.canDigivolveBreeding,
@@ -1498,6 +1526,10 @@ export function GamePage() {
           onPlay={handleActionChoicePlay}
           onDigivolve={handleActionChoiceDigivolve}
           onDna={handleActionChoiceDna}
+          onInspect={() => {
+            const cid = actionChoice ? store.player1?.handIds[actionChoice.handIndex] : undefined;
+            if (cid) setInspectedCardId(cid);
+          }}
           onCancelChoice={() => setActionChoice(null)}
           onCancelDigivolve={() => setDigivolvingHandIndex(null)}
           onActivateEffect={handleAction}
