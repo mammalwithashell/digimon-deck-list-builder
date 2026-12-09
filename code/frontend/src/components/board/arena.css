@@ -1353,3 +1353,462 @@
 [data-motion="off"] .hs-perm--targeted .hs-perm-main-card {
   animation: none;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Mobile & Tablet Responsive Arena (Portrait + Narrow + Short Landscape)
+   Inspired by Aegis portrait geometry: full-width battle lanes bordering the
+   midline memory track, compact utility strips (raise + security/piles),
+   and a full-width touch-scrollable hand tray with safe-area padding.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  .hs-board {
+    height: var(--app-vh100, 100dvh);
+    touch-action: manipulation;
+  }
+
+  /* Compact corner HUD clear of notches & never colliding horizontally */
+  .hs-hud {
+    gap: 5px;
+  }
+  .hs-hud--top-left {
+    top: calc(5px + env(safe-area-inset-top, 0px));
+    left: 6px;
+    max-width: 54vw;
+  }
+  .hs-hud--top-right {
+    top: calc(5px + env(safe-area-inset-top, 0px));
+    right: 6px;
+  }
+  .hs-hud--bottom-left {
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+    left: 6px;
+  }
+  .hs-hud--bottom-right {
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+    right: 6px;
+  }
+
+  .hs-player-pill {
+    padding: 3px 8px 3px 4px;
+    gap: 5px;
+  }
+  .hs-player-pill__avatar {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+  .hs-player-pill__name {
+    font-size: 11px;
+    max-width: 84px;
+  }
+  .hs-counter-group {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+  .hs-counter-chip {
+    padding: 1px 4px;
+    font-size: 10px;
+  }
+  .hs-counter-chip__k {
+    font-size: 8px;
+  }
+  .hs-turn-badge,
+  .hs-icon-btn {
+    padding: 4px 8px;
+    font-size: 10px;
+    min-height: 28px;
+  }
+  .hs-ai-pill {
+    padding: 3px 7px;
+    font-size: 9px;
+  }
+  .hs-settings-popover {
+    width: min(290px, calc(100vw - 16px));
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+
+  /* Reclaim vertical space: opponent hand count is already shown in HUD */
+  .hs-board__opp-hand {
+    display: none;
+  }
+
+  /* Main board stage spans full width between top HUD and bottom hand tray */
+  .hs-board__stage {
+    left: 6px;
+    right: 6px;
+    top: calc(38px + env(safe-area-inset-top, 0px));
+    bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+  }
+
+  /* Aegis-style 2-row portrait half: full-width battle area + compact utility row */
+  .hs-player-half {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 3px 6px;
+    align-items: center;
+  }
+
+  .hs-player-half--opp .hs-player-half__raise {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .hs-player-half--opp .hs-player-half__resources {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .hs-player-half--opp .hs-player-half__center {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .hs-player-half--you {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .hs-player-half--you .hs-player-half__center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .hs-player-half--you .hs-player-half__raise {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .hs-player-half--you .hs-player-half__resources {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  /* Compact Egg/Breeding/Deck/Trash piles */
+  .hs-player-half__raise,
+  .hs-player-half__piles {
+    gap: 4px;
+  }
+  .hs-board .ib-zone__label,
+  .hs-board .ib-raise-zone__label {
+    font-size: 7px;
+    margin-bottom: 1px;
+    letter-spacing: 0.08em;
+  }
+  .hs-board .ib-zone__body,
+  .hs-board .ib-raise-zone__empty {
+    width: 38px !important;
+    height: 53px !important;
+    font-size: 11px;
+  }
+  .hs-board .ib-raise-zone__perm > div {
+    width: 40px !important;
+    height: 56px !important;
+  }
+
+  /* Compact horizontal security dock */
+  .hs-shields {
+    flex-direction: row;
+    width: auto;
+    max-width: none;
+    padding: 3px 6px;
+    gap: 5px;
+  }
+  .hs-shields__header {
+    width: auto;
+    gap: 4px;
+  }
+  .hs-shields__title {
+    display: none;
+  }
+  .hs-shields__row {
+    min-height: 40px;
+    padding: 1px 2px;
+  }
+  .hs-shield-card {
+    width: 28px;
+    height: 40px;
+  }
+  .hs-shield-card + .hs-shield-card {
+    margin-left: -16px;
+  }
+  .hs-shields--opp .hs-shield-card + .hs-shield-card {
+    margin-left: 0;
+    margin-right: -16px;
+  }
+  .hs-shields__count {
+    min-width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .hs-shields__faceup-popover {
+    right: 0;
+    top: calc(100% + 6px);
+    transform: none;
+  }
+
+  /* Horizontally scrollable full-width battle lanes with compact card sizing */
+  .hs-battle-area {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    overflow-y: visible;
+    min-height: 82px;
+    gap: 6px;
+    padding: 2px 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .hs-battle-area::-webkit-scrollbar,
+  .hs-battle-lane::-webkit-scrollbar,
+  .hs-memory-track::-webkit-scrollbar,
+  .hs-board__hand .ib-hand-zone::-webkit-scrollbar {
+    display: none;
+  }
+  .hs-battle-area--laned {
+    gap: 3px;
+    padding: 1px 2px;
+  }
+  .hs-battle-lane {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .hs-battle-area .hs-perm-main-card > div {
+    width: 62px !important;
+    height: 87px !important;
+  }
+  .hs-kw-list--slot,
+  .hs-perm-modifiers {
+    max-width: 78px;
+  }
+  .hs-kw-badge {
+    font-size: 7.5px;
+    padding: 1px 4px;
+  }
+  .hs-mod-pill {
+    font-size: 7.5px;
+    padding: 1px 4px;
+  }
+
+  /* Midline memory track: horizontally scrollable with auto-centered active bead */
+  .hs-memory-band {
+    gap: 8px;
+    padding: 2px 4px;
+    justify-content: space-between;
+  }
+  .hs-memory-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: calc(100vw - 92px);
+    overflow-x: auto;
+    gap: 3px;
+    padding: 4px 8px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .hs-mem-bead {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+  .hs-phase-pill {
+    display: none;
+  }
+  .hs-turn-orb {
+    width: 54px;
+    height: 54px;
+    padding: 4px;
+  }
+  .hs-turn-orb__label {
+    font-size: 9px;
+  }
+
+  /* Full-width touch-scrollable hand tray with safe-area padding */
+  .hs-board__hand {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    transform: none;
+    padding: 0 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .hs-board__hand .ib-hand-zone {
+    justify-content: safe center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: visible;
+    gap: 5px;
+    padding: 8px 6px 2px;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  .hs-board__hand .ib-hand-card {
+    flex: 0 0 auto;
+    margin-left: 0 !important;
+  }
+  .hs-board__hand .ib-hand-card__lift {
+    transform: none !important;
+  }
+  .hs-board__hand .ib-hand-card:hover:not(.ib-hand-card--dragging) .ib-hand-card__lift {
+    transform: translateY(-6px) !important;
+  }
+  .hs-board__hand .ib-hand-card__lift > div {
+    width: 68px !important;
+    height: 95px !important;
+  }
+
+  /* Contextual floating actions & [Main] effects dock clear of hand tray */
+  .hs-floating-actions {
+    bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 16px);
+  }
+  .hs-action-pill-bar {
+    max-width: 100%;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .hs-pill-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+  .hs-main-effects-dock {
+    left: 8px;
+    right: 8px;
+    bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 16px);
+    min-width: 0;
+    padding: 7px 9px;
+  }
+  .hs-main-effects-dock__list {
+    max-height: 96px;
+  }
+  .hs-main-effects-dock__btn {
+    min-height: 34px;
+    padding: 6px 9px;
+  }
+}
+
+/* Extra-tight phones (<= 520px wide): trim redundant HUD counters */
+@media (max-width: 520px) {
+  .hs-hud--top-left .hs-counter-group,
+  .hs-hud--bottom-right .hs-counter-group,
+  .hs-hud--bottom-left .hs-player-pill {
+    display: none;
+  }
+  .hs-player-pill__name {
+    max-width: 76px;
+  }
+  .hs-turn-orb {
+    width: 48px;
+    height: 48px;
+  }
+  .hs-turn-orb__label {
+    font-size: 8.5px;
+  }
+  .hs-battle-area .hs-perm-main-card > div {
+    width: 54px !important;
+    height: 76px !important;
+  }
+  .hs-board__hand .ib-hand-card__lift > div {
+    width: 62px !important;
+    height: 87px !important;
+  }
+}
+
+/* Short landscape phones (e.g. 844x390 iPhone landscape) */
+@media (max-height: 540px) and (orientation: landscape) {
+  .hs-board {
+    height: var(--app-vh100, 100dvh);
+  }
+  .hs-board__opp-hand {
+    display: none;
+  }
+  .hs-hud--top-left {
+    top: 4px;
+    left: calc(6px + env(safe-area-inset-left, 0px));
+  }
+  .hs-hud--top-right {
+    top: 4px;
+    right: calc(6px + env(safe-area-inset-right, 0px));
+  }
+  .hs-hud--bottom-left,
+  .hs-hud--bottom-right {
+    display: none;
+  }
+  .hs-board__stage {
+    top: 32px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    gap: 2px;
+  }
+  .hs-player-half {
+    grid-template-columns: 94px minmax(0, 1fr) 142px;
+    gap: 6px;
+  }
+  .hs-board .ib-zone__label,
+  .hs-board .ib-raise-zone__label,
+  .hs-shields__title {
+    display: none;
+  }
+  .hs-board .ib-zone__body,
+  .hs-board .ib-raise-zone__empty {
+    width: 38px !important;
+    height: 53px !important;
+  }
+  .hs-battle-area {
+    min-height: 68px;
+    gap: 5px;
+  }
+  .hs-battle-area .hs-perm-main-card > div {
+    width: 50px !important;
+    height: 70px !important;
+  }
+  .hs-shield-card {
+    width: 26px;
+    height: 36px;
+  }
+  .hs-turn-orb {
+    width: 44px;
+    height: 44px;
+  }
+  .hs-turn-orb__label {
+    font-size: 8px;
+  }
+  .hs-mem-bead {
+    width: 18px;
+    height: 18px;
+    font-size: 9px;
+  }
+  .hs-board__hand {
+    width: 100%;
+    left: 0;
+    transform: none;
+    bottom: 0;
+    padding: 0 8px calc(2px + env(safe-area-inset-bottom, 0px));
+  }
+  .hs-board__hand .ib-hand-zone {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 4px 4px 2px;
+  }
+  .hs-board__hand .ib-hand-card {
+    flex: 0 0 auto;
+    margin-left: 0 !important;
+  }
+  .hs-board__hand .ib-hand-card__lift {
+    transform: none !important;
+  }
+  .hs-board__hand .ib-hand-card__lift > div {
+    width: 54px !important;
+    height: 76px !important;
+  }
+}

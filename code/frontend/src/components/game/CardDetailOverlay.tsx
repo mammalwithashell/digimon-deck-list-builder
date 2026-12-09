@@ -46,17 +46,17 @@ export function CardDetailOverlay({ cardId, onClose }: CardDetailOverlayProps) {
         onClose();
       }}
     >
-      <div className="absolute top-1/2 left-[68%] -translate-x-1/2 -translate-y-1/2 animate-card-detail-open pointer-events-none">
+      <div className="absolute top-1/2 left-1/2 md:left-[68%] -translate-x-1/2 -translate-y-1/2 animate-card-detail-open pointer-events-none">
         {src && !hasError ? (
           <img
             data-testid="card-detail-image"
             src={src}
             alt={cardId}
             draggable={false}
-            className="h-[75vh] max-h-[680px] w-auto rounded-xl shadow-2xl select-none"
+            className="h-[75dvh] max-h-[680px] max-w-[90vw] w-auto object-contain rounded-xl shadow-2xl select-none"
           />
         ) : (
-          <div className="h-[75vh] max-h-[680px] aspect-[430/600] rounded-xl bg-[var(--ib-graphite)] border border-[var(--ib-line)] flex items-center justify-center text-[var(--ib-bone-dd)] text-sm">
+          <div className="h-[75dvh] max-h-[680px] max-w-[90vw] aspect-[430/600] rounded-xl bg-[var(--ib-graphite)] border border-[var(--ib-line)] flex items-center justify-center text-[var(--ib-bone-dd)] text-sm">
             {cardId}
           </div>
         )}

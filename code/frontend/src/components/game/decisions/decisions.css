@@ -870,3 +870,73 @@
   font-size: 12px;
   color: var(--ink-0);
 }
+
+/* ── Mobile Decision Rails, Bottom-Sheet Modals & Result Cards (< 768px) ── */
+@media (max-width: 767px) {
+  .hs-decision-rail {
+    top: 46%;
+    width: calc(100vw - 16px);
+    max-height: 62dvh;
+  }
+
+  .hs-decision-rail__header {
+    padding: 8px 12px;
+  }
+
+  .hs-decision-rail__body {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .hs-decision-rail__actions {
+    padding: 8px 12px 10px;
+    gap: 6px;
+  }
+
+  .hs-decision-rail__actions button {
+    min-height: 38px;
+    flex: 1 1 auto;
+  }
+
+  .hs-modal-backdrop {
+    align-items: flex-end;
+    padding: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .hs-modal-sheet {
+    max-width: 100%;
+    max-height: 86dvh;
+    border-radius: 16px 16px 10px 10px;
+  }
+
+  .hs-modal-sheet__header {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hs-modal-sheet__title {
+    font-size: 14px;
+  }
+
+  .hs-modal-sheet__body,
+  .hs-modal-sheet__footer {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .hs-modal-sheet__footer button {
+    min-height: 40px;
+  }
+
+  .hs-result-card {
+    width: calc(100vw - 24px);
+    max-width: 400px;
+    padding: 20px 16px;
+  }
+
+  .hs-result-card__title {
+    font-size: 26px;
+  }
+}

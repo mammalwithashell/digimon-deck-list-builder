@@ -37,10 +37,10 @@ export function CardOverlay({ permanent, onClose, onInspectCard }: CardOverlayPr
     return () => window.removeEventListener('keydown', handleKey);
   }, [permanent, onClose]);
 
-  // Hover-only preview (no permanent clicked)
+  // Hover-only preview (no permanent clicked) — desktop only to avoid sticky-hover on touch
   if (!permanent && hoveredCard) {
     return (
-      <div className="absolute bottom-4 left-4 z-30 pointer-events-none">
+      <div className="hidden md:block absolute bottom-4 left-4 z-30 pointer-events-none">
         <Card cardId={hoveredCard} size="inspector" />
       </div>
     );
@@ -71,7 +71,7 @@ export function CardOverlay({ permanent, onClose, onInspectCard }: CardOverlayPr
   };
 
   return (
-    <div className="absolute bottom-4 left-4 z-30 w-[340px] max-h-[calc(100%-32px)] overflow-hidden bg-[var(--ib-graphite)] border border-[var(--ib-line)] rounded-lg shadow-2xl backdrop-blur-sm animate-overlay-open flex flex-col">
+    <div className="absolute bottom-2 left-2 md:bottom-4 md:left-4 z-30 w-[min(340px,calc(100vw-16px))] max-h-[76dvh] md:max-h-[calc(100%-32px)] overflow-hidden bg-[var(--ib-graphite)] border border-[var(--ib-line)] rounded-lg shadow-2xl backdrop-blur-sm animate-overlay-open flex flex-col">
       {/* ── Header ── */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--ib-line)] shrink-0">
         <span className="text-sm font-semibold text-[var(--ib-bone)] truncate">
@@ -80,7 +80,7 @@ export function CardOverlay({ permanent, onClose, onInspectCard }: CardOverlayPr
         <button
           data-testid="card-overlay-close"
           onClick={onClose}
-          className="text-[var(--ib-bone-dd)] hover:text-[var(--ib-bone-d)] text-lg leading-none"
+          className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--ib-bone-dd)] hover:text-[var(--ib-bone-d)] text-lg leading-none"
         >
           &times;
         </button>
