@@ -163,10 +163,12 @@ class CudaGraphSlot:
         requested_path: str,
         dtype_name: str,
         buckets: Sequence[int],
+        graph_pool: Optional[Tuple[int, int]] = None,
     ):
         self.slot_id = slot_id
         self.zip_path = zip_path
         self.dtype_name = dtype_name
+        self._graph_pool = graph_pool
         self.amp_dtype: Optional[torch.dtype] = {
             "fp32": None,
             "fp16": torch.float16,
@@ -240,7 +242,10 @@ class CudaGraphSlot:
             torch.cuda.synchronize()
 
             g = torch.cuda.CUDAGraph()
-            with torch.cuda.graph(g, stream=stream):
+            graph_kwargs = {"stream": stream}
+            if self._graph_pool is not None:
+                graph_kwargs["pool"] = self._graph_pool
+            with torch.cuda.graph(g, **graph_kwargs):
                 logits_out, values_out, h_out, c_out = self.module(obs_in, h_in, c_in)
             torch.cuda.synchronize()
 
@@ -366,6 +371,7 @@ class GpuBatchServer:
         preload: Sequence[str],
         stats_interval: float,
         max_slots: int = 8,
+        min_free_vram_mb: int = 1536,
     ):
         self.host = host
         self.port = port
@@ -378,6 +384,7 @@ class GpuBatchServer:
         self.preload = list(preload)
         self.stats_interval = stats_interval
         self.max_slots = max(0, int(max_slots))
+        self.min_free_vram_mb = max(0, int(min_free_vram_mb))
 
         self._cond = threading.Condition()
         self._stop = False
@@ -393,6 +400,10 @@ class GpuBatchServer:
         self._slots_by_id: Dict[int, CudaGraphSlot] = {}
         self._slot_by_zip: Dict[Path, CudaGraphSlot] = {}
         self._unsupported_paths: set[str] = set()
+        self._capacity_logged_zips: set[Path] = set()
+        self._graph_pool: Optional[Tuple[int, int]] = (
+            torch.cuda.graph_pool_handle() if torch.cuda.is_available() else None
+        )
 
         # Stats (updated on GPU thread)
         self._stat_batches = 0
@@ -464,6 +475,34 @@ class GpuBatchServer:
 
         self._maybe_evict_lru_slots()
 
+        # Hard slot cap: never overflow GPU memory when all resident slots have active clients.
+        if self.max_slots > 0 and len(self._slots_by_id) >= self.max_slots:
+            if zip_path not in self._capacity_logged_zips:
+                self._capacity_logged_zips.add(zip_path)
+                print(
+                    f"[gpu-eval] Resident slot cap reached ({len(self._slots_by_id)}/{self.max_slots}); "
+                    f"returning STATUS_UNSUPPORTED for {zip_path.name} (client falls back to CPU ONNX)",
+                    flush=True,
+                )
+            return STATUS_UNSUPPORTED, None
+
+        # Dedicated VRAM headroom guard (prevents silent Windows WDDM shared-RAM thrashing).
+        if self.min_free_vram_mb > 0 and len(self._slots_by_id) >= 1 and torch.cuda.is_available():
+            try:
+                free_bytes, _total_bytes = torch.cuda.mem_get_info()
+                free_mb = free_bytes / (1024 * 1024)
+                if free_mb < self.min_free_vram_mb:
+                    if zip_path not in self._capacity_logged_zips:
+                        self._capacity_logged_zips.add(zip_path)
+                        print(
+                            f"[gpu-eval] Free VRAM {free_mb:.0f} MiB < {self.min_free_vram_mb} MiB guard "
+                            f"({len(self._slots_by_id)} slots loaded); returning STATUS_UNSUPPORTED for {zip_path.name}",
+                            flush=True,
+                        )
+                    return STATUS_UNSUPPORTED, None
+            except Exception:
+                pass
+
         try:
             slot_id = self._next_slot_id
             self._next_slot_id += 1
@@ -473,6 +512,7 @@ class GpuBatchServer:
                 requested_path=requested_path,
                 dtype_name=self.dtype,
                 buckets=self.buckets,
+                graph_pool=self._graph_pool,
             )
             if profile_obs_size > 0 and slot.obs_size != profile_obs_size:
                 print(
@@ -759,6 +799,7 @@ def main() -> None:
     parser.add_argument("--preload", nargs="*", default=[], help="Optional model paths to preload & capture CUDA Graphs before accepting clients")
     parser.add_argument("--stats-interval", type=float, default=10.0, help="Stats print interval in seconds (0=disable)")
     parser.add_argument("--max-slots", type=int, default=8, help="Max simultaneously resident CUDA-Graph model slots (LRU evicts idle slots; 0=unlimited)")
+    parser.add_argument("--min-free-vram-mb", type=int, default=1536, help="Minimum free dedicated VRAM (MiB) required before loading an additional GPU slot (0=disable)")
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
@@ -776,6 +817,7 @@ def main() -> None:
         preload=args.preload,
         stats_interval=args.stats_interval,
         max_slots=args.max_slots,
+        min_free_vram_mb=args.min_free_vram_mb,
     )
 
     def _sig(_signum, _frame):

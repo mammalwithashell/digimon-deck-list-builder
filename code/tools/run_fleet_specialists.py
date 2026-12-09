@@ -634,7 +634,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--gate-worker-out", type=Path, default=None, help=argparse.SUPPRESS)
     ap.add_argument("--seed-league-dir", type=Path, default=None, help="Existing pruned live_league/ directory to seed opponents.")
     ap.add_argument("--gpu-only-league", action="store_true", default=False, help="Drop legacy CPU-only .onnx models from seed league; keep only GPU-batched (.zip) models for ~2x faster self-play.")
-    ap.add_argument("--remote-gpu-max-slots", type=int, default=12, help="CUDA-graph LRU slot cap on remote RunPod GPU eval servers.")
+    ap.add_argument("--remote-gpu-max-slots", type=int, default=24, help="Hard CUDA-graph resident slot cap on remote RunPod GPU eval servers.")
+    ap.add_argument("--local-gpu-max-slots", type=int, default=20, help="Hard CUDA-graph resident slot cap on local GPU eval server.")
     ap.add_argument("--min-batch-slices", type=int, default=4, help="Minimum 4-game slices per host batch to avoid tiny startup-dominated tail trips.")
     ap.add_argument("--fleet-league-zip-dirs", type=Path, nargs="*", default=[])
     ap.add_argument("--extra-shards", type=Path, nargs="*", default=[])
@@ -856,7 +857,7 @@ def main(argv: list[str] | None = None) -> int:
                 dtype=local_gpu_hosts[0].gpu_dtype,
                 buckets=buckets_str,
                 model_dirs=[models_dir, league_zips_dir],
-                max_slots=8,
+                max_slots=args.local_gpu_max_slots,
             )
 
         lr_schedule = [args.distill_lr, args.distill_lr * 0.80, args.distill_lr * 0.60]
