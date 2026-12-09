@@ -234,6 +234,48 @@ pub fn build_registry() -> TokenRegistry {
         play_cost: Some(14),
         keywords: Vec::new(),
     });
+    // [Pipe Fox] — printed stats from BT19-040 Sakuyamon / P-223 Kuzuhamon:
+    // "(Digimon/Yellow/6000 DP/<Blocker>)".
+    r.insert(TokenDef {
+        name: "pipe_fox".to_string(),
+        card_id: "TOKEN_PIPE_FOX".to_string(),
+        card_name: "Pipe Fox".to_string(),
+        colors: vec![CardColor::Yellow],
+        dp: Some(6000),
+        level: None,
+        traits: Vec::new(),
+        play_cost: None,
+        keywords: vec![Keyword::Blocker],
+    });
+    // [Uka no Mitama] — printed stats from EX8-037 Sakuyamon (X Antibody):
+    // "(Digimon/Yellow/9000 DP/<Rush>)".
+    r.insert(TokenDef {
+        name: "uka_no_mitama".to_string(),
+        card_id: "TOKEN_UKA_NO_MITAMA".to_string(),
+        card_name: "Uka no Mitama".to_string(),
+        colors: vec![CardColor::Yellow],
+        dp: Some(9000),
+        level: None,
+        traits: Vec::new(),
+        play_cost: None,
+        keywords: vec![Keyword::Rush],
+    });
+    // [KoHagurumon] — printed stats from BT16-052 Hagurumon (X Antibody):
+    // "(Digimon/Black/1000 DP/<Blocker> <Decoy (Black)> [Your Turn] This Digimon can't attack.)".
+    r.insert(TokenDef {
+        name: "kohagurumon".to_string(),
+        card_id: "TOKEN_KOHAGURUMON".to_string(),
+        card_name: "KoHagurumon".to_string(),
+        colors: vec![CardColor::Black],
+        dp: Some(1000),
+        level: None,
+        traits: Vec::new(),
+        play_cost: None,
+        keywords: vec![
+            Keyword::Blocker,
+            Keyword::Decoy(1u8 << CardColor::Black as u8),
+        ],
+    });
     r
 }
 

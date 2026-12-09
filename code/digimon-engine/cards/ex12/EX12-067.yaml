@@ -1,0 +1,162 @@
+# EX12-067 Kiyoshiro Higashimitarai — Tamer, Blue, Cost 4. Traits: DS.
+#
+# Printed card text (code/digimon-engine/cards/ex12/EX12-067.json):
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [Your Turn] When one of your Digimon with [Jellymon] in its text or the
+#     [DS] trait attacks, by suspending this Tamer, activate 1 of the effects
+#     below:
+#     · It may digivolve into a level 6 or lower card with [Jellymon] in its
+#       text or the [DS] trait in the hand with the cost reduced by 1.
+#     · You may use 1 Option card with [Jellymon] in its text or the [DS] trait
+#       from your hand with the cost reduced by 2.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX12/Blue/EX12_067.cs
+# Mirrors EX12-066 Hiro Amanokawa (Red/Gammamon/VB -> Blue/Jellymon/DS).
+
+card: EX12-067
+name: "Kiyoshiro Higashimitarai"
+kind: tamer
+color: [blue]
+cost: 4
+traits: [DS]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    condition: { memory_lte: 2 }
+    process:
+      - set_memory: 3
+
+  - text: "[Your Turn] When one of your Digimon with [Jellymon] in its text or the [DS] trait attacks, by suspending this Tamer, activate 1 of the effects below: · It may digivolve into a level 6 or lower card with [Jellymon] in its text or the [DS] trait in the hand with the cost reduced by 1. · You may use 1 Option card with [Jellymon] in its text or the [DS] trait from your hand with the cost reduced by 2."
+    when: on_ally_attack
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_unsuspended: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_target_in_text_contains: Jellymon
+            - event_target_trait_has: DS
+    summary: "[Your Turn] When your [Jellymon]-text or [DS] Digimon attacks, by suspending this Tamer, activate 1 of 2 effects"
+    process:
+      - select_effect_choice:
+          bind_as: branch
+          labels:
+            - "Attacking Digimon Digivolves"
+            - "Use an Option"
+            - "Suspend only"
+            - "Do not use"
+          legal_when:
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 6
+                    - any_of:
+                        - in_text_contains: Jellymon
+                        - trait_has: DS
+                    - can_digivolve_onto_with_cost: { target: event_target, cost: { reduce: 1 } }
+                n: 1
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - in_text_contains: Jellymon
+                        - trait_has: DS
+                n: 1
+            - {}
+            - {}
+          prompt: "Which effect will you activate?"
+      - if:
+          condition:
+            any_of:
+              - equals: [branch, 0]
+              - equals: [branch, 1]
+              - equals: [branch, 2]
+          then:
+            - suspend: { target: source }
+      - if:
+          condition: { equals: [branch, 0] }
+          then:
+            - if:
+                condition:
+                  count_gte:
+                    filter:
+                      of: you
+                      zone: [hand]
+                      all_of:
+                        - kind: digimon
+                        - level_lte: 6
+                        - any_of:
+                            - in_text_contains: Jellymon
+                            - trait_has: DS
+                        - can_digivolve_onto_with_cost: { target: event_target, cost: { reduce: 1 } }
+                    n: 1
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: evo
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - level_lte: 6
+                          - any_of:
+                              - in_text_contains: Jellymon
+                              - trait_has: DS
+                          - can_digivolve_onto_with_cost: { target: event_target, cost: { reduce: 1 } }
+                      prompt: "Digivolve the attacking Digimon into a level 6 or lower [Jellymon]-text/[DS] card with the cost reduced by 1"
+                  - effect_initiated_digivolve:
+                      target: event_target
+                      from_hand: evo
+                      cost: { reduce: 1 }
+                      ignore_requirements: false
+      - if:
+          condition: { equals: [branch, 1] }
+          then:
+            - if:
+                condition:
+                  count_gte:
+                    filter:
+                      of: you
+                      zone: [hand]
+                      all_of:
+                        - kind: option
+                        - any_of:
+                            - in_text_contains: Jellymon
+                            - trait_has: DS
+                        - can_play_or_use_from_effect: true
+                        - affordable_with_cost: { reduce: 2 }
+                    n: 1
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: option_pick
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: option
+                          - any_of:
+                              - in_text_contains: Jellymon
+                              - trait_has: DS
+                          - can_play_or_use_from_effect: true
+                          - affordable_with_cost: { reduce: 2 }
+                      prompt: "Use 1 [Jellymon]-text or [DS] Option card from your hand with the cost reduced by 2"
+                  - use_option_bound:
+                      binding: option_pick
+                      cost: { reduce: 2 }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

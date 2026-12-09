@@ -1,0 +1,155 @@
+# EX6-060 Belphemon: Rage Mode — Digimon, Lv.6, Purple/Green, Cost 13, 13000 DP.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-060.md):
+#   Digivolve: Purple Lv.5 / cost 5; Green Lv.5 / cost 5;
+#     [Digivolve] [Belphemon: Sleep Mode]: Cost 1.
+#   [On Play] [When Digivolving] You may trash up to 3 cards in your hand. For
+#     each one, suspend 1 of your opponent's level 5 or lower Digimon. Then,
+#     delete all of their lowest play cost suspended Digimon.
+#   [All Turns] When this Digimon would leave the battle area other than by
+#     battle, place 1 [Seven Great Demon Lords] trait card from your trash as
+#     the bottom digivolution card of your [Gate of Deadly Sins] in the
+#     breeding area.
+
+card: EX6-060
+name: "Belphemon: Rage Mode"
+kind: digimon
+level: 6
+color: [purple, green]
+cost: 13
+dp: 13000
+traits: [Demon Lord, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 5
+  - kind: digivolve
+    from: { any_color: true, name_is: "Belphemon: Sleep Mode" }
+    cost: 1
+
+effects:
+  - text: "[On Play] [When Digivolving] You may trash up to 3 cards in your hand. For each one, suspend 1 of your opponent's level 5 or lower Digimon. Then, delete all of their lowest play cost suspended Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] May trash up to 3 hand cards; for each, suspend 1 opp Lv.5- Digimon; then delete all opp lowest play cost suspended Digimon"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed_1
+          optional: true
+          filter: {}
+          prompt: "You may trash up to 3 cards in your hand (1st card)"
+      - if:
+          condition: { binding_present: trashed_1 }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trashed_1 }
+            - select_hand:
+                of: you
+                bind_as: trashed_2
+                optional: true
+                filter: {}
+                prompt: "You may trash up to 3 cards in your hand (2nd card)"
+            - if:
+                condition: { binding_present: trashed_2 }
+                then:
+                  - trash_from_hand_by_index: { of: you, hand_index: trashed_2 }
+                  - select_hand:
+                      of: you
+                      bind_as: trashed_3
+                      optional: true
+                      filter: {}
+                      prompt: "You may trash up to 3 cards in your hand (3rd card)"
+                  - if:
+                      condition: { binding_present: trashed_3 }
+                      then:
+                        - trash_from_hand_by_index: { of: you, hand_index: trashed_3 }
+      - if:
+          condition: { binding_present: trashed_1 }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: suspend_1
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 5
+                prompt: "Select 1 of your opponent's level 5 or lower Digimon to suspend (1st)"
+      - if:
+          condition: { binding_present: trashed_2 }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: suspend_2
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 5
+                    - not_in_binding: suspend_1
+                prompt: "Select 1 of your opponent's level 5 or lower Digimon to suspend (2nd)"
+      - if:
+          condition: { binding_present: trashed_3 }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: suspend_3
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 5
+                    - not_in_binding: suspend_1
+                    - not_in_binding: suspend_2
+                prompt: "Select 1 of your opponent's level 5 or lower Digimon to suspend (3rd)"
+      - if:
+          condition: { binding_present: suspend_1 }
+          then:
+            - suspend: { target: suspend_1 }
+      - if:
+          condition: { binding_present: suspend_2 }
+          then:
+            - suspend: { target: suspend_2 }
+      - if:
+          condition: { binding_present: suspend_3 }
+          then:
+            - suspend: { target: suspend_3 }
+      - delete_all_permanents:
+          over:
+            of: opponent
+            zone: [battle_area]
+            all_of:
+              - kind: digimon
+              - is_suspended: true
+          selector: lowest_play_cost
+
+  - text: "[All Turns] When this Digimon would leave the battle area other than by battle, place 1 [Seven Great Demon Lords] trait card from your trash as the bottom digivolution card of your [Gate of Deadly Sins] in the breeding area."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: false
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - none_of:
+            - replacement_cause: battle
+    summary: "[All Turns] When this Digimon would leave battle area other than by battle, place 1 [Seven Great Demon Lords] card from trash under [Gate of Deadly Sins] in breeding"
+    process:
+      - select_own_breeding_permanent:
+          optional: false
+          bind_as: gate
+          filter: { name_is: "Gate of Deadly Sins" }
+          prompt: "Select your [Gate of Deadly Sins] in the breeding area"
+          then:
+            - select_trash:
+                of: you
+                optional: false
+                bind_as: sgdl_card
+                filter: { trait_has: "Seven Great Demon Lords" }
+                prompt: "Select 1 [Seven Great Demon Lords] trait card from your trash to place under [Gate of Deadly Sins]"
+            - place_as_bottom_source:
+                source: sgdl_card
+                target: gate

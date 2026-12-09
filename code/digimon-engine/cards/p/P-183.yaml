@@ -1,0 +1,82 @@
+# P-183 Gaiomon — Digimon, Lv.6, Black/Red, DP 13000, Cost 13.
+# Traits: Dragonkin, X Antibody. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-183.md):
+#   Standard digivolve: Black Lv.5 / cost 5; Red Lv.5 / cost 5
+#   <Reboot>
+#   <Blocker>
+#   [When Digivolving] Until your opponent's turn ends, 1 of your opponent's
+#     Digimon gains "[Start of Your Main Phase] This Digimon attacks." Then,
+#     this Digimon may attack.
+#   [All Turns] [Once Per Turn] When attack targets change, trash your
+#     opponent's top security card.
+#   (Rule) Name: Also treated as having [Greymon].
+#
+# Rule name: `also_treated_as: ["Gaiomon Greymon"]` matches `name_contains: Greymon`
+# without falsely matching exact `name_is: Greymon` (EX12-041 / BT27-045 idiom).
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Black/P_183.cs
+
+card: P-183
+name: Gaiomon
+kind: digimon
+level: 6
+color: [black, red]
+cost: 13
+dp: 13000
+traits: [Dragonkin, X Antibody]
+form: Mega
+attribute: Virus
+also_treated_as: ["Gaiomon Greymon"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 5
+
+effects:
+  - text: "＜Reboot＞"
+    kind: grant_keyword
+    keyword: Reboot
+    summary: "<Reboot>"
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[When Digivolving] Until your opponent's turn ends, 1 of your opponent's Digimon gains \"[Start of Your Main Phase] This Digimon attacks.\" Then, this Digimon may attack."
+    when: when_digivolving
+    summary: "[When Digivolving] 1 opponent Digimon gains '[Start of Your Main Phase] This Digimon attacks.' until their turn ends; then this Digimon may attack"
+    process:
+      - select_opponent_permanent:
+          bind_as: taunt_target
+          optional: false
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to gain \"[Start of Your Main Phase] This Digimon attacks.\""
+      - if:
+          condition: { binding_present: taunt_target }
+          then:
+            - grant_triggered_effect:
+                target: taunt_target
+                timing: start_of_your_main_phase
+                expiry: end_of_opponents_turn
+                body:
+                  - force_attack:
+                      attacker: carrier
+                      targets: any
+                      prompt: "This Digimon attacks"
+      - may_attack_now:
+          attacker: source
+          targets: any
+          optional: true
+
+  - text: "[All Turns] [Once Per Turn] When attack targets change, trash your opponent's top security card."
+    when: on_attack_target_change
+    once_per_turn: true
+    active_when: { all_turns: true }
+    summary: "[All Turns][OPT] When attack targets change, trash your opponent's top security card"
+    process:
+      - trash_top_security: { of: opponent }

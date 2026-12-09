@@ -1,0 +1,79 @@
+# BT9-014 WarGrowlmon (X Antibody) — Digimon, Lv.5, Red, DP 8000, Cost 8.
+# Traits: Cyborg, X Antibody. Attribute: Virus.
+# Digivolve: Red Lv.4 / cost 3; [Digivolve] [WarGrowlmon]: Cost 0.
+#
+# Printed text (data/cards.json; DCGO BT9_014.cs cross-checked):
+#   [When Digivolving] Until the end of your opponent's turn, 2 of their Digimon
+#   gain "[On Deletion] Lose 1 memory." Then, if [WarGrowlmon] or [X Antibody]
+#   is in this Digimon's digivolution cards, you may choose any number of your
+#   opponent's Digimon whose total DP adds up to 6000 or less and delete them.
+
+card: BT9-014
+name: WarGrowlmon (X Antibody)
+kind: digimon
+level: 5
+color: [red]
+cost: 8
+dp: 8000
+attribute: Virus
+traits: [Cyborg, "X Antibody"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      name_is: WarGrowlmon
+    cost: 0
+
+effects:
+  - text: '[When Digivolving] Until the end of your opponent''s turn, 2 of their Digimon gain "[On Deletion] Lose 1 memory." Then, if [WarGrowlmon] or [X Antibody] is in this Digimon''s digivolution cards, you may choose any number of your opponent''s Digimon whose total DP adds up to 6000 or less and delete them.'
+    when: when_digivolving
+    summary: "[When Digivolving] 2 opp Digimon gain '[On Deletion] Lose 1 memory' until end of opp's turn; then if [WarGrowlmon]/[X Antibody] in sources, may delete opp Digimon totaling <= 6000 DP"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+          then:
+            - select_count_capped_multi:
+                of: opponent
+                zone: battle_area
+                max: 2
+                clamp_to_available: true
+                optional_zero: false
+                filter: { kind: digimon }
+                bind_as: cursed
+                prompt: "Choose 2 of your opponent's Digimon to gain '[On Deletion] Lose 1 memory' until the end of their turn"
+            - per_selected:
+                selection: cursed
+                bind_as: cursed_one
+                body:
+                  - grant_triggered_effect:
+                      target: cursed_one
+                      timing: on_deletion
+                      expiry: end_of_opponents_turn
+                      body:
+                        - lose_memory: 1
+      - if:
+          condition:
+            self_source_count:
+              filter:
+                any_of:
+                  - name_is: WarGrowlmon
+                  - name_is: "X Antibody"
+              op: gte
+              value: 1
+          then:
+            - select_opponent_dp_budget:
+                dp_budget: 6000
+                min_picks: 0
+                filter: { kind: digimon }
+                bind_as: victims
+                prompt: "You may choose any number of your opponent's Digimon whose total DP adds up to 6000 or less and delete them"
+                then:
+                  - delete_bound_permanents: { binding: victims }

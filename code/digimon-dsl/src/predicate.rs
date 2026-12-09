@@ -814,6 +814,18 @@ pub struct PredicateSpec {
     /// threshold. Face-up state lives in `Player.face_up_security`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub face_up_security_count_gte: Option<DpConstraint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opponent_face_up_security_count_lte: Option<DpConstraint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opponent_face_up_security_count_gte: Option<DpConstraint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect_flipped_security: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub security_was_face_up: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub self_source_distinct_names_gte: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_cause_is_digimon: Option<bool>,
     /// True when the named player has NO face-up security card matching the
     /// given identity filter. Face-up state lives in
     /// `Player.face_up_security` (a `card_index` index set), which is
@@ -1294,6 +1306,53 @@ pub struct PredicateSpec {
     pub effect_deleted_any_own_digimon: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effect_deleted_any_opponent_digimon: Option<bool>,
+    /// Permanent-agnostic twin of `effect_deleted_any_opponent_digimon`: true iff
+    /// this effect deleted ANY opponent permanent (Digimon OR Tamer). Unlocks
+    /// EX6-054, EX10-052, EX10-060, BT18-082.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect_deleted_any_opponent_permanent: Option<bool>,
+    /// True iff this effect trashed >=1 digivolution source card (EX7-067).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect_trashed_any_source: Option<bool>,
+    /// Event-card use/play cost `>= N` (e.g. `on_use_option`: BT19-034, BT19-040,
+    /// BT19-083, BT17-031, EX2-019).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_card_use_cost_gte: Option<u16>,
+    /// True iff this play/trigger used at least `N` DigiXros materials (BT10-066).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digixros_count_gte: Option<u8>,
+    /// True iff the triggering digivolution originated from the trash (BT10-080).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digivolved_from_trash: Option<bool>,
+    /// True iff the deleted event permanent had >=1 digivolution source matching
+    /// this card predicate immediately before removal (BT7-080).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_target_had_source_matching: Option<Box<PredicateSpec>>,
+    /// True iff the event permanent (or its pre-deletion snapshot) had the named
+    /// keyword (e.g. `"Blocker"`, BT16-005).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_target_has_keyword: Option<String>,
+    /// True iff the causing effect's source card has this exact card ID (EX2-039).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_cause_card_number_is: Option<String>,
+    /// True iff the event target permanent has at least `N` synthesized rules
+    /// colors (BT8-088).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_target_color_count_gte: Option<u8>,
+    /// Observer-side twin of `self_stack_same_level_count_gte` evaluated on the
+    /// event target permanent (BT22-102).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event_target_stack_same_level_count_gte: Option<u8>,
+    /// True iff the observed play event was caused by `<Decode>` (EX11-058).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played_by_decode: Option<bool>,
+    /// True iff the active attack was declared via `<Execute>` (EX11-068).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attacking_by_execute: Option<bool>,
+    /// Card-subject predicate: true iff the card is currently face-up in any
+    /// security stack (BT19-053, BT19-084, P-216).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_face_up_security: Option<bool>,
     /// True iff at least one OPPONENT Digimon deleted by THIS effect had
     /// pre-removal effective DP `>= N`. The DP-threshold sibling of
     /// `effect_deleted_any_opponent_digimon`; reads the per-deletion DP
@@ -1388,6 +1447,18 @@ pub struct PredicateSpec {
     /// G-BEFORE-PAY-COST-DIGIVOLVE-TARGET (Phase 2 Track H closure).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_is_cost_target_permanent: Option<bool>,
+
+    /// True when the evaluated permanent subject IS one of the permanents
+    /// currently being digivolved during a `BeforePayCost` reducer payment
+    /// (`BT21-088` Tagiru Akashi).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_cost_target_permanent: Option<bool>,
+
+    /// True when the effect's `source_permanent` is in the breeding area
+    /// (unlike `in_breeding`, which tests the evaluated predicate subject;
+    /// needed for cross-permanent `[Breeding]` replacements like `BT18-086`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_in_breeding: Option<bool>,
 
     /// Subject-free cost-calc leaf: true when the card whose cost is being
     /// computed comes FROM THE HAND (`EffectReadContext.cost_target_from_hand`).
@@ -1842,6 +1913,8 @@ pub struct DigivolveCandidatePredicate {
     /// `ignore_level`. G-DSL-HAS-DIGIVOLVE-CANDIDATE-IGNORE-REQUIREMENTS.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ignore_requirements: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_treated_as: Option<String>,
 }
 
 /// Payload for the `this_card_can_digivolve_onto` permanent-subject leaf:
@@ -1860,6 +1933,8 @@ pub struct ThisCardDigivolvePredicate {
     /// (`ignore_requirements: true`). Exclusive with `ignore_level`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ignore_requirements: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_treated_as: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -1892,6 +1967,8 @@ pub struct DigivolveCostPredicate {
     /// G-DSL-PAID-DIGIVOLVE-PICK-PAYMENT.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ignore_requirements: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_treated_as: Option<String>,
 }
 
 /// Stage of a both-on-field DNA choice (G-DSL-DNA-FIELD-PAIR-CANDIDATE).

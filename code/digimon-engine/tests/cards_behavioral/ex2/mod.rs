@@ -1,2 +1,10 @@
 mod ex2_007;
+mod ex2_038;
+mod ex2_044;
+mod ex2_060;
+mod ex2_063;
+mod ex2_067;
 mod ex2_068;
+mod ex2_071;
+mod ex2_019;
+mod ex2_039;

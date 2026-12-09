@@ -1,0 +1,94 @@
+# BT20-041 Crowmon — Digimon, Lv.5, Green/Yellow, DP 6000, Cost 6.
+# Traits: Mysterious Bird, ACCEL. Attribute: Vaccine.
+#
+# Printed text (data/cards.json; DCGO BT20_041.cs cross-checked):
+#   Evo box: Green Lv.4 / cost 4; Yellow Lv.4 / cost 4.
+#   Alt evo: [Digivolve] Lv.4 w/[ACCEL] trait: Cost 3.
+#   [On Play] [When Digivolving] Suspend 1 of your opponent's Digimon and 1 of
+#   your Digimon gets +3000 DP for the turn. Then, 1 of your Digimon may attack.
+#   Inherited Effect:
+#   [When Attacking] [Once Per Turn] 1 of your opponent's Digimon gets -4000 DP
+#   for the turn.
+
+card: BT20-041
+name: Crowmon
+kind: digimon
+level: 5
+color: [green, yellow]
+cost: 6
+dp: 6000
+traits: [Mysterious Bird, ACCEL]
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: ACCEL }
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] Suspend 1 of your opponent's Digimon and 1 of your Digimon gets +3000 DP for the turn. Then, 1 of your Digimon may attack."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Suspend 1 opponent Digimon, 1 of your Digimon gets +3000 DP for the turn, then 1 of your Digimon may attack"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: suspend_target
+          filter: { kind: digimon }
+          prompt: "Suspend 1 of your opponent's Digimon"
+      - if:
+          condition: { binding_present: suspend_target }
+          then:
+            - suspend: { target: suspend_target }
+      - select_own_permanent:
+          optional: false
+          bind_as: boost_target
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gets +3000 DP for the turn"
+      - if:
+          condition: { binding_present: boost_target }
+          then:
+            - add_dp_modifier:
+                target: boost_target
+                value: 3000
+                expiry: end_of_turn
+      - select_own_permanent:
+          optional: true
+          bind_as: attacker
+          filter:
+            all_of:
+              - kind: digimon
+              - can_attack: { targets: any }
+          prompt: "1 of your Digimon may attack"
+      - if:
+          condition: { binding_present: attacker }
+          then:
+            - may_attack_now:
+                attacker: attacker
+                targets: any
+                optional: true
+                prompt: "Attack with the selected Digimon?"
+
+  - text: "[When Attacking] [Once Per Turn] 1 of your opponent's Digimon gets -4000 DP for the turn."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][Once Per Turn] 1 of your opponent's Digimon gets -4000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -4000 DP for the turn"
+      - if:
+          condition: { binding_present: target }
+          then:
+            - add_dp_modifier:
+                target: target
+                value: -4000
+                expiry: end_of_turn

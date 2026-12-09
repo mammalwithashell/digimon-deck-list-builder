@@ -1,0 +1,70 @@
+# EX10-037 Impmon — Digimon, Lv.3, Purple, DP 2000, Cost 4.
+# Traits: Evil. Form: Rookie. Attribute: Virus.
+# Standard digivolve: Purple Lv.2 / Cost 0.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-037.md):
+#   When this card is trashed from the top of the deck, you may delete 1 of
+#     your opponent's level 4 or lower Digimon.
+#   [Start of Your Main Phase] Trash the top 2 cards of your deck.
+#
+#   Inherited Effect:
+#   [Your Turn] For every 10 cards in your trash, this Digimon gets +1000 DP.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_037.cs
+
+card: EX10-037
+name: Impmon
+kind: digimon
+level: 3
+color: [purple]
+cost: 4
+dp: 2000
+traits: [Evil]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "When this card is trashed from the top of the deck, you may delete 1 of your opponent's level 4 or lower Digimon."
+    scope: trash
+    when: on_discard_deck
+    optional: true
+    summary: "When trashed from the top of the deck, you may delete 1 opponent level 4 or lower Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: true
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+          prompt: "You may delete 1 of your opponent's level 4 or lower Digimon"
+      - if:
+          condition: { binding_present: victim }
+          then:
+            - delete_permanent: { target: victim }
+
+  - text: "[Start of Your Main Phase] Trash the top 2 cards of your deck."
+    when: start_of_your_main_phase
+    summary: "[Start of Your Main Phase] Trash the top 2 cards of your deck"
+    process:
+      - trash_from_top: { of: you, count: 2 }
+
+  - text: "[Your Turn] For every 10 cards in your trash, this Digimon gets +1000 DP."
+    kind: aura
+    scope: inherited
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier:
+      base: 0
+      per:
+        card_count_in_zone:
+          of: you
+          zone: trash
+      bucket: 10
+      delta: 1000
+    summary: "Inherited [Your Turn] +1000 DP for every 10 cards in your trash"

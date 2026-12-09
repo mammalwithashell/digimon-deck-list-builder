@@ -1,0 +1,94 @@
+# LM-004 Thetismon — Digimon, Blue, Lv.5, cost 7, 7000 DP. Traits: Aquabeast.
+# Form: Ultimate. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-004.md):
+#   [Digivolve] Blue Lv.4: Cost 3
+#   [On Play] [When Digivolving] By trashing 2 blue cards in your hand,
+#     unsuspend 1 of your Digimon and 1 of your [Kiyoshiro Higashimitarai], and
+#     this Digimon gains ＜Blocker＞ until the end of your opponent's turn.
+#   Inherited Effect
+#   [All Turns] [Once Per Turn] When a card with [Jellymon] in its text is
+#     trashed from your hand, you may unsuspend this Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Blue/LM_004.cs
+
+card: LM-004
+name: Thetismon
+kind: digimon
+level: 5
+color: [blue]
+cost: 7
+dp: 7000
+traits: [Aquabeast]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] By trashing 2 blue cards in your hand, unsuspend 1 of your Digimon and 1 of your [Kiyoshiro Higashimitarai], and this Digimon gains ＜Blocker＞ until the end of your opponent's turn."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand], color_is: blue }
+        n: 2
+    summary: "[On Play][When Digivolving] By trashing 2 blue cards in your hand, unsuspend 1 of your Digimon and 1 of your [Kiyoshiro Higashimitarai], and this Digimon gains <Blocker> until the end of your opponent's turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trash_a
+          optional: true
+          cost: true
+          filter: { color_is: blue }
+          prompt: "Trash 1st of 2 blue cards from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: trash_a }
+      - select_hand:
+          of: you
+          bind_as: trash_b
+          optional: false
+          filter: { color_is: blue }
+          prompt: "Trash 2nd of 2 blue cards from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: trash_b }
+      - if:
+          condition:
+            any_permanent: { of: you, zone: [battle_area], kind: digimon }
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: unsusp_digimon
+                filter: { kind: digimon }
+                prompt: "Unsuspend 1 of your Digimon"
+            - unsuspend: { target: unsusp_digimon }
+      - if:
+          condition:
+            any_permanent: { of: you, zone: [battle_area], name_is: "Kiyoshiro Higashimitarai" }
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: unsusp_tamer
+                filter: { name_is: "Kiyoshiro Higashimitarai" }
+                prompt: "Unsuspend 1 of your [Kiyoshiro Higashimitarai]"
+            - unsuspend: { target: unsusp_tamer }
+      - grant_keyword:
+          target: source
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+
+  - text: "[All Turns] [Once Per Turn] When a card with [Jellymon] in its text is trashed from your hand, you may unsuspend this Digimon."
+    scope: inherited
+    when: on_discard_hand
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_discard_player: you
+        - event_discarded_card_any:
+            in_text_contains: "Jellymon"
+    summary: "[Inherited][All Turns][Once Per Turn] When a card with [Jellymon] in its text is trashed from your hand, you may unsuspend this Digimon"
+    process:
+      - unsuspend: { target: source }

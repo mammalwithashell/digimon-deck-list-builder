@@ -1,0 +1,88 @@
+card: BT10-021
+name: MailBirdramon
+kind: digimon
+level: 4
+color: [blue]
+cost: 5
+dp: 5000
+traits: [Machine, Blue Flare]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+
+effects:
+  - text: "[On Play] If you have a [Kiriha Aonuma] in play, you may return 1 [MetalGreymon] from your trash to your hand. If you don't have a [Kiriha Aonuma] in play, you may play 1 [Kiriha Aonuma] from your hand without paying its play cost."
+    when: on_play
+    summary: "[On Play] If you have [Kiriha Aonuma], may return 1 [MetalGreymon] from trash to hand; otherwise may play 1 [Kiriha Aonuma] from hand free"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              name_is: "Kiriha Aonuma"
+          then:
+            - select_trash:
+                of: you
+                bind_as: mg_card
+                optional: true
+                filter: { name_is: "MetalGreymon" }
+                prompt: "You may return 1 [MetalGreymon] from your trash to your hand"
+            - if:
+                condition: { binding_present: mg_card }
+                then:
+                  - add_to_hand_from_trash: { of: you, card: mg_card }
+          else:
+            - select_hand:
+                of: you
+                bind_as: kiriha_card
+                optional: true
+                filter:
+                  all_of:
+                    - name_is: "Kiriha Aonuma"
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 [Kiriha Aonuma] from your hand without paying its play cost"
+            - if:
+                condition: { binding_present: kiriha_card }
+                then:
+                  - play_from_hand_free: { of: you, hand_index: kiriha_card }
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "[When Attacking][Once Per Turn] If this Digimon has [Blue Flare] in its traits and your opponent has 2 or more Digimon in play, 1 of your opponent's Digimon can't attack or block until the end of your opponent's turn."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition:
+      all_of:
+        - source_permanent_trait_has: "Blue Flare"
+        - count_gte:
+            filter:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+            n: 2
+    summary: "Inherited [When Attacking][Once Per Turn] If this Digimon has [Blue Flare] and opponent has 2+ Digimon, 1 opponent Digimon can't attack or block until end of opponent's turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: locked
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon that can't attack or block until the end of your opponent's turn"
+      - add_modifier:
+          target: locked
+          modifier: CannotAttack
+          value: 1
+          expiry: end_of_opponents_turn
+      - add_modifier:
+          target: locked
+          modifier: CannotBlock
+          value: 1
+          expiry: end_of_opponents_turn

@@ -1,0 +1,71 @@
+# BT19-016 Gaossmon — Digimon, Lv.3, Blue, DP 1000, Cost 3.
+# Traits: Reptile, Blue Flare. Form: Rookie. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-016.md):
+#   Blue Lv.2 / cost 0.
+#
+# Printed text (official):
+#   [On Play] [On Deletion] By placing 1 [Blue Flare] trait Digimon card from
+#   your hand under any of your Tamers, <Draw 1>.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Blue/BT19_016.cs
+
+card: BT19-016
+name: Gaossmon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Reptile, Blue Flare]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+
+effects:
+  - text: "[On Play] [On Deletion] By placing 1 [Blue Flare] trait Digimon card from your hand under any of your Tamers, ＜Draw 1＞."
+    when: [on_play, on_deletion]
+    optional: true
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              trait_has: "Blue Flare"
+            n: 1
+    summary: "[On Play][On Deletion] By placing 1 [Blue Flare] trait Digimon card from hand under any of your Tamers, <Draw 1>"
+    process:
+      - select_hand:
+          of: you
+          bind_as: placed_card
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Blue Flare"
+          prompt: "Choose 1 [Blue Flare] trait Digimon card from your hand to place under a Tamer"
+      - select_own_permanent:
+          bind_as: dest_tamer
+          optional: true
+          filter: { kind: tamer }
+          prompt: "Choose 1 of your Tamers to place the card under"
+      - if:
+          condition:
+            all_of:
+              - binding_present: placed_card
+              - binding_present: dest_tamer
+          then:
+            - place_selected_card_under_tamer:
+                card: placed_card
+                tamer: dest_tamer
+            - draw: { of: you, count: 1 }

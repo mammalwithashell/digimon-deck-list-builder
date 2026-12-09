@@ -72,6 +72,7 @@ effects:
           - has_digivolve_candidate:
               of: you
               zone: [hand]
+              cost: { reduce: 1 }
               filter: { kind: digimon, trait_has: Shaman }
     summary: "[Your Turn][OPT] When your security stack is removed from, this Digimon may digivolve into a [Shaman] trait Digimon card in the hand with the digivolution cost reduced by 1"
     process:

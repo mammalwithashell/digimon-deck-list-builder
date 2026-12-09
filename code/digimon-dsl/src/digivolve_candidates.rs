@@ -170,6 +170,7 @@ struct Wanted {
     waiver: Waiver,
     /// The digivolve step's own cost delta, for the payment-checking cost leaf.
     cost: CompiledCostDelta,
+    source_treated_as: Option<String>,
 }
 
 impl Wanted {
@@ -254,11 +255,11 @@ fn card_binding(b: &CompiledBindingRef) -> Option<&str> {
 
 /// Every effect digivolve under `step`: its card binding and its host binding.
 fn collect(step: &CompiledStep, out: &mut Collected) {
-    if let CompiledStep::EffectInitiatedDigivolve { target, from_hand, cost, ignore_requirements, ignore_level } = step
+    if let CompiledStep::EffectInitiatedDigivolve { target, from_hand, cost, ignore_requirements, ignore_level, source_treated_as } = step
     {
         let waiver = Waiver::of(*ignore_requirements, *ignore_level);
         if let (Some(card), Some(t)) = (card_binding(from_hand), target_name(target)) {
-            out.want_card(card, Wanted { target: t, waiver, cost: cost.clone() });
+            out.want_card(card, Wanted { target: t, waiver, cost: cost.clone(), source_treated_as: source_treated_as.clone() });
         }
         if let Some(host) = host_binding(target) {
             out.want_host(host, (waiver, is_paid(cost)));
@@ -357,13 +358,16 @@ impl Ctx {
         }
         // The cost leaf checks the route (with the step's waiver) AND the payment at the step's own cost. An
         // `ignore_level` pick always gets it when it authored no leaf (the level-waived route set needs it).
-        let wants_cost_leaf = w.paid() || (w.waiver == Waiver::Level && leaves.is_empty());
+        let wants_cost_leaf = w.paid()
+            || (w.waiver == Waiver::Level && leaves.is_empty())
+            || (w.source_treated_as.is_some() && leaves.is_empty());
         if self.cost_probe_allowed && wants_cost_leaf && !has_cost_leaf(filter) {
             filter.can_digivolve_onto_with_cost = Some(CompiledDigivolveCostPredicate {
                 target: w.target.clone(),
                 cost: w.cost.clone(),
                 ignore_level: w.waiver == Waiver::Level,
                 ignore_requirements: w.waiver == Waiver::All,
+                source_treated_as: w.source_treated_as.clone(),
             });
             return;
         }
@@ -394,6 +398,7 @@ fn bind_of(step: &CompiledStep) -> Option<&String> {
     match step {
         S::SelectHand { bind_as, .. }
         | S::SelectTrash { bind_as, .. }
+        | S::SelectSecurity { bind_as, .. }
         | S::SelectZoneCards { bind_as, .. }
         | S::SelectReveal { bind_as, .. }
         | S::SelectUnionZone { bind_as, .. }
@@ -411,6 +416,7 @@ fn card_filter(step: &mut CompiledStep) -> Option<&mut CompiledPredicate> {
     match step {
         S::SelectHand { filter, .. }
         | S::SelectTrash { filter, .. }
+        | S::SelectSecurity { filter, .. }
         | S::SelectZoneCards { filter, .. }
         | S::SelectReveal { filter, .. }
         | S::SelectUnionZone { filter, .. }

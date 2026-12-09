@@ -1,0 +1,109 @@
+# BT17-022 Lobomon — Digimon, Lv.4, Blue/Yellow, DP 5000, Cost 6.
+# Traits: Warrior. Form: Hybrid. Attribute: Variable.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-022.md):
+#   Standard circles: Blue Lv.3 / Cost 3, Yellow Lv.3 / Cost 3
+#   [Digivolve] [Koji Minamoto]: Cost 2 / [KendoGarurumon]: Cost 1
+#   This card may digivolve from the hand onto one of your yellow Tamers as if
+#     that card is a level 3 yellow Digimon.
+#   [When Digivolving] If [KendoGarurumon] is in this Digimon's digivolution
+#     cards or you have a black or purple Digimon or Tamer, this Digimon may
+#     digivolve into [AncientGarurumon] in the hand for a digivolution cost of
+#     3, ignoring its digivolution requirements. If this effect digivolved,
+#     delete this Digimon at the end of this turn.
+#   Inherited: [When Attacking] If you have 7 or fewer cards in your hand,
+#     <Draw 1>.
+#
+# Sister card BT17-023 KendoGarurumon / BT17-012 BurningGreymon.
+
+card: BT17-022
+name: Lobomon
+kind: digimon
+level: 4
+color: [blue, yellow]
+cost: 6
+dp: 5000
+form: Hybrid
+attribute: Variable
+traits: [Warrior]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { kind: tamer, color_is: yellow }
+    source_treated_as: level_3_yellow_digimon_from_hand
+    cost: 3
+  - kind: digivolve
+    from: { kind: tamer, name_is: Koji Minamoto }
+    cost: 2
+  - kind: digivolve
+    from: { kind: tamer, name_is: Koji Minamoto, color_is: yellow }
+    source_treated_as: level_3_yellow_digimon_from_hand
+    cost: 2
+  - kind: digivolve
+    from: { kind: digimon, name_is: KendoGarurumon }
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] If [KendoGarurumon] is in this Digimon's digivolution cards or you have a black or purple Digimon or Tamer, this Digimon may digivolve into [AncientGarurumon] in the hand for a digivolution cost of 3, ignoring its digivolution requirements. If this effect digivolved, delete this Digimon at the end of this turn."
+    when: when_digivolving
+    optional: true
+    condition:
+      any_of:
+        - self_source_count:
+            filter: { name_is: KendoGarurumon }
+            op: gte
+            value: 1
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            all_of:
+              - any_of:
+                  - kind: digimon
+                  - kind: tamer
+              - any_of:
+                  - color_is: black
+                  - color_is: purple
+    summary: "[When Digivolving] If [KendoGarurumon] in sources or own black/purple Digimon/Tamer, may digivolve into [AncientGarurumon] in hand for cost 3 ignoring requirements; if digivolved, delete at end of turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: ancient
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: AncientGarurumon
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: 3
+                  ignore_requirements: true
+          prompt: "You may digivolve this Digimon into [AncientGarurumon] in your hand for a digivolution cost of 3"
+      - effect_initiated_digivolve:
+          target: source
+          from_hand: ancient
+          cost: 3
+          ignore_requirements: true
+      - if:
+          condition: { effect_digivolved_any_digimon: true }
+          then:
+            - schedule_delayed:
+                when: end_of_your_turn
+                body:
+                  - delete_permanent: { target: source }
+
+  - text: "[When Attacking] If you have 7 or fewer cards in your hand, ＜Draw 1＞."
+    scope: inherited
+    when: when_attacking
+    condition:
+      count_lte:
+        filter: { of: you, zone: [hand] }
+        n: 7
+    summary: "[Inherited][When Attacking] If you have 7 or fewer cards in your hand, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

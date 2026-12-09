@@ -1,0 +1,67 @@
+# BT20-061 Impmon — Digimon, Lv.3, Purple/Red, DP 1000, Cost 3.
+# Traits: Evil, LIBERATOR. Attribute: Virus.
+#
+# Printed text (data/cards.json; DCGO BT20_061.cs cross-checked):
+#   Evo box: Purple Lv.2 / cost 1; Red Lv.2 / cost 1.
+#   Alt evo: [Digivolve] [Yaamon]: Cost 0.
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with the [Evil],
+#   [Dark Dragon] or [Evil Dragon] trait and 1 [Yuuki] among them to the hand.
+#   Return the rest to the bottom of the deck.
+#   Inherited Effect:
+#   [Your Turn] This Digimon gets +2000 DP.
+
+card: BT20-061
+name: Impmon
+kind: digimon
+level: 3
+color: [purple, red]
+cost: 3
+dp: 1000
+traits: [Evil, LIBERATOR]
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 1
+  - kind: digivolve
+    from: { any_color: true, name_is: "Yaamon" }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with the [Evil], [Dark Dragon] or [Evil Dragon] trait and 1 [Yuuki] among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal 3; add 1 [Evil]/[Dark Dragon]/[Evil Dragon] card and 1 [Yuuki] to hand; bottom the rest"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: dragon_or_evil_pick
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - trait_has: Evil
+                  - trait_has: "Dark Dragon"
+                  - trait_has: "Evil Dragon"
+            - bind_as: yuuki_pick
+              min: 1
+              max: 1
+              filter: { name_is: "Yuuki" }
+          no_duplicate_cards: true
+          prompt: "Add 1 card with the [Evil], [Dark Dragon] or [Evil Dragon] trait and 1 [Yuuki] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: dragon_or_evil_pick }
+      - add_to_hand_from_reveal: { of: you, card: yuuki_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Inherited][Your Turn] This Digimon gets +2000 DP"

@@ -398,7 +398,7 @@ impl CostTargetContext {
     pub(crate) fn belief_safe(&self, allowed: &std::collections::HashSet<CardHandle>) -> bool {
         allowed.contains(&self.card)
     }
-    fn target_permanents_vec(&self) -> Vec<crate::permanent::PermanentHandle> {
+    pub(crate) fn target_permanents_vec(&self) -> Vec<crate::permanent::PermanentHandle> {
         self.target_permanents.iter().filter_map(|h| *h).collect()
     }
 }
@@ -435,7 +435,9 @@ fn classify_option_modes(effects: &[crate::effect::Effect]) -> Vec<OptionPlayMod
     let mut has_standard_main = false;
     for eff in effects {
         if let Some(trigger) = eff.delay_trigger {
-            delay = Some(trigger);
+            if eff.delay_main_places_in_battle_area {
+                delay = Some(trigger);
+            }
         }
         if eff.training {
             training = true;
@@ -574,18 +576,16 @@ impl Game {
         // `SelectDigiXrosClass.Select` for any single non-digivolve play
         // (CardController.cs:917-922) whatever zone the card came from, and
         // official Q&A Q2352 / Q2104 rule that an effect play may DigiXros.
-        // Effect plays from trash and reveal park the card in hand first, so
-        // the hand-index lookup finds it (a failed or declined play restores
-        // it through `origin`). Still unoffered (G-DIGIXROS-ON-SOURCE-PLAY,
-        // docs/RUST_ENGINE_GAPS.md): a security play, because the DigiXros
-        // commit (`finalize_digixros_play_after_leave_windows`) does not carry
-        // the security origin's provisional-hand bookkeeping (`from_security`);
-        // and a prepared source play (`PendingWouldPlayOrigin::Source`,
-        // `hand_index == usize::MAX`), which never reaches this function.
+        // Effect plays from trash, reveal, and permanent sources park the card
+        // in hand first, so the hand-index lookup finds it (a failed or
+        // declined play restores it through `origin`). Still unoffered: a
+        // security play, because `finalize_digixros_play_after_leave_windows`
+        // does not carry the security origin's provisional-hand bookkeeping.
         self.pending_digixros_transaction = match origin {
             PendingWouldPlayOrigin::Hand
             | PendingWouldPlayOrigin::Trash { .. }
-            | PendingWouldPlayOrigin::Reveal { .. } => {
+            | PendingWouldPlayOrigin::Reveal { .. }
+            | PendingWouldPlayOrigin::Source { .. } => {
                 self.build_digixros_transaction_for_hand_card(player_id, hand_index)
             }
             _ => None,
@@ -708,6 +708,21 @@ impl Game {
             }
         }
 
+        // Face-up security stack cards (EX10-061 Apocalymon cast-time assembly).
+        for (index, card) in player.security.iter().enumerate() {
+            if !player.face_up_security.contains(&card.card_index) {
+                continue;
+            }
+            let origin = DigiXrosMaterialOrigin::Security {
+                player: player_id,
+                index,
+                card: card.handle(),
+            };
+            if self.digixros_material_is_eligible(transaction, origin) {
+                candidates.push(origin);
+            }
+        }
+
         candidates
     }
 
@@ -774,7 +789,9 @@ impl Game {
         let mut elements: Vec<(digimon_dsl::compiled::CompiledPredicate, u8)> = Vec::new();
         let mut distincts: Vec<Option<digimon_dsl::compiled::CompiledDistinctBy>> = Vec::new();
         for m in &path.materials {
-            if !m.stack_under || !m.zones.iter().any(|z| matches!(z, CompiledZone::Trash)) {
+            let trash_ok = m.zones.is_empty()
+                || m.zones.iter().any(|z| matches!(z, CompiledZone::Trash));
+            if !trash_ok {
                 return None; // unsupported material shape for assembly
             }
             let count = match &m.repeat {
@@ -934,6 +951,33 @@ impl Game {
         };
         if !transaction.is_digixros {
             return 0;
+        }
+        // Credit extra DigiXros material zones that currently-active
+        // `BeforePayCost` reducers (e.g. EX10-064, BT10-087/088, BT19-079/081)
+        // can unlock during this play declaration.
+        if let Some(card) = self.player(player_id).hand.get(hand_index) {
+            let target = crate::game_actions::CostTargetContext {
+                card: card.handle(),
+                from_hand: true,
+                is_digivolve: false,
+                target_permanents: [None, None],
+            };
+            for candidate in self.collect_before_pay_cost_reducers(
+                player_id,
+                Some(target),
+                &[],
+                crate::game_actions::CostReductionKind::Play,
+            ) {
+                if let Some(effects) =
+                    self.effects_for_card(&candidate.key.card_id, candidate.key.source_card)
+                {
+                    if let Some(effect) = effects.get(candidate.key.effect_slot as usize) {
+                        for allowance in &effect.digixros_extra_zones {
+                            transaction.allow_zone(*allowance);
+                        }
+                    }
+                }
+            }
         }
         let base = transaction.final_cost() as i32;
         loop {
@@ -1569,13 +1613,20 @@ impl Game {
                 arts_owner,
             );
         }
-        self.maybe_drain_effect_queue();
-        for pid in 0..self.players.len() {
-            self.enqueue_triggered(
-                EffectTiming::OnDigivolve,
-                TriggerSource::PlayerBattleArea(pid as PlayerId),
-            );
-        }
+        // Pool `OnDigivolve` observers with `WhenDigivolving` in the same
+        // simultaneous trigger batch (§15-4-3-2) and carry `TriggerSource::Digivolved`
+        // so trait/owner/kind predicates see the digivolved permanent (matching
+        // `effect_queue.rs::fire_digivolve_triggers`).
+        self.enqueue_triggered(
+            EffectTiming::OnDigivolve,
+            TriggerSource::Digivolved {
+                player: target.player,
+                permanent: target,
+                card: arts_card_handle,
+                effect_initiated: true,
+                dna_origin: false,
+            },
+        );
         self.maybe_drain_effect_queue();
         self.check_turn_end();
         true
@@ -2477,6 +2528,17 @@ impl Game {
             // window after a decline are `turn_count + 1`, because the
             // reschedule runs at the ending turn, before the counter advances.
             DelayTrigger::EndOfAllTurns => self.turn_count + 1,
+            // `[End of Opponent's Turn]`: the next turn end of an opponent
+            // strictly after the placing turn (turn_count + 1 when placed on
+            // own turn; turn_count + 2 when placed or rescheduled on an
+            // opponent's turn).
+            DelayTrigger::EndOfOpponentsTurn => {
+                if self.turn_player() == owner {
+                    self.turn_count + 1
+                } else {
+                    self.turn_count + 2
+                }
+            }
             DelayTrigger::EndOfYourNextTurn | DelayTrigger::StartOfYourNextTurn => {
                 self.next_owner_turn_count(owner)
             }
@@ -3533,17 +3595,31 @@ impl Game {
         };
         for source_idx in 0..stack_size {
             let source = &perm.card_sources[source_idx];
-            if source.card_kind(&self.card_data) != CardKind::DigiEgg {
+            let is_egg = source.card_kind(&self.card_data) == CardKind::DigiEgg;
+            let card_id = source.card_id(&self.card_data).to_string();
+            let source_card = source.handle();
+            let Some(effects) = self.effects_for_card(&card_id, source_card) else {
                 continue;
+            };
+            for (slot, effect) in effects.iter().enumerate() {
+                if effect.timing != EffectTiming::BeforePayCost || effect.security {
+                    continue;
+                }
+                if !is_egg && !effect.breeding_zone {
+                    continue;
+                }
+                if effect.when_playing_this || effect.when_digivolving_this {
+                    continue;
+                }
+                infos.push(BeforePayCostSourceInfo {
+                    source_permanent: Some(handle),
+                    source_card,
+                    card_id: card_id.clone(),
+                    is_under: source_idx + 1 < stack_size,
+                    controller: player_id,
+                    effect_slot: slot as u8,
+                });
             }
-            self.push_cost_source_info(
-                infos,
-                Some(handle),
-                source,
-                source_idx + 1 < stack_size,
-                player_id,
-                false,
-            );
         }
     }
 
@@ -3565,8 +3641,8 @@ impl Game {
             if effect.timing != EffectTiming::BeforePayCost {
                 continue;
             }
-            // A `{Security}` reducer is read from the security stack only.
-            if effect.security {
+            // A `{Security}` or `{Breeding}` reducer is read from its zone only.
+            if effect.security || effect.breeding_zone {
                 continue;
             }
             if (effect.when_playing_this || effect.when_digivolving_this) && !allow_when_playing_this {
@@ -3879,12 +3955,45 @@ impl Game {
                 cause: crate::trigger_context::EventCause::SecurityPlacement,
             },
         );
+        if self
+            .player(affected_player)
+            .face_up_security
+            .contains(&card.0)
+        {
+            self.enqueue_triggered(
+                EffectTiming::OnFaceUpSecurityIncreased,
+                TriggerSource::SecurityPlaced {
+                    affected_player,
+                    source_player,
+                    card,
+                    cause: crate::trigger_context::EventCause::SecurityPlacement,
+                },
+            );
+        }
         // G-DSL-OUTER-TAIL-NESTED-PARK fix: this was previously the dominant
         // collision site — `place_on_security` called from inside a Lamiamon
         // clause-2 inner-tail callback would inline-drain a second copy of
         // the same triggered effect, parking on top of the first's outer
         // tail. `maybe_drain` defers the drain to the outer-tail scope's
         // exit.
+        self.maybe_drain_effect_queue();
+    }
+
+    pub(crate) fn fire_on_face_up_security_increased(
+        &mut self,
+        affected_player: PlayerId,
+        source_player: PlayerId,
+        card: crate::card_source::CardHandle,
+    ) {
+        self.enqueue_triggered(
+            EffectTiming::OnFaceUpSecurityIncreased,
+            TriggerSource::SecurityPlaced {
+                affected_player,
+                source_player,
+                card,
+                cause: crate::trigger_context::EventCause::SecurityPlacement,
+            },
+        );
         self.maybe_drain_effect_queue();
     }
 
@@ -4237,7 +4346,9 @@ impl Game {
             traits_just_before: identity.traits.clone(),
             source_count_just_before: source_handles.len(),
             digisources_just_before: source_handles.clone(),
+            keywords_just_before: Vec::new(),
             is_token: permanent.top_card().is_token,
+            battle_opponent_identity: None,
         };
         let mut permanent = self
             .player_mut(target.player)

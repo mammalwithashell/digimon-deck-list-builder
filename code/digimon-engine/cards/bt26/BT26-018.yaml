@@ -1,0 +1,71 @@
+# BT26-018 Sangomon — Digimon, Lv.3, Blue, DP 1000, Cost 3.
+# Traits: Mollusk, DS, Aquatic (Rule-granted). Form: Rookie. Attribute: Data.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT26-018.md):
+#   Standard digivolve: Blue Lv.2 / cost 0.
+#   [Digivolve] Lv.2 w/[DS] trait: Cost 0.
+#   [When Moving] [On Play] Reveal the top 3 cards of your deck. Add 1 card
+#     with [Aqua] or [Sea Animal] in any of its traits or 1 card with the [DS]
+#     trait among them to the hand. Return the rest to the bottom of the deck.
+#     Then, trash the bottom digivolution card of 1 of your opponent's Digimon.
+#   (Rule) Trait: Has [Aquatic] Type.
+#   Inherited: ＜Jamming＞
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT26/Blue/BT26_018.cs
+
+card: BT26-018
+name: Sangomon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Mollusk, DS, Aquatic]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 2
+        - trait_has: DS
+    cost: 0
+
+effects:
+  - text: "[When Moving] [On Play] Reveal the top 3 cards of your deck. Add 1 card with [Aqua] or [Sea Animal] in any of its traits or 1 card with the [DS] trait among them to the hand. Return the rest to the bottom of the deck. Then, trash the bottom digivolution card of 1 of your opponent's Digimon."
+    when: [on_move, on_play]
+    timing_conditions:
+      - when: on_move
+        condition: { event_permanent_is_source: true }
+    summary: "[When Moving][On Play] Reveal top 3; add 1 [Aqua]/[Sea Animal]/[DS] card to hand; bottom rest; then trash bottom digivolution card of 1 opponent Digimon"
+    process:
+      - reveal_top_deck: { of: you, count: 3 }
+      - select_reveal:
+          of: you
+          bind_as: picked
+          optional: false
+          filter:
+            any_of:
+              - trait_contains: Aqua
+              - trait_contains: "Sea Animal"
+              - trait_has: DS
+          prompt: "Add 1 card with [Aqua] or [Sea Animal] in any of its traits or 1 card with the [DS] trait to the hand"
+      - add_to_hand_from_reveal: { of: you, card: picked }
+      - place_remainder_on_deck: { of: you, position: bottom }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: strip_target
+          filter: { kind: digimon }
+          prompt: "Trash the bottom digivolution card of 1 of your opponent's Digimon"
+      - trash_bottom_sources: { target: strip_target, count: 1 }
+
+  - text: "＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "[Inherited] <Jamming>"

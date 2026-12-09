@@ -1,0 +1,93 @@
+# BT17-031 Renamon — Digimon, Lv.3, Yellow, DP 1000, Cost 3.
+# Traits: Beastkin. Form: Rookie. Attribute: Data.
+# Standard digivolve: Yellow Lv.2 / Cost 0.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT17-031.md):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 Digimon card with
+#   [Kyubimon], [Taomon] or [Sakuyamon] in its name and 1 [Rika Nonaka] or use
+#   cost 2 or higher Option card among them to the hand. Return the rest to the
+#   bottom of the deck.
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When you use Option cards with a use cost of 2
+#   or more, give 1 of your opponent's Digimon ＜Security A. -1＞ until their
+#   turn ends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT17/Yellow/BT17_031.cs
+
+card: BT17-031
+name: Renamon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+traits: [Beastkin]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 Digimon card with [Kyubimon], [Taomon] or [Sakuyamon] in its name and 1 [Rika Nonaka] or use cost 2 or higher Option card among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal 3; add 1 [Kyubimon]/[Taomon]/[Sakuyamon] Digimon and 1 [Rika Nonaka] or cost 2+ Option to hand; bottom rest"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: digimon_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - any_of:
+                      - name_contains: Kyubimon
+                      - name_contains: Taomon
+                      - name_contains: Sakuyamon
+            - bind_as: second_pick
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - name_is: "Rika Nonaka"
+                  - all_of:
+                      - kind: option
+                      - play_cost_gte: 2
+          no_duplicate_cards: true
+          prompt: "Add 1 [Kyubimon]/[Taomon]/[Sakuyamon] Digimon and 1 [Rika Nonaka] or cost 2+ Option to your hand"
+      - add_to_hand_from_reveal: { of: you, card: digimon_pick }
+      - add_to_hand_from_reveal: { of: you, card: second_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] [Once Per Turn] When you use Option cards with a use cost of 2 or more, give 1 of your opponent's Digimon ＜Security A. -1＞ until their turn ends."
+    scope: inherited
+    when: on_use_option
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: option
+        - event_card_use_cost_gte: 2
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Inherited][Your Turn][OPT] When you use an Option with use cost 2+, give 1 opponent Digimon <Security A. -1> until their turn ends"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "Give 1 of your opponent's Digimon <Security A. -1> until their turn ends"
+      - add_modifier:
+          target: target
+          modifier: SecurityAttackChange
+          value: -1
+          expiry: end_of_opponents_turn

@@ -1,0 +1,128 @@
+# BT22-077 Dianamon — Digimon, Lv.6, Purple/Blue, DP 12000, Cost 12.
+# Traits: Shaman, Olympos XII, Night Claw, CS. Form: Mega. Attribute: Data.
+# Evo: Purple Lv.5 / 4; Blue Lv.5 / 4;
+#      [Digivolve] Lv.5 w/[Night Claw]/[Light Fang]/[CS] trait: Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-077.md;
+# DCGO BT22_077.cs cross-checked):
+#   <Iceclad> <Blocker>
+#   [When Digivolving] If this Digimon's stack has 2 or more same-level cards,
+#   trash any 4 digivolution cards from your opponent's Digimon. Then, return 1
+#   of your opponent's Digimon with 1 or fewer digivolution cards to the bottom
+#   of the deck.
+#   [End of Your Turn] [Once Per Turn] 1 of your Digimon may unsuspend.
+#   Inherited Effect: [End of Your Turn] [Once Per Turn] 1 of your Digimon may
+#   unsuspend.
+
+card: BT22-077
+name: Dianamon
+kind: digimon
+level: 6
+color: [purple, blue]
+cost: 12
+dp: 12000
+traits: [Shaman, Olympos XII, Night Claw, CS]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - trait_has: "Night Claw"
+            - trait_has: "Light Fang"
+            - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "＜Iceclad＞"
+    kind: grant_keyword
+    keyword: Iceclad
+    summary: "<Iceclad>"
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[When Digivolving] If this Digimon's stack has 2 or more same-level cards, trash any 4 digivolution cards from your opponent's Digimon. Then, return 1 of your opponent's Digimon with 1 or fewer digivolution cards to the bottom of the deck."
+    when: when_digivolving
+    summary: "[When Digivolving] If stack has 2+ same-level cards, trash any 4 digivolution cards from opponent's Digimon; then return 1 opponent Digimon with 1 or fewer digivolution cards to deck bottom"
+    process:
+      - if:
+          condition: { self_stack_same_level_count_gte: 2 }
+          then:
+            - select_opponent_sources:
+                min: 4
+                max: 4
+                clamp_to_available: true
+                filter: { host_kind_is: digimon }
+                bind_as: trashed
+                prompt: "Trash any 4 digivolution cards from your opponent's Digimon"
+                then:
+                  - trash_selected_sources: { source_refs: trashed }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+              materials_count_lte: 1
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bottomed
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - materials_count_lte: 1
+                prompt: "Return 1 of your opponent's Digimon with 1 or fewer digivolution cards to the bottom of the deck"
+            - return_to_deck:
+                target: bottomed
+                position: bottom
+
+  - text: "[End of Your Turn] [Once Per Turn] 1 of your Digimon may unsuspend."
+    when: end_of_your_turn
+    once_per_turn: true
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+    summary: "[End of Your Turn][Once Per Turn] 1 of your Digimon may unsuspend"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: refreshed
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your Digimon to unsuspend"
+      - unsuspend: { target: refreshed }
+
+  - text: "[End of Your Turn] [Once Per Turn] 1 of your Digimon may unsuspend."
+    scope: inherited
+    when: end_of_your_turn
+    once_per_turn: true
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Inherited][End of Your Turn][Once Per Turn] 1 of your Digimon may unsuspend"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: refreshed_ess
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your Digimon to unsuspend"
+      - unsuspend: { target: refreshed_ess }

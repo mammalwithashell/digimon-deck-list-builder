@@ -279,8 +279,13 @@ fn ad1_012_bounce_select_offers_only_lowest_level_opp() {
     runner.place_on_field(1, "AD1-012-OPP-HIGH", None); // Lv.6
 
     runner.fire_on_play(0, cres.index as usize);
+    // Clause 3 is optional with `outer_prompt: true` (DCGO isOptional: true),
+    // so accept the outer optional gate to reach the bounce selection.
+    if runner.pending_kind() == Some(digimon_engine::selection::SelectionKind::Replacement) {
+        runner.accept_optional_trigger().unwrap();
+    }
 
-    // The first selection should be opponent permanent (bounce). Its
+    // The first inner selection should be opponent permanent (bounce). Its
     // valid_action_ids must include exactly 1 target (the Lv.3) — not 2.
     let pending = runner
         .game
@@ -316,6 +321,9 @@ fn ad1_012_bounce_returns_target_to_opp_hand() {
     let opp_field_before = runner.game.players[1].battle_area.len();
 
     runner.fire_on_play(0, cres.index as usize);
+    if runner.pending_kind() == Some(digimon_engine::selection::SelectionKind::Replacement) {
+        runner.accept_optional_trigger().unwrap();
+    }
 
     // Resolve the bounce select (pick first non-PASS candidate).
     let (player, action) = {
@@ -355,10 +363,43 @@ fn ad1_012_bounce_select_is_optional_pass_legal() {
     runner.place_on_field(1, "AD1-012-OPP-LOW", None);
 
     runner.fire_on_play(0, cres.index as usize);
+    if runner.pending_kind() == Some(digimon_engine::selection::SelectionKind::Replacement) {
+        runner.accept_optional_trigger().unwrap();
+    }
 
     assert!(
         runner.pending_is_optional(),
         "bounce select must be optional (canNoSelect: true → PASS is a legal action)"
+    );
+}
+
+/// Declining the outer [When Digivolving] / [On Play] optional gate must NOT
+/// burn the shared [Once Per Turn] cap — [When Attacking] must still fire on
+/// the same turn (CR 4.3 / DCGO AD1_012.cs isOptional: true).
+#[test]
+fn ad1_012_declining_outer_gate_preserves_opt_for_when_attacking() {
+    let mut runner = cresgarurumon_runner();
+    let cres = runner.place_on_field(0, "AD1-012", Some(0));
+    runner.place_on_field(1, "AD1-012-OPP-LOW", None);
+
+    runner.fire_on_play(0, cres.index as usize);
+    let sp = runner
+        .game
+        .pending_selection
+        .as_ref()
+        .expect("outer optional prompt must install")
+        .selecting_player;
+    runner
+        .game
+        .resolve_selection(sp, PASS)
+        .expect("declining outer gate must succeed");
+    assert!(runner.game.pending_selection.is_none());
+
+    // Attack on the same turn — shared OPT must still be available!
+    runner.attack_player(cres, 1, false);
+    assert!(
+        runner.game.pending_selection.is_some(),
+        "declining OP outer gate must preserve OPT so WA still fires"
     );
 }
 

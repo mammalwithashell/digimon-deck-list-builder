@@ -1,0 +1,117 @@
+# EX11-035 Zephagamon — Digimon, Lv.6, Green, DP 12000, Cost 11.
+# Traits: Magic Knight, Vortex Warriors, LIBERATOR + (Rule) Trait: Bird Dragon.
+# Form: Mega. Attribute: Data.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-035.md;
+# DCGO EX11_035.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.5 / Cost 3.
+#
+#   <Piercing> <Vortex> <Blocker>
+#   [When Digivolving] You may unsuspend 1 Digimon. Then, you may suspend 1
+#   Digimon.
+#   [All Turns] [Once Per Turn] When any of your Digimon suspend, you may play 1
+#   3000 DP or lower green Digimon card with [Avian] or [Bird] in any of its
+#   traits from your hand without paying the cost. For each suspended Digimon,
+#   add 2000 to this effect's DP maximum.
+#   (Rule) Trait: Has [Bird Dragon] Type.
+
+card: EX11-035
+name: Zephagamon
+kind: digimon
+level: 6
+color: [green]
+cost: 11
+dp: 12000
+traits: [Magic Knight, Vortex Warriors, LIBERATOR, Bird Dragon]
+attribute: Data
+form: Mega
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 3
+
+effects:
+  - kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - kind: grant_keyword
+    keyword: Vortex
+    summary: "<Vortex>"
+
+  - kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[When Digivolving] You may unsuspend 1 Digimon. Then, you may suspend 1 Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] You may unsuspend 1 Digimon; then you may suspend 1 Digimon"
+    process:
+      - select_any_permanent:
+          bind_as: unsusp_target
+          filter: { kind: digimon }
+          prompt: "You may unsuspend 1 Digimon"
+          optional: true
+          continue_on_decline: true
+          then:
+            - unsuspend: { target: unsusp_target }
+      - select_any_permanent:
+          bind_as: susp_target
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+          optional: true
+          then:
+            - suspend: { target: susp_target }
+
+  - text: "[All Turns] [Once Per Turn] When any of your Digimon suspend, you may play 1 3000 DP or lower green Digimon card with [Avian] or [Bird] in any of its traits from your hand without paying the cost. For each suspended Digimon, add 2000 to this effect's DP maximum."
+    when: on_suspend
+    active_when: { all_turns: true }
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - kind: digimon
+            - color_is: green
+            - any_of:
+                - trait_contains: Avian
+                - trait_contains: Bird
+            - dp_lte:
+                formula:
+                  base: 3000
+                  per:
+                    suspended_count: { of: any }
+                  delta: 2000
+            - can_play_from_effect_without_cost: true
+        n: 1
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+    summary: "[All Turns][Once Per Turn] When any of your Digimon suspend, may play 1 green [Avian]/[Bird] Digimon (DP <= 3000 + 2000 per suspended Digimon) from hand free"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: bird_play
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: green
+              - any_of:
+                  - trait_contains: Avian
+                  - trait_contains: Bird
+              - dp_lte:
+                  formula:
+                    base: 3000
+                    per:
+                      suspended_count: { of: any }
+                    delta: 2000
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 green Digimon card with [Avian] or [Bird] in any of its traits within the DP limit from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: bird_play }

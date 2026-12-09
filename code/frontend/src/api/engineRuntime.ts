@@ -26,6 +26,15 @@ export function isInTauriRuntime(): boolean {
   );
 }
 
+/** True when built with `VITE_BUILD_TARGET=wasm` and running in a plain browser
+ *  (not inside a Tauri desktop webview). Gameplay, masking, deck tools, and
+ *  observation tensor generation run inside `digimon-engine-wasm` in a Web
+ *  Worker; private ONNX models are evaluated via `digimon-infer-server`. */
+export function isWasmRuntime(): boolean {
+  if (isInTauriRuntime()) return false;
+  return import.meta.env.VITE_BUILD_TARGET === 'wasm';
+}
+
 /** Base URL for the hosted engine API in browser-dev mode. Override
  *  via `VITE_ENGINE_API_URL` if the FastAPI server isn't on
  *  `http://localhost:8000` (e.g. when developing against a remote

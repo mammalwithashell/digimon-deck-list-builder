@@ -1,0 +1,80 @@
+# EX4-068 Heaven's Judgement — Option, Yellow, Cost 7.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX4-068.md):
+#   While you have a green Digimon or Tamer in play, you may use this card
+#   without meeting its color requirements.
+#   [Main] Activate the effect below. For each color your Digimon have,
+#   activate it again.
+#   ・1 of your opponent's Digimon gets -6000 DP for the turn.
+#   [Security] 1 of your opponent's Digimon gets -12000 DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX4/Yellow/EX4_068.cs
+
+card: EX4-068
+name: "Heaven's Judgement"
+kind: option
+color: [yellow]
+cost: 7
+
+use_requirement:
+  any_permanent:
+    of: you
+    zone: [battle_area]
+    color_is: green
+    any_of:
+      - kind: digimon
+      - kind: tamer
+
+effects:
+  - text: "While you have a green Digimon or Tamer, you can ignore this card's color requirements."
+    kind: flood_gate
+    active_when:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        color_is: green
+        any_of:
+          - kind: digimon
+          - kind: tamer
+    modifier: IgnoreColorRequirement
+    target: { card_number_is: "EX4-068" }
+    summary: "While you have a green Digimon or Tamer, ignore this card's color requirements"
+
+  - text: "[Main] Activate the effect below. For each color your Digimon have, activate it again. ・1 of your opponent's Digimon gets -6000 DP for the turn."
+    when: main_from_hand
+    summary: "[Main] 1 + distinct colors among your Digimon times: 1 opponent Digimon gets -6000 DP for the turn"
+    process:
+      - repeat_effect_choice:
+          count:
+            base: 1
+            per:
+              distinct_colors_count:
+                of: you
+                zone: battle_area
+                filter: { kind: digimon }
+            delta: 1
+          labels: []
+          body:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter: { kind: digimon }
+                prompt: "Choose 1 of your opponent's Digimon to get -6000 DP for the turn"
+            - add_dp_modifier:
+                target: victim
+                value: -6000
+                expiry: end_of_turn
+
+  - text: "[Security] 1 of your opponent's Digimon gets -12000 DP for the turn."
+    when: on_security
+    summary: "[Security] 1 opponent Digimon gets -12000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to get -12000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -12000
+          expiry: end_of_turn

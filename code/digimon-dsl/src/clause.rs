@@ -309,6 +309,7 @@ pub enum Timing {
     OnUseOption,
     OnPlaceSecurity,
     OnAddedToSecurity,
+    OnFaceUpSecurityIncreased,
     Main,
     StartOfYourTurn,
     StartOfOpponentsTurn,
@@ -800,6 +801,10 @@ pub struct CostReductionBody {
     #[serde(default, skip_serializing_if = "Option::is_none", alias = "amount_fn")]
     pub amount: Option<crate::formula::FormulaSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bonus_condition: Option<PredicateSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bonus_amount: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pay_cost: Option<Vec<StepSpec>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(skip)]
@@ -1021,6 +1026,15 @@ pub struct DelayBody {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_when: Option<PredicateSpec>,
     pub process: Vec<StepSpec>,
+    /// When `false` (ST14-12 Rivals' Barrage), using this Option's `[Main]`
+    /// effect disposes it to trash instead of parking it in the battle area;
+    /// `<Delay>` only applies when placed in the battle area by an effect.
+    #[serde(default = "default_delay_main_places")]
+    pub main_places_in_battle_area: bool,
+}
+
+fn default_delay_main_places() -> bool {
+    true
 }
 
 /// Body for `kind: link_requirement` on Link Options.
@@ -1055,6 +1069,8 @@ pub struct FloodGateBody {
 #[serde(deny_unknown_fields)]
 pub struct SuccessionBody {
     pub filter: PredicateSpec,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub all_matching: bool,
 }
 
 /// Body for `kind: use_cost_increase` — "add N to this card's use cost"

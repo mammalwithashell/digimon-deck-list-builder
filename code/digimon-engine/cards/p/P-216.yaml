@@ -1,0 +1,127 @@
+# P-216 WaruMonzaemon — Digimon, Lv.5, Black, DP 6000, Cost 6.
+# Traits: Puppet. Form: Ultimate. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/P-216.md):
+#   Black Lv.4 / cost 3.
+#
+# Printed text (official Bandai DB & P-216 card image):
+#   <Blocker>
+#   [On Play] You may play 1 [Dark Masters] trait Digimon card from your hand
+#   without paying the cost. The Digimon this effect played can't digivolve and
+#   is deleted at turn end.
+#   [On Deletion] You may play 1 face-up [Dark Masters] trait Digimon card from
+#   your security stack without paying the cost. At the end of your turn, delete
+#   the Digimon this effect played.
+# Inherited Effect:
+#   <Blocker> (This Digimon can block in the blocker timing.)
+#
+# Official Q&A:
+#   "Yes, it's deleted upon the deletion timing. If another effect prevents the
+#   Digimon played by the [On Play] effect from being deleted by this effect,
+#   it's still prevented from digivolving."
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Black/P_216.cs
+
+card: P-216
+name: WaruMonzaemon
+kind: digimon
+level: 5
+color: [black]
+cost: 6
+dp: 6000
+traits: [Puppet]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 3
+
+effects:
+  - kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] You may play 1 [Dark Masters] trait Digimon card from your hand without paying the cost. The Digimon this effect played can't digivolve and is deleted at turn end."
+    when: on_play
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - kind: digimon
+            - trait_has: "Dark Masters"
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[On Play] You may play 1 [Dark Masters] Digimon from hand free; it can't digivolve and is deleted at turn end"
+    process:
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: dm_hand
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Dark Masters"
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 [Dark Masters] trait Digimon card from your hand without paying the cost"
+      - play_from_hand_free:
+          of: you
+          hand_index: dm_hand
+          bind_as: played_dm
+      - if:
+          condition: { binding_present: played_dm }
+          then:
+            - add_modifier:
+                target: played_dm
+                modifier: CannotDigivolve
+                value: 1
+                expiry: until_leave_field
+            - schedule_delete_played_at_turn_end:
+                binding: played_dm
+
+  - text: "[On Deletion] You may play 1 face-up [Dark Masters] trait Digimon card from your security stack without paying the cost. At the end of your turn, delete the Digimon this effect played."
+    when: on_deletion
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [security]
+          all_of:
+            - is_face_up_security: true
+            - kind: digimon
+            - trait_has: "Dark Masters"
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[On Deletion] You may play 1 face-up [Dark Masters] Digimon from your security stack free; delete it at the end of your turn"
+    process:
+      - select_security:
+          of: you
+          optional: false
+          bind_as: dm_sec
+          filter:
+            all_of:
+              - is_face_up_security: true
+              - kind: digimon
+              - trait_has: "Dark Masters"
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 face-up [Dark Masters] trait Digimon card from your security stack without paying the cost"
+      - play_security_card:
+          of: you
+          card: dm_sec
+          bind_as: played_dm_sec
+      - if:
+          condition: { binding_present: played_dm_sec }
+          then:
+            - schedule_delete_played_at_turn_end:
+                binding: played_dm_sec
+                at: controller_turn
+
+  - text: "＜Blocker＞ (This Digimon can block in the blocker timing.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "Inherited <Blocker>"

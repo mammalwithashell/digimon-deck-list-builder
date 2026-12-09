@@ -1,0 +1,30 @@
+# ST12-09 Volcanomon — Digimon, Lv.5, Red/Black, Cost 8, DP 9000.
+# Traits: Cyborg. Form: Ultimate. Attribute: Data.
+#
+# Printed text (official Bandai DB data/card_bundles/ST12-09.md):
+#   Digivolve: Red Lv.4 / cost 4; Black Lv.4 / cost 4
+#   <Blocker>
+#   Inherited Effect: <Security Attack +1>
+card: ST12-09
+name: Volcanomon
+kind: digimon
+level: 5
+color: [red, black]
+cost: 8
+dp: 9000
+traits: [Cyborg]
+form: Ultimate
+attribute: Data
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "＜Security Attack +1＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "Inherited <Security Attack +1>"

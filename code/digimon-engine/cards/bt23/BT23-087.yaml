@@ -1,0 +1,83 @@
+# BT23-087 Violet Inboots — Tamer, Purple, Cost 3.
+# Traits: LIBERATOR.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-087.md):
+#   [Start of Your Main Phase] By returning this Tamer to the bottom of the deck,
+#   you may play 1 [Violet Inboots] from your hand without paying the cost.
+#   Then, if you don't have a Digimon, you may play 1 [Ghostmon] from your trash
+#   without paying the cost.
+#   [Your Turn] When any of your Digimon digivolve into a Digimon with the
+#   [Ghost] trait, by suspending this Tamer, that Digimon gains <Rush> for the
+#   turn.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Purple/BT23_087.cs
+
+card: BT23-087
+name: Violet Inboots
+kind: tamer
+color: [purple]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] By returning this Tamer to the bottom of the deck, you may play 1 [Violet Inboots] from your hand without paying the cost. Then, if you don't have a Digimon, you may play 1 [Ghostmon] from your trash without paying the cost."
+    when: start_of_your_main_phase
+    optional: true
+    summary: "[Start of Your Main Phase] Return this Tamer to deck bottom to may free-play 1 [Violet Inboots] from hand; then if you have no Digimon, may free-play 1 [Ghostmon] from trash"
+    process:
+      - return_to_deck:
+          target: source
+          position: bottom
+      - select_hand:
+          of: you
+          bind_as: violet_pick
+          optional: true
+          filter:
+            all_of:
+              - name_is: "Violet Inboots"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Violet Inboots] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: violet_pick }
+      - if:
+          condition:
+            no_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+          then:
+            - select_trash:
+                of: you
+                bind_as: ghostmon_pick
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: "Ghostmon"
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 [Ghostmon] from your trash without paying the cost"
+            - play_from_trash_free: { of: you, hand_index: ghostmon_pick }
+
+  - text: "[Your Turn] When any of your Digimon digivolve into a Digimon with the [Ghost] trait, by suspending this Tamer, that Digimon gains ＜Rush＞ for the turn."
+    when: on_digivolve
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: Ghost
+    condition: { source_is_unsuspended: true }
+    summary: "[Your Turn] When your Digimon digivolves into a [Ghost] trait Digimon, by suspending this Tamer, it gains <Rush> for the turn"
+    process:
+      - activation_cost: { suspend_self: true }
+      - grant_keyword:
+          target: event_target
+          keyword: Rush
+          expiry: end_of_turn
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

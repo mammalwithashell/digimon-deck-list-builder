@@ -1,0 +1,88 @@
+# BT20-099 Singularity of Chaos — Option, White, Cost 2.
+# Traits: ACCEL.
+#
+# Printed text (data/cards.json; DCGO BT20_099.cs cross-checked):
+#   While you have a Digimon with [Chaosmon] in its name or the [ACCEL] trait,
+#   you can ignore this card's color requirements.
+#   [Security] Gain 1 memory and add this card to the hand.
+#   [Main] You may play 1 Digimon card with the [ACCEL] trait from your hand
+#   with the play cost reduced by 4. Then, place this card as any of your
+#   Digimon's bottom digivolution card.
+#   Inherited Effect:
+#   [End of Opponent's Turn] If this Digimon has [Chaosmon] in its name, trash
+#   your opponent's top security card and this Digimon gets -30000 DP for the
+#   turn.
+
+card: BT20-099
+name: Singularity of Chaos
+kind: option
+color: [white]
+cost: 2
+traits: [ACCEL]
+
+use_requirement:
+  any_permanent:
+    of: you
+    zone: [battle_area]
+    kind: digimon
+    any_of:
+      - name_contains: "Chaosmon"
+      - trait_has: ACCEL
+
+effects:
+  - text: "[Security] Gain 1 memory and add this card to the hand."
+    when: on_security
+    summary: "[Security] Gain 1 memory and add this card to the hand"
+    process:
+      - gain_memory: 1
+      - add_this_option_to_hand: {}
+
+  - text: "[Main] You may play 1 Digimon card with the [ACCEL] trait from your hand with the play cost reduced by 4. Then, place this card as any of your Digimon's bottom digivolution card."
+    when: main_from_hand
+    summary: "[Main] You may play 1 [ACCEL] Digimon from hand with play cost reduced by 4; then place this card as any of your Digimon's bottom digivolution card"
+    process:
+      - select_hand:
+          of: you
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: ACCEL
+              - can_play_from_effect_without_cost: true
+              - affordable_with_cost: { reduce: 4 }
+          prompt: "You may play 1 Digimon card with the [ACCEL] trait from your hand with the play cost reduced by 4"
+      - if:
+          condition: { binding_present: play_pick }
+          then:
+            - play_from_hand:
+                of: you
+                hand_index: play_pick
+                cost_delta: { reduce: 4 }
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter: { kind: digimon }
+          prompt: "Place this card as any of your Digimon's bottom digivolution card"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - place_self_under_permanent:
+                target: host
+
+  - text: "[End of Opponent's Turn] If this Digimon has [Chaosmon] in its name, trash your opponent's top security card and this Digimon gets -30000 DP for the turn."
+    scope: inherited
+    when: end_of_opponents_turn
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        is_source_permanent: true
+        name_contains: "Chaosmon"
+    summary: "[Inherited][End of Opponent's Turn] If this Digimon has [Chaosmon] in its name, trash opponent's top security card and this Digimon gets -30000 DP for the turn"
+    process:
+      - trash_top_security: { of: opponent }
+      - add_dp_modifier:
+          target: source
+          value: -30000
+          expiry: end_of_turn

@@ -219,6 +219,19 @@ impl Walk for digimon_dsl::predicate::PredicateSpec {
             trashed_hand_card_matching,
             effect_deleted_any_own_digimon,
             effect_deleted_any_opponent_digimon,
+            effect_deleted_any_opponent_permanent,
+            effect_trashed_any_source,
+            event_card_use_cost_gte,
+            digixros_count_gte,
+            digivolved_from_trash,
+            event_target_had_source_matching,
+            event_target_has_keyword,
+            event_cause_card_number_is,
+            event_target_color_count_gte,
+            event_target_stack_same_level_count_gte,
+            played_by_decode,
+            attacking_by_execute,
+            is_face_up_security,
             effect_deleted_opponent_digimon_dp_gte,
             effect_played_any_digimon,
             effect_digivolved_any_digimon,
@@ -259,7 +272,23 @@ impl Walk for digimon_dsl::predicate::PredicateSpec {
             event_battle_surviving_deleter,
             event_card_name_is,
             event_card_kind,
+            opponent_face_up_security_count_lte,
+            opponent_face_up_security_count_gte,
+            effect_flipped_security,
+            security_was_face_up,
+            self_source_distinct_names_gte,
+            event_cause_is_digimon,
+            is_cost_target_permanent,
+            source_in_breeding,
         } = self;
+        opponent_face_up_security_count_lte.walk(c, &format!("{}.opponent_face_up_security_count_lte", path), "UNCLASSIFIED_STRING");
+        opponent_face_up_security_count_gte.walk(c, &format!("{}.opponent_face_up_security_count_gte", path), "UNCLASSIFIED_STRING");
+        effect_flipped_security.walk(c, &format!("{}.effect_flipped_security", path), "UNCLASSIFIED_STRING");
+        security_was_face_up.walk(c, &format!("{}.security_was_face_up", path), "UNCLASSIFIED_STRING");
+        self_source_distinct_names_gte.walk(c, &format!("{}.self_source_distinct_names_gte", path), "UNCLASSIFIED_STRING");
+        event_cause_is_digimon.walk(c, &format!("{}.event_cause_is_digimon", path), "UNCLASSIFIED_STRING");
+        is_cost_target_permanent.walk(c, &format!("{}.is_cost_target_permanent", path), "UNCLASSIFIED_STRING");
+        source_in_breeding.walk(c, &format!("{}.source_in_breeding", path), "UNCLASSIFIED_STRING");
         kind.walk(c, &format!("{}.kind", path), "UNCLASSIFIED_STRING");
         level_eq.walk(c, &format!("{}.level_eq", path), "UNCLASSIFIED_STRING");
         level_eq_binding.walk(
@@ -1082,6 +1111,71 @@ impl Walk for digimon_dsl::predicate::PredicateSpec {
             &format!("{}.effect_deleted_any_opponent_digimon", path),
             "UNCLASSIFIED_STRING",
         );
+        effect_deleted_any_opponent_permanent.walk(
+            c,
+            &format!("{}.effect_deleted_any_opponent_permanent", path),
+            "UNCLASSIFIED_STRING",
+        );
+        effect_trashed_any_source.walk(
+            c,
+            &format!("{}.effect_trashed_any_source", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_card_use_cost_gte.walk(
+            c,
+            &format!("{}.event_card_use_cost_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        digixros_count_gte.walk(
+            c,
+            &format!("{}.digixros_count_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        digivolved_from_trash.walk(
+            c,
+            &format!("{}.digivolved_from_trash", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_had_source_matching.walk(
+            c,
+            &format!("{}.event_target_had_source_matching", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_has_keyword.walk(
+            c,
+            &format!("{}.event_target_has_keyword", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_cause_card_number_is.walk(
+            c,
+            &format!("{}.event_cause_card_number_is", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_color_count_gte.walk(
+            c,
+            &format!("{}.event_target_color_count_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_stack_same_level_count_gte.walk(
+            c,
+            &format!("{}.event_target_stack_same_level_count_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        played_by_decode.walk(
+            c,
+            &format!("{}.played_by_decode", path),
+            "UNCLASSIFIED_STRING",
+        );
+        attacking_by_execute.walk(
+            c,
+            &format!("{}.attacking_by_execute", path),
+            "UNCLASSIFIED_STRING",
+        );
+        is_face_up_security.walk(
+            c,
+            &format!("{}.is_face_up_security", path),
+            "UNCLASSIFIED_STRING",
+        );
         effect_deleted_opponent_digimon_dp_gte.walk(
             c,
             &format!("{}.effect_deleted_opponent_digimon_dp_gte", path),
@@ -1615,51 +1709,56 @@ impl Walk for digimon_dsl::predicate::DigivolveCandidatePredicate {
             "COMPOSITE",
             serde_json::Value::Null,
         );
-        let digimon_dsl::predicate::DigivolveCandidatePredicate { of, zone, filter, cost, ignore_level, ignore_requirements } = self;
+        let digimon_dsl::predicate::DigivolveCandidatePredicate { of, zone, filter, cost, ignore_level, ignore_requirements, source_treated_as } = self;
         of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
         zone.walk(c, &format!("{}.zone", path), "UNCLASSIFIED_STRING");
         filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
         cost.walk(c, &format!("{}.cost", path), "UNCLASSIFIED_STRING");
         ignore_level.walk(c, &format!("{}.ignore_level", path), "UNCLASSIFIED_STRING");
         ignore_requirements.walk(c, &format!("{}.ignore_requirements", path), "UNCLASSIFIED_STRING");
+        source_treated_as.walk(c, &format!("{}.source_treated_as", path), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::predicate::ThisCardDigivolvePredicate {
     fn walk(&self, c: &mut Collector, path: &str, role: &str) {
         c.node(path, "digimon_dsl::predicate::ThisCardDigivolvePredicate", "COMPOSITE", serde_json::Value::Null);
-        let digimon_dsl::predicate::ThisCardDigivolvePredicate { cost, ignore_level, ignore_requirements } = self;
+        let digimon_dsl::predicate::ThisCardDigivolvePredicate { cost, ignore_level, ignore_requirements, source_treated_as } = self;
         cost.walk(c, &format!("{path}.cost"), role);
         ignore_level.walk(c, &format!("{path}.ignore_level"), "UNCLASSIFIED_STRING");
         ignore_requirements.walk(c, &format!("{path}.ignore_requirements"), "UNCLASSIFIED_STRING");
+        source_treated_as.walk(c, &format!("{path}.source_treated_as"), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::compiled::CompiledThisCardDigivolve {
     fn walk(&self, c: &mut Collector, path: &str, role: &str) {
         c.node(path, "digimon_dsl::compiled::CompiledThisCardDigivolve", "COMPOSITE", serde_json::Value::Null);
-        let digimon_dsl::compiled::CompiledThisCardDigivolve { cost, ignore_level, ignore_requirements } = self;
+        let digimon_dsl::compiled::CompiledThisCardDigivolve { cost, ignore_level, ignore_requirements, source_treated_as } = self;
         cost.walk(c, &format!("{path}.cost"), role);
         ignore_level.walk(c, &format!("{path}.ignore_level"), "UNCLASSIFIED_STRING");
         ignore_requirements.walk(c, &format!("{path}.ignore_requirements"), "UNCLASSIFIED_STRING");
+        source_treated_as.walk(c, &format!("{path}.source_treated_as"), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::predicate::DigivolveCostPredicate {
     fn walk(&self, c: &mut Collector, path: &str, role: &str) {
         c.node(path, "digimon_dsl::predicate::DigivolveCostPredicate", "COMPOSITE", serde_json::Value::Null);
-        let digimon_dsl::predicate::DigivolveCostPredicate { target, cost, ignore_level, ignore_requirements } = self;
+        let digimon_dsl::predicate::DigivolveCostPredicate { target, cost, ignore_level, ignore_requirements, source_treated_as } = self;
         target.walk(c, &format!("{path}.target"), "EXISTING_INSTANCE_BINDING");
         cost.walk(c, &format!("{path}.cost"), role);
         ignore_level.walk(c, &format!("{path}.ignore_level"), "UNCLASSIFIED_STRING");
         ignore_requirements.walk(c, &format!("{path}.ignore_requirements"), "UNCLASSIFIED_STRING");
+        source_treated_as.walk(c, &format!("{path}.source_treated_as"), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::compiled::CompiledDigivolveCostPredicate {
     fn walk(&self, c: &mut Collector, path: &str, role: &str) {
         c.node(path, "digimon_dsl::compiled::CompiledDigivolveCostPredicate", "COMPOSITE", serde_json::Value::Null);
-        let digimon_dsl::compiled::CompiledDigivolveCostPredicate { target, cost, ignore_level, ignore_requirements } = self;
+        let digimon_dsl::compiled::CompiledDigivolveCostPredicate { target, cost, ignore_level, ignore_requirements, source_treated_as } = self;
         target.walk(c, &format!("{path}.target"), "EXISTING_INSTANCE_BINDING");
         cost.walk(c, &format!("{path}.cost"), role);
         ignore_level.walk(c, &format!("{path}.ignore_level"), "UNCLASSIFIED_STRING");
         ignore_requirements.walk(c, &format!("{path}.ignore_requirements"), "UNCLASSIFIED_STRING");
+        source_treated_as.walk(c, &format!("{path}.source_treated_as"), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::predicate::CanAttackPredicate {
@@ -2034,6 +2133,19 @@ impl Walk for digimon_dsl::compiled::CompiledPredicate {
             trashed_hand_card_matching,
             effect_deleted_any_own_digimon,
             effect_deleted_any_opponent_digimon,
+            effect_deleted_any_opponent_permanent,
+            effect_trashed_any_source,
+            event_card_use_cost_gte,
+            digixros_count_gte,
+            digivolved_from_trash,
+            event_target_had_source_matching,
+            event_target_has_keyword,
+            event_cause_card_number_is,
+            event_target_color_count_gte,
+            event_target_stack_same_level_count_gte,
+            played_by_decode,
+            attacking_by_execute,
+            is_face_up_security,
             effect_deleted_opponent_digimon_dp_gte,
             effect_played_any_digimon,
             effect_digivolved_any_digimon,
@@ -2087,7 +2199,23 @@ impl Walk for digimon_dsl::compiled::CompiledPredicate {
             event_card_name_is,
             event_card_kind,
             event_battle_surviving_deleter,
+            opponent_face_up_security_count_lte,
+            opponent_face_up_security_count_gte,
+            effect_flipped_security,
+            security_was_face_up,
+            self_source_distinct_names_gte,
+            event_cause_is_digimon,
+            is_cost_target_permanent,
+            source_in_breeding,
         } = self;
+        opponent_face_up_security_count_lte.walk(c, &format!("{}.opponent_face_up_security_count_lte", path), "UNCLASSIFIED_STRING");
+        opponent_face_up_security_count_gte.walk(c, &format!("{}.opponent_face_up_security_count_gte", path), "UNCLASSIFIED_STRING");
+        effect_flipped_security.walk(c, &format!("{}.effect_flipped_security", path), "UNCLASSIFIED_STRING");
+        security_was_face_up.walk(c, &format!("{}.security_was_face_up", path), "UNCLASSIFIED_STRING");
+        self_source_distinct_names_gte.walk(c, &format!("{}.self_source_distinct_names_gte", path), "UNCLASSIFIED_STRING");
+        event_cause_is_digimon.walk(c, &format!("{}.event_cause_is_digimon", path), "UNCLASSIFIED_STRING");
+        is_cost_target_permanent.walk(c, &format!("{}.is_cost_target_permanent", path), "UNCLASSIFIED_STRING");
+        source_in_breeding.walk(c, &format!("{}.source_in_breeding", path), "UNCLASSIFIED_STRING");
         kind.walk(c, &format!("{}.kind", path), "UNCLASSIFIED_STRING");
         level_eq.walk(c, &format!("{}.level_eq", path), "UNCLASSIFIED_STRING");
         level_eq_binding.walk(
@@ -2833,6 +2961,71 @@ impl Walk for digimon_dsl::compiled::CompiledPredicate {
         effect_deleted_any_opponent_digimon.walk(
             c,
             &format!("{}.effect_deleted_any_opponent_digimon", path),
+            "UNCLASSIFIED_STRING",
+        );
+        effect_deleted_any_opponent_permanent.walk(
+            c,
+            &format!("{}.effect_deleted_any_opponent_permanent", path),
+            "UNCLASSIFIED_STRING",
+        );
+        effect_trashed_any_source.walk(
+            c,
+            &format!("{}.effect_trashed_any_source", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_card_use_cost_gte.walk(
+            c,
+            &format!("{}.event_card_use_cost_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        digixros_count_gte.walk(
+            c,
+            &format!("{}.digixros_count_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        digivolved_from_trash.walk(
+            c,
+            &format!("{}.digivolved_from_trash", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_had_source_matching.walk(
+            c,
+            &format!("{}.event_target_had_source_matching", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_has_keyword.walk(
+            c,
+            &format!("{}.event_target_has_keyword", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_cause_card_number_is.walk(
+            c,
+            &format!("{}.event_cause_card_number_is", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_color_count_gte.walk(
+            c,
+            &format!("{}.event_target_color_count_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        event_target_stack_same_level_count_gte.walk(
+            c,
+            &format!("{}.event_target_stack_same_level_count_gte", path),
+            "UNCLASSIFIED_STRING",
+        );
+        played_by_decode.walk(
+            c,
+            &format!("{}.played_by_decode", path),
+            "UNCLASSIFIED_STRING",
+        );
+        attacking_by_execute.walk(
+            c,
+            &format!("{}.attacking_by_execute", path),
+            "UNCLASSIFIED_STRING",
+        );
+        is_face_up_security.walk(
+            c,
+            &format!("{}.is_face_up_security", path),
             "UNCLASSIFIED_STRING",
         );
         effect_deleted_opponent_digimon_dp_gte.walk(

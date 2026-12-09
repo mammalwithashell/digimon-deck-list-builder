@@ -1,0 +1,51 @@
+card: ST18-04
+name: Pteromon
+kind: digimon
+level: 3
+attribute: Data
+color: [green]
+cost: 3
+dp: 1000
+traits: ["Bird Dragon", LIBERATOR]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: green }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with [Bird] or [Avian] in any of its traits and 1 card with the [Vortex Warriors] or [LIBERATOR] trait among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 card with [Bird]/[Avian] in traits and 1 [Vortex Warriors]/[LIBERATOR] card to hand; return the rest to the bottom of the deck"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: bird_pick
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - trait_contains: Bird
+                  - trait_contains: Avian
+            - bind_as: vw_lib_pick
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - trait_has: "Vortex Warriors"
+                  - trait_has: LIBERATOR
+          prompt: "Add 1 card with [Bird]/[Avian] in traits and 1 [Vortex Warriors]/[LIBERATOR] card to the hand"
+      - add_to_hand_from_reveal: { of: you, card: bird_pick }
+      - add_to_hand_from_reveal: { of: you, card: vw_lib_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Your Turn] This Digimon gets +2000 DP"

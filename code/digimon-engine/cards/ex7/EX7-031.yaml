@@ -1,0 +1,47 @@
+card: EX7-031
+name: Pteromon
+kind: digimon
+level: 3
+color: [green]
+cost: 3
+dp: 1000
+traits: [Bird Dragon, LIBERATOR]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: green }
+    cost: 0
+
+effects:
+  - text: "[Your Turn] When this Digimon would digivolve into a Digimon card with [Avian] or [Bird] in any of its traits, reduce the digivolution cost by 1."
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_contains: Avian
+                  - trait_contains: Bird
+    amount: 1
+    summary: "[Your Turn] When this Digimon would digivolve into a Digimon with [Avian] or [Bird] in any trait, reduce digivolution cost by 1"
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, gain 1 memory."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_winner_is_source: true
+        - event_battle_deleter:
+            owner: you
+            kind: digimon
+    summary: "Inherited [All Turns][Once Per Turn] When this Digimon deletes an opponent's Digimon in battle, gain 1 memory"
+    process:
+      - gain_memory: 1

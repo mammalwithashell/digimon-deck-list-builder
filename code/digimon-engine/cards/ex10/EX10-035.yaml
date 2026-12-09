@@ -1,0 +1,115 @@
+# EX10-035 Machinedramon — Digimon, Lv.6, Black, DP 11000, Cost 11.
+# Traits: Machine / Dark Masters. Form: Mega. Attribute: Virus.
+# No standard digivolve circles (official Bandai DB + cards.json evo_costs: []).
+#
+# Printed card text (data/card_bundles/EX10-035.md + data/cards.json):
+#   [Hand] [Main] If you don't have any Digimon other than Digimon with
+#     [Dark Masters] in their texts, you may play this card with the play
+#     cost reduced by 5. At turn end, delete the Digimon this effect played.
+#   [On Play] [When Attacking] <De-Digivolve 2> 2 of your opponent's Digimon.
+#   [All Turns] This Digimon can only digivolve into [Apocalymon].
+#   [On Deletion] If you have no black face-up security cards, place this
+#     Digimon face up as the bottom security card.
+#   Security Effect: [Security] If this card was face-up, you may play 1 level
+#     5 or lower card with [Dark Masters] in its text from your hand or trash
+#     without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Black/EX10_035.cs
+
+card: EX10-035
+name: "Machinedramon"
+kind: digimon
+level: 6
+color: [black]
+cost: 11
+dp: 11000
+traits: [Machine, Dark Masters]
+form: Mega
+attribute: Virus
+
+effects:
+  # ─── Clause 1 — [Hand][Main] reduced-cost self-play + EoT delete ──────────
+  - text: "[Hand] [Main] If you don't have any Digimon other than Digimon with [Dark Masters] in their texts, you may play this card with the play cost reduced by 5. At turn end, delete the Digimon this effect played."
+    when: main_from_hand
+    condition:
+      none_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            not:
+              in_text_contains: "Dark Masters"
+    summary: "[Hand][Main] If you have no non-[Dark Masters]-text Digimon, play this card with play cost -5; delete it at turn end"
+    process:
+      - play_self_from_hand:
+          cost_delta: { reduce: 5 }
+          bind_as: played_self
+      - schedule_delete_played_at_turn_end:
+          binding: played_self
+
+  # ─── Clause 2 — [On Play][When Attacking] <De-Digivolve 2> 2 opp Digimon ──
+  - text: "[On Play] [When Attacking] ＜De-Digivolve 2＞ 2 of your opponent's Digimon."
+    when: [on_play, when_attacking]
+    summary: "[On Play][When Attacking] <De-Digivolve 2> 2 of your opponent's Digimon"
+    process:
+      - select_count_capped_multi:
+          of: opponent
+          zone: battle_area
+          max: 2
+          clamp_to_available: true
+          filter: { kind: digimon }
+          bind_as: dd_targets
+          prompt: "Choose 2 of your opponent's Digimon to <De-Digivolve 2>"
+      - per_selected:
+          selection: dd_targets
+          bind_as: dd_target
+          body:
+            - de_digivolve:
+                target: dd_target
+                amount: 2
+                stop_at_level: 3
+
+  # ─── Clause 3 — [All Turns] can only digivolve into [Apocalymon] ──────────
+  - text: "[All Turns] This Digimon can only digivolve into [Apocalymon]."
+    kind: aura
+    target: {}
+    modifier: CanOnlyDigivolveInto
+    modifier_name: "Apocalymon"
+    summary: "[All Turns] This Digimon can only digivolve into [Apocalymon]"
+
+  # ─── Clause 4 — [On Deletion] self to bottom security (no black face-up) ──
+  - text: "[On Deletion] If you have no black face-up security cards, place this Digimon face up as the bottom security card."
+    when: on_deletion
+    condition:
+      no_face_up_security_named: { color_is: black }
+    summary: "[On Deletion] If you have no black face-up security cards, place this Digimon face up as the bottom security card"
+    process:
+      - place_on_security:
+          of: you
+          source: { card: event_card }
+          position: bottom
+          face_up: true
+
+  # ─── Clause 5 — [Security] If face-up, play Lv≤5 [Dark Masters]-text free ──
+  - text: "[Security] If this card was face-up, you may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost."
+    scope: inherited
+    when: on_security
+    optional: true
+    condition:
+      security_was_face_up: true
+    summary: "[Security] If this card was face-up, you may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: dm_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 5
+              - in_text_contains: "Dark Masters"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost"
+      - play_union_bound_free:
+          binding: dm_pick

@@ -1,0 +1,54 @@
+# BT13-082 Peckmon — Digimon, Lv.4, Purple, Cost 5, DP 5000.
+# Traits: Avian. Form: Champion. Attribute: Vaccine.
+# Digivolve: Purple Lv.3 / Cost 2.
+#
+# Printed text (data/card_bundles/BT13-082.md — official Bandai DB):
+#   <Blocker>
+#   Inherited Effect:
+#   [On Deletion] If deleted outside of a battle, your opponent trashes 1 card
+#   in their hand.
+#
+# Official Q&A:
+#   Your opponent chooses which card to trash.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT13/Purple/BT13_082.cs
+
+card: BT13-082
+name: Peckmon
+kind: digimon
+level: 4
+color: [purple]
+cost: 5
+dp: 5000
+form: Champion
+attribute: Vaccine
+traits: [Avian]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 2
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+
+  - text: "[On Deletion] If deleted outside of a battle, your opponent trashes 1 card in their hand."
+    scope: inherited
+    when: on_deletion
+    trigger_if:
+      none_of:
+        - event_cause: battle_deletion
+    summary: "[Inherited][On Deletion] If deleted outside of battle, your opponent trashes 1 card in their hand"
+    process:
+      - as_selecting_player:
+          of: opponent
+          body:
+            - select_hand:
+                of: opponent
+                bind_as: opp_discard
+                optional: false
+                filter: {}
+                prompt: "Trash 1 card in your hand"
+            - trash_from_hand_by_index: { of: opponent, hand_index: opp_discard }

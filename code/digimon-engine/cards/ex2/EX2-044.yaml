@@ -1,0 +1,99 @@
+# EX2-044 Beelzemon — Digimon, Lv.6, Purple, DP 11000, Cost 12.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+# Standard digivolve: Purple Lv.5 / Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX2-044.md):
+#   When this card is trashed from your deck, you may play 1 [Impmon] from your
+#   trash without paying its memory cost.
+#   [When Digivolving] [When Attacking] You may trash the top 2 cards of your
+#   deck. Then, delete 1 of your opponent's level 3 or lower Digimon. For every
+#   10 cards in your trash, add 1 to the maximum level of the Digimon you can
+#   choose with this effect.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX2/Purple/EX2_044.cs
+
+card: EX2-044
+name: Beelzemon
+kind: digimon
+level: 6
+color: [purple]
+cost: 12
+dp: 11000
+traits: ["Demon Lord", "Seven Great Demon Lords"]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "When this card is trashed from your deck, you may play 1 [Impmon] from your trash without paying its memory cost."
+    scope: trash
+    when: on_discard_deck
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - name_is: Impmon
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "When trashed from your deck, you may play 1 [Impmon] from your trash without paying its memory cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: impmon
+          optional: true
+          filter:
+            all_of:
+              - name_is: Impmon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Impmon] from your trash without paying its memory cost"
+      - if:
+          condition: { binding_present: impmon }
+          then:
+            - play_from_trash_free:
+                of: you
+                hand_index: impmon
+
+  - text: "[When Digivolving] [When Attacking] You may trash the top 2 cards of your deck. Then, delete 1 of your opponent's level 3 or lower Digimon. For every 10 cards in your trash, add 1 to the maximum level of the Digimon you can choose with this effect."
+    when: [when_digivolving, when_attacking]
+    summary: "[When Digivolving][When Attacking] You may mill 2; then delete 1 opponent Digimon with level <= 3 + floor(own trash / 10)"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter: { of: you, zone: [deck] }
+              n: 1
+          then:
+            - select_effect_choice:
+                bind_as: do_mill
+                labels:
+                  - "Trash the top 2 cards of your deck"
+                  - "Don't trash"
+                prompt: "Will you trash the top 2 cards of your deck?"
+            - if:
+                condition: { equals: [do_mill, 0] }
+                then:
+                  - trash_from_top: { of: you, count: 2 }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte:
+                  formula:
+                    base: 3
+                    per:
+                      card_count_in_zone:
+                        of: you
+                        zone: trash
+                    bucket: 10
+                    delta: 1
+          prompt: "Delete 1 of your opponent's Digimon within the maximum level"
+      - delete_permanent: { target: victim }

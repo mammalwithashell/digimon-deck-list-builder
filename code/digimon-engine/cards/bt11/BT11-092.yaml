@@ -1,0 +1,84 @@
+# BT11-092 Analogman — Tamer, Black, Cost 4.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT11-092.md):
+#   [Start of Your Main Phase] By trashing 1 level 5 card with the [Cyborg]
+#     trait from your hand, ＜Draw 1＞ and gain 1 memory.
+#   [Opponent's Turn] When one of your opponent's Digimon attacks players, by
+#     suspending this Tamer, change the attack target to 1 of your level 6
+#     Digimon with the [Machine] trait.
+# Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Black/BT11_092.cs
+
+card: BT11-092
+name: Analogman
+kind: tamer
+color: [black]
+cost: 4
+
+effects:
+  - text: "[Start of Your Main Phase] By trashing 1 level 5 card with the [Cyborg] trait from your hand, ＜Draw 1＞ and gain 1 memory."
+    when: start_of_your_main_phase
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - level_eq: 5
+            - trait_has: "Cyborg"
+        n: 1
+    summary: "[Start of Your Main Phase] By trashing 1 Lv.5 [Cyborg] card from hand, Draw 1 and gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - level_eq: 5
+              - trait_has: "Cyborg"
+          prompt: "Trash 1 level 5 card with the [Cyborg] trait from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - draw: { of: you, count: 1 }
+      - gain_memory: 1
+
+  - text: "[Opponent's Turn] When one of your opponent's Digimon attacks players, by suspending this Tamer, change the attack target to 1 of your level 6 Digimon with the [Machine] trait."
+    when: on_opponent_attack
+    optional: true
+    active_when: { opponents_turn: true }
+    trigger_if: { event_target_is_player: true }
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            all_of:
+              - kind: digimon
+              - level_eq: 6
+              - trait_has: "Machine"
+    summary: "[Opponent's Turn] When opponent's Digimon attacks a player, suspend this Tamer to redirect attack to 1 of your Lv.6 [Machine] Digimon"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: redirect_target
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 6
+              - trait_has: "Machine"
+          prompt: "Change the attack target to 1 of your level 6 Digimon with the [Machine] trait"
+      - redirect_attack_target:
+          optional: false
+          new_target: redirect_target
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

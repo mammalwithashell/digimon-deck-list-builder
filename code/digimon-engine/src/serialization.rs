@@ -327,6 +327,9 @@ pub fn modifier_type_str(m: ModifierType) -> Option<&'static str> {
         ModifierType::CannotActivateWhenAttackingEffects => "CannotActivateWhenAttackingEffects",
         ModifierType::CannotActivateSecurityEffects => "CannotActivateSecurityEffects",
         ModifierType::DoesNotActivateOptionSecurityEffects => "DoesNotActivateOptionSecurityEffects",
+        ModifierType::DoesNotActivateSecurityEffects => "DoesNotActivateSecurityEffects",
+        ModifierType::CannotIgnoreDigivolutionRequirements => "CannotIgnoreDigivolutionRequirements",
+        ModifierType::CannotLeaveBattleAreaExceptDeletion => "CannotLeaveBattleAreaExceptDeletion",
         // Attack grants / mandates
         ModifierType::MayAttack => "MayAttack",
         ModifierType::ForceAttack => "ForceAttack",

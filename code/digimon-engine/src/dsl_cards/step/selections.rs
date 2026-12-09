@@ -310,6 +310,7 @@ pub(crate) fn run_tail_preserving_trigger_context(
         cb_ctx.game.effect_source_player,
         cb_ctx.game.effect_source_card,
         cb_ctx.game.effect_source_permanent,
+        cb_ctx.game.current_effect_source_kind,
     );
     let previous_permanent = cb_ctx.source_permanent;
     // A typed selection resumes outside run_queued_effect's attribution scope.
@@ -333,6 +334,7 @@ pub(crate) fn run_tail_preserving_trigger_context(
     cb_ctx.game.effect_source_player = Some(cb_ctx.player);
     cb_ctx.game.effect_source_card = Some(cb_ctx.source_card);
     cb_ctx.game.effect_source_permanent = cb_ctx.source_permanent;
+    cb_ctx.game.current_effect_source_kind = Some(cb_ctx.source_kind);
     cb_ctx.game.current_trigger_context = trigger_context;
     run_steps_with_runtime(tail, cb_ctx, bindings, runtime);
     // Overlay this resolution's bindings onto the parked outer tail so
@@ -356,6 +358,7 @@ pub(crate) fn run_tail_preserving_trigger_context(
     cb_ctx.game.effect_source_player = previous_source.0;
     cb_ctx.game.effect_source_card = previous_source.1;
     cb_ctx.game.effect_source_permanent = previous_source.2;
+    cb_ctx.game.current_effect_source_kind = previous_source.3;
     cb_ctx.source_permanent = previous_permanent;
     cb_ctx.game.current_trigger_context = previous;
 }
@@ -3331,6 +3334,13 @@ pub(crate) fn source_multi_candidates_data(
         {
             continue;
         }
+        if state.target_permanent.is_none()
+            && state.of_player != state.prov.controller
+            && !state.include_tamers
+            && !game.permanent_is_digimon_for_rules(permanent)
+        {
+            continue;
+        }
         if source_selection_pays_trash_cost(&state.inner_tail, state.bind_as.as_deref())
             && game.source_card_trash_blocked(permanent, card, state.prov.controller)
         {
@@ -5189,6 +5199,18 @@ pub fn try_install(
                         .filter_map(|card| ctx.game.card_data_for_handle(card.handle()))
                         .map(|data| data.card_name.as_str()).collect();
                 names.len().min(max_value as usize) as u8
+            } else if *require_max && matches!(mode, Some(DistinctByMode::Level)) {
+                let indices = count_capped_card_candidate_indices(
+                    ctx.game, perm.player, CountCappedZone::Material(perm),
+                    filter, &bindings, ctx.source_card, ctx.source_permanent,
+                    ctx.source_kind, ctx.player, mode, 0,
+                );
+                let levels: std::collections::HashSet<_> =
+                    crate::effect_context::selections::material_zone_slice(ctx.game, perm)
+                        .into_iter().flat_map(|stack| indices.iter().filter_map(move |&i| stack.get(i)))
+                        .filter_map(|card| ctx.game.card_data_for_handle(card.handle()))
+                        .filter_map(|data| data.level).collect();
+                levels.len().min(max_value as usize) as u8
             } else {
                 (*min).min(max_value)
             };
@@ -5276,6 +5298,7 @@ pub fn try_install(
             min,
             max,
             clamp_to_available,
+            include_tamers,
             bind_as,
             prompt,
             then,
@@ -5292,7 +5315,13 @@ pub fn try_install(
                 // formula resolving to 0) fall through to the `max_value == 0`
                 // skip below (`if maxCount <= 0 yield break`), letting the
                 // rest of the clause run.
-                let available = count_opponent_source_candidates(ctx, target, filter, &bindings);
+                let available = count_opponent_source_candidates(
+                    ctx,
+                    target,
+                    filter,
+                    *include_tamers,
+                    &bindings,
+                );
                 max_value = max_value.min(available);
                 min_value = min_value.min(available);
             }
@@ -5302,7 +5331,7 @@ pub fn try_install(
             // Mirror of SelectOwnSources early-abort logic: when no opponent
             // sources exist and min > 0, the cost cannot be paid â€” abort.
             // (Unreachable with `clamp_to_available` â€” min already clamped.)
-            if !has_opponent_source_candidates(ctx) {
+            if !has_opponent_source_candidates(ctx, *include_tamers) {
                 return if min_value > 0 {
                     InstallResult::TailAlreadyRan
                 } else {
@@ -5317,6 +5346,7 @@ pub fn try_install(
                 min_value,
                 max_value,
                 target.clone(),
+                *include_tamers,
                 bind_as.clone(),
                 prompt.clone(),
                 inner_tail,
@@ -5580,18 +5610,26 @@ fn has_own_source_candidates(ctx: &EffectContext<'_>) -> bool {
 /// Opponent-side mirror of `has_own_source_candidates`: true when at least one
 /// of the controller's OPPONENT's battle-area permanents has a digivolution
 /// source below its top card. G-SELECT-OPPONENT-SOURCES.
-fn has_opponent_source_candidates(ctx: &EffectContext<'_>) -> bool {
+fn has_opponent_source_candidates(ctx: &EffectContext<'_>, include_tamers: bool) -> bool {
     let opponent = ctx.game.next_clockwise(ctx.player);
     ctx.game
         .player(opponent)
         .battle_area
         .iter()
-        .any(|perm| perm.card_sources.len() > 1)
+        .enumerate()
+        .any(|(index, perm)| {
+            perm.card_sources.len() > 1
+                && (include_tamers
+                    || ctx.game.permanent_is_digimon_for_rules(PermanentHandle {
+                        player: opponent,
+                        index: index as u8,
+                    }))
+        })
 }
 
 /// Count of legal `select_opponent_sources` candidates at execution time:
 /// every card below the top card of each opponent battle-area permanent,
-/// restricted by the optional `target:` binding and the card `filter:` â€”
+/// restricted by the optional `target:` binding and the card `filter:` —
 /// the same shape `install_select_opponent_sources`'s per-pick filter
 /// closure enforces. Drives the `clamp_to_available` min(N, available)
 /// clamp (DCGO TrashDigivolutionCards.cs `digivolutionCardsSum`).
@@ -5600,6 +5638,7 @@ fn count_opponent_source_candidates(
     ctx: &EffectContext<'_>,
     target: &Option<CompiledBindingRef>,
     filter: &CompiledPredicate,
+    include_tamers: bool,
     bindings: &Bindings,
 ) -> u8 {
     let target_permanent =
@@ -5623,6 +5662,12 @@ fn count_opponent_source_candidates(
             index: index as u8,
         };
         if target_permanent.is_some_and(|target| target != handle) {
+            continue;
+        }
+        if target_permanent.is_none()
+            && !include_tamers
+            && !ctx.game.permanent_is_digimon_for_rules(handle)
+        {
             continue;
         }
         count += perm
@@ -9239,6 +9284,7 @@ fn install_select_own_sources(
         target_permanent,
         target_resolution_failed,
         trash_cost,
+        true,
         move |cb_ctx, source_refs| {
             let mut b = bindings.clone();
             if let Some(name) = &bind_as {
@@ -9255,6 +9301,7 @@ fn install_select_own_sources(
         max,
         target_permanent,
         target_resolution_failed,
+        true,
         filter_for_resume,
         filter_bindings_for_resume,
         prompt_for_resume,
@@ -9277,6 +9324,7 @@ fn park_source_multi_resume_frame(
     max: u8,
     target_permanent: Option<PermanentHandle>,
     target_resolution_failed: bool,
+    include_tamers: bool,
     filter: CompiledPredicate,
     filter_bindings: Bindings,
     prompt: String,
@@ -9314,6 +9362,7 @@ fn park_source_multi_resume_frame(
         target_carrier_identity: target_permanent.and_then(|host| ctx.game.capture_source_play_host_identity(host)),
         target_permanent,
         target_resolution_failed,
+        include_tamers,
         eval_on_card,
         prompt,
         bind_as,
@@ -9362,6 +9411,7 @@ fn install_select_opponent_sources(
     min: u8,
     max: u8,
     target: Option<CompiledBindingRef>,
+    include_tamers: bool,
     bind_as: Option<String>,
     prompt: String,
     tail: Vec<CompiledStep>,
@@ -9406,6 +9456,7 @@ fn install_select_opponent_sources(
         target_permanent,
         target_resolution_failed,
         false,
+        include_tamers,
         move |cb_ctx, source_refs| {
             let mut b = bindings.clone();
             if let Some(name) = &bind_as {
@@ -9422,6 +9473,7 @@ fn install_select_opponent_sources(
         max,
         target_permanent,
         target_resolution_failed,
+        include_tamers,
         filter_for_resume,
         filter_bindings_for_resume,
         prompt_for_resume,

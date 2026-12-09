@@ -1,0 +1,23 @@
+# BT6-021 ModokiBetamon — Digimon, Lv.3, Blue, Cost 3, DP 2000.
+# Traits: Amphibian. Form: Rookie. Attribute: Data.
+#
+# Printed text (official Bandai DB data/card_bundles/BT6-021.md):
+#   [All Turns] Your opponent can't gain memory except with Tamer effects.
+card: BT6-021
+name: ModokiBetamon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 2000
+traits: [Amphibian]
+form: Rookie
+attribute: Data
+
+effects:
+  - text: "[All Turns] Your opponent can't gain memory except with Tamer effects."
+    kind: flood_gate
+    active_when: { all_turns: true }
+    target_player: opponent
+    modifier: CannotGainMemoryExceptFromTamers
+    summary: "[All Turns] Your opponent can't gain memory except with Tamer effects"

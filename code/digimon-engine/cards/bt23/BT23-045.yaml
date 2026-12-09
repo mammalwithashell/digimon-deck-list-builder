@@ -1,0 +1,122 @@
+# BT23-045 TigerVespamon — Digimon (ACE), Lv.6, Green/Black, DP 12000, Cost 8.
+# Traits: Cyborg, X Antibody, Royal Base, Zaxon, CS + (Rule) Trait: Insectoid.
+# Form: Mega. Attribute: Virus. Ace Overflow <-4>.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT23-045.md,
+# data/cards.json, and DCGO BT23_045.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.5 / Cost 4 OR Black Lv.5 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.5 w/[Royal Base]/[CS] trait: Cost 3.
+#   {Hand} [Counter] <Blast Digivolve>
+#
+#   [On Play] [When Digivolving] By placing 1 [Royal Base] or [Zaxon] trait
+#   Digimon card from your hand or trash face up as the bottom security card,
+#   return 1 of your opponent's Digimon with as much or less DP as this
+#   Digimon to the hand.
+#
+#   [All Turns] When this Digimon suspends, by flipping your top face-up
+#   security card face down, 1 of your Digimon unsuspends.
+#
+#   (Rule) Trait: Has [Insectoid] Type.
+#   Ace Overflow <-4>.
+
+card: BT23-045
+name: TigerVespamon
+kind: digimon
+level: 6
+color: [green, black]
+cost: 8
+dp: 12000
+traits: [Cyborg, X Antibody, Royal Base, Zaxon, CS, Insectoid]
+attribute: Virus
+form: Mega
+ace_overflow: -4
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - trait_has: Royal Base
+            - trait_has: CS
+    cost: 3
+  - kind: burst_digivolve
+    marker: true
+    cost: 0
+
+effects:
+  - text: "{Hand} [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+
+  - text: "[On Play] [When Digivolving] By placing 1 [Royal Base] or [Zaxon] trait Digimon card from your hand or trash face up as the bottom security card, return 1 of your opponent's Digimon with as much or less DP as this Digimon to the hand."
+    when: [on_play, when_digivolving]
+    condition:
+      all_of:
+        - controller_can_add_security: true
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand, trash]
+              all_of:
+                - kind: digimon
+                - any_of:
+                    - trait_has: Royal Base
+                    - trait_has: Zaxon
+            n: 1
+    summary: "[On Play][When Digivolving] By placing 1 [Royal Base] or [Zaxon] trait Digimon from hand or trash face up as bottom security, return 1 opponent Digimon with DP <= this Digimon's DP to hand"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: true
+          bind_as: placed_card
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: Royal Base
+                  - trait_has: Zaxon
+          prompt: "By placing 1 [Royal Base] or [Zaxon] trait Digimon card from your hand or trash face up as the bottom security card, bounce 1 opponent Digimon"
+          then:
+            - place_on_security:
+                of: you
+                source: { card: placed_card }
+                position: bottom
+                face_up: true
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounce_target
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - dp_lte: { formula: { source_dp: {} } }
+                prompt: "Return 1 of your opponent's Digimon with as much or less DP as this Digimon to the hand"
+            - return_to_hand: { target: bounce_target }
+
+  - text: "[All Turns] When this Digimon suspends, by flipping your top face-up security card face down, 1 of your Digimon unsuspends."
+    when: on_suspend
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if: { event_permanent_is_source: true }
+    condition: { face_up_security_count_gte: 1 }
+    summary: "[All Turns] When this Digimon suspends, by flipping your top face-up security card face down, 1 of your Digimon unsuspends"
+    process:
+      - flip_top_face_up_security_face_down: { of: you }
+      - if:
+          condition: { effect_flipped_security: true }
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: unsuspend_target
+                filter: { kind: digimon }
+                prompt: "Select 1 of your Digimon to unsuspend"
+            - unsuspend: { target: unsuspend_target }

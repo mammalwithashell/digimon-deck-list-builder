@@ -1,0 +1,65 @@
+# BT20-068 Bakemon — Digimon, Lv.4, Purple, DP 4000, Cost 4.
+# Traits: Ghost, LIBERATOR. Attribute: Virus.
+#
+# Printed text (data/cards.json; DCGO BT20_068.cs cross-checked):
+#   Evo box: Purple Lv.3 / cost 2.
+#   [When Digivolving] If you have 1 or fewer Tamers, you may play 1
+#   [Violet Inboots] from your hand without paying the cost.
+#   Inherited Effect:
+#   [On Deletion] Gain 1 memory.
+
+card: BT20-068
+name: Bakemon
+kind: digimon
+level: 4
+color: [purple]
+cost: 4
+dp: 4000
+traits: [Ghost, LIBERATOR]
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 2
+
+effects:
+  - text: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Violet Inboots] from your hand without paying the cost."
+    when: when_digivolving
+    optional: true
+    condition:
+      all_of:
+        - count_lte:
+            filter:
+              owner: you
+              zone: [battle_area]
+              kind: tamer
+            n: 1
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              name_is: "Violet Inboots"
+              can_play_from_effect_without_cost: true
+            n: 1
+    summary: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Violet Inboots] from hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: tamer_pick
+          optional: false
+          filter:
+            all_of:
+              - name_is: "Violet Inboots"
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 [Violet Inboots] from your hand without paying the cost"
+      - play_from_hand_free:
+          of: you
+          hand_index: tamer_pick
+
+  - text: "[On Deletion] Gain 1 memory."
+    scope: inherited
+    when: on_deletion
+    summary: "[Inherited][On Deletion] Gain 1 memory"
+    process:
+      - gain_memory: 1

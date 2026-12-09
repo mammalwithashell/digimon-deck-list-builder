@@ -136,6 +136,7 @@ effects:
             cost: CompiledCostDelta::Free,
             ignore_requirements: true,
             ignore_level: false,
+            source_treated_as: None,
         } if target == "target" && source == "picked"
     ));
 }
@@ -164,6 +165,7 @@ fn group4_zone_movement_effect_digivolve_step_uses_card_binding_live_source() {
         cost: CompiledCostDelta::Free,
         ignore_requirements: false,
         ignore_level: false,
+        source_treated_as: None,
     };
 
     {

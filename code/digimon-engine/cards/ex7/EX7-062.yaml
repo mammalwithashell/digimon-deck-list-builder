@@ -1,0 +1,90 @@
+card: EX7-062
+name: HeavyMetaldramon
+kind: digimon
+level: 6
+color: [purple, red]
+cost: 13
+dp: 13000
+traits: [Evil Dragon, LIBERATOR]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 5
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - trait_has: "Dark Dragon"
+            - trait_has: "Evil Dragon"
+    cost: 4
+
+effects:
+  - text: "[When Digivolving] Trash 2 cards in your hand. Then, delete 1 of your opponent's Digimon with as much or less DP as this Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] Trash 2 cards in your hand; then delete 1 opponent Digimon with DP <= this Digimon's DP"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_a
+          filter: {}
+          prompt: "Trash 2 cards in your hand (1 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_a }
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_b
+          filter: {}
+          prompt: "Trash 2 cards in your hand (2 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_b }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: del_target
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: { source_dp: {} }
+          prompt: "Delete 1 of your opponent's Digimon with as much or less DP as this Digimon"
+      - if:
+          condition: { binding_present: del_target }
+          then:
+            - delete_permanent: { target: del_target }
+
+  - text: "[End of Your Turn] [Once Per Turn] You may play 1 card with the [Evil], [Dark Dragon] or [Evil Dragon] trait and a play cost of 8 or less from your trash without paying the cost. For each card in your hand, remove 1 from this effect's play cost maximum."
+    when: end_of_your_turn
+    once_per_turn: true
+    summary: "[End of Your Turn][Once Per Turn] May play 1 [Evil]/[Dark Dragon]/[Evil Dragon] card with play cost <= (8 - hand size) from trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: revived
+          optional: true
+          filter:
+            all_of:
+              - any_of:
+                  - trait_has: Evil
+                  - trait_has: "Dark Dragon"
+                  - trait_has: "Evil Dragon"
+              - play_cost_lte:
+                  base: 8
+                  per:
+                    card_count_in_zone:
+                      zone: hand
+                      of: you
+                  delta: -1
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Evil], [Dark Dragon] or [Evil Dragon] card with play cost <= (8 - cards in hand) from your trash without paying the cost"
+      - if:
+          condition: { binding_present: revived }
+          then:
+            - play_from_trash_free: { of: you, hand_index: revived }
+          else:
+            - refund_opt: {}

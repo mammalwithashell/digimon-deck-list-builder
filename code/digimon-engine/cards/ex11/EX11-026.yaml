@@ -1,0 +1,73 @@
+# EX11-026 Pteromon — Digimon, Lv.3, Green, DP 1000, Cost 3.
+# Traits: Bird Dragon, LIBERATOR. Form: Rookie. Attribute: Data.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-026.md;
+# DCGO EX11_026.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.2 / Cost 0.
+#
+#   [When Moving] [On Play] You may suspend 1 Digimon. If this effect suspended
+#   your Digimon, 1 of your Digimon with [Avian] or [Bird] in any of its traits
+#   or the [Vortex Warriors] trait gets +3000 DP until your opponent's turn ends.
+#
+#   Inherited Effect: [Your Turn] [Once Per Turn] When this Digimon wins a
+#   battle, gain 1 memory.
+
+card: EX11-026
+name: Pteromon
+kind: digimon
+level: 3
+color: [green]
+cost: 3
+dp: 1000
+traits: [Bird Dragon, LIBERATOR]
+attribute: Data
+form: Rookie
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: green }
+    cost: 0
+
+effects:
+  - text: "[When Moving] [On Play] You may suspend 1 Digimon. If this effect suspended your Digimon, 1 of your Digimon with [Avian] or [Bird] in any of its traits or the [Vortex Warriors] trait gets +3000 DP until your opponent's turn ends."
+    when: [on_move, on_play]
+    timing_conditions:
+      - when: on_move
+        condition: { event_permanent_is_source: true }
+    summary: "[When Moving][On Play] May suspend 1 Digimon; if it suspended your Digimon, 1 of your [Avian]/[Bird]/[Vortex Warriors] Digimon gets +3000 DP until end of opponent's turn"
+    process:
+      - select_any_permanent:
+          bind_as: suspended
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+          optional: true
+      - suspend: { target: suspended }
+      - if:
+          condition: { effect_suspended_any_own_digimon: true }
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: dp_target
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_contains: Avian
+                        - trait_contains: Bird
+                        - trait_has: Vortex Warriors
+                prompt: "Select 1 of your Digimon with [Avian] or [Bird] in any of its traits or the [Vortex Warriors] trait to get +3000 DP until your opponent's turn ends"
+            - add_dp_modifier:
+                target: dp_target
+                value: 3000
+                expiry: end_of_opponents_turn
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon wins a battle, gain 1 memory."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if: { event_winner_is_source: true }
+    summary: "[Inherited][Your Turn][Once Per Turn] When this Digimon wins a battle, gain 1 memory"
+    process:
+      - gain_memory: 1

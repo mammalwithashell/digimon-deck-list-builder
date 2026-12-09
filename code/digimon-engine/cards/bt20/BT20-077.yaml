@@ -1,0 +1,117 @@
+# BT20-077 HeavyMetaldramon — Digimon, Lv.6, Purple/Red, DP 12000, Cost 7 (ACE).
+# Traits: Evil Dragon, LIBERATOR. Attribute: Virus.
+#
+# Printed text (data/cards.json; DCGO BT20_077.cs cross-checked):
+#   Evo box: Purple Lv.5 / cost 4; Red Lv.5 / cost 4.
+#   Alt evo: [Digivolve] Lv.5 w/[Dark Dragon]/[Evil Dragon] trait: Cost 3.
+#   [Hand] [Counter] <Blast Digivolve>
+#   [On Play] [When Digivolving] Trash cards in your hand until it has 4 left.
+#   Then, play 1 8000 DP or lower Digimon card from your trash without paying
+#   the cost. For each card this effect trashed, remove 2000 from this effect's
+#   DP maximum.
+#   [All Turns] All of your [Dark Dragon] or [Evil Dragon] trait Digimon gain
+#   <Rush> and <Blocker> and get +2000 DP.
+#   Ace Overflow <-4>.
+
+card: BT20-077
+name: HeavyMetaldramon
+kind: digimon
+level: 6
+color: [purple, red]
+cost: 7
+dp: 12000
+traits: [Evil Dragon, LIBERATOR]
+attribute: Virus
+ace_overflow: -4
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - trait_has: "Dark Dragon"
+            - trait_has: "Evil Dragon"
+    cost: 3
+  - kind: burst_digivolve
+    marker: true
+    cost: 0
+
+effects:
+  - text: "[Hand] [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+    summary: "[Hand][Counter] <Blast Digivolve>"
+
+  - text: "[On Play] [When Digivolving] Trash cards in your hand until it has 4 left. Then, play 1 8000 DP or lower Digimon card from your trash without paying the cost. For each card this effect trashed, remove 2000 from this effect's DP maximum."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Trash hand to 4 left; then play 1 Digimon with DP <= 8000 - 2000*trashed from trash free"
+    process:
+      - trash_opponent_hand_to_count:
+          opponent: you
+          target_count: 4
+          bind_count_as: trashed
+      - select_trash:
+          of: you
+          bind_as: revive
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte:
+                  formula:
+                    subtract:
+                      - 8000
+                      - multiply:
+                          - { binding_value: trashed }
+                          - 2000
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 Digimon card from your trash within the DP maximum without paying the cost"
+      - if:
+          condition: { binding_present: revive }
+          then:
+            - play_from_trash_free:
+                of: you
+                hand_index: revive
+
+  - text: "[All Turns] All of your [Dark Dragon] or [Evil Dragon] trait Digimon gain ＜Rush＞ and ＜Blocker＞ and get +2000 DP."
+    kind: aura
+    target:
+      of: you
+      kind: digimon
+      any_of:
+        - trait_has: "Dark Dragon"
+        - trait_has: "Evil Dragon"
+    grant_keyword:
+      keyword: Rush
+    summary: "[All Turns] Your [Dark Dragon]/[Evil Dragon] Digimon gain <Rush>"
+
+  - text: "[All Turns] All of your [Dark Dragon] or [Evil Dragon] trait Digimon gain ＜Rush＞ and ＜Blocker＞ and get +2000 DP."
+    kind: aura
+    target:
+      of: you
+      kind: digimon
+      any_of:
+        - trait_has: "Dark Dragon"
+        - trait_has: "Evil Dragon"
+    grant_keyword:
+      keyword: Blocker
+    summary: "[All Turns] Your [Dark Dragon]/[Evil Dragon] Digimon gain <Blocker>"
+
+  - text: "[All Turns] All of your [Dark Dragon] or [Evil Dragon] trait Digimon gain ＜Rush＞ and ＜Blocker＞ and get +2000 DP."
+    kind: aura
+    target:
+      of: you
+      kind: digimon
+      any_of:
+        - trait_has: "Dark Dragon"
+        - trait_has: "Evil Dragon"
+    dp_modifier: 2000
+    summary: "[All Turns] Your [Dark Dragon]/[Evil Dragon] Digimon get +2000 DP"

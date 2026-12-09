@@ -1,0 +1,48 @@
+# LM-002 Jellymon — Digimon, Blue, Lv.3, cost 3, 1000 DP. Traits: Mollusk.
+# Form: Rookie. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-002.md):
+#   [Digivolve] Blue Lv.2: Cost 0
+#   [Start of Your Main Phase] If you have 7 or fewer cards in your hand, ＜Draw 1＞.
+#   Inherited Effect
+#   [When Attacking] If you have 7 or fewer cards in your hand, ＜Draw 1＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Blue/LM_002.cs
+
+card: LM-002
+name: Jellymon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Mollusk]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+
+effects:
+  - text: "[Start of Your Main Phase] If you have 7 or fewer cards in your hand, ＜Draw 1＞."
+    when: start_of_your_main_phase
+    condition:
+      count_lte:
+        filter: { of: you, zone: [hand] }
+        n: 7
+    summary: "[Start of Your Main Phase] If you have 7 or fewer cards in your hand, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }
+
+  - text: "[When Attacking] If you have 7 or fewer cards in your hand, ＜Draw 1＞."
+    scope: inherited
+    when: when_attacking
+    condition:
+      count_lte:
+        filter: { of: you, zone: [hand] }
+        n: 7
+    summary: "[Inherited][When Attacking] If you have 7 or fewer cards in your hand, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

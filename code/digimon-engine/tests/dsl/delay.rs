@@ -72,6 +72,7 @@ fn fixture_delay(scope: CompiledScope, trigger: CompiledTiming) -> CompiledCard 
                 active_when: None,
                 trigger,
                 process: vec![],
+                main_places_in_battle_area: false,
                 summary: None,
                 summary_key: None,
             },

@@ -76,15 +76,16 @@ import { WatchOverlay } from '@/components/game/WatchOverlay';
 import { formatEvents } from '@/utils/gameLogFormat';
 
 const IS_DESKTOP = import.meta.env.VITE_BUILD_TARGET === 'desktop';
+const IS_WASM = import.meta.env.VITE_BUILD_TARGET === 'wasm';
 type ActionTraceResponse = { action_traces?: ActionTrace[] };
 // Stable empty mask used to lock all mask-derived affordances while a paced
 // agent sequence is draining (the response mask belongs to the AGENT during
 // those beats — rendering it would light up wrong affordances).
 const EMPTY_MASK: number[] = [];
-// Desktop builds have no server-side Deck rows, so deck list/load must go
-// through the Tauri-backed deckStore. parseDeck / validateDeckRaw already
-// branch internally, so those stay on deckApiMod.
-const decks = IS_DESKTOP ? deckStore : deckApiMod;
+// Desktop and WASM builds have no server-side Deck rows, so deck list/load
+// must go through deckStore (Tauri on desktop, browserDeckStore on WASM).
+// parseDeck / validateDeckRaw already branch internally, so those stay on deckApiMod.
+const decks = IS_DESKTOP || IS_WASM ? deckStore : deckApiMod;
 
 export function GamePage() {
   const { id: urlGameId } = useParams<{ id: string }>();

@@ -69,8 +69,10 @@ impl crate::game::Game {
 
     /// Indices into the battle-area permanent's `card_sources` whose
     /// non-inherited effects the permanent gains via `<Succession>` printed on
-    /// its top card: for each Succession clause, the TOPMOST below-top card
-    /// its filter matches. Empty for every permanent without the keyword.
+    /// its top card (or via an inherited succession/effect-adoption clause on a
+    /// below-top digivolution card): for each Succession clause, the TOPMOST
+    /// below-top card its filter matches (or ALL matching below-top cards when
+    /// `succession_all_matching` is `true`).
     pub fn succession_source_indices(&self, handle: PermanentHandle) -> Vec<usize> {
         let Some(perm) = self
             .players
@@ -83,51 +85,69 @@ impl crate::game::Game {
         if len < 2 {
             return Vec::new();
         }
-        let top = perm.top_card();
-        let top_handle = top.handle();
-        let Some(entry) = self.effects_entry_for_source(top, false) else {
-            return Vec::new();
-        };
-        if entry.flags & super::EFFECT_FLAG_SUCCESSION == 0 {
-            return Vec::new();
-        }
+        let is_digimon_carrier = self.permanent_is_digimon_for_rules(handle);
         let mut out = Vec::new();
-        for effect in entry.effects.iter() {
-            let Some(filter) = effect.succession_filter.as_ref() else {
+        for carrier_index in 0..len {
+            let is_top = carrier_index + 1 == len;
+            let carrier = &perm.card_sources[carrier_index];
+            if !is_top && (carrier.face_down || !is_digimon_carrier) {
+                continue;
+            }
+            let Some(entry) = self.effects_entry_for_source(carrier, false) else {
                 continue;
             };
-            if effect.inherited || effect.linked {
+            if entry.flags & super::EFFECT_FLAG_SUCCESSION == 0 {
                 continue;
             }
-            let ctx = crate::effect_context::EffectReadContext::new(
-                self,
-                top_handle,
-                Some(handle),
-                handle.player,
-            );
-            if let Some(cond) = &effect.condition {
-                if !cond(&ctx) {
+            let carrier_handle = carrier.handle();
+            for effect in entry.effects.iter() {
+                let Some(filter) = effect.succession_filter.as_ref() else {
                     continue;
-                }
-            }
-            for source_index in (0..len - 1).rev() {
-                let source = &perm.card_sources[source_index];
-                // CR 4.3 4-7-9: a face-down card has no card information, so
-                // it is never the "specified" card <Succession> adopts.
-                if source.face_down {
-                    continue;
-                }
-                let sref = crate::selection::SourceSelectionRef {
-                    permanent: handle,
-                    field_index: handle.index,
-                    source_index,
-                    card: source.handle(),
                 };
-                if filter(&ctx, sref) {
-                    if !out.contains(&source_index) {
-                        out.push(source_index);
+                if effect.linked {
+                    continue;
+                }
+                if is_top && effect.inherited {
+                    continue;
+                }
+                if !is_top && !effect.inherited {
+                    continue;
+                }
+                let ctx = crate::effect_context::EffectReadContext::new(
+                    self,
+                    carrier_handle,
+                    Some(handle),
+                    handle.player,
+                );
+                if let Some(cond) = &effect.condition {
+                    if !cond(&ctx) {
+                        continue;
                     }
-                    break;
+                }
+                for source_index in (0..len - 1).rev() {
+                    if !is_top && source_index == carrier_index {
+                        continue;
+                    }
+                    let source = &perm.card_sources[source_index];
+                    // CR 4.3 4-7-9: a face-down card has no card information, so
+                    // it is never the "specified" card <Succession> adopts.
+                    if source.face_down {
+                        continue;
+                    }
+                    let sref = crate::selection::SourceSelectionRef {
+                        permanent: handle,
+                        field_index: handle.index,
+                        source_index,
+                        card: source.handle(),
+                    };
+                    if filter(&ctx, sref) {
+                        if !out.contains(&source_index) {
+                            out.push(source_index);
+                        }
+                        if !effect.succession_all_matching {
+                            break;
+                        }
+                    }
                 }
             }
         }

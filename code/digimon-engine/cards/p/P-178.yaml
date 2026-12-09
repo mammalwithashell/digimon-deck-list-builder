@@ -1,0 +1,71 @@
+# P-178 Sagittarimon — Digimon, Lv.4, Red/Yellow, DP 6000, Cost 6.
+# Traits: Mythical Beast. Form: Armor Form. Attribute: Free.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-178.md):
+#   Standard digivolve: Red Lv.3 / cost 3; Yellow Lv.3 / cost 3
+#   [Digivolve] [Veemon]: Cost 2
+#   <Armor Purge>
+#   [When Digivolving] 1 of your opponent's Digimon gets -3000 DP for the turn.
+#   [When Attacking] Delete 1 of your opponent's Digimon with 4000 DP or less.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Red/P_178.cs
+
+card: P-178
+name: Sagittarimon
+kind: digimon
+level: 4
+color: [red, yellow]
+cost: 6
+dp: 6000
+traits: [Mythical Beast]
+form: Armor Form
+attribute: Free
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - kind: digimon
+        - name_is: Veemon
+    cost: 2
+
+effects:
+  - text: "＜Armor Purge＞"
+    kind: grant_keyword
+    keyword: ArmorPurge
+    summary: "<Armor Purge>"
+
+  - text: "[When Digivolving] 1 of your opponent's Digimon gets -3000 DP for the turn."
+    when: when_digivolving
+    summary: "[When Digivolving] 1 of your opponent's Digimon gets -3000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          bind_as: dp_target
+          optional: false
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -3000 DP for the turn"
+      - add_dp_modifier:
+          target: dp_target
+          value: -3000
+          expiry: end_of_turn
+
+  - text: "[When Attacking] Delete 1 of your opponent's Digimon with 4000 DP or less."
+    when: when_attacking
+    summary: "[When Attacking] Delete 1 of your opponent's Digimon with 4000 DP or less"
+    process:
+      - select_opponent_permanent:
+          bind_as: victim
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: 4000
+          prompt: "Delete 1 of your opponent's Digimon with 4000 DP or less"
+      - delete_permanent: { target: victim }

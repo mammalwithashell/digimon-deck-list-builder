@@ -1,0 +1,51 @@
+# BT18-004 Puroromon — Digi-Egg, Lv.2, Green, [Larva, X Antibody, Royal Base], In-Training.
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-004.md):
+#   Inherited Effect:
+#   [Start of Your Main Phase] By placing 1 Digimon card with the [Royal Base]
+#     trait from your hand face up as the bottom security card, add your top
+#     security card to the hand.
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Green/BT18_004.cs
+
+card: BT18-004
+name: Puroromon
+kind: digi_egg
+level: 2
+color: [green]
+cost: 0
+traits: [Larva, X Antibody, Royal Base]
+form: In-Training
+
+effects:
+  - text: "[Start of Your Main Phase] By placing 1 Digimon card with the [Royal Base] trait from your hand face up as the bottom security card, add your top security card to the hand."
+    scope: inherited
+    when: start_of_your_main_phase
+    optional: true
+    condition:
+      all_of:
+        - controller_can_add_security: true
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              all_of:
+                - kind: digimon
+                - trait_has: "Royal Base"
+            n: 1
+    summary: "Inherited [Start of Your Main Phase] By placing 1 [Royal Base] Digimon from hand face up as bottom security, add top security to hand"
+    process:
+      - select_hand:
+          of: you
+          bind_as: sec_card
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Royal Base"
+          prompt: "Place 1 Digimon card with the [Royal Base] trait from your hand face up as the bottom security card"
+      - place_on_security:
+          of: you
+          source: { card: sec_card }
+          position: bottom
+          face_up: true
+      - add_top_security_to_hand: { of: you }

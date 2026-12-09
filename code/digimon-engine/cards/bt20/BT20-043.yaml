@@ -1,0 +1,179 @@
+# BT20-043 Varodurumon — Digimon, Lv.6, Green/Yellow, DP 12000, Cost 12.
+# Traits: Holy Bird, ACCEL. Attribute: Vaccine.
+#
+# Printed text (data/cards.json; DCGO BT20_043.cs cross-checked):
+#   Evo box: Green Lv.5 / cost 4; Yellow Lv.5 / cost 4.
+#   Alt evo: [Digivolve] Lv.5 w/[ACCEL] trait: Cost 3.
+#   When this card would be played, if you have a Digimon with the [ACCEL]
+#   trait, reduce the play cost by 5.
+#   [On Play] [When Digivolving] Suspend all of your opponent's Digimon and 1
+#   of your Digimon gets +3000 DP for the turn. Then, 1 of your Digimon may
+#   attack.
+#   [End of Your Turn] This Digimon and any of your other Digimon may DNA
+#   digivolve into a Digimon card with [Chaosmon] in its name in the hand.
+#   Then, the DNA digivolved Digimon may attack.
+#   Inherited Effect:
+#   [When Attacking] [Once Per Turn] 1 of your opponent's Digimon gets -4000 DP
+#   for the turn.
+
+card: BT20-043
+name: Varodurumon
+kind: digimon
+level: 6
+color: [green, yellow]
+cost: 12
+dp: 12000
+traits: [Holy Bird, ACCEL]
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: ACCEL }
+    cost: 3
+
+effects:
+  - text: "When this card would be played, if you have a Digimon with the [ACCEL] trait, reduce the play cost by 5."
+    kind: cost_reduction
+    when_playing_this: true
+    amount: 5
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        trait_has: ACCEL
+    summary: "When played, if you have an [ACCEL] trait Digimon, reduce the play cost by 5"
+
+  - text: "[On Play] [When Digivolving] Suspend all of your opponent's Digimon and 1 of your Digimon gets +3000 DP for the turn. Then, 1 of your Digimon may attack."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Suspend all opponent Digimon, 1 of your Digimon gets +3000 DP for the turn, then 1 of your Digimon may attack"
+    process:
+      - for_each:
+          over:
+            of: opponent
+            zone: [battle_area]
+            kind: digimon
+          bind_as: opp_digi
+          body:
+            - suspend: { target: opp_digi }
+      - select_own_permanent:
+          optional: false
+          bind_as: boost_target
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gets +3000 DP for the turn"
+      - if:
+          condition: { binding_present: boost_target }
+          then:
+            - add_dp_modifier:
+                target: boost_target
+                value: 3000
+                expiry: end_of_turn
+      - select_own_permanent:
+          optional: true
+          bind_as: attacker
+          filter:
+            all_of:
+              - kind: digimon
+              - can_attack: { targets: any }
+          prompt: "1 of your Digimon may attack"
+      - if:
+          condition: { binding_present: attacker }
+          then:
+            - may_attack_now:
+                attacker: attacker
+                targets: any
+                optional: true
+                prompt: "Attack with the selected Digimon?"
+
+  - text: "[End of Your Turn] This Digimon and any of your other Digimon may DNA digivolve into a Digimon card with [Chaosmon] in its name in the hand. Then, the DNA digivolved Digimon may attack."
+    when: end_of_your_turn
+    optional: true
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            other: true
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              name_contains: "Chaosmon"
+              dna_field_pair: { role: result }
+            n: 1
+    summary: "[End of Your Turn] This Digimon and another of your Digimon may DNA digivolve into a [Chaosmon] in hand; then the DNA digivolved Digimon may attack"
+    process:
+      - select_hand:
+          of: you
+          bind_as: dna_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: "Chaosmon"
+              - dna_field_pair: { role: result }
+          prompt: "This Digimon and any of your other Digimon may DNA digivolve into a Digimon card with [Chaosmon] in its name in the hand"
+      - if:
+          condition: { binding_present: dna_card }
+          then:
+            - select_dna_pair:
+                left_filter:
+                  all_of:
+                    - kind: digimon
+                    - of: you
+                    - is_source: true
+                    - dna_field_pair: { role: first, result: dna_card }
+                right_filter:
+                  all_of:
+                    - kind: digimon
+                    - of: you
+                    - other: true
+                    - dna_field_pair: { role: second, result: dna_card, first: dna_a }
+                bind_left_as: dna_a
+                bind_right_as: dna_b
+                prompt: "Select this Digimon and another of your Digimon to DNA digivolve"
+                optional: true
+            - if:
+                condition: { binding_present: dna_a }
+                then:
+                  - effect_initiated_dna_digivolve:
+                      target_a: dna_a
+                      target_b: dna_b
+                      from_hand: dna_card
+                      cost: printed
+                      bind_as: dna_result
+                  - if:
+                      condition: { binding_present: dna_result }
+                      then:
+                        - may_attack_now:
+                            attacker: dna_result
+                            targets: any
+                            optional: true
+                            prompt: "The DNA digivolved Digimon may attack"
+
+  - text: "[When Attacking] [Once Per Turn] 1 of your opponent's Digimon gets -4000 DP for the turn."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][Once Per Turn] 1 of your opponent's Digimon gets -4000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -4000 DP for the turn"
+      - if:
+          condition: { binding_present: target }
+          then:
+            - add_dp_modifier:
+                target: target
+                value: -4000
+                expiry: end_of_turn

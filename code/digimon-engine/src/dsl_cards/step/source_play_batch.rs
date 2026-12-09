@@ -6,6 +6,15 @@ use crate::card_source::CardHandle;
 use crate::permanent::PermanentHandle;
 use super::{StepRuntime,run_steps_with_runtime};
 
+fn is_decode_context(ctx: &EffectContext<'_>, bindings: &Bindings) -> bool {
+    (bindings.get_permanent("replacement_subject").is_some()
+        || bindings.get_card("replacement_subject").is_some()
+        || ctx.game.in_replacement_commit
+        || ctx.game.replacement_depth > 0
+        || !ctx.game.parked_replacement.is_empty())
+        && super::play_digivolve::is_decode_source_card(ctx)
+}
+
 pub(super) fn try_run(step:&CompiledStep,ctx:&mut EffectContext<'_>,bindings:&mut Bindings,runtime:&StepRuntime)->bool {
     match step {
         CompiledStep::PlayFromMaterials{..}=>{
@@ -23,11 +32,23 @@ pub(super) fn try_run(step:&CompiledStep,ctx:&mut EffectContext<'_>,bindings:&mu
             true
         }
         CompiledStep::SourcePlayBatchCommit { receipts } => {
+            let is_decode = is_decode_context(ctx, bindings);
+            let prev_decode = ctx.game.pending_play_by_decode;
+            if is_decode {
+                ctx.game.pending_play_by_decode = true;
+            }
             ctx.game.commit_prepared_source_plays(receipts);
+            ctx.game.pending_play_by_decode = prev_decode;
             true
         }
         CompiledStep::SourcePlayFinalize{receipt,card,bind_as}=>{
+            let is_decode = is_decode_context(ctx, bindings);
+            let prev_decode = ctx.game.pending_play_by_decode;
+            if is_decode {
+                ctx.game.pending_play_by_decode = true;
+            }
             ctx.game.commit_prepared_source_play(*receipt);
+            ctx.game.pending_play_by_decode = prev_decode;
             if let Some(index)=ctx.game.source_play_receipts.iter().position(|r|r.0==*receipt){
                 let (_,_,committed)=ctx.game.source_play_receipts.remove(index);
                 if let Some((played,identity))=committed{

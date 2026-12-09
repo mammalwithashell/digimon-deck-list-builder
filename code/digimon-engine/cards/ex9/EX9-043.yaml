@@ -1,0 +1,89 @@
+card: EX9-043
+name: MetalTyrannomon
+kind: digimon
+level: 5
+attribute: Virus
+color: [green, black]
+cost: 7
+dp: 7000
+traits: [Cyborg, DM, "Ver.5"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: "Tyrannomon" }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: DM }
+    cost: 3
+
+effects:
+  - text: "When this card would be played, by trashing 1 [Cyborg] or [Ver.5] trait card from your hand, reduce the play cost by 2."
+    kind: cost_reduction
+    when_playing_this: true
+    amount: 2
+    optional: true
+    pay_cost:
+      - select_hand:
+          of: you
+          bind_as: cost_discard
+          optional: false
+          filter:
+            any_of:
+              - trait_has: Cyborg
+              - trait_has: "Ver.5"
+          prompt: "By trashing 1 [Cyborg] or [Ver.5] trait card from your hand, reduce the play cost by 2"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_discard }
+    summary: "When played, by trashing 1 [Cyborg]/[Ver.5] card from hand, reduce play cost by 2"
+
+  - text: "[On Play] [When Digivolving] By placing 1 Digimon card from your trash face down as this Digimon's bottom digivolution card, to 1 of your opponent's Digimon, ＜De-Digivolve 1＞ for each of this Digimon's face-down digivolution cards. Then, delete 1 of your opponent's 3000 DP or lower Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[OP][WD] By placing 1 Digimon from trash face down as bottom digivolution card, <De-Digivolve 1> 1 opponent Digimon per face-down source; then delete 1 opponent 3000 DP or lower Digimon"
+    process:
+      - select_trash:
+          of: you
+          bind_as: fd_pick
+          optional: true
+          filter: { kind: digimon }
+          prompt: "By placing 1 Digimon card from your trash face down as this Digimon's bottom digivolution card, <De-Digivolve 1> for each face-down digivolution card"
+      - if:
+          condition: { binding_present: fd_pick }
+          then:
+            - place_as_bottom_source:
+                source: fd_pick
+                target: source
+                face_down: true
+            - select_opponent_permanent:
+                optional: false
+                bind_as: dedigi_target
+                filter: { kind: digimon }
+                prompt: "Choose 1 of your opponent's Digimon to <De-Digivolve 1> for each of this Digimon's face-down digivolution cards"
+            - de_digivolve:
+                target: dedigi_target
+                amount:
+                  base: 0
+                  per:
+                    source_stack_count:
+                      filter: { is_face_down: true }
+                  delta: 1
+                stop_at_level: 3
+      - select_opponent_permanent:
+          optional: false
+          bind_as: del_target
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: 3000
+          prompt: "Delete 1 of your opponent's 3000 DP or lower Digimon"
+      - delete_permanent: { target: del_target }
+
+  - text: "＜Piercing＞ (When this Digimon attacks and deletes an opponent's Digimon and survives the battle, it performs any security checks it normally would.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"

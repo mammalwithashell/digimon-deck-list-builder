@@ -27,6 +27,8 @@ effects:
   - when: on_own_security_removed
     active_when: { all_turns: true }
     optional: true
+    trigger_if:
+      event_is_effect_initiated: true
     condition:
       all_of:
         - source_is_unsuspended: true

@@ -1,0 +1,82 @@
+# BT8-101 Plasma Shot — Option, Yellow, Cost 4.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT8-101.md):
+#   While you have a Digimon with [Armor Form] in its traits in play, you may
+#     use this card without meeting its color requirements.
+#   [Main] 1 of your opponent's Digimon gets -4000 DP for the turn, and all of
+#     your opponent's Digimon get -1000 DP for the turn for each card with
+#     [Armor Form] in its traits in your trash.
+#   [Security] Activate this card's [Main] effect.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT8/Yellow/BT8_101.cs
+
+card: BT8-101
+name: "Plasma Shot"
+kind: option
+color: [yellow]
+cost: 4
+
+use_requirement:
+  any_permanent:
+    of: you
+    zone: [battle_area]
+    kind: digimon
+    trait_has: "Armor Form"
+
+effects:
+  - text: "[Main] 1 of your opponent's Digimon gets -4000 DP for the turn, and all of your opponent's Digimon get -1000 DP for the turn for each card with [Armor Form] in its traits in your trash."
+    when: main_from_hand
+    summary: "[Main] 1 opponent Digimon gets -4000 DP for the turn, and all opponent Digimon get -1000 DP for the turn per [Armor Form] card in your trash"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: single_target
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to get -4000 DP for the turn"
+      - add_dp_modifier:
+          target: single_target
+          value: -4000
+          expiry: end_of_turn
+      - add_modifier:
+          continuous: true
+          target: { of: opponent, kind: digimon }
+          modifier: ChangeDp
+          value:
+            formula:
+              base: 0
+              per:
+                card_count_in_zone:
+                  of: you
+                  zone: trash
+                  filter: { trait_has: "Armor Form" }
+              delta: -1000
+          expiry: end_of_turn
+
+  - text: "[Security] Activate this card's [Main] effect."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effect"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: single_target
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to get -4000 DP for the turn"
+      - add_dp_modifier:
+          target: single_target
+          value: -4000
+          expiry: end_of_turn
+      - add_modifier:
+          continuous: true
+          target: { of: opponent, kind: digimon }
+          modifier: ChangeDp
+          value:
+            formula:
+              base: 0
+              per:
+                card_count_in_zone:
+                  of: you
+                  zone: trash
+                  filter: { trait_has: "Armor Form" }
+              delta: -1000
+          expiry: end_of_turn

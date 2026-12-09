@@ -1,0 +1,103 @@
+# EX5-063 Leviamon — Digimon, Lv.6, Purple, DP 13000, Cost 13.
+# Traits: Demon Lord, Seven Great Demon Lords. Attribute: Virus. Form: Mega.
+# Digivolve: Purple Lv.5 / cost 5 (official Bandai DB circle).
+#
+# Printed text (official Bandai DB — data/card_bundles/EX5-063.md):
+#   ＜Security A. +1＞
+#   [On Play] [When Digivolving] If your opponent has as many or more total
+#   Digimon and Tamers as you, delete 1 of your opponent's highest level
+#   Digimon. Then, delete 1 of your opponent's lowest level Digimon.
+#   [All Turns] When an opponent's Digimon is deleted, gain 1 memory for each
+#   Digimon deleted.
+#
+# Official Q&A: Even if your opponent doesn't have as many or more total Digimon
+# and Tamers as you, this card's [On Play] [When Digivolving] effect still
+# deletes 1 of your opponent's lowest level Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX5/Purple/EX5_063.cs
+
+card: EX5-063
+name: Leviamon
+kind: digimon
+level: 6
+color: [purple]
+cost: 13
+dp: 13000
+traits: ["Demon Lord", "Seven Great Demon Lords"]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 5
+
+effects:
+  - text: "＜Security A. +1＞"
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "<Security A. +1>"
+
+  - text: "[On Play] [When Digivolving] If your opponent has as many or more total Digimon and Tamers as you, delete 1 of your opponent's highest level Digimon. Then, delete 1 of your opponent's lowest level Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] If opponent has >= your total Digimon and Tamers, delete 1 highest-level opp Digimon; then delete 1 lowest-level opp Digimon"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: opponent
+                zone: [battle_area]
+                any_of:
+                  - kind: digimon
+                  - kind: tamer
+              n:
+                formula:
+                  base: 0
+                  per:
+                    card_count_in_zone:
+                      of: you
+                      zone: battle_area
+                      filter:
+                        any_of:
+                          - kind: digimon
+                          - kind: tamer
+                  delta: 1
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: highest_victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_matches_aggregate:
+                        selector: highest_level
+                        of: opponent
+                prompt: "Delete 1 of your opponent's highest level Digimon"
+            - delete_permanent: { target: highest_victim }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: lowest_victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate:
+                  selector: lowest_level
+                  of: opponent
+          prompt: "Delete 1 of your opponent's lowest level Digimon"
+      - delete_permanent: { target: lowest_victim }
+
+  - text: "[All Turns] When an opponent's Digimon is deleted, gain 1 memory for each Digimon deleted."
+    when: on_any_deletion
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    summary: "[All Turns] When an opponent's Digimon is deleted, gain 1 memory for each Digimon deleted"
+    process:
+      - gain_memory:
+          base: 0
+          per: event_deleted_opponent_digimon_count
+          delta: 1

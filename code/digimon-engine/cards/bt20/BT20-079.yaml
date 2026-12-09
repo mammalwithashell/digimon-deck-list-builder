@@ -1,0 +1,88 @@
+# BT20-079 Necromon — Digimon, Lv.6, Purple, DP 12000, Cost 12.
+# Traits: Ghost, LIBERATOR. Form: Mega. Attribute: Virus.
+#
+# Printed text (data/cards.json; DCGO BT20_079.cs cross-checked):
+#   Evo box: Purple Lv.5 / cost 4.
+#   <Security A. +1>
+#   <Execute>
+#   [On Play] [When Digivolving] Delete 1 of your opponent's Digimon with the
+#   lowest level.
+#   [On Play] [On Deletion] You may play 1 level 5 or lower Digimon card with
+#   the [Ghost] trait from your trash without paying the cost.
+
+card: BT20-079
+name: Necromon
+kind: digimon
+level: 6
+color: [purple]
+cost: 12
+dp: 12000
+traits: [Ghost, LIBERATOR]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+
+effects:
+  - text: "＜Security A. +1＞"
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "<Security A. +1>"
+
+  - text: "＜Execute＞"
+    kind: grant_keyword
+    keyword: Execute
+    summary: "<Execute>"
+
+  - text: "[On Play] [When Digivolving] Delete 1 of your opponent's Digimon with the lowest level."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Delete 1 of your opponent's Digimon with the lowest level"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate:
+                  selector: lowest_level
+                  of: opponent
+          prompt: "Delete 1 of your opponent's Digimon with the lowest level"
+      - if:
+          condition: { binding_present: victim }
+          then:
+            - delete_permanent: { target: victim }
+
+  - text: "[On Play] [On Deletion] You may play 1 level 5 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    when: [on_play, on_deletion]
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          kind: digimon
+          level_lte: 5
+          trait_has: Ghost
+          can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[On Play][On Deletion] You may play 1 level 5 or lower [Ghost] Digimon card from your trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: revive
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 5
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 level 5 or lower Digimon card with the [Ghost] trait from your trash without paying the cost"
+      - play_from_trash_free:
+          of: you
+          hand_index: revive

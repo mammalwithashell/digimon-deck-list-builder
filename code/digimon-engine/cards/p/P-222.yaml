@@ -1,0 +1,99 @@
+# P-222 Rosemon — Digimon, Lv.6, Green/Red, DP 11000, Cost 11.
+# Traits: Fairy, WG. Form: Mega. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-222.md):
+#   Standard digivolve: Green Lv.5 / cost 3; Red Lv.5 / cost 3
+#   [Digivolve] Lv.5 w/[WG] trait: Cost 3
+#   When this card would be played, if you have a face-up [Wind Guardians]
+#     security card, reduce the play cost by 4.
+#   [On Play] [When Digivolving] You may suspend 1 Digimon.
+#   [All Turns] [Once Per Turn] When any Digimon suspend, you may delete 1 of
+#     your opponent's lowest DP Digimon.
+#
+# Official Q&A: Either player's Digimon can be suspended by [On Play]/[WD].
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Green/P_222.cs
+
+card: P-222
+name: Rosemon
+kind: digimon
+level: 6
+color: [green, red]
+cost: 11
+dp: 11000
+traits: [Fairy, WG]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - trait_has: WG
+    cost: 3
+
+effects:
+  - text: "When this card would be played, if you have a face-up [Wind Guardians] security card, reduce the play cost by 4."
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    when_playing_this: true
+    amount: 4
+    condition:
+      not:
+        no_face_up_security_named:
+          of: you
+          name_is: "Wind Guardians"
+    summary: "When this card would be played, if you have a face-up [Wind Guardians] security card, reduce the play cost by 4"
+
+  - text: "[On Play] [When Digivolving] You may suspend 1 Digimon."
+    when: [on_play, when_digivolving]
+    optional: true
+    summary: "[On Play][When Digivolving] You may suspend 1 Digimon"
+    process:
+      - select_any_permanent:
+          bind_as: sus_target
+          optional: true
+          filter: { kind: digimon }
+          prompt: "Suspend 1 Digimon"
+      - if:
+          condition: { binding_present: sus_target }
+          then:
+            - suspend: { target: sus_target }
+
+  - text: "[All Turns] [Once Per Turn] When any Digimon suspend, you may delete 1 of your opponent's lowest DP Digimon."
+    when: on_suspend
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if: { event_target_kind: digimon }
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[All Turns][OPT] When any Digimon suspends, you may delete 1 of your opponent's lowest DP Digimon"
+    process:
+      - select_opponent_permanent:
+          bind_as: victim
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte:
+                  aggregate:
+                    selector: lowest_dp
+                    scope: opponent
+          prompt: "Delete 1 of your opponent's lowest DP Digimon"
+      - if:
+          condition: { binding_present: victim }
+          then:
+            - delete_permanent: { target: victim }
+          else:
+            - refund_opt: {}

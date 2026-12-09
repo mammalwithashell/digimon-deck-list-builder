@@ -1,0 +1,78 @@
+# P-246 Motimon — Digi-Egg, Lv.2, Black.
+# Traits: Lesser. Form: In-Training.
+#
+# Printed text (data/cards.json & DCGO P/Black/P_246.cs):
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When any of your other Digimon with [Sukamon]
+#     or [Mamemon] in their names are deleted, this Digimon may digivolve into
+#     a Digimon card with [Sukamon], [Etemon] or [Mamemon] in its name in the
+#     hand with the cost reduced by 2.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Black/P_246.cs
+
+card: P-246
+name: Motimon
+kind: digi_egg
+level: 2
+color: [black]
+cost: 0
+traits: [Lesser]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When any of your other Digimon with [Sukamon] or [Mamemon] in their names are deleted, this Digimon may digivolve into a Digimon card with [Sukamon], [Etemon] or [Mamemon] in its name in the hand with the cost reduced by 2."
+    scope: inherited
+    when: on_any_deletion
+    once_per_turn: true
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_permanent_is_source: false
+        - any_of:
+            - event_target_name_contains: Sukamon
+            - event_target_name_contains: Mamemon
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - kind: digimon
+            - any_of:
+                - name_contains: Sukamon
+                - name_contains: Etemon
+                - name_contains: Mamemon
+            - can_digivolve_onto_with_cost:
+                target: source
+                cost: { reduce: 2 }
+        n: 1
+    summary: "[Inherited][Your Turn][OPT] When another own [Sukamon]/[Mamemon] Digimon is deleted, this Digimon may digivolve into a [Sukamon]/[Etemon]/[Mamemon] Digimon in hand with cost -2"
+    process:
+      - select_hand:
+          of: you
+          bind_as: evo_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_contains: Sukamon
+                  - name_contains: Etemon
+                  - name_contains: Mamemon
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: { reduce: 2 }
+          prompt: "Digivolve this Digimon into a [Sukamon], [Etemon] or [Mamemon] Digimon card in your hand with the cost reduced by 2"
+      - if:
+          condition: { binding_present: evo_card }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                from_hand: evo_card
+                cost: { reduce: 2 }
+                ignore_requirements: false
+          else:
+            - refund_opt: {}

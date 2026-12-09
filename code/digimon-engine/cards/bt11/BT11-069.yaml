@@ -1,0 +1,82 @@
+# BT11-069 MetalGreymon (X Antibody) — Digimon, Lv.5, Black/Red, DP 8000, Cost 8.
+# Traits: Cyborg, X Antibody. Form: Ultimate. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-069.md):
+#   Black Lv.4 / cost 4; Red Lv.4 / cost 4.
+# Special digivolution condition: [Digivolve] 1 from [MetalGreymon].
+#
+# Printed text (official):
+#   [When Digivolving] Until the end of your opponent's turn, this Digimon can't
+#     have its DP reduced by your opponent's effects, and isn't affected by
+#     ＜De-Digivolve＞ effects. Then, if [MetalGreymon] or [X Antibody] is in this
+#     Digimon's digivolution cards, delete 1 of your opponent's Digimon with
+#     6000 DP or less.
+# Inherited Effect:
+#   [Opponent's Turn][Once Per Turn] When a Digimon becomes unsuspended, if this
+#     Digimon has [Greymon] or [Omnimon] in its name, trash the top card of your
+#     opponent's security stack.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Black/BT11_069.cs
+
+card: BT11-069
+name: "MetalGreymon (X Antibody)"
+kind: digimon
+level: 5
+color: [black, red]
+cost: 8
+dp: 8000
+traits: [Cyborg, X Antibody]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "MetalGreymon" }
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] Until the end of your opponent's turn, this Digimon can't have its DP reduced by your opponent's effects, and isn't affected by ＜De-Digivolve＞ effects. Then, if [MetalGreymon] or [X Antibody] is in this Digimon's digivolution cards, delete 1 of your opponent's Digimon with 6000 DP or less."
+    when: when_digivolving
+    summary: "[When Digivolving] Protect self from opp DP reduction and <De-Digivolve> until end of opp turn; then if [MetalGreymon]/[X Antibody] in sources, delete 1 opp Digimon <=6000 DP"
+    process:
+      - grant_narrow_opponent_effect_protection:
+          target: source
+          expiry: end_of_opponents_turn
+      - if:
+          condition:
+            self_source_count:
+              filter:
+                any_of:
+                  - name_is: "MetalGreymon"
+                  - name_is: "X Antibody"
+              op: gte
+              value: 1
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - dp_lte: 6000
+                prompt: "Delete 1 of your opponent's Digimon with 6000 DP or less"
+            - delete_permanent: { target: victim }
+
+  - text: "[Opponent's Turn][Once Per Turn] When a Digimon becomes unsuspended, if this Digimon has [Greymon] or [Omnimon] in its name, trash the top card of your opponent's security stack."
+    scope: inherited
+    when: on_unsuspend
+    once_per_turn: true
+    active_when: { opponents_turn: true }
+    trigger_if: { event_target_kind: digimon }
+    condition:
+      any_of:
+        - source_name_contains: "Greymon"
+        - source_name_contains: "Omnimon"
+    summary: "Inherited [Opponent's Turn][Once Per Turn] When a Digimon unsuspends, if this Digimon has [Greymon]/[Omnimon] in name, trash opponent's top security card"
+    process:
+      - trash_top_security: { of: opponent, count: 1 }

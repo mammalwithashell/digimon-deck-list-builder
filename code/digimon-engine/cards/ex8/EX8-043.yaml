@@ -1,0 +1,99 @@
+# EX8-043 MetalTyrannomon — Digimon, Green/Black, Lv.5, cost 7, 7000 DP.
+# Traits: Cyborg, Dinosaur (Rule-granted). Attribute: Virus (form Ultimate).
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-043.md):
+#   [Digivolve] Green Lv.4 / Black Lv.4: Cost 4
+#   [Digivolve] Lv.4 w/[Dinosaur] trait: Cost 3
+#   [On Play] [When Digivolving] You may suspend 1 Digimon. Then, if this
+#     Digimon is suspended, ＜De-Digivolve 1＞ 1 of your opponent's Digimon and,
+#     until the end of your opponent's turn, their effects can't return this
+#     Digimon to hands or decks or affect it with ＜De-Digivolve＞ effects.
+#   (Rule) Trait: Has [Dinosaur] Type.
+#   Inherited Effect
+#   [All Turns] [Once Per Turn] When this Digimon deletes your opponent's
+#     Digimon in battle, trash their top security card.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Green/EX8_043.cs
+
+card: EX8-043
+name: MetalTyrannomon
+kind: digimon
+level: 5
+color: [green, black]
+cost: 7
+dp: 7000
+traits: [Cyborg, Dinosaur]
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - trait_has: Dinosaur
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] You may suspend 1 Digimon. Then, if this Digimon is suspended, ＜De-Digivolve 1＞ 1 of your opponent's Digimon and, until the end of your opponent's turn, their effects can't return this Digimon to hands or decks or affect it with ＜De-Digivolve＞ effects."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may suspend 1 Digimon; then if this Digimon is suspended, <De-Digivolve 1> 1 opp Digimon and until end of opp turn their effects can't return this Digimon to hands/decks or affect it with <De-Digivolve>"
+    process:
+      - select_any_permanent:
+          optional: true
+          bind_as: to_suspend
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+      - if:
+          condition: { binding_present: to_suspend }
+          then:
+            - suspend: { target: to_suspend }
+      - if:
+          condition:
+            any_permanent: { of: you, zone: [battle_area], is_source: true, is_suspended: true }
+          then:
+            - if:
+                condition:
+                  any_permanent: { of: opponent, zone: [battle_area], kind: digimon }
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: dedigi_target
+                      filter: { kind: digimon }
+                      prompt: "<De-Digivolve 1> 1 of your opponent's Digimon"
+                  - de_digivolve:
+                      target: dedigi_target
+                      amount: 1
+            - add_modifier:
+                target: source
+                modifier: CannotBeReturnedToHand
+                value: 1
+                expiry: end_of_opponents_turn
+            - add_modifier:
+                target: source
+                modifier: CannotBeReturnedToDeck
+                value: 1
+                expiry: end_of_opponents_turn
+            - add_modifier:
+                target: source
+                modifier: CannotBeDeDigivolved
+                value: 1
+                expiry: end_of_opponents_turn
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, trash their top security card."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      event_battle_deleter:
+        is_source: true
+    summary: "[Inherited][All Turns][Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, trash their top security card"
+    process:
+      - trash_top_security: { of: opponent }

@@ -252,7 +252,11 @@ fn source_multi_carrier_has_candidate(
     let Some(pending) = game.pending_selection.as_ref() else {
         return false;
     };
-    if !matches!(pending.kind, crate::selection::SelectionKind::SourceMulti { .. }) {
+    if !matches!(
+        pending.kind,
+        crate::selection::SelectionKind::SourceMulti { .. }
+            | crate::selection::SelectionKind::Material
+    ) {
         return false;
     }
     let Some(owner) = pending.card_choice.as_ref() else {
@@ -2095,6 +2099,17 @@ fn is_unit_count_row(row: &crate::dcgo_recording::SelectionRow) -> bool {
         && row.candidates.as_deref().map_or(true, |c| c == [1])
 }
 
+/// Whether `row` is a candidate-less DCGO `SelectCountEffect` with `count >= 2`
+/// (recorder 0.2.0 never emits `candidates` for `SetCount`): e.g. DCGO's printed
+/// digivolve-cost count on an auto-resolved / free effect digivolve or a
+/// `<De-Digivolve N>` count the engine resolved without prompting.
+fn is_candidateless_gt1_count_row(row: &crate::dcgo_recording::SelectionRow) -> bool {
+    row.prompt == "SelectCountEffect"
+        && row.cancel != Some(true)
+        && row.candidates.is_none()
+        && row.count.is_some_and(|n| n >= 2)
+}
+
 /// `(entry action, source card)` of every entry of the parked order prompt
 /// (a trigger order, or the replacement order DCGO asks in the same panel).
 fn order_entry_sources(game: &Game) -> Vec<(u16, crate::card_source::CardHandle)> {
@@ -2120,6 +2135,7 @@ const REFUTED_ORDER: &str = "refute each of them";
 /// the same `MultipleSkills` panel as a trigger order. Any other
 /// `EffectChoice` is a choice inside ONE effect.
 const REPLACEMENT_ORDER_PROMPT: &str = "Choose the next immediate replacement effect";
+const PLAY_COST_ORDER_PROMPT: &str = "Choose which play-cost effect to resolve next";
 
 /// How many recorded rows a trigger-order lookahead replays under each branch.
 /// Sixteen: covers a full turn's play sequence into the next turn's memory
@@ -2148,6 +2164,54 @@ const FULL_GAME_LOOKAHEAD_ROWS: u32 = 256;
 /// nests through three further card-less MultipleSkills prompts before
 /// BT11-112 is uniquely refuted at step 49 (`raw[85..86]`), needing depth 4.
 const MAX_LOOKAHEAD_DEPTH: u8 = 5;
+
+thread_local! {
+    /// Step budget for a top-level trigger-order lookahead so deeply nested
+    /// commuting `MultipleSkills` clusters cannot blow up exponentially.
+    static LOOKAHEAD_BUDGET: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// Per-branch first refutation summary captured on the most recent
+    /// top-level `LookaheadVerdict::AllRefuted`, appended to diagnostic strings.
+    static LAST_ALL_REFUTED_DETAIL: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    /// Recorded row index of a trailing `generic_bool` (e.g. `BT25-078` Gazimon
+    /// after remainder ordering) already read ahead by `probe_branch_for_row`.
+    static CONSUMED_BRANCH_BOOL_ROW: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    /// Furthest row reached by any unrefuted sub-branch of the most recent
+    /// nested `LookaheadVerdict::Undecided`, propagated upward so a lone
+    /// surviving branch halted on `AMBIGUOUS_ORDER` whose sub-branches already
+    /// replayed strictly past every refuted sibling still proves itself.
+    static LAST_AMBIGUOUS_MAX_REACHED: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    /// Per-replay memoization of definitive (`Proved` / `AllRefuted`)
+    /// `lookahead_trigger_order` verdicts, cleared at `cursor == 0, depth == 0`
+    /// so repeated subtrees (`g27` rows 140->144->146->147, `1129-g12` rows
+    /// 102->180->237->238) are solved once instead of 4-10x.
+    static LOOKAHEAD_MEMO: std::cell::RefCell<
+        HashMap<
+            (
+                u32,
+                u32,
+                u64,
+                bool,
+                Vec<u16>,
+                Option<u16>,
+                Option<u32>,
+                Option<(u32, crate::card_source::CardHandle)>,
+                usize,
+            ),
+            (LookaheadVerdict, String),
+        >,
+    > = std::cell::RefCell::new(HashMap::new());
+}
+
+fn last_all_refuted_suffix() -> String {
+    LAST_ALL_REFUTED_DETAIL.with(|d| {
+        let s = d.borrow();
+        if s.is_empty() {
+            String::new()
+        } else {
+            format!(" [branches: {}]", *s)
+        }
+    })
+}
 
 /// What a trigger-order lookahead proved (`ReplayDriver::lookahead_trigger_order`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2223,6 +2287,15 @@ fn interchangeable_copies(game: &Game, player: PlayerId, slots: &[u16]) -> bool 
     g.pending_selection = None;
     g.events.clear();
     g.logger = Box::new(crate::logger::SilentLogger);
+    // Static registries hold no handles or battle identities and are megabytes
+    // of Debug text (`alt_path_registry` alone takes ~1.5s to format per call).
+    g.token_registry = Default::default();
+    g.card_id_index = Default::default();
+    g.formula_extensions = Default::default();
+    #[cfg(feature = "dsl-yaml-loader")]
+    {
+        g.alt_path_registry = Default::default();
+    }
     for p in &mut g.players {
         p.trash_entry_generations.clear();
         p.security_entry_generations.clear();
@@ -2371,6 +2444,15 @@ fn card_named_by_engine_state(game: &Game, handle: crate::card_source::CardHandl
     g.pending_selection = None;
     g.events.clear();
     g.logger = Box::new(crate::logger::SilentLogger);
+    // Static registries hold no handles or battle identities and are megabytes
+    // of Debug text (`alt_path_registry` alone takes ~1.5s to format per call).
+    g.token_registry = Default::default();
+    g.card_id_index = Default::default();
+    g.formula_extensions = Default::default();
+    #[cfg(feature = "dsl-yaml-loader")]
+    {
+        g.alt_path_registry = Default::default();
+    }
     let (text, own) = (format!("{g:?}"), format!("{card:?}"));
     ["CardHandle(", "card_index: "]
         .iter()
@@ -2526,6 +2608,14 @@ const ZONE_MENU_LOOPS: &[ZoneMenuLoop] = &[
         menu_cite: "AD1_023.cs:80-108",
         pick_cite: "`maxCount: 1`, AD1_023.cs:111-162",
     },
+    ZoneMenuLoop {
+        card: "AD1-020",
+        per_pass: Some(1),
+        ends_without_candidates: true,
+        excludes_chosen: true,
+        menu_cite: "AD1_020.cs:77-94",
+        pick_cite: "`maxCount: 1`, AD1_020.cs:109-151",
+    },
 ];
 
 /// The verdict of a lookahead's branch runs, once nested all-refuted orders
@@ -2641,6 +2731,13 @@ struct LookaheadRun {
     /// (`REFUTED_ORDER`), when nothing else refuted the branch. See
     /// `settle_nested_refutations`.
     nested_refuted_at: Option<u32>,
+    /// The row of a nested order that stopped on `AMBIGUOUS_ORDER` when
+    /// nothing refuted the branch. Distinct from stopping for budget/no-progress:
+    /// this branch satisfied the `TriggerOrder` precondition at that row.
+    ambiguous_at: Option<u32>,
+    /// Furthest row reached by an unrefuted sub-branch inside the nested
+    /// `AMBIGUOUS_ORDER` lookahead at `ambiguous_at`, if known.
+    ambiguous_max_reached: Option<u32>,
     /// `Some(winner)` when this branch replayed ALL remaining recorded rows to
     /// completion (`sub.is_complete() && g.game_over`). Used when every standing
     /// branch reaches the same terminal winner at the end of the recording (e.g.
@@ -2659,7 +2756,7 @@ fn settle_nested_refutations(runs: &[LookaheadRun]) -> Vec<LookaheadRun> {
     let clean: Vec<u32> = runs
         .iter()
         .filter(|r| r.refuted_at.is_none() && r.nested_refuted_at.is_none())
-        .map(|r| r.reached)
+        .map(|r| r.reached.max(r.ambiguous_max_reached.unwrap_or(0)))
         .collect();
     runs.iter()
         .map(|r| {
@@ -2698,11 +2795,17 @@ fn pick_lookahead_branch_with_winner(
     let standing: Vec<&LookaheadRun> = runs.iter().filter(|r| r.refuted_at.is_none()).collect();
     match standing.as_slice() {
         [] => None,
-        [only] => runs
-            .iter()
-            .filter_map(|r| r.refuted_at)
-            .all(|row| only.reached > row)
-            .then_some(only.entry),
+        [only] => {
+            let eff = only.reached.max(only.ambiguous_max_reached.unwrap_or(0));
+            runs.iter()
+                .filter_map(|r| r.refuted_at)
+                .all(|row| {
+                    eff > row
+                        || (only.reached == row
+                            && (only.ambiguous_at == Some(row) || only.nested_refuted_at == Some(row)))
+                })
+                .then_some(only.entry)
+        }
         [first, rest @ ..] => {
             if first
                 .seen
@@ -2728,16 +2831,60 @@ fn pick_lookahead_branch_with_winner(
                 // leaving `game_over == false`), `game_end` refutes the
                 // non-winning branches and all winning branches agree on the
                 // terminal outcome at the end of the recording.
-                let all_finished = standing.iter().all(|r| r.reached == end_step)
-                    && runs.iter().filter_map(|r| r.refuted_at).all(|row| end_step > row);
-                if all_finished {
+                // Every standing branch either replayed all remaining recorded
+                // rows to completion (`reached == end_step`), or stopped on a
+                // nested ambiguity whose furthest sub-branch (`amax`) fell
+                // strictly short of `end_step` (so no continuation from that
+                // sibling even reaches EOF, e.g. `1204-g1` step 78 where
+                // branch 32 reaches 194/194 with the recorded winner while
+                // branches 30/31 halt at `amb=81, amax=145`). If one or more
+                // clean-EOF standing branches finished the game with
+                // `game_end.winner` while the other standing branches left the
+                // game unfinished, reached a different winner, or could not
+                // reach EOF, `game_end` refutes the non-winning siblings.
+                let all_resolved = standing.iter().all(|r| {
+                    r.reached == end_step
+                        || (r.ambiguous_at.is_some()
+                            && r.ambiguous_max_reached.is_some_and(|m| m < end_step))
+                }) && runs.iter().filter_map(|r| r.refuted_at).all(|row| end_step > row);
+                if all_resolved {
                     let winners: Vec<u16> = standing
                         .iter()
-                        .filter(|r| r.terminal_winner == Some(Some(want)))
+                        .filter(|r| {
+                            r.reached == end_step
+                                && r.nested_refuted_at.is_none()
+                                && r.ambiguous_at.is_none()
+                                && r.terminal_winner == Some(Some(want))
+                        })
                         .map(|r| r.entry)
                         .collect();
                     if !winners.is_empty() {
                         return Some(winners[0]);
+                    }
+                }
+                None
+            } else if let (None, Some(end_step)) = (recorded_winner, total_steps) {
+                // Truncated recording (`recorded_winner == None`, e.g. `1208-g8`
+                // step 42 / 46): when one or more standing branches replay EVERY
+                // remaining recorded row cleanly to EOF (`reached == end_step`,
+                // `nested_refuted_at.is_none()`, `ambiguous_at.is_none()`) and
+                // strictly past every refuted sibling, no remaining recorded row
+                // exists to distinguish those clean-EOF continuations -> deterministic
+                // tie-break to the first clean-EOF branch.
+                if runs.iter().filter_map(|r| r.refuted_at).all(|row| end_step > row) {
+                    let clean_eof: Vec<&LookaheadRun> = standing
+                        .iter()
+                        .copied()
+                        .filter(|r| {
+                            r.reached == end_step && r.nested_refuted_at.is_none() && r.ambiguous_at.is_none()
+                        })
+                        .collect();
+                    if !clean_eof.is_empty()
+                        && clean_eof
+                            .iter()
+                            .all(|r| r.terminal_winner == clean_eof[0].terminal_winner)
+                    {
+                        return Some(clean_eof[0].entry);
                     }
                 }
                 None
@@ -2919,6 +3066,7 @@ fn identity_free_digest(game: &Game) -> u64 {
     // megabytes); nothing a choice between copies can change.
     g.token_registry = Default::default();
     g.card_id_index = Default::default();
+    g.formula_extensions = Default::default();
     #[cfg(feature = "dsl-yaml-loader")]
     {
         g.alt_path_registry = Default::default();
@@ -2970,15 +3118,230 @@ fn identity_free_digest(game: &Game) -> u64 {
             }
         }
     }
+    // Identical-copy Tamer slot canonicalization (`EX11-062` x2, `AD1-022` x2,
+    // `BT26-104` x3, `ST24-13` x2): battle_area is an unordered multiset, so
+    // activating identical Tamer copy at slot i vs slot j produces isomorphic
+    // states that differ only in which slot is suspended / holds a tucked card
+    // / remains queued. Sort each player's identical-card-id Tamer slots into a
+    // canonical order (whenever none of those slots is encoded in live
+    // selection action IDs or attack targets) and remap every `PermanentHandle`
+    // reference consistently via the slot permutation map.
+    let slot_perm = canonicalize_identical_tamer_slots(&mut g);
     let mut text = blank_declarative_memo(&format!("{g:?}"));
-    text.push_str(&omitted_debug_fields(&g));
+    if !slot_perm.is_empty() {
+        text = remap_permanent_handles_in_text(&text, &slot_perm);
+    }
+    let omitted = omitted_debug_fields(&g);
+    if !slot_perm.is_empty() {
+        text.push_str(&remap_omitted_debug_fields(&omitted, &slot_perm));
+    } else {
+        text.push_str(&omitted);
+    }
     // The optional-activation mark, as `branch_digest` reads it: renamed with
     // the rest, so the identity of the copy it names is not compared.
-    text.push_str(&format!("
-mark={:?}", game.pending_optional_activation_effect()));
+    let mark_text = format!("\nmark={:?}", g.pending_optional_activation_effect());
+    if !slot_perm.is_empty() {
+        text.push_str(&remap_permanent_handles_in_text(&mark_text, &slot_perm));
+    } else {
+        text.push_str(&mark_text);
+    }
     let mut h = std::collections::hash_map::DefaultHasher::new();
     alpha_rename_identities(&text).hash(&mut h);
     h.finish()
+}
+
+/// Canonicalize identical-card-id Tamer slots in each player's `battle_area`
+/// on a scratch `Game` clone for `identity_free_digest`, returning the map of
+/// `(player, old_slot) -> new_slot` for every slot that moved.
+fn canonicalize_identical_tamer_slots(g: &mut Game) -> HashMap<(PlayerId, u8), u8> {
+    use crate::permanent::PermanentHandle;
+
+    fn slot_pinned_by_live_state(g: &Game, player: PlayerId, slot: u8) -> bool {
+        use crate::action::space::{encode_attack, ATTACK_START, SOURCE_SELECT_END, SOURCE_SELECT_START};
+        use crate::permanent::PermanentHandle;
+        use crate::selection::{AttackTarget, SelectionKind, UnionZoneSet};
+
+        let handle = PermanentHandle { player, index: slot };
+        if let Some(atk) = g.pending_attack.as_ref() {
+            if atk.attacker == handle
+                || atk.blocker == Some(handle)
+                || matches!(atk.original_target, AttackTarget::Digimon(h) if h == handle)
+                || matches!(atk.effective_target, AttackTarget::Digimon(h) if h == handle)
+            {
+                return true;
+            }
+        }
+        let Some(ps) = g.pending_selection.as_ref() else {
+            return false;
+        };
+        match &ps.kind {
+            SelectionKind::OwnField => {
+                ps.selecting_player == player && ps.valid_action_ids.contains(&(ATTACK_START + u16::from(slot)))
+            }
+            SelectionKind::OppField => {
+                ps.selecting_player != player && ps.valid_action_ids.contains(&(ATTACK_START + u16::from(slot)))
+            }
+            SelectionKind::AnyField => {
+                ps.valid_action_ids.contains(&encode_attack(u16::from(player), u16::from(slot)))
+            }
+            SelectionKind::Target => true,
+            SelectionKind::Material | SelectionKind::SourceMulti { .. } => {
+                ps.card_choice.as_ref().map_or_else(
+                    || ps.valid_action_ids.iter().any(|id| (SOURCE_SELECT_START..SOURCE_SELECT_END).contains(id)),
+                    |owner| {
+                        owner
+                            .view(g, ps.selecting_player)
+                            .rows
+                            .iter()
+                            .any(|r| r.owner == Some(player) && r.carrier_slot == Some(slot))
+                    },
+                )
+            }
+            SelectionKind::UnionZone { zones } if zones.contains(UnionZoneSet::MATERIAL) => {
+                ps.card_choice.as_ref().map_or_else(
+                    || ps.valid_action_ids.iter().any(|id| (SOURCE_SELECT_START..SOURCE_SELECT_END).contains(id)),
+                    |owner| {
+                        owner
+                            .view(g, ps.selecting_player)
+                            .rows
+                            .iter()
+                            .any(|r| r.owner == Some(player) && r.carrier_slot == Some(slot))
+                    },
+                )
+            }
+            _ => false,
+        }
+    }
+
+    let mut perm_map: HashMap<(PlayerId, u8), u8> = HashMap::new();
+    let num_players = g.players.len();
+    for p_idx in 0..num_players {
+        let player_id = p_idx as PlayerId;
+        let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
+        for (slot, perm) in g.players[p_idx].battle_area.iter().enumerate() {
+            let top = perm.top_card();
+            if top.is_tamer(&g.card_data) || top.is_digimon(&g.card_data) {
+                groups
+                    .entry(top.card_id(&g.card_data).to_string())
+                    .or_default()
+                    .push(slot);
+            }
+        }
+        let mut group_list: Vec<Vec<usize>> = groups.into_values().filter(|v| v.len() >= 2).collect();
+        group_list.sort_by_key(|v| v[0]);
+
+        for orig_slots in group_list {
+            if orig_slots.iter().any(|&s| slot_pinned_by_live_state(g, player_id, s as u8)) {
+                continue;
+            }
+            let mut keyed: Vec<((String, Vec<(String, u8, bool)>), usize)> = orig_slots
+                .iter()
+                .map(|&slot| {
+                    let perm = &g.players[p_idx].battle_area[slot];
+                    let perm_key = format!(
+                        "{}|{}",
+                        alpha_rename_identities(&format!("{perm:?}")),
+                        permanent_omitted_fields(perm)
+                    );
+                    let handle = PermanentHandle { player: player_id, index: slot as u8 };
+                    let mut queue_key: Vec<(String, u8, bool)> = g
+                        .effect_queue
+                        .iter()
+                        .filter(|q| q.source_permanent == Some(handle))
+                        .map(|q| (format!("{:?}", q.timing), q.effect_slot, q.is_optional))
+                        .collect();
+                    queue_key.sort();
+                    ((perm_key, queue_key), slot)
+                })
+                .collect();
+            keyed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+            let sorted_slots: Vec<usize> = keyed.into_iter().map(|(_, s)| s).collect();
+            if sorted_slots == orig_slots {
+                continue;
+            }
+            let mut extracted: HashMap<usize, crate::permanent::Permanent> = HashMap::with_capacity(orig_slots.len());
+            for &slot in &orig_slots {
+                extracted.insert(slot, g.players[p_idx].battle_area[slot].clone());
+            }
+            for (&new_slot, &old_slot) in orig_slots.iter().zip(sorted_slots.iter()) {
+                if let Some(p_obj) = extracted.remove(&old_slot) {
+                    g.players[p_idx].battle_area[new_slot] = p_obj;
+                }
+                if old_slot != new_slot {
+                    perm_map.insert((player_id, old_slot as u8), new_slot as u8);
+                }
+            }
+        }
+    }
+    perm_map
+}
+
+/// Simultaneously rewrite every `PermanentHandle { player: P, index: I }` in
+/// `text` according to `perm_map` (`(P, old_I) -> new_I`).
+fn remap_permanent_handles_in_text(text: &str, perm_map: &HashMap<(PlayerId, u8), u8>) -> String {
+    const PREFIX: &str = "PermanentHandle { player: ";
+    const MID: &str = ", index: ";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(pos) = rest.find(PREFIX) {
+        out.push_str(&rest[..pos]);
+        let after_prefix = &rest[pos + PREFIX.len()..];
+        let p_len = after_prefix.chars().take_while(char::is_ascii_digit).count();
+        let after_p = &after_prefix[p_len..];
+        if p_len > 0 {
+            if let Some(after_mid) = after_p.strip_prefix(MID) {
+                let i_len = after_mid.chars().take_while(char::is_ascii_digit).count();
+                let after_i = &after_mid[i_len..];
+                if i_len > 0 && after_i.starts_with(" }") {
+                    if let (Ok(player), Ok(index)) = (
+                        after_prefix[..p_len].parse::<PlayerId>(),
+                        after_mid[..i_len].parse::<u8>(),
+                    ) {
+                        let new_index = perm_map.get(&(player, index)).copied().unwrap_or(index);
+                        out.push_str(&format!("{PREFIX}{player}{MID}{new_index} }}"));
+                        rest = &after_i[" }".len()..];
+                        continue;
+                    }
+                }
+            }
+        }
+        out.push_str(PREFIX);
+        rest = after_prefix;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Rewrite `perm P.I #...` modifier lines in `omitted_debug_fields` according
+/// to `perm_map` and re-sort modifier lines so canonical order is preserved.
+fn remap_omitted_debug_fields(omitted: &str, perm_map: &HashMap<(PlayerId, u8), u8>) -> String {
+    let mut head_lines: Vec<String> = Vec::new();
+    let mut mod_lines: Vec<String> = Vec::new();
+    for line in omitted.lines() {
+        if let Some(rest) = line.strip_prefix("perm ") {
+            if let Some((pi, tail)) = rest.split_once(' ') {
+                if let Some((p_str, i_str)) = pi.split_once('.') {
+                    if let (Ok(player), Ok(index)) = (p_str.parse::<PlayerId>(), i_str.parse::<u8>()) {
+                        let new_index = perm_map.get(&(player, index)).copied().unwrap_or(index);
+                        mod_lines.push(format!("perm {player}.{new_index} {tail}"));
+                        continue;
+                    }
+                }
+            }
+            mod_lines.push(line.to_string());
+        } else if line.starts_with("player ") {
+            mod_lines.push(line.to_string());
+        } else {
+            head_lines.push(line.to_string());
+        }
+    }
+    mod_lines.sort();
+    let mut out = String::with_capacity(omitted.len());
+    for l in head_lines.into_iter().chain(mod_lines) {
+        out.push_str(&l);
+        out.push('\n');
+    }
+    out
 }
 
 /// `text` without the declarative-effect memo of the modifier registry
@@ -3001,6 +3364,50 @@ fn blank_declarative_memo(text: &str) -> String {
         out.push('_');
     }
     out
+}
+
+/// Fast (~5µs), allocation-light identity-free structural pre-hash used by
+/// `advance_branches` when `identity_free == true` to skip calling the costly
+/// `identity_free_digest` (`format!("{g:?}")`) on steps where standing branches
+/// obviously differ in turn, memory, phase, prompt shape, or zone multisets.
+/// Strictly coarser than `identity_free_digest`: any two states with the same
+/// `identity_free_digest` MUST produce the exact same `coarse_identity_free_key`.
+fn coarse_identity_free_key(game: &Game) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    game.turn_count.hash(&mut h);
+    game.turn_player_idx.hash(&mut h);
+    std::mem::discriminant(&game.current_phase).hash(&mut h);
+    game.memory.hash(&mut h);
+    game.game_over.hash(&mut h);
+    game.winner.hash(&mut h);
+    game.effect_queue.len().hash(&mut h);
+    game.revealed_cards.len().hash(&mut h);
+    if let Some(p) = game.pending_selection.as_ref() {
+        1u8.hash(&mut h);
+        std::mem::discriminant(&p.kind).hash(&mut h);
+        p.selecting_player.hash(&mut h);
+        p.is_optional.hash(&mut h);
+        p.valid_action_ids.len().hash(&mut h);
+    } else {
+        0u8.hash(&mut h);
+    }
+    for pl in &game.players {
+        pl.hand.len().hash(&mut h);
+        pl.deck.len().hash(&mut h);
+        pl.security.len().hash(&mut h);
+        pl.trash.len().hash(&mut h);
+        pl.battle_area.len().hash(&mut h);
+        pl.breeding_area.is_some().hash(&mut h);
+        let mut battle_tops: Vec<(usize, bool, usize)> = pl
+            .battle_area
+            .iter()
+            .map(|perm| (perm.top_card().data_index, perm.is_suspended, perm.card_sources.len()))
+            .collect();
+        battle_tops.sort_unstable();
+        battle_tops.hash(&mut h);
+    }
+    h.finish()
 }
 
 /// `branch_digest`, or - when `identity_free` - `identity_free_digest`: the
@@ -3036,6 +3443,149 @@ fn entries_are_copies_of_one_card(game: &Game) -> bool {
     })
 }
 
+/// Whether ALL entries in `entry_ids` (>= 2) of the parked order prompt are
+/// physically distinct copies of the same card/effect sitting on permanents
+/// with indistinguishable observable state (same owner, suspension, freshness,
+/// source stack `(card_id, face_down)`, linked cards, and modifiers targeting
+/// that permanent). When lookahead confirms every surviving branch is in this
+/// equivalence class and remains tied without refutation through the lookahead
+/// horizon, breaking the tie deterministically to the first canonical slot
+/// cannot hide any recorded divergence.
+fn entries_are_indistinguishable_copies(game: &Game, entry_ids: &[u16]) -> bool {
+    if entry_ids.len() < 2 {
+        return false;
+    }
+    let Some(pending) = game.pending_selection.as_ref() else {
+        return false;
+    };
+    let Some(entries) = pending.effect_choices.as_ref() else {
+        return false;
+    };
+    // Case 0: Every entry in `entry_ids` is the EXACT SAME effect clause on the
+    // exact same physical card handle queued multiple times from simultaneous
+    // events (e.g. `1119-g16` step 79: `BT26-076`'s single `[Your Turn][OPT]`
+    // clause queued by both `on_digivolution_card_trashed` and `on_discard_hand`;
+    // `1129-g2` step 54: `EX13-037`'s single `[All Turns][OPT]` clause lowered
+    // across `on_own_security_removed` (slot 6) and `on_opponent_security_removed`
+    // (slot 7) sharing `shared_opt_group` + `clause_group`).
+    // Both entries execute the identical body and consume the same OPT flag.
+    if let Some(first_choice) = entries.iter().find(|e| e.action_id == entry_ids[0]) {
+        if let Some(first_card) = first_choice.source_card {
+            let slot_clause_opt = |choice: &crate::selection::EffectChoiceEntry| -> Option<(u8, u32)> {
+                let rest = choice.label.split_once(" slot ")?.1;
+                let slot_str = rest.split_whitespace().next()?;
+                let slot: usize = slot_str.parse().ok()?;
+                let card_id = game.card_data_for_handle(first_card)?.card_id.clone();
+                let effects = game.effects_for_card(&card_id, first_card)?;
+                let eff = effects.get(slot)?;
+                Some((eff.shared_opt_group?, eff.clause_group?))
+            };
+            let first_clause_opt = slot_clause_opt(first_choice);
+            let same_clause_on_same_card = entry_ids[1..].iter().all(|&aid| {
+                entries.iter().find(|e| e.action_id == aid).is_some_and(|c| {
+                    c.source_card == Some(first_card)
+                        && c.is_optional == first_choice.is_optional
+                        && (c.label == first_choice.label
+                            || (first_clause_opt.is_some()
+                                && slot_clause_opt(c) == first_clause_opt))
+                })
+            });
+            if same_clause_on_same_card {
+                return true;
+            }
+        }
+    }
+    let all_mod_lines = game.modifiers.debug_omitted_fields();
+    let mut keys: Vec<(
+        String,                       // label
+        Option<crate::enums::EffectTiming>,
+        bool,                         // is_optional
+        String,                       // card_id
+        PlayerId,                     // owner
+        bool,                         // is_suspended
+        bool,                         // played_this_turn
+        Vec<(String, bool)>,          // card_sources (card_id, face_down)
+        Vec<String>,                  // linked_cards
+        Vec<String>,                  // modifiers targeting this permanent
+        Option<usize>,                // source index inside permanent
+    )> = Vec::with_capacity(entry_ids.len());
+    let mut seen_handles = HashSet::with_capacity(entry_ids.len());
+    let mut seen_slots = HashSet::with_capacity(entry_ids.len());
+
+    for &aid in entry_ids {
+        let Some(choice) = entries.iter().find(|e| e.action_id == aid) else {
+            return false;
+        };
+        let Some(card) = choice.source_card else {
+            return false;
+        };
+        if !seen_handles.insert(card) {
+            return false;
+        }
+        let Some(card_id) = game.card_data_for_handle(card).map(|d| d.card_id.clone()) else {
+            return false;
+        };
+        // Locate `card` on a battle_area permanent.
+        let mut found: Option<(PlayerId, usize, usize)> = None;
+        'outer: for (p_idx, player) in game.players.iter().enumerate() {
+            for (slot, perm) in player.battle_area.iter().enumerate() {
+                if let Some(pos) = perm.card_sources.iter().position(|cs| cs.handle() == card) {
+                    found = Some((p_idx as PlayerId, slot, pos));
+                    break 'outer;
+                }
+            }
+        }
+        let Some((owner, slot, src_pos)) = found else {
+            return false;
+        };
+        seen_slots.insert((owner, slot));
+        let perm = &game.players[owner as usize].battle_area[slot];
+        let sources: Vec<(String, bool)> = perm
+            .card_sources
+            .iter()
+            .map(|cs| (cs.card_id(&game.card_data).to_string(), cs.face_down))
+            .collect();
+        let linked: Vec<String> = perm
+            .linked_cards
+            .iter()
+            .map(|cs| cs.card_id(&game.card_data).to_string())
+            .collect();
+        let prefix = format!("perm {owner}.{slot} ");
+        let mut mods: Vec<String> = all_mod_lines
+            .lines()
+            .filter_map(|line| line.strip_prefix(&prefix).map(str::to_string))
+            .collect();
+        mods.sort();
+        // Also compare top-card relative position when multiple copies share
+        // the exact same permanent (inherited copies of one card in one stack).
+        let pos_key = if src_pos + 1 == perm.card_sources.len() {
+            Some(usize::MAX)
+        } else {
+            Some(0)
+        };
+        keys.push((
+            choice.label.clone(),
+            choice.timing,
+            choice.is_optional,
+            card_id,
+            owner,
+            perm.is_suspended,
+            !perm.top_card().is_tamer(&game.card_data) && perm.turn_played == game.turn_count,
+            sources,
+            linked,
+            mods,
+            pos_key,
+        ));
+    }
+    // Either all sit on distinct permanents (identical Tamer/Digimon copies)
+    // or all sit inside the exact same permanent stack (identical inherited
+    // copies like 2x EX12-021 under one EX12-044).
+    if seen_slots.len() != entry_ids.len() && seen_slots.len() != 1 {
+        return false;
+    }
+    keys.iter().all(|k| k == &keys[0])
+}
+
 /// Cards whose DCGO script picks the card FIRST and THEN asks a
 /// `SetBoolSelection` that names the branch the engine asks first, as
 /// `(card, engine label index of true, engine label index of false)`.
@@ -3048,7 +3598,7 @@ fn entries_are_copies_of_one_card(game: &Game) -> bool {
 /// reading its C# and YAML.
 fn dcgo_pick_then_branch_bool(card_id: &str) -> Option<(u16, u16)> {
     match card_id {
-        "BT25-078" => Some((0, 1)),
+        "BT24-058" | "BT25-078" => Some((0, 1)),
         _ => None,
     }
 }
@@ -3059,6 +3609,9 @@ fn dcgo_pick_then_branch_bool(card_id: &str) -> Option<(u16, u16)> {
 enum ZoneBool {
     /// The card's "From hand" / "From trash" menu: the next row is the pick.
     Menu,
+    /// The card's "From digivolution cards" bool (`BT24-065`, `BT25-092`): the
+    /// next row is the source pick (rooted `DigivolutionCards` or `Custom`).
+    MaterialMenu,
     /// The card's "do it?" bool; `menu_next`: the zone menu is the next row.
     Gate { menu_next: bool },
 }
@@ -3114,7 +3667,7 @@ enum ZoneBool {
 /// effect activity the event log does not carry (see `effect_activity`).
 fn dcgo_decline_all(game: &Game, depth: u8) -> Result<(Game, u16, Option<String>), String> {
     let owner = game.pending_selection.as_ref().map(|p| p.selecting_player).unwrap_or_default();
-    let (g, last, forced) = dcgo_decline_stack(game, depth, owner, None, false)?;
+    let (g, last, forced) = dcgo_decline_stack(game, depth, owner, None, None, false)?;
     if !forced {
         return Ok((g, last, None));
     }
@@ -3213,6 +3766,230 @@ fn dcgo_decline_replacement_order(game: &Game, owner: PlayerId) -> Result<(Game,
     Ok(outcomes.swap_remove(0))
 }
 
+fn window_current_subject_prevented(
+    w: &crate::replacement::ReplacementWindow,
+    is_order_prompt: bool,
+) -> bool {
+    let dbg = format!("{w:?}");
+    if dbg.contains("cancelled: true") {
+        return true;
+    }
+    if is_order_prompt {
+        return dbg.contains("prevented: true") && !dbg.contains("prevented: false");
+    }
+    if let Some(after_subj) = dbg.split("stable_subject: Some(").nth(1) {
+        if let Some(subj_end) = after_subj.find("), cause:") {
+            let subj = &after_subj[..subj_end];
+            let needle = format!("identity: {subj}, prevented: true");
+            if dbg.contains(&needle) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn resume_stack_has_post_cancel_window(
+    stack: &crate::resume::ResumeStack,
+    is_order_prompt: bool,
+) -> bool {
+    stack.frames.iter().any(|f| match f {
+        crate::resume::ResumeFrame::OptionalReplacement(state) => state
+            .window
+            .as_ref()
+            .is_some_and(|w| window_current_subject_prevented(w, is_order_prompt)),
+        crate::resume::ResumeFrame::ReplacementBody { inner, .. } => {
+            resume_stack_has_post_cancel_window(inner, is_order_prompt)
+        }
+        _ => false,
+    })
+}
+
+/// True when the parked prompt sits inside an immediate-replacement window
+/// whose leave/deletion has ALREADY been prevented (official ruling Q7274;
+/// `replacement_window.rs:292-302`). DCGO stops asking `WhenRemoveField`
+/// replacements once `willBeRemoveField == false`, so remaining optional
+/// replacement offers in a cancelled window carry no recorded DCGO row.
+fn is_post_cancel_replacement_window(game: &Game) -> bool {
+    let Some(p) = game.pending_selection.as_ref() else {
+        return false;
+    };
+    let is_order = matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+        && p.prompt == REPLACEMENT_ORDER_PROMPT;
+    let is_rep_prompt =
+        (matches!(p.kind, crate::selection::SelectionKind::Replacement) && p.is_optional) || is_order;
+    if !is_rep_prompt {
+        return false;
+    }
+    let Some(stack) = game.pending_selection_resume.as_ref() else {
+        return false;
+    };
+    resume_stack_has_post_cancel_window(stack, is_order)
+}
+
+/// True when `game` is parked on an optional `SelectionKind::Replacement`
+/// whose single accept action is provably vacuous: accepting it emits zero
+/// extra `GameEvent`s for either seat, leaves every zone count / memory / phase
+/// unchanged, does not open a body prompt of the same `source_card`, and lands
+/// on the exact same next `pending_selection` header as declining with `PASS`
+/// (after declining any batch re-offer of the same `source_card`).
+///
+/// Examples:
+/// - `1204-g3` step 167: `BT24-065` (`when_would_leave_battle_area`) when P0
+///   has no playable `[Diaboromon]` in hand or sources (DCGO's
+///   `CanActivateCondition` pre-checks hand/sources and never asks).
+/// - `1129-g14` step 83: `EX12-069` (`OuterOptionalTrigger`) when P1 has no
+///   matching-level `[VB]` Digimon in hand (DCGO's `CanActivateCondition`
+///   pre-checks hand and never asks, proceeding directly to `<Barrier>`).
+fn is_vacuous_optional_replacement(game: &Game) -> bool {
+    let Some(p) = game.pending_selection.as_ref() else {
+        return false;
+    };
+    if !matches!(p.kind, crate::selection::SelectionKind::Replacement)
+        || !p.is_optional
+        || p.valid_action_ids.len() != 1
+    {
+        return false;
+    }
+    let owner = p.selecting_player;
+    let src_card = p.source_card;
+    let accept_id = p.valid_action_ids[0];
+    let mut pr_accept = game.clone();
+    let ev0 = pr_accept.events.len();
+    pr_accept.decode_action(accept_id, owner);
+    if pr_accept.pending_selection.as_ref().is_some_and(|q| {
+        q.selecting_player == owner
+            && q.source_card == src_card
+            && matches!(q.kind, crate::selection::SelectionKind::AnyField)
+            && q.prompt == "Choose the impending deletion this effect processes"
+            && !q.valid_action_ids.is_empty()
+    }) {
+        // Multi-member deletion batch (`replacement_deletion_batch.rs:141-163`):
+        // verify EVERY selectable subject yields a vacuous body with no extra
+        // prompt for `owner`.
+        let subject_ids = pr_accept
+            .pending_selection
+            .as_ref()
+            .unwrap()
+            .valid_action_ids
+            .clone();
+        let mut first_after: Option<Game> = None;
+        for sid in subject_ids {
+            let mut sub = pr_accept.clone();
+            sub.decode_action(sid, owner);
+            if !effect_activity(&sub.events[ev0..], owner).is_empty()
+                || sub
+                    .pending_selection
+                    .as_ref()
+                    .is_some_and(|q| q.selecting_player == owner && q.source_card == src_card)
+            {
+                return false;
+            }
+            if first_after.is_none() {
+                first_after = Some(sub);
+            }
+        }
+        pr_accept = first_after.unwrap();
+    }
+    if !effect_activity(&pr_accept.events[ev0..], owner).is_empty() {
+        return false;
+    }
+    if pr_accept
+        .pending_selection
+        .as_ref()
+        .is_some_and(|q| q.selecting_player == owner && q.source_card == src_card)
+    {
+        return false;
+    }
+    let mut pr_pass = game.clone();
+    pr_pass.decode_action(crate::action::space::PASS, owner);
+    for _ in 0..4 {
+        let same_reoffer = pr_pass.pending_selection.as_ref().is_some_and(|q| {
+            q.selecting_player == owner
+                && q.source_card == src_card
+                && matches!(q.kind, crate::selection::SelectionKind::Replacement)
+                && q.is_optional
+        });
+        if !same_reoffer {
+            break;
+        }
+        pr_pass.decode_action(crate::action::space::PASS, owner);
+    }
+    let head = |g: &Game| {
+        g.pending_selection.as_ref().map(|q| {
+            (
+                q.selecting_player,
+                q.kind,
+                q.prompt.clone(),
+                q.valid_action_ids.clone(),
+            )
+        })
+    };
+    let ev0_pass = game.events.len();
+    head(&pr_accept) == head(&pr_pass)
+        && effect_activity(&pr_accept.events[ev0..], 0)
+            == effect_activity(&pr_pass.events[ev0_pass..], 0)
+        && effect_activity(&pr_accept.events[ev0..], 1)
+            == effect_activity(&pr_pass.events[ev0_pass..], 1)
+        && pr_accept.memory == pr_pass.memory
+        && pr_accept.turn_count == pr_pass.turn_count
+        && pr_accept.current_phase == pr_pass.current_phase
+        && pr_accept.game_over == pr_pass.game_over
+        && pr_accept.players[0].hand.len() == pr_pass.players[0].hand.len()
+        && pr_accept.players[1].hand.len() == pr_pass.players[1].hand.len()
+        && pr_accept.players[0].deck.len() == pr_pass.players[0].deck.len()
+        && pr_accept.players[1].deck.len() == pr_pass.players[1].deck.len()
+        && pr_accept.players[0].trash.len() == pr_pass.players[0].trash.len()
+        && pr_accept.players[1].trash.len() == pr_pass.players[1].trash.len()
+        && pr_accept.players[0].security.len() == pr_pass.players[0].security.len()
+        && pr_accept.players[1].security.len() == pr_pass.players[1].security.len()
+        && pr_accept.players[0].battle_area.len() == pr_pass.players[0].battle_area.len()
+        && pr_accept.players[1].battle_area.len() == pr_pass.players[1].battle_area.len()
+}
+
+/// Decline remaining optional post-cancel (Q7274) or provably-vacuous
+/// replacement prompts (`is_post_cancel_replacement_window` /
+/// `is_vacuous_optional_replacement`).
+fn drain_post_cancel_replacements(game: &mut Game) -> bool {
+    let initial_owner = match game.pending_selection.as_ref() {
+        Some(p) => p.selecting_player,
+        None => return false,
+    };
+    let mut drained = false;
+    for _ in 0..16 {
+        let Some(p) = game.pending_selection.as_ref() else {
+            break;
+        };
+        if p.selecting_player != initial_owner {
+            break;
+        }
+        let post_cancel = is_post_cancel_replacement_window(game);
+        let vacuous = !post_cancel && is_vacuous_optional_replacement(game);
+        if !post_cancel && !vacuous {
+            break;
+        }
+        let owner = p.selecting_player;
+        if matches!(p.kind, crate::selection::SelectionKind::Replacement) && p.is_optional {
+            game.decode_action(crate::action::space::PASS, owner);
+            drained = true;
+        } else if post_cancel
+            && matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+            && p.prompt == REPLACEMENT_ORDER_PROMPT
+        {
+            match dcgo_decline_replacement_order(game, owner) {
+                Ok((after, _)) => {
+                    *game = after;
+                    drained = true;
+                }
+                Err(_) => break,
+            }
+        } else {
+            break;
+        }
+    }
+    drained
+}
+
 /// The error of a -1 whose forced trigger ran on: `what` says how.
 fn forced_run_error(what: &str) -> String {
     format!(
@@ -3220,6 +3997,13 @@ fn forced_run_error(what: &str) -> String {
          MultipleSkills.cs:474-480, a non-optional one included when it is skippable, ICardEffect.cs:364-367) \
          meets a trigger the engine holds as mandatory and runs, and {what}: the engine's game is not DCGO's"
     )
+}
+
+/// The `trigger_batch` of the parked trigger-order prompt's bundle (`effect_queue`).
+fn trigger_order_batch(game: &Game) -> Option<u32> {
+    let bundle = trigger_order_bundle(game)?;
+    let first = *bundle.first()?;
+    game.effect_queue.get(first).map(|q| q.trigger_batch)
 }
 
 /// The `effect_queue` indices the parked trigger-order prompt of `game` offers.
@@ -3468,6 +4252,7 @@ fn dcgo_decline_stack(
     depth: u8,
     owner: PlayerId,
     stack: Option<Vec<TriggerKey>>,
+    batch: Option<u32>,
     forced: bool,
 ) -> Result<(Game, u16, bool), String> {
     use crate::action::space::PASS;
@@ -3475,6 +4260,7 @@ fn dcgo_decline_stack(
     let mut g = game.clone();
     let mut last = 0u16;
     let mut stack = stack;
+    let mut batch = batch;
     let mut forced = forced;
     let mut declined_before_any_order = false;
     for _ in 0..16 {
@@ -3491,7 +4277,26 @@ fn dcgo_decline_stack(
             }
             break;
         }
+        // Once a lone optional gate before any TriggerOrder has been declined,
+        // stop immediately — any subsequent prompt (TriggerOrder or an unrelated
+        // optional prompt such as an End-of-Turn Hand play) belongs to a later
+        // window, not the declined panel.
+        if stack.is_none() && declined_before_any_order {
+            break;
+        }
         if matches!(p.kind, SelectionKind::TriggerOrder) {
+            let cur_batch = trigger_order_batch(&g);
+            if let (Some(b0), Some(b1)) = (batch, cur_batch) {
+                // Distinct §15-4-5 trigger batch (e.g. `1204-g1` step 56: inner
+                // batch `b12` and outer batch `b11` both hold the same two
+                // `BT21-083` permanents): -1 declines only the current panel's
+                // batch and must stop at the outer batch underneath.
+                if b0 != b1 {
+                    break;
+                }
+            } else if batch.is_none() && cur_batch.is_some() {
+                batch = cur_batch;
+            }
             let keys = trigger_keys(p);
             match &stack {
                 // The order after a lone declined gate: not the panel's stack.
@@ -3513,7 +4318,7 @@ fn dcgo_decline_stack(
             for id in ids {
                 let mut branch = g.clone();
                 branch.decode_action(id, who);
-                let (after, l, _) = dcgo_decline_stack(&branch, depth + 1, owner, stack.clone(), true)?;
+                let (after, l, _) = dcgo_decline_stack(&branch, depth + 1, owner, stack.clone(), batch, true)?;
                 outcomes.push((id, after, if l == 0 { id } else { l }));
             }
             let first = branch_digest(&outcomes[0].1);
@@ -3535,6 +4340,17 @@ fn dcgo_decline_stack(
             forced = true;
             p.valid_action_ids[0]
         } else if p.is_optional {
+            // A non-TriggerOrder optional prompt whose source card is NOT in
+            // the declined MultipleSkills stack (e.g. `1205-g7` step 122:
+            // `EX13-060`'s EOT Hand play opening after declining a 2-trigger
+            // panel) belongs to a later window, not the declined stack.
+            if let Some(s) = &stack {
+                if !matches!(p.kind, SelectionKind::TriggerOrder)
+                    && !s.iter().any(|(card, _)| *card == Some(p.source_card))
+                {
+                    break;
+                }
+            }
             if stack.is_none() {
                 declined_before_any_order = true;
             }
@@ -3617,12 +4433,12 @@ impl RecordingSource for NoRecordedSteps {
 /// a panic unwinds - swaps the real source back into `home`.
 struct LentSource<'a> {
     home: &'a mut Box<dyn RecordingSource>,
-    sub: ReplayDriver,
+    sub: &'a mut ReplayDriver,
 }
 
 impl<'a> LentSource<'a> {
     /// Move `home`'s source into `sub` (which must hold a placeholder).
-    fn lend(home: &'a mut Box<dyn RecordingSource>, mut sub: ReplayDriver) -> Self {
+    fn lend(home: &'a mut Box<dyn RecordingSource>, sub: &'a mut ReplayDriver) -> Self {
         std::mem::swap(home, &mut sub.source);
         Self { home, sub }
     }
@@ -3779,11 +4595,9 @@ fn accept_outer_gate_for_pick(game: &mut Game, payload: &crate::dcgo_recording::
         return true;
     }
     let lone_cost_gate_id = game.pending_selection.as_ref().and_then(|p| {
-        (p.is_optional
-            && p.selecting_player == actor
-            && ReplayDriver::is_lone_cost_reduction_gate(game, p))
-        .then(|| p.valid_action_ids.first().copied())
-        .flatten()
+        (p.selecting_player == actor && ReplayDriver::is_lone_cost_reduction_gate(game, p))
+            .then(|| p.valid_action_ids.first().copied())
+            .flatten()
     });
     if let Some(accept_id) = lone_cost_gate_id {
         let mut probe = game.clone();
@@ -4019,18 +4833,171 @@ impl ReplayDriver {
         // (`duplicate_copy_target`).
         let raw_payload = payload;
         let remapped;
-        let payload = match remap_selection_targets(game, payload) {
-            Some(p) => {
-                remapped = p;
-                &remapped
+        let payload = if payload
+            .targets
+            .as_deref()
+            .is_some_and(|ts| ts.len() >= 2 && ts.iter().any(|t| t.card_index.is_some()))
+        {
+            remapped = self.remap_target_row_with_identity(game, payload);
+            &remapped
+        } else {
+            match remap_selection_targets(game, payload) {
+                Some(p) => {
+                    remapped = p;
+                    &remapped
+                }
+                None => {
+                // `SelectAttackEffect` carries no `board_p0`/`board_p1` snapshot, so
+                // DCGO frame-order targets (`frame >= 0`) cannot be remapped from the
+                // row itself (`1129-g1` step 76, `1123-g3` step 55, `1203-g2` step 27):
+                //   1) Always try remapping via the most recent preceding step's
+                //      recorded board snapshot (selection OR action row) for `t.player`
+                //      when its battle-area multiset matches the live engine board
+                //      (allowing a trailing breeding Digimon from DCGO's
+                //      `GetFieldPermanents()`), even if the un-remapped raw frame
+                //      happens to name a different legal slot (`1203-g2` EX12-007 vs
+                //      EX12-032).
+                //   2) Otherwise, if the raw frame is rejected and `valid_action_ids`
+                //      offers exactly ONE legal Digimon target (excluding
+                //      `SECURITY_TARGET = 14`), that lone legal Digimon slot is the
+                //      only Digimon DCGO could have picked.
+                let attack_remapped = (payload.prompt == "SelectAttackEffect"
+                    && payload.board_p0.is_none()
+                    && payload.board_p1.is_none()
+                    && payload.cancel != Some(true))
+                .then(|| {
+                    let [t] = payload.targets.as_deref()? else {
+                        return None;
+                    };
+                    if t.frame < 0 {
+                        return None;
+                    }
+                    let p = game.pending_selection.as_ref()?;
+                    if !matches!(p.kind, crate::selection::SelectionKind::Target)
+                        || p.selecting_player != payload.actor
+                    {
+                        return None;
+                    }
+                    // (1) Borrow the most recent recorded board snapshot for `t.player`
+                    //     (checking both selection rows and action rows).
+                    let eng_board = engine_board_ids(game, t.player);
+                    let breeding_top: Option<String> = game
+                        .player(t.player)
+                        .breeding_area
+                        .as_ref()
+                        .and_then(|b| b.card_sources.last())
+                        .map(|c| c.card_id(&game.card_data).to_string());
+                    for prev_idx in (0..self.cursor as usize).rev() {
+                        let st = &self.source.steps()[prev_idx];
+                        let prev_board = st
+                            .selection
+                            .as_ref()
+                            .and_then(|sel| {
+                                if t.player == 0 {
+                                    sel.board_p0.as_ref()
+                                } else {
+                                    sel.board_p1.as_ref()
+                                }
+                            })
+                            .or_else(|| {
+                                if t.player == 0 {
+                                    st.board_p0.as_ref()
+                                } else {
+                                    st.board_p1.as_ref()
+                                }
+                            });
+                        if let Some(b) = prev_board {
+                            // Strip a trailing breeding Digimon appended by DCGO's
+                            // `GetFieldPermanents()` before checking battle-area parity.
+                            let battle_slice: &[String] =
+                                if b.len() == eng_board.len() + 1
+                                    && breeding_top
+                                        .as_deref()
+                                        .is_some_and(|bt| b.last().is_some_and(|last| board_id_matches(last, bt)))
+                                {
+                                    &b[..eng_board.len()]
+                                } else {
+                                    b.as_slice()
+                                };
+                            let mapped = build_slot_map(battle_slice, &eng_board);
+                            let exact_parity = battle_slice.len() == eng_board.len()
+                                && mapped.iter().all(|m| m.is_some());
+                            if exact_parity {
+                                if let Some(Some(j)) = mapped.get(t.frame as usize).copied() {
+                                    if j as i32 != t.frame {
+                                        let mut fixed = payload.clone();
+                                        let mut tgt = t.clone();
+                                        tgt.frame = j as i32;
+                                        fixed.targets = Some(vec![tgt]);
+                                        if super::selection_resolve::resolve_next(game, &fixed, 0).is_ok() {
+                                            return Some(fixed);
+                                        }
+                                    } else if super::selection_resolve::resolve_next(game, payload, 0).is_ok() {
+                                        return None;
+                                    }
+                                }
+                            } else if super::selection_resolve::resolve_next(game, payload, 0).is_err() {
+                                let mut synth = payload.clone();
+                                if t.player == 0 {
+                                    synth.board_p0 = Some(b.clone());
+                                } else {
+                                    synth.board_p1 = Some(b.clone());
+                                }
+                                if let Some(r) = remap_selection_targets(game, &synth) {
+                                    if super::selection_resolve::resolve_next(game, &r, 0).is_ok() {
+                                        return Some(r);
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                    }
+                    if super::selection_resolve::resolve_next(game, payload, 0).is_ok() {
+                        return None;
+                    }
+                    // (2) Unique legal Digimon attack target in `valid_action_ids`.
+                    let digimon_slots: Vec<u16> = p
+                        .valid_action_ids
+                        .iter()
+                        .filter_map(|&id| {
+                            if !(crate::action::space::ATTACK_START..crate::action::space::ATTACK_END).contains(&id) {
+                                return None;
+                            }
+                            let (_, tgt) = crate::action::space::decode_attack(id);
+                            (tgt != crate::action::space::SECURITY_TARGET).then_some(tgt)
+                        })
+                        .collect();
+                    if let [only_slot] = digimon_slots.as_slice() {
+                        let mut fixed = payload.clone();
+                        let mut nt = t.clone();
+                        nt.frame = i32::from(*only_slot);
+                        fixed.targets = Some(vec![nt]);
+                        if super::selection_resolve::resolve_next(game, &fixed, 0).is_ok() {
+                            return Some(fixed);
+                        }
+                    }
+                    None
+                })
+                .flatten();
+                match attack_remapped {
+                    Some(p) => {
+                        remapped = p;
+                        &remapped
+                    }
+                    None => payload,
+                }
             }
-            None => payload,
+            }
         };
 
         // The zone a "From which area?" menu named for this zone-less pick row.
         let hinted;
         let payload = match self.pick_zone_hint.take() {
-            Some((row, zone)) if row == self.cursor && payload.zone.is_none() => {
+            Some((row, zone))
+                if row == self.cursor
+                    && (payload.zone.is_none()
+                        || (zone == "DigivolutionCards" && payload.zone.as_deref() == Some("Custom"))) =>
+            {
                 let mut p = payload.clone();
                 p.zone = Some(zone.to_string());
                 hinted = p;
@@ -4091,6 +5058,1418 @@ impl ReplayDriver {
                         });
                         self.paused = true;
                         return self.no_progress_result(game);
+                    }
+                }
+            }
+        }
+
+        // BT13-007 King Drasil_7D6 [Start of Your Main Phase] tucks the top
+        // Digi-Egg and all own [Royal Knight] Digimon as bottom sources
+        // simultaneously. When >= 2 cards are tucked, DCGO (BT13_007.cs:409-435)
+        // emits a `SelectCardEffect` solely to choose their relative stacking
+        // order, while our engine tucks them directly without prompting. Match
+        // the multiset against the bottom N sources of actor's breeding BT13-007,
+        // apply DCGO's chosen order, and consume the row.
+        if dcgo_folds
+            && !game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(
+                        p.kind,
+                        crate::selection::SelectionKind::Hand
+                            | crate::selection::SelectionKind::OwnField
+                            | crate::selection::SelectionKind::BreedingPermanent
+                            | crate::selection::SelectionKind::Trash
+                            | crate::selection::SelectionKind::Reveal
+                            | crate::selection::SelectionKind::Material
+                            | crate::selection::SelectionKind::Security
+                            | crate::selection::SelectionKind::UnionZone { .. }
+                            | crate::selection::SelectionKind::CountCappedMultiSelect { .. }
+                            | crate::selection::SelectionKind::SourceMulti { .. }
+                    )
+            })
+            && payload.prompt == "SelectCardEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+        {
+            if let Some(cids) = payload.card_ids.as_ref().filter(|v| v.len() >= 2) {
+                let n = cids.len();
+                let breeding_matches = game.player(actor).breeding_area.as_ref().is_some_and(|perm| {
+                    perm.top_card().card_id(&game.card_data) == "BT13-007"
+                        && perm.card_sources.len() > n
+                        && {
+                            let mut engine_bottom: Vec<&str> = perm.card_sources[..n]
+                                .iter()
+                                .map(|cs| cs.card_id(&game.card_data))
+                                .collect();
+                            let mut dcgo_order: Vec<&str> = cids.iter().map(|s| s.as_str()).collect();
+                            engine_bottom.sort_unstable();
+                            dcgo_order.sort_unstable();
+                            engine_bottom == dcgo_order
+                        }
+                });
+                if breeding_matches {
+                    let mut pool = game
+                        .player_mut(actor)
+                        .breeding_area
+                        .as_mut()
+                        .map(|perm| perm.card_sources.drain(..n).collect::<Vec<_>>())
+                        .unwrap_or_default();
+                    let mut reordered = Vec::with_capacity(n);
+                    for want in cids {
+                        if let Some(pos) = pool
+                            .iter()
+                            .position(|cs| cs.card_id(&game.card_data) == want.as_str())
+                        {
+                            reordered.push(pool.remove(pos));
+                        }
+                    }
+                    reordered.extend(pool);
+                    if let Some(perm) = game.player_mut(actor).breeding_area.as_mut() {
+                        reordered.extend(std::mem::take(&mut perm.card_sources));
+                        perm.card_sources = reordered;
+                    }
+                    let (phase_before, memory_before) =
+                        (game.current_phase.py_name().to_string(), game.memory);
+                    self.notes.push(format!(
+                        "row {}: folded DCGO BT13-007 bottom-source stacking order SelectCardEffect ({cids:?}) onto breeding BT13-007",
+                        self.cursor
+                    ));
+                    self.cursor += 1;
+                    return ReplayStepResult {
+                        step_number: self.cursor,
+                        player_id: actor,
+                        action_id: 0,
+                        phase_before,
+                        phase_after: game.current_phase.py_name().to_string(),
+                        memory_before,
+                        memory_after: game.memory,
+                        turn_number: game.turn_count,
+                        is_game_over: game.game_over,
+                        winner_id: game.winner,
+                        divergences: Vec::new(),
+                    };
+                }
+            }
+        }
+
+        // AD1-007 Siriusmon [When Digivolving]/[When Attacking] places 3
+        // [Gammamon]-text Digimon cards as top or bottom digivolution cards,
+        // then deletes 1 opponent Digimon. DCGO (`AD1_007.cs`) emits a trailing
+        // `SelectCardEffect` to choose the relative stacking order of the 3
+        // placed cards, while our engine places them in pick order and moves
+        // directly to the `OppField` delete prompt. Match the multiset against
+        // either the top N or bottom N digivolution cards of AD1-007, apply
+        // DCGO's order, and consume the row.
+        if dcgo_folds
+            && payload.prompt == "SelectCardEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::OppField)
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "AD1-007")
+            })
+        {
+            if let Some(cids) = payload.card_ids.as_ref().filter(|v| v.len() >= 2) {
+                let n = cids.len();
+                let src_handle = game.pending_selection.as_ref().map(|p| p.source_card);
+                let carrier_slot = src_handle.and_then(|h| {
+                    game.player(actor).battle_area.iter().position(|perm| {
+                        perm.top_card().handle() == h && perm.card_sources.len() > n
+                    })
+                });
+                if let Some(slot) = carrier_slot {
+                    let len = game.player(actor).battle_area[slot].card_sources.len();
+                    let top_range = (len - 1 - n)..(len - 1);
+                    let bot_range = 0..n;
+                    let matches_range = |range: std::ops::Range<usize>| -> bool {
+                        let mut eng: Vec<&str> = game.player(actor).battle_area[slot].card_sources[range]
+                            .iter()
+                            .map(|cs| cs.card_id(&game.card_data))
+                            .collect();
+                        let mut dcgo: Vec<&str> = cids.iter().map(|s| s.as_str()).collect();
+                        eng.sort_unstable();
+                        dcgo.sort_unstable();
+                        eng == dcgo
+                    };
+                    let matched_range = if matches_range(top_range.clone()) {
+                        Some((top_range, true))
+                    } else if matches_range(bot_range.clone()) {
+                        Some((bot_range, false))
+                    } else {
+                        None
+                    };
+                    if let Some((range, is_top)) = matched_range {
+                        let start = range.start;
+                        let mut pool: Vec<_> = game.player_mut(actor).battle_area[slot]
+                            .card_sources
+                            .drain(range)
+                            .collect();
+                        let mut reordered = Vec::with_capacity(n);
+                        for want in cids {
+                            if let Some(pos) = pool
+                                .iter()
+                                .position(|cs| cs.card_id(&game.card_data) == want.as_str())
+                            {
+                                reordered.push(pool.remove(pos));
+                            }
+                        }
+                        reordered.extend(pool);
+                        // DCGO's `AddDigivolutionCardsTop` (`SelectCardEffect`)
+                        // lists chosen cards top-to-bottom (`cids[0]` closest
+                        // to the top card), whereas Rust `card_sources` is
+                        // bottom-to-top (`len - 2` is immediately below top).
+                        if is_top {
+                            reordered.reverse();
+                        }
+                        let perm = &mut game.player_mut(actor).battle_area[slot];
+                        for (offset, cs) in reordered.into_iter().enumerate() {
+                            perm.card_sources.insert(start + offset, cs);
+                        }
+                        let (phase_before, memory_before) =
+                            (game.current_phase.py_name().to_string(), game.memory);
+                        self.notes.push(format!(
+                            "row {}: folded DCGO AD1-007 stacking order SelectCardEffect ({cids:?}) onto battle_area[{slot}]",
+                            self.cursor
+                        ));
+                        self.cursor += 1;
+                        return ReplayStepResult {
+                            step_number: self.cursor,
+                            player_id: actor,
+                            action_id: 0,
+                            phase_before,
+                            phase_after: game.current_phase.py_name().to_string(),
+                            memory_before,
+                            memory_after: game.memory,
+                            turn_number: game.turn_count,
+                            is_game_over: game.game_over,
+                            winner_id: game.winner,
+                            divergences: Vec::new(),
+                        };
+                    }
+                }
+            }
+        }
+
+        // BT26-098 Queen of Thorns / BT25-096 Mirage Beast Knight `[Main]`
+        // places 2 named cards from trash as bottom digivolution cards of a
+        // `[Lalamon]` / `[Gaomon]`, then offers an optional free digivolve from
+        // hand (`[Rosemon]` / `[MirageGaogamon]`). DCGO's
+        // `AddDigivolutionCardsBottom` emits a trailing 2-card `SelectCardEffect`
+        // to order the 2 placed cards (`BT26-098.yaml:29-32`), whereas our YAML
+        // places them directly and parks the `Hand` digivolve prompt. Match the
+        // 2-card multiset against the bottom `n` digivolution cards of actor's
+        // `[Lalamon]` / `[Gaomon]`, apply DCGO's bottom-source order, and
+        // consume the row.
+        if dcgo_folds
+            && payload.prompt == "SelectCardEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::Hand)
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| matches!(d.card_id.as_str(), "BT26-098" | "BT25-096"))
+            })
+        {
+            let src_card_id = game
+                .pending_selection
+                .as_ref()
+                .and_then(|p| game.card_data_for_handle(p.source_card))
+                .map(|d| d.card_id.clone());
+            let host_name = match src_card_id.as_deref() {
+                Some("BT26-098") => Some("Lalamon"),
+                Some("BT25-096") => Some("Gaomon"),
+                _ => None,
+            };
+            if let (Some(cids), Some(host_name)) = (
+                payload.card_ids.as_ref().filter(|v| v.len() == 2),
+                host_name,
+            ) {
+                let n = cids.len();
+                let mut dcgo_sorted: Vec<&str> = cids.iter().map(|s| s.as_str()).collect();
+                dcgo_sorted.sort_unstable();
+                let matching_slots: Vec<usize> = game
+                    .player(actor)
+                    .battle_area
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, perm)| {
+                        game.card_data_for_handle(perm.top_card().handle())
+                            .is_some_and(|d| d.card_name == host_name)
+                            && perm.card_sources.len() > n
+                            && {
+                                let mut eng: Vec<&str> = perm.card_sources[..n]
+                                    .iter()
+                                    .map(|cs| cs.card_id(&game.card_data))
+                                    .collect();
+                                eng.sort_unstable();
+                                eng == dcgo_sorted
+                            }
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                if matching_slots.len() == 1 {
+                    let slot = matching_slots[0];
+                    let mut pool: Vec<_> = game.player_mut(actor).battle_area[slot]
+                        .card_sources
+                        .drain(..n)
+                        .collect();
+                    let mut reordered = Vec::with_capacity(n);
+                    for want in cids {
+                        if let Some(pos) = pool
+                            .iter()
+                            .position(|cs| cs.card_id(&game.card_data) == want.as_str())
+                        {
+                            reordered.push(pool.remove(pos));
+                        }
+                    }
+                    reordered.extend(pool);
+                    let perm = &mut game.player_mut(actor).battle_area[slot];
+                    reordered.extend(std::mem::take(&mut perm.card_sources));
+                    perm.card_sources = reordered;
+                    let (phase_before, memory_before) =
+                        (game.current_phase.py_name().to_string(), game.memory);
+                    let src_cid = src_card_id.as_deref().unwrap_or("?");
+                    self.notes.push(format!(
+                        "row {}: folded DCGO {src_cid} bottom-source stacking order SelectCardEffect ({cids:?}) onto battle_area[{slot}]",
+                        self.cursor
+                    ));
+                    self.cursor += 1;
+                    return ReplayStepResult {
+                        step_number: self.cursor,
+                        player_id: actor,
+                        action_id: 0,
+                        phase_before,
+                        phase_after: game.current_phase.py_name().to_string(),
+                        memory_before,
+                        memory_after: game.memory,
+                        turn_number: game.turn_count,
+                        is_game_over: game.game_over,
+                        winner_id: game.winner,
+                        divergences: Vec::new(),
+                    };
+                }
+            }
+        }
+
+        // `[Hand][Main]` redundant self-hand-pick fold (`BT22-026`, `1124-g7`
+        // step 42): DCGO's `DigivolveIntoHandOrTrashCard` asks the player to
+        // pick `BT22-026` from hand even after the player already activated
+        // `BT22-026`'s `[Hand][Main]` action and picked the base Digimon,
+        // whereas our engine already digivolved `BT22-026` onto the base and
+        // parked `BT22-026`'s `[When Digivolving]` prompt.
+        if dcgo_folds
+            && payload.prompt == "SelectHandEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+        {
+            if let Some([cid]) = payload.card_ids.as_deref() {
+                let prev2_hand_main = self
+                    .cursor
+                    .checked_sub(2)
+                    .and_then(|idx| self.source.steps().get(idx as usize))
+                    .is_some_and(|s| {
+                        s.selection.is_none()
+                            && s.actor == actor
+                            && s.card_id.as_deref() == Some(cid.as_str())
+                    });
+                let prev3_hand_main = self
+                    .cursor
+                    .checked_sub(3)
+                    .and_then(|idx| self.source.steps().get(idx as usize))
+                    .is_some_and(|s| {
+                        s.selection.is_none()
+                            && s.actor == actor
+                            && s.card_id.as_deref() == Some(cid.as_str())
+                    })
+                    && self
+                        .cursor
+                        .checked_sub(2)
+                        .and_then(|idx| self.source.steps().get(idx as usize))
+                        .and_then(|s| s.selection.as_ref())
+                        .is_some_and(|s| {
+                            s.actor == actor
+                                && matches!(
+                                    s.prompt.as_str(),
+                                    "SelectCardEffect" | "SelectPermanentEffect" | "SelectHandEffect"
+                                )
+                        });
+                let prev1_base_pick = self
+                    .cursor
+                    .checked_sub(1)
+                    .and_then(|idx| self.source.steps().get(idx as usize))
+                    .and_then(|s| s.selection.as_ref())
+                    .is_some_and(|s| s.actor == actor && s.prompt == "SelectPermanentEffect");
+                let already_on_field = game.player(actor).battle_area.iter().any(|perm| {
+                    perm.top_card().card_id(&game.card_data) == cid.as_str()
+                });
+                let prompt_is_post_digivolve = game.pending_selection.as_ref().is_none_or(|p| {
+                    let references_cid = game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == cid.as_str())
+                        || (matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                            && p.effect_choices.iter().flatten().any(|e| {
+                                e.source_card
+                                    .and_then(|c| game.card_data_for_handle(c))
+                                    .is_some_and(|d| d.card_id == cid.as_str())
+                            }));
+                    p.selecting_player == actor
+                        && !matches!(
+                            p.kind,
+                            crate::selection::SelectionKind::Hand
+                                | crate::selection::SelectionKind::UnionZone { .. }
+                        )
+                        && references_cid
+                        && (matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                            || resolve_next(game, payload, 0).is_err())
+                });
+                if (prev2_hand_main || prev3_hand_main)
+                    && prev1_base_pick
+                    && already_on_field
+                    && prompt_is_post_digivolve
+                {
+                    let (phase_before, memory_before) =
+                        (game.current_phase.py_name().to_string(), game.memory);
+                    self.notes.push(format!(
+                        "row {}: folded DCGO redundant [Hand][Main] self-hand-pick SelectHandEffect ([{cid}]) after digivolve already completed",
+                        self.cursor
+                    ));
+                    self.cursor += 1;
+                    return ReplayStepResult {
+                        step_number: self.cursor,
+                        player_id: actor,
+                        action_id: 0,
+                        phase_before,
+                        phase_after: game.current_phase.py_name().to_string(),
+                        memory_before,
+                        memory_after: game.memory,
+                        turn_number: game.turn_count,
+                        is_game_over: game.game_over,
+                        winner_id: game.winner,
+                        divergences: Vec::new(),
+                    };
+                }
+            }
+        }
+
+        // `BT19-035` ShootingStarmon `[On Deletion]` 3-row prompt-order swap
+        // (`1204-g1` step 104): DCGO asks `(0) stamped generic_bool` (true=Hand,
+        // false=Trash) -> `(1) SelectCardEffect [card]` -> `(2) SelectPermanentEffect
+        // [Tamer]`, while `BT19-035.yaml:51-73` asks `OwnField` (Tamer) BEFORE
+        // `UnionZone [hand, trash]` (card).
+        if dcgo_folds
+            && payload.prompt == "generic_bool"
+            && !payload.unstamped
+            && payload.engine_action.is_none()
+            && payload.bool_value.is_some()
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::OwnField)
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "BT19-035")
+            })
+        {
+            let zone_from_hand = payload.bool_value.unwrap();
+            let steps = self.source.steps();
+            if let (Some(card_row), Some(tamer_row)) = (
+                steps
+                    .get(self.cursor as usize + 1)
+                    .and_then(|s| s.selection.as_ref())
+                    .filter(|r| {
+                        r.actor == actor
+                            && r.cancel != Some(true)
+                            && r.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+                    }),
+                steps
+                    .get(self.cursor as usize + 2)
+                    .and_then(|s| s.selection.as_ref())
+                    .filter(|r| {
+                        r.actor == actor
+                            && r.prompt == "SelectPermanentEffect"
+                            && r.cancel != Some(true)
+                            && r.targets.as_ref().is_some_and(|t| t.len() == 1 && t[0].player == actor)
+                    }),
+            ) {
+                let mut probe = game.clone();
+                let tamer_remapped = self.remap_target_row_with_identity(&probe, tamer_row);
+                if let Ok(Some(tamer_act)) =
+                    super::selection_resolve::resolve_next_dcgo(&probe, &tamer_remapped, 0)
+                {
+                    probe.decode_action(tamer_act, actor);
+                    let mut card_with_zone = card_row.clone();
+                    if card_with_zone.zone.is_none() {
+                        card_with_zone.zone = Some(if zone_from_hand { "Hand" } else { "Trash" }.to_string());
+                    }
+                    if probe.pending_selection.as_ref().is_some_and(|q| {
+                        q.selecting_player == actor
+                            && matches!(q.kind, crate::selection::SelectionKind::UnionZone { .. })
+                    }) {
+                        if let Ok(Some(card_act)) =
+                            super::selection_resolve::resolve_next_dcgo(&probe, &card_with_zone, 0)
+                        {
+                            let (phase_before, memory_before) =
+                                (game.current_phase.py_name().to_string(), game.memory);
+                            probe.decode_action(card_act, actor);
+                            *game = probe;
+                            self.notes.push(format!(
+                                "rows {}..={}: swapped BT19-035 DCGO (zone_bool={}, card={:?}, tamer) onto engine (OwnField, UnionZone) order",
+                                self.cursor,
+                                self.cursor + 2,
+                                zone_from_hand,
+                                card_row.card_ids
+                            ));
+                            self.cursor += 3;
+                            return ReplayStepResult {
+                                step_number: self.cursor,
+                                player_id: actor,
+                                action_id: card_act,
+                                phase_before,
+                                phase_after: game.current_phase.py_name().to_string(),
+                                memory_before,
+                                memory_after: game.memory,
+                                turn_number: game.turn_count,
+                                is_game_over: game.game_over,
+                                winner_id: game.winner,
+                                divergences: Vec::new(),
+                            };
+                        }
+                    }
+                }
+            }
+        }
+
+        // EX13-071 Richard Sampson `[Main][OPT]` (`1119-g16` steps 148..=152):
+        // DCGO emits:
+        //   row+0: SelectPermanentEffect naming 2 or 3 Tamers for the 3 bottom
+        //          face-down cards (per EX13_071.cs:187-222, when 2 Tamers are
+        //          named and only 1 of them has >=2 face-down cards, DCGO auto-
+        //          takes the 3rd card from that Tamer without a second prompt);
+        //   row+1: SelectCardEffect [lv4] from trash;
+        //   row+2: SelectCardEffect [lv5] from trash;
+        //   row+3: SelectPermanentEffect [kudamon];
+        //   row+4: SelectCardEffect [first_placed, bottom_most] (bottom order).
+        // Meanwhile EX13-071.yaml asks: 3 sequential OwnField Tamer picks ->
+        // OwnField [Kudamon] -> EffectChoice bottom_order -> SelectTrash first
+        // -> SelectTrash second -> UnionZone [Kentaurosmon].
+        if dcgo_folds
+            && payload.prompt == "SelectPermanentEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.targets.as_ref().is_some_and(|ts| (2..=3).contains(&ts.len()))
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::OwnField)
+                    && p.prompt == "Choose a Tamer to trash a face-down card from under"
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "EX13-071")
+            })
+        {
+            let steps = self.source.steps();
+            if let (Some(c1_row), Some(c2_row), Some(kuda_row), Some(ord_row)) = (
+                steps
+                    .get(self.cursor as usize + 1)
+                    .and_then(|s| s.selection.as_ref())
+                    .filter(|r| {
+                        r.actor == actor
+                            && r.prompt == "SelectCardEffect"
+                            && r.cancel != Some(true)
+                            && r.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+                    }),
+                steps
+                    .get(self.cursor as usize + 2)
+                    .and_then(|s| s.selection.as_ref())
+                    .filter(|r| {
+                        r.actor == actor
+                            && r.prompt == "SelectCardEffect"
+                            && r.cancel != Some(true)
+                            && r.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+                    }),
+                steps
+                    .get(self.cursor as usize + 3)
+                    .and_then(|s| s.selection.as_ref())
+                    .filter(|r| {
+                        r.actor == actor
+                            && r.prompt == "SelectPermanentEffect"
+                            && r.cancel != Some(true)
+                            && r.targets.as_ref().is_some_and(|t| t.len() == 1 && t[0].player == actor)
+                    }),
+                steps
+                    .get(self.cursor as usize + 4)
+                    .and_then(|s| s.selection.as_ref())
+                    .filter(|r| {
+                        r.actor == actor
+                            && r.prompt == "SelectCardEffect"
+                            && r.cancel != Some(true)
+                            && r.card_ids.as_ref().is_some_and(|c| c.len() == 2)
+                    }),
+            ) {
+                let mut probe = game.clone();
+                let mut picked_tamer_acts: Vec<u16> = Vec::new();
+                let mut ok = true;
+                for idx in 0..payload.targets.as_ref().unwrap().len() {
+                    if let Ok(Some(a)) = super::selection_resolve::resolve_next_dcgo(&probe, payload, idx) {
+                        picked_tamer_acts.push(a);
+                        probe.decode_action(a, actor);
+                    } else {
+                        ok = false;
+                        break;
+                    }
+                }
+                // If DCGO listed 2 distinct Tamers for 3 face-down cards, take
+                // the 3rd card from the remaining listed Tamer (unique when
+                // only 1 still has FD cards; otherwise the first listed Tamer,
+                // matching EX13_071.cs:195 loop order).
+                if ok {
+                    if let Some(q) = probe.pending_selection.as_ref().filter(|q| {
+                        q.selecting_player == actor
+                            && matches!(q.kind, crate::selection::SelectionKind::OwnField)
+                            && q.prompt == "Choose a Tamer to trash a face-down card from under"
+                    }) {
+                        let rem: Vec<u16> = picked_tamer_acts
+                            .iter()
+                            .copied()
+                            .filter(|a| q.valid_action_ids.contains(a))
+                            .collect();
+                        if let Some(&third) = rem.first() {
+                            probe.decode_action(third, actor);
+                        } else {
+                            ok = false;
+                        }
+                    }
+                }
+                // Next: Kudamon OwnField pick.
+                if ok {
+                    let kuda_remapped = self.remap_target_row_with_identity(&probe, kuda_row);
+                    if let Ok(Some(kuda_act)) =
+                        super::selection_resolve::resolve_next_dcgo(&probe, &kuda_remapped, 0)
+                    {
+                        probe.decode_action(kuda_act, actor);
+                    } else {
+                        ok = false;
+                    }
+                }
+                // Next: EffectChoice bottom_order (0 = Lv4 first / Lv5 bottom;
+                // 1 = Lv5 first / Lv4 bottom).
+                let c1_id = &c1_row.card_ids.as_ref().unwrap()[0];
+                let c2_id = &c2_row.card_ids.as_ref().unwrap()[0];
+                let ord_ids = ord_row.card_ids.as_ref().unwrap();
+                let mut last_act: u16 = 0;
+                if ok {
+                    let order_pair = if &ord_ids[0] == c1_id && &ord_ids[1] == c2_id {
+                        Some((0usize, c1_row, c2_row))
+                    } else if &ord_ids[0] == c2_id && &ord_ids[1] == c1_id {
+                        Some((1usize, c2_row, c1_row))
+                    } else {
+                        None
+                    };
+                    if let Some((branch_idx, first_row, second_row)) = order_pair {
+                        let order_act = probe
+                            .pending_selection
+                            .as_ref()
+                            .filter(|q| {
+                                q.selecting_player == actor
+                                    && matches!(q.kind, crate::selection::SelectionKind::EffectChoice)
+                            })
+                            .and_then(|q| q.valid_action_ids.get(branch_idx).copied());
+                        if let Some(oa) = order_act {
+                            probe.decode_action(oa, actor);
+                            if let Ok(Some(a1)) =
+                                super::selection_resolve::resolve_next_dcgo(&probe, first_row, 0)
+                            {
+                                probe.decode_action(a1, actor);
+                                if let Ok(Some(a2)) =
+                                    super::selection_resolve::resolve_next_dcgo(&probe, second_row, 0)
+                                {
+                                    probe.decode_action(a2, actor);
+                                    last_act = a2;
+                                } else {
+                                    ok = false;
+                                }
+                            } else {
+                                ok = false;
+                            }
+                        } else {
+                            ok = false;
+                        }
+                    } else {
+                        ok = false;
+                    }
+                }
+                if ok {
+                    let (phase_before, memory_before) =
+                        (game.current_phase.py_name().to_string(), game.memory);
+                    *game = probe;
+                    self.notes.push(format!(
+                        "rows {}..={}: folded EX13-071 [Main] DCGO (tamers, lv4={c1_id}, lv5={c2_id}, kudamon, order={ord_ids:?}) onto engine order",
+                        self.cursor,
+                        self.cursor + 4
+                    ));
+                    self.cursor += 5;
+                    return ReplayStepResult {
+                        step_number: self.cursor,
+                        player_id: actor,
+                        action_id: last_act,
+                        phase_before,
+                        phase_after: game.current_phase.py_name().to_string(),
+                        memory_before,
+                        memory_after: game.memory,
+                        turn_number: game.turn_count,
+                        is_game_over: game.game_over,
+                        winner_id: game.winner,
+                        divergences: Vec::new(),
+                    };
+                }
+            }
+        }
+
+        // Redundant attacker-confirmation `SelectPermanentEffect` before
+        // `SelectAttackEffect` (`1204-g1` step 58, `BT21-083`): DCGO emits a
+        // 1-target `SelectPermanentEffect` naming the attacker before
+        // `SelectAttackEffect`, while the engine's `may_attack_now` already
+        // pinned `event_target` and parked `SelectionKind::Target` directly.
+        if dcgo_folds
+            && payload.prompt == "SelectPermanentEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.is_none()
+            && payload.targets.as_ref().is_some_and(|ts| {
+                ts.len() == 1 && ts[0].player == actor && ts[0].frame >= 0
+            })
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::Target)
+            })
+            && super::selection_resolve::resolve_next_dcgo(game, payload, 0).is_err()
+        {
+            if let Some(next_sel) = self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .filter(|n| n.actor == actor && n.prompt == "SelectAttackEffect")
+            {
+                let next_remapped = self.remap_target_row_with_identity(game, next_sel);
+                if matches!(
+                    super::selection_resolve::resolve_next_dcgo(game, &next_remapped, 0),
+                    Ok(Some(_))
+                ) {
+                    let (phase_before, memory_before) =
+                        (game.current_phase.py_name().to_string(), game.memory);
+                    self.notes.push(format!(
+                        "row {}: folded DCGO redundant attacker-pick SelectPermanentEffect before P{actor}'s SelectAttackEffect (engine already pinned attacker in Target prompt)",
+                        self.cursor
+                    ));
+                    self.cursor += 1;
+                    return ReplayStepResult {
+                        step_number: self.cursor,
+                        player_id: actor,
+                        action_id: 0,
+                        phase_before,
+                        phase_after: game.current_phase.py_name().to_string(),
+                        memory_before,
+                        memory_after: game.memory,
+                        turn_number: game.turn_count,
+                        is_game_over: game.game_over,
+                        winner_id: game.winner,
+                        divergences: Vec::new(),
+                    };
+                }
+            }
+        }
+
+        // `BT20-091` Cool Boy `WhenRemoveField` pre-replacement leaving-subject
+        // pick (`1119-g5` step 27): DCGO emits a `SelectPermanentEffect` naming
+        // the leaving permanent of `actor` right before `actor`'s unstamped
+        // `generic_bool` accepting/declining `BT20-091`'s `Replacement` prompt
+        // (`[59]`). Consume the leaving-subject row so the next row meets `[59]`.
+        if dcgo_folds
+            && payload.prompt == "SelectPermanentEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.is_none()
+            && payload.targets.as_ref().is_some_and(|ts| {
+                ts.len() == 1 && ts[0].player == actor && ts[0].frame >= 0
+            })
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && p.is_optional
+                    && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                    && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "BT20-091")
+            })
+            && self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|n| {
+                    n.actor == actor
+                        && ((n.prompt == "generic_bool" && n.bool_value.is_some())
+                            || n.prompt == "SelectHandEffect")
+                })
+        {
+            let (phase_before, memory_before) =
+                (game.current_phase.py_name().to_string(), game.memory);
+            self.notes.push(format!(
+                "row {}: folded DCGO BT20-091 WhenRemoveField leaving-subject SelectPermanentEffect before Replacement prompt",
+                self.cursor
+            ));
+            self.cursor += 1;
+            return ReplayStepResult {
+                step_number: self.cursor,
+                player_id: actor,
+                action_id: 0,
+                phase_before,
+                phase_after: game.current_phase.py_name().to_string(),
+                memory_before,
+                memory_after: game.memory,
+                turn_number: game.turn_count,
+                is_game_over: game.game_over,
+                winner_id: game.winner,
+                divergences: Vec::new(),
+            };
+        }
+
+        // `BT20-100` The Last Guardian `[All Turns]` `<Delay>` replacement
+        // (`1124-g26` step 106): DCGO (`BT20_100.cs`) asks a redundant
+        // `SelectPermanentEffect` to choose which leaving `[Omnimon]` Digimon
+        // doesn't leave after trashing `BT20-100`, whereas our engine's
+        // replacement context is already per-threatened subject and already
+        // saved that `[Omnimon]` without a pick (moving on to the remaining
+        // `REPLACEMENT_ORDER_PROMPT` or next prompt). Fold the redundant pick
+        // when the immediately preceding rows activated `BT20-100` and the
+        // target is an own `[Omnimon]` Digimon.
+        if dcgo_folds
+            && payload.prompt == "SelectPermanentEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.is_none()
+            && payload.targets.as_ref().is_some_and(|ts| {
+                ts.len() == 1
+                    && ts[0].player == actor
+                    && ts[0].frame >= 0
+                    && game
+                        .player(actor)
+                        .battle_area
+                        .get(ts[0].frame as usize)
+                        .is_some_and(|perm| {
+                            let top = perm.top_card();
+                            top.is_digimon(&game.card_data)
+                                && game
+                                    .card_data
+                                    .get(top.data_index)
+                                    .is_some_and(|d| d.card_name.contains("Omnimon"))
+                        })
+            })
+            && resolve_next(game, payload, 0).is_err()
+            && {
+                let steps = self.source.steps();
+                let cur = self.cursor as usize;
+                let prev1_unstamped_true = cur >= 1
+                    && steps.get(cur - 1).and_then(|s| s.selection.as_ref()).is_some_and(|s| {
+                        s.actor == actor && s.unstamped && s.prompt == "generic_bool" && s.bool_value == Some(true)
+                    });
+                let prev1_bt20_100_bool = prev1_unstamped_true
+                    && (cur >= 2
+                        && steps.get(cur - 2).and_then(|s| s.selection.as_ref()).is_some_and(|s| {
+                            s.actor == actor
+                                && s.prompt == "MultipleSkills"
+                                && s.chosen_effect_card.as_deref() == Some("BT20-100")
+                        })
+                        || game
+                            .player(actor)
+                            .trash
+                            .last()
+                            .is_some_and(|c| c.card_id(&game.card_data) == "BT20-100"));
+                prev1_bt20_100_bool
+            }
+        {
+            let (phase_before, memory_before) =
+                (game.current_phase.py_name().to_string(), game.memory);
+            self.notes.push(format!(
+                "row {}: folded DCGO BT20-100 redundant saved-[Omnimon] SelectPermanentEffect (engine already saved per-subject)",
+                self.cursor
+            ));
+            self.cursor += 1;
+            return ReplayStepResult {
+                step_number: self.cursor,
+                player_id: actor,
+                action_id: 0,
+                phase_before,
+                phase_after: game.current_phase.py_name().to_string(),
+                memory_before,
+                memory_after: game.memory,
+                turn_number: game.turn_count,
+                is_game_over: game.game_over,
+                winner_id: game.winner,
+                divergences: Vec::new(),
+            };
+        }
+
+        // `BT17-080` Takato Matsuki `[End of Your Turn]` 4-row prompt-order fold
+        // (`1129-g1` step 71): DCGO emits `(SelectCardEffect [Growlmon],
+        // SelectCardEffect [WarGrowlmon], SelectPermanentEffect [Guilmon],
+        // SelectCardEffect [3-card bottom stack order])`, while `BT17-080.yaml`
+        // asks `OwnField` (Guilmon) then `select_zone_cards` (3 cards in top-to-
+        // bottom pick order). Reorder all 4 rows onto a probe so the exact
+        // Guilmon and DCGO's exact stacking order are preserved.
+        if dcgo_folds
+            && payload.prompt == "SelectCardEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(
+                        p.kind,
+                        crate::selection::SelectionKind::OwnField
+                            | crate::selection::SelectionKind::CountCappedMultiSelect { .. }
+                    )
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "BT17-080")
+            })
+        {
+            let steps = self.source.steps();
+            let cur = self.cursor as usize;
+            let r1 = steps.get(cur + 1).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectCardEffect"
+                    && r.cancel != Some(true)
+                    && r.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+            });
+            let r2 = steps.get(cur + 2).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectPermanentEffect"
+                    && r.cancel != Some(true)
+                    && r.targets.as_ref().is_some_and(|t| t.len() == 1)
+            });
+            let r3 = steps.get(cur + 3).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectCardEffect"
+                    && r.cancel != Some(true)
+                    && r.card_ids.as_ref().is_some_and(|c| c.len() == 3)
+            });
+            if let (Some(r1), Some(r2), Some(r3)) = (r1, r2, r3) {
+                let c0 = payload.card_ids.as_ref().unwrap()[0].as_str();
+                let c1 = r1.card_ids.as_ref().unwrap()[0].as_str();
+                let ord = r3.card_ids.as_ref().unwrap();
+                let mut expected_set = vec![c0, c1, "BT17-080"];
+                let mut ord_set: Vec<&str> = ord.iter().map(|s| s.as_str()).collect();
+                expected_set.sort_unstable();
+                ord_set.sort_unstable();
+                if expected_set == ord_set {
+                    let mut probe = game.clone();
+                    let mut ok = true;
+                    let mut last_id = 0u16;
+                    if probe
+                        .pending_selection
+                        .as_ref()
+                        .is_some_and(|p| matches!(p.kind, crate::selection::SelectionKind::OwnField))
+                    {
+                        let remapped_r2 = self.remap_target_row_with_identity(&probe, r2);
+                        match resolve_next(&probe, &remapped_r2, 0) {
+                            Ok(Some(id)) => {
+                                probe.decode_action(id, actor);
+                                last_id = id;
+                            }
+                            _ => ok = false,
+                        }
+                    }
+                    if ok {
+                        for idx in 0..3 {
+                            match resolve_next(&probe, r3, idx) {
+                                Ok(Some(id)) => {
+                                    probe.decode_action(id, actor);
+                                    last_id = id;
+                                }
+                                _ => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if ok {
+                        let (phase_before, memory_before) =
+                            (game.current_phase.py_name().to_string(), game.memory);
+                        *game = probe;
+                        self.notes.push(format!(
+                            "rows {}..={}: folded BT17-080 4-row DCGO sequence (2 trash picks + Guilmon + stack order {:?})",
+                            self.cursor,
+                            self.cursor + 3,
+                            ord
+                        ));
+                        self.cursor += 4;
+                        return ReplayStepResult {
+                            step_number: self.cursor,
+                            player_id: actor,
+                            action_id: last_id,
+                            phase_before,
+                            phase_after: game.current_phase.py_name().to_string(),
+                            memory_before,
+                            memory_after: game.memory,
+                            turn_number: game.turn_count,
+                            is_game_over: game.game_over,
+                            winner_id: game.winner,
+                            divergences: Vec::new(),
+                        };
+                    }
+                }
+            }
+        }
+
+        // `EX13-071` Richard Sampson `[Main]` 4-row prompt-order fold
+        // (`1119-g17` step 95): DCGO emits `(SelectCardEffect [Lv.4],
+        // SelectCardEffect [Lv.5], SelectPermanentEffect [Kudamon],
+        // SelectCardEffect [2-card bottom stack order])`, while `EX13-071.yaml`
+        // asks `OwnField` (Kudamon), `EffectChoice` (which level goes at the
+        // very bottom: 30 = Lv.5 at bottom / Lv.4 first, 31 = Lv.4 at bottom /
+        // Lv.5 first), then the two `Trash` picks in placement order. Reorder
+        // all 4 rows onto a probe so the exact Kudamon and DCGO's exact bottom
+        // stack order are preserved.
+        if dcgo_folds
+            && payload.prompt == "SelectCardEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(
+                        p.kind,
+                        crate::selection::SelectionKind::OwnField
+                            | crate::selection::SelectionKind::EffectChoice
+                    )
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "EX13-071")
+            })
+        {
+            let steps = self.source.steps();
+            let cur = self.cursor as usize;
+            let r1 = steps.get(cur + 1).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectCardEffect"
+                    && r.cancel != Some(true)
+                    && r.card_ids.as_ref().is_some_and(|c| c.len() == 1)
+            });
+            let r2 = steps.get(cur + 2).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectPermanentEffect"
+                    && r.cancel != Some(true)
+                    && r.targets.as_ref().is_some_and(|t| t.len() == 1)
+            });
+            let r3 = steps.get(cur + 3).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectCardEffect"
+                    && r.cancel != Some(true)
+                    && r.card_ids.as_ref().is_some_and(|c| c.len() == 2)
+            });
+            if let (Some(r1), Some(r2), Some(r3)) = (r1, r2, r3) {
+                let c0 = payload.card_ids.as_ref().unwrap()[0].as_str();
+                let c1 = r1.card_ids.as_ref().unwrap()[0].as_str();
+                let ord = r3.card_ids.as_ref().unwrap();
+                let mut expected_set = vec![c0, c1];
+                let mut ord_set: Vec<&str> = ord.iter().map(|s| s.as_str()).collect();
+                expected_set.sort_unstable();
+                ord_set.sort_unstable();
+                if expected_set == ord_set {
+                    let mut probe = game.clone();
+                    let mut ok = true;
+                    let mut last_id = 0u16;
+                    if probe
+                        .pending_selection
+                        .as_ref()
+                        .is_some_and(|p| matches!(p.kind, crate::selection::SelectionKind::OwnField))
+                    {
+                        let remapped_r2 = self.remap_target_row_with_identity(&probe, r2);
+                        match resolve_next(&probe, &remapped_r2, 0) {
+                            Ok(Some(id)) => {
+                                probe.decode_action(id, actor);
+                                last_id = id;
+                            }
+                            _ => ok = false,
+                        }
+                    }
+                    // DCGO's `r3` order puts index 0 on top and index 1 at the
+                    // very bottom. `EX13-071.yaml` branch 0 (30) puts Lv.5 at
+                    // the very bottom (places Lv.4 first); branch 1 (31) puts
+                    // Lv.4 at the very bottom (places Lv.5 first).
+                    if ok
+                        && probe
+                            .pending_selection
+                            .as_ref()
+                            .is_some_and(|p| matches!(p.kind, crate::selection::SelectionKind::EffectChoice))
+                    {
+                        let bottom_card = ord[1].as_str();
+                        let bottom_level = probe
+                            .card_data
+                            .iter()
+                            .find(|d| d.card_id == bottom_card)
+                            .and_then(|d| d.level);
+                        let branch_id = match bottom_level {
+                            Some(5) => Some(crate::action::space::SEL_REVEAL_START),
+                            Some(4) => Some(crate::action::space::SEL_REVEAL_START + 1),
+                            _ => None,
+                        };
+                        match branch_id {
+                            Some(id)
+                                if probe
+                                    .pending_selection
+                                    .as_ref()
+                                    .is_some_and(|p| p.valid_action_ids.contains(&id)) =>
+                            {
+                                probe.decode_action(id, actor);
+                                last_id = id;
+                            }
+                            _ => ok = false,
+                        }
+                    } else {
+                        ok = false;
+                    }
+                    if ok {
+                        // First trash pick is `ord[0]` (placed first, ends up above
+                        // `ord[1]`), second trash pick is `ord[1]` (placed second,
+                        // ends up at the very bottom).
+                        let first_row = if ord[0] == c0 { payload } else { r1 };
+                        let second_row = if ord[0] == c0 { r1 } else { payload };
+                        for pick_row in [first_row, second_row] {
+                            match resolve_next(&probe, pick_row, 0) {
+                                Ok(Some(id)) => {
+                                    probe.decode_action(id, actor);
+                                    last_id = id;
+                                }
+                                _ => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if ok {
+                        let (phase_before, memory_before) =
+                            (game.current_phase.py_name().to_string(), game.memory);
+                        *game = probe;
+                        self.notes.push(format!(
+                            "rows {}..={}: folded EX13-071 4-row DCGO sequence (Lv.4/Lv.5 trash picks + Kudamon + bottom order {:?})",
+                            self.cursor,
+                            self.cursor + 3,
+                            ord
+                        ));
+                        self.cursor += 4;
+                        return ReplayStepResult {
+                            step_number: self.cursor,
+                            player_id: actor,
+                            action_id: last_id,
+                            phase_before,
+                            phase_after: game.current_phase.py_name().to_string(),
+                            memory_before,
+                            memory_after: game.memory,
+                            turn_number: game.turn_count,
+                            is_game_over: game.game_over,
+                            winner_id: game.winner,
+                            divergences: Vec::new(),
+                        };
+                    }
+                }
+            }
+        }
+
+        // `EX12-077` Proximamon `[On Play][When Digivolving]` 5-row prompt-order
+        // fold (`1123-g3` step 133): DCGO emits `(SelectPermanentEffect [host],
+        // generic_int [1=hand/2=trash], SelectCardEffect [2 cards],
+        // generic_bool [true=Top/false=Bottom], SelectCardEffect [2-card stack
+        // order])` followed by `SelectPermanentEffect [opp delete]`, while
+        // `EX12-077.yaml` asks `UnionZone` (card 1) -> `OwnField` (host) ->
+        // `EffectChoice` (Top/Bottom) -> `UnionZone` (card 2) -> `EffectChoice`
+        // (Top/Bottom) -> `OppField` (delete). Reorder the 5 rows onto a probe
+        // so the exact host Digimon and DCGO's exact stacking order are preserved.
+        if dcgo_folds
+            && payload.prompt == "SelectPermanentEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.is_none()
+            && payload.targets.as_ref().is_some_and(|t| t.len() == 1 && t[0].player == actor)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::UnionZone { .. })
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "EX12-077")
+            })
+        {
+            let steps = self.source.steps();
+            let cur = self.cursor as usize;
+            let r1 = steps.get(cur + 1).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "generic_int"
+                    && matches!(r.int_value, Some(1) | Some(2))
+            });
+            let r2 = steps.get(cur + 2).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectCardEffect"
+                    && r.cancel != Some(true)
+                    && r.card_ids.as_ref().is_some_and(|c| c.len() == 2)
+            });
+            let r3 = steps.get(cur + 3).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "generic_bool"
+                    && r.bool_value.is_some()
+            });
+            let r4 = steps.get(cur + 4).and_then(|s| s.selection.as_ref()).filter(|r| {
+                r.actor == actor
+                    && r.prompt == "SelectCardEffect"
+                    && r.cancel != Some(true)
+                    && r.card_ids.as_ref().is_some_and(|c| c.len() == 2)
+            });
+            if let (Some(r1), Some(r2), Some(r3), Some(r4)) = (r1, r2, r3, r4) {
+                let zone_name = if r1.int_value == Some(1) { "Hand" } else { "Trash" };
+                let is_top = r3.bool_value == Some(true);
+                let pos_idx = if is_top { 0usize } else { 1usize };
+                let ord = r4.card_ids.as_ref().unwrap();
+                let mut picked_sorted: Vec<&str> = r2.card_ids.as_ref().unwrap().iter().map(String::as_str).collect();
+                let mut ord_sorted: Vec<&str> = ord.iter().map(String::as_str).collect();
+                picked_sorted.sort_unstable();
+                ord_sorted.sort_unstable();
+                if picked_sorted == ord_sorted {
+                    // Top placement pushes card 2 ABOVE card 1, so to match
+                    // DCGO's top-to-bottom `[c0, c1]` (`c0` closest to top),
+                    // place `c1` first and `c0` second. Bottom placement pushes
+                    // card 2 BELOW card 1, so place `c0` first and `c1` second.
+                    let (first_cid, second_cid) = if is_top {
+                        (ord[1].clone(), ord[0].clone())
+                    } else {
+                        (ord[0].clone(), ord[1].clone())
+                    };
+                    let make_pick = |cid: String| {
+                        let mut row = r2.clone();
+                        row.zone = Some(zone_name.to_string());
+                        row.card_ids = Some(vec![cid]);
+                        row.card_indexes = None;
+                        row.indexes = None;
+                        row.engine_action = None;
+                        row
+                    };
+                    let mut probe = game.clone();
+                    let mut ok = true;
+                    let mut last_id = 0u16;
+                    // 1) First UnionZone card pick.
+                    let first_row = make_pick(first_cid);
+                    match resolve_next(&probe, &first_row, 0) {
+                        Ok(Some(id)) if selection_answer_rejection(&probe, id, actor).is_none() => {
+                            probe.decode_action(id, actor);
+                            last_id = id;
+                        }
+                        _ => ok = false,
+                    }
+                    // 2) Host OwnField pick (`raw_payload` = un-remapped `r0`).
+                    if ok {
+                        let remapped_host = self.remap_target_row_with_identity(&probe, raw_payload);
+                        match resolve_next(&probe, &remapped_host, 0) {
+                            Ok(Some(id)) if selection_answer_rejection(&probe, id, actor).is_none() => {
+                                probe.decode_action(id, actor);
+                                last_id = id;
+                            }
+                            _ => ok = false,
+                        }
+                    }
+                    // 3) First card Top/Bottom EffectChoice.
+                    if ok {
+                        let pos_id = probe.pending_selection.as_ref().and_then(|p| {
+                            (p.selecting_player == actor
+                                && matches!(p.kind, crate::selection::SelectionKind::EffectChoice))
+                            .then(|| p.valid_action_ids.get(pos_idx).copied())
+                            .flatten()
+                        });
+                        if let Some(id) = pos_id {
+                            probe.decode_action(id, actor);
+                            last_id = id;
+                        } else {
+                            ok = false;
+                        }
+                    }
+                    // 4) Second UnionZone card pick.
+                    if ok {
+                        let second_row = make_pick(second_cid);
+                        match resolve_next(&probe, &second_row, 0) {
+                            Ok(Some(id)) if selection_answer_rejection(&probe, id, actor).is_none() => {
+                                probe.decode_action(id, actor);
+                                last_id = id;
+                            }
+                            _ => ok = false,
+                        }
+                    }
+                    // 5) Second card Top/Bottom EffectChoice.
+                    if ok {
+                        let pos_id = probe.pending_selection.as_ref().and_then(|p| {
+                            (p.selecting_player == actor
+                                && matches!(p.kind, crate::selection::SelectionKind::EffectChoice))
+                            .then(|| p.valid_action_ids.get(pos_idx).copied())
+                            .flatten()
+                        });
+                        if let Some(id) = pos_id {
+                            probe.decode_action(id, actor);
+                            last_id = id;
+                        } else {
+                            ok = false;
+                        }
+                    }
+                    if ok {
+                        let (phase_before, memory_before) =
+                            (game.current_phase.py_name().to_string(), game.memory);
+                        *game = probe;
+                        self.notes.push(format!(
+                            "rows {}..={}: folded EX12-077 5-row DCGO sequence (host + {zone_name} 2-card pick + {} order {:?})",
+                            self.cursor,
+                            self.cursor + 4,
+                            if is_top { "Top" } else { "Bottom" },
+                            ord
+                        ));
+                        self.cursor += 5;
+                        return ReplayStepResult {
+                            step_number: self.cursor,
+                            player_id: actor,
+                            action_id: last_id,
+                            phase_before,
+                            phase_after: game.current_phase.py_name().to_string(),
+                            memory_before,
+                            memory_after: game.memory,
+                            turn_number: game.turn_count,
+                            is_game_over: game.game_over,
+                            winner_id: game.winner,
+                            divergences: Vec::new(),
+                        };
+                    }
+                }
+            }
+        }
+
+        // Adjacent 2-row prompt-order swap (`BT21-058` Snatchmon in `1124-g37`
+        // step 156): DCGO emits `(SelectCardEffect [trash card(s)],
+        // SelectPermanentEffect [own target Digimon])` whereas the engine asks
+        // `OwnField` (target Digimon) first and then the card-pick prompt(s)
+        // from the same `source_card`. Probe applying `next` then `payload`
+        // (with trailing `PASS` if an optional follow-up card pick of the same
+        // `source_card` remains, e.g. 1 of "up to 2 [Vemmon]"); commit only if
+        // every pick is accepted cleanly.
+        if dcgo_folds
+            && payload.prompt == "SelectCardEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.targets.is_none()
+            && payload.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::OwnField)
+            })
+            && resolve_next(game, payload, 0).is_err()
+        {
+            let cur = self.cursor as usize;
+            if let Some(next_row) = self
+                .source
+                .steps()
+                .get(cur + 1)
+                .and_then(|s| s.selection.as_ref())
+                .filter(|r| {
+                    r.actor == actor
+                        && r.prompt == "SelectPermanentEffect"
+                        && r.engine_action.is_none()
+                        && r.cancel != Some(true)
+                        && r.card_ids.is_none()
+                        && r.targets.as_ref().is_some_and(|t| t.len() == 1)
+                })
+            {
+                let src_handle = game.pending_selection.as_ref().unwrap().source_card;
+                let mut probe = game.clone();
+                let remapped_next = self.remap_target_row_with_identity(&probe, next_row);
+                if let Ok(Some(target_id)) = resolve_next(&probe, &remapped_next, 0) {
+                    if selection_answer_rejection(&probe, target_id, actor).is_none() {
+                        probe.decode_action(target_id, actor);
+                        let is_same_card_pick = |g: &Game| {
+                            g.pending_selection.as_ref().is_some_and(|p2| {
+                                p2.selecting_player == actor
+                                    && p2.source_card == src_handle
+                                    && matches!(
+                                        p2.kind,
+                                        crate::selection::SelectionKind::Trash
+                                            | crate::selection::SelectionKind::Hand
+                                            | crate::selection::SelectionKind::UnionZone { .. }
+                                            | crate::selection::SelectionKind::CountCappedMultiSelect { .. }
+                                    )
+                            })
+                        };
+                        if is_same_card_pick(&probe) {
+                            let n_picks = payload.card_ids.as_ref().map_or(0, Vec::len);
+                            let mut ok = true;
+                            let mut last_id = target_id;
+                            for i in 0..n_picks {
+                                match resolve_next(&probe, payload, i) {
+                                    Ok(Some(cid_act))
+                                        if selection_answer_rejection(&probe, cid_act, actor)
+                                            .is_none() =>
+                                    {
+                                        probe.decode_action(cid_act, actor);
+                                        last_id = cid_act;
+                                    }
+                                    _ => {
+                                        ok = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            if ok {
+                                // Close remaining optional same-source card pick(s)
+                                // when DCGO chose fewer than the max (e.g. 1 of "up to 2").
+                                while probe.pending_selection.as_ref().is_some_and(|p3| {
+                                    p3.selecting_player == actor
+                                        && p3.is_optional
+                                        && p3.source_card == src_handle
+                                        && matches!(
+                                            p3.kind,
+                                            crate::selection::SelectionKind::Trash
+                                                | crate::selection::SelectionKind::Hand
+                                                | crate::selection::SelectionKind::UnionZone { .. }
+                                                | crate::selection::SelectionKind::CountCappedMultiSelect { .. }
+                                        )
+                                }) {
+                                    probe.decode_action(crate::action::space::PASS, actor);
+                                }
+                                let (phase_before, memory_before) =
+                                    (game.current_phase.py_name().to_string(), game.memory);
+                                let src_cid = game
+                                    .card_data_for_handle(src_handle)
+                                    .map(|d| d.card_id.clone())
+                                    .unwrap_or_default();
+                                *game = probe;
+                                self.notes.push(format!(
+                                    "rows {}..={}: swapped DCGO (SelectCardEffect, SelectPermanentEffect) to match {src_cid}'s (OwnField, card-pick) order",
+                                    self.cursor,
+                                    self.cursor + 1
+                                ));
+                                self.cursor += 2;
+                                return ReplayStepResult {
+                                    step_number: self.cursor,
+                                    player_id: actor,
+                                    action_id: last_id,
+                                    phase_before,
+                                    phase_after: game.current_phase.py_name().to_string(),
+                                    memory_before,
+                                    memory_after: game.memory,
+                                    turn_number: game.turn_count,
+                                    is_game_over: game.game_over,
+                                    winner_id: game.winner,
+                                    divergences: Vec::new(),
+                                };
+                            }
+                        }
                     }
                 }
             }
@@ -4216,6 +6595,142 @@ impl ReplayDriver {
             }
         }
 
+        // Candidate-less digivolve-cost `SelectCountEffect` (recorder 0.2.0,
+        // e.g. `ST24-05` count 2 in `1208-044302-g5` step 46): DCGO emits
+        // "Which digivolution cost do you pay?" for the digivolving player right
+        // after our engine has already resolved the digivolve and moved on to
+        // the opponent's parked prompt (e.g. counter/block/triggered effect).
+        // Check this BEFORE the cross-actor mismatch gate so P0's trailing
+        // digivolve-cost count is not misreported as an actor mismatch against P1.
+        if dcgo_folds
+            && payload.candidates.is_none()
+            && (is_candidateless_gt1_count_row(payload) || is_unit_count_row(payload))
+            && game.pending_selection.as_ref().is_some_and(|p| p.selecting_player != actor)
+        {
+            let cross_actor_count_ev = self.digivolve_cost_count_evidence(game, payload).or_else(|_| {
+                if is_unit_count_row(payload) {
+                    self.unit_count_evidence(game, payload)
+                } else {
+                    Err(String::new())
+                }
+            });
+            if let Ok(evidence) = cross_actor_count_ev {
+                let (phase_before, memory_before, turn_number) =
+                    (game.current_phase.py_name().to_string(), game.memory, game.turn_count);
+                self.notes.push(format!(
+                    "row {}: SelectCountEffect {} of P{actor} (recorder 0.2.0, no candidates) consumed \
+                     with no effect: {evidence}",
+                    self.cursor,
+                    payload.count.unwrap_or_default()
+                ));
+                self.cursor += 1;
+                return ReplayStepResult {
+                    step_number: self.cursor,
+                    player_id: actor,
+                    action_id: 0,
+                    phase_before,
+                    phase_after: game.current_phase.py_name().to_string(),
+                    memory_before,
+                    memory_after: game.memory,
+                    turn_number,
+                    is_game_over: game.game_over,
+                    winner_id: game.winner,
+                    divergences: Vec::new(),
+                };
+            }
+        }
+
+        // Cross-actor `<Overclock>` `SelectAttackEffect [(opp, -1)]` (`1204-g3`
+        // step 125): after the sacrifice deletion, our engine auto-declares the
+        // mandatory player-only `<Overclock>` attack and immediately parks the
+        // defender's `<Blocker>` / `[Counter]` / trigger prompt (`expected = opp`),
+        // before DCGO's redundant `SelectAttackEffect [(opp, -1)]` of `actor`
+        // arrives. Fold it BEFORE the cross-actor mismatch gate when an
+        // `<Overclock>` attack by `actor` onto that exact player is in flight.
+        if dcgo_folds
+            && payload.prompt == "SelectAttackEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && game.pending_selection.as_ref().is_some_and(|p| p.selecting_player != actor)
+            && payload.targets.as_deref().is_some_and(|ts| {
+                matches!(ts, [t] if t.frame == -1 && t.player != actor)
+                    && game.pending_attack.as_ref().is_some_and(|atk| {
+                        atk.is_overclock
+                            && atk.attacker.player == actor
+                            && matches!(
+                                atk.original_target,
+                                crate::selection::AttackTarget::Player(p) if p == ts[0].player
+                            )
+                    })
+            })
+        {
+            let (phase_before, memory_before, turn_number) =
+                (game.current_phase.py_name().to_string(), game.memory, game.turn_count);
+            self.notes.push(format!(
+                "row {}: P{actor}'s SelectAttackEffect (player target) consumed with no effect before defender's prompt: \
+                 the engine already declared the mandatory player-only <Overclock> attack automatically \
+                 (CR 4.3 §16-34-1; CardEffectCommons.OverclockProcess)",
+                self.cursor
+            ));
+            self.cursor += 1;
+            return ReplayStepResult {
+                step_number: self.cursor,
+                player_id: actor,
+                action_id: 0,
+                phase_before,
+                phase_after: game.current_phase.py_name().to_string(),
+                memory_before,
+                memory_after: game.memory,
+                turn_number,
+                is_game_over: game.game_over,
+                winner_id: game.winner,
+                divergences: Vec::new(),
+            };
+        }
+
+        // Official ruling Q7274 vs DCGO divergence (`1204-g3` step 167):
+        // after an immediate replacement has already prevented a leave/deletion
+        // (`is_post_cancel_replacement_window`), the engine still offers any
+        // remaining optional replacement in the same window, whereas DCGO stops
+        // asking once `willBeRemoveField == false` and moves directly to the
+        // next selection (another seat's prompt, or the same seat's non-bool
+        // post-window selection). Drain the post-cancel optional offer(s) when
+        // doing so lands on a prompt for `actor`.
+        if dcgo_folds
+            && (is_post_cancel_replacement_window(game) || is_vacuous_optional_replacement(game))
+        {
+            let parked_owner = game.pending_selection.as_ref().map(|p| p.selecting_player);
+            let answers_replacement_order = payload.prompt == "MultipleSkills"
+                && game.pending_selection.as_ref().is_some_and(|p| {
+                    p.selecting_player == actor
+                        && matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                        && p.prompt == REPLACEMENT_ORDER_PROMPT
+                });
+            let same_actor_non_bool = parked_owner == Some(actor)
+                && payload.prompt != "generic_bool"
+                && payload.bool_value.is_none()
+                && !answers_replacement_order;
+            if parked_owner != Some(actor) || same_actor_non_bool {
+                let mut probe = game.clone();
+                if drain_post_cancel_replacements(&mut probe) {
+                    let lands_on_actor = probe
+                        .pending_selection
+                        .as_ref()
+                        .is_some_and(|q| q.selecting_player == actor)
+                        || (probe.pending_selection.is_none()
+                            && current_decision_player(&probe) == actor);
+                    if lands_on_actor {
+                        let was_owner = parked_owner.unwrap_or(actor);
+                        *game = probe;
+                        self.notes.push(format!(
+                            "row {}: drained P{was_owner}'s post-cancel Q7274 / vacuous optional replacement(s) before P{actor}'s {}",
+                            self.cursor, payload.prompt
+                        ));
+                    }
+                }
+            }
+        }
+
         if let Some(pending) = game.pending_selection.as_ref() {
             if pending.selecting_player != actor {
                 // An unstamped `OptionalSkill False` from `actor` after an
@@ -4246,8 +6761,38 @@ impl ReplayDriver {
                                     && !activity.iter().any(|s| s.contains("EX12-074")))
                                 || (Self::has_vacuous_bt26_001_add_to_deck_trigger(game, actor)
                                     && !activity.iter().any(|s| s.contains("BT26-001")))
+                                || Self::vacuous_dcgo_optional_card(game, actor)
+                                    .is_some_and(|cid| !activity.iter().any(|s| s.contains(cid)))
                         });
-                if !fizzled_decline_before_other_seat {
+                // `BT17-023` Lobomon (`BT17_023.cs:130-163`, `1124-g12` step 52):
+                // DCGO's `CanActivateCondition` checks only `IsDigimon && ContainsTraits("Hybrid")`
+                // in hand (not `CanPlayCardTargetFrame`), so P0 clicking `OptionalSkill True`
+                // fizzles immediately with 0 prompts while our engine already skipped it and
+                // parked the opponent's prompt (`BT26-092`).
+                let vacuous_accept_before_other_seat = dcgo_folds
+                    && payload.unstamped
+                    && payload.prompt == "generic_bool"
+                    && payload.bool_value == Some(true)
+                    && self
+                        .source
+                        .steps()
+                        .get(self.cursor as usize + 1)
+                        .is_some_and(|s| s.actor == pending.selecting_player)
+                    && game.player(actor).battle_area.iter().any(|p| {
+                        p.is_digimon(&game.card_data)
+                            && p.top_card().card_id(&game.card_data) == "BT17-023"
+                    })
+                    && Self::unstamped_window(&game.events, self.unstamped_window_start)
+                        .is_ok_and(|w| !effect_activity(w, actor).iter().any(|s| s.contains("BT17-023")));
+                if !fizzled_decline_before_other_seat && !vacuous_accept_before_other_seat {
+                    let src = game
+                        .card_data_for_handle(pending.source_card)
+                        .map(|d| d.card_id.as_str())
+                        .unwrap_or("?");
+                    self.notes.push(format!(
+                        "row {}: P{actor}'s {} met parked {:?} P{} ({src}, optional={}, valid={:?}) '{}'",
+                        self.cursor, payload.prompt, pending.kind, pending.selecting_player, pending.is_optional, pending.valid_action_ids, pending.prompt
+                    ));
                     self.divergences.push(Divergence {
                         step: self.cursor,
                         action_id: 0,
@@ -4321,31 +6866,200 @@ impl ReplayDriver {
             }
         }
 
+        // Trailing `generic_bool` (e.g. `BT25-078` Gazimon after `order_remainder`,
+        // or `BT24-058` Blimpmon before `order_remainder`'s top/bottom `EffectChoice`)
+        // already read ahead by `probe_branch_for_row` to select the engine branch.
+        if dcgo_folds
+            && payload.prompt == "generic_bool"
+            && !payload.unstamped
+            && CONSUMED_BRANCH_BOOL_ROW.with(|c| c.get() == Some(self.cursor))
+        {
+            CONSUMED_BRANCH_BOOL_ROW.with(|c| c.set(None));
+            let phase_before = game.current_phase.py_name().to_string();
+            let memory_before = game.memory;
+            let turn_number = game.turn_count;
+            self.cursor += 1;
+            return ReplayStepResult {
+                step_number: self.cursor,
+                player_id: actor,
+                action_id: 0,
+                phase_before,
+                phase_after: game.current_phase.py_name().to_string(),
+                memory_before,
+                memory_after: game.memory,
+                turn_number,
+                is_game_over: game.game_over,
+                winner_id: game.winner,
+                divergences: Vec::new(),
+            };
+        }
+
         // DCGO's BT25-087 menu uses values 1 = suspend and place,
         // 2 = suspend only, 3 = decline. The engine's optional trigger
-        // exposes the first and third choices; do not infer value 2.
-        if dcgo_folds && payload.prompt == "generic_int" && payload.int_value == Some(3)
+        // exposes the first and third choices (either as a 1-entry TriggerOrder
+        // or a direct Replacement accept/decline prompt); do not infer value 2.
+        if dcgo_folds
+            && payload.prompt == "generic_int"
+            && matches!(payload.int_value, Some(1) | Some(3))
             && game.pending_selection.as_ref().is_some_and(|p| {
-                matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
-                    && p.is_optional && p.selecting_player == actor
-                    && p.effect_choices.as_ref().is_some_and(|entries| {
-                        entries.len() == 1 && entries[0].timing == Some(crate::enums::EffectTiming::OnAddToHand)
-                            && entries[0].source_card.and_then(|c| game.card_data_for_handle(c))
-                                .is_some_and(|d| d.card_id == "BT25-087")
-                    })
+                p.is_optional
+                    && p.selecting_player == actor
+                    && ((matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                        && p.effect_choices.as_ref().is_some_and(|entries| {
+                            entries.len() == 1
+                                && entries[0].timing == Some(crate::enums::EffectTiming::OnAddToHand)
+                                && entries[0]
+                                    .source_card
+                                    .and_then(|c| game.card_data_for_handle(c))
+                                    .is_some_and(|d| d.card_id == "BT25-087")
+                        }))
+                        || (matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                            && game
+                                .card_data_for_handle(p.source_card)
+                                .is_some_and(|d| d.card_id == "BT25-087")))
+            })
+        {
+            let chosen = if payload.int_value == Some(1) {
+                let p = game.pending_selection.as_ref().unwrap();
+                if matches!(p.kind, crate::selection::SelectionKind::Replacement) {
+                    crate::action::space::REPLACEMENT_ACCEPT
+                } else {
+                    p.effect_choices
+                        .as_ref()
+                        .and_then(|e| e.first())
+                        .map(|e| e.action_id)
+                        .unwrap_or(crate::action::space::PASS)
+                }
+            } else {
+                crate::action::space::PASS
+            };
+            let phase_before = game.current_phase.py_name().to_string();
+            let memory_before = game.memory;
+            let turn_number = game.turn_count;
+            game.decode_action(chosen, actor);
+            self.cursor += 1;
+            return ReplayStepResult {
+                step_number: self.cursor, player_id: actor, action_id: chosen,
+                phase_before, phase_after: game.current_phase.py_name().to_string(),
+                memory_before, memory_after: game.memory, turn_number,
+                is_game_over: game.game_over, winner_id: game.winner, divergences: Vec::new(),
+            };
+        }
+
+        // DCGO2's BT27 Tamer menus (`BT27-089` OnAddToHand, `BT27-096`
+        // OnDiscardHand, `BT27-098` OnDestroyedAnyone) use a 3-way int menu
+        // with no preceding `generic_bool`: 1 = suspend and place, 2 = suspend
+        // only (don't place), 3 = don't activate/suspend. The engine models
+        // this as `optional: true` + `activation_cost: suspend_self` (1-entry
+        // optional `TriggerOrder` or `Replacement` outer gate) followed by a
+        // 2-way `EffectChoice` ("Place..." = 30, "Don't place" = 31). Map 3 to
+        // declining the trigger (`PASS`), and 1/2 to accepting the trigger and
+        // letting the row fall through to the inner `EffectChoice` (or consuming
+        // the row if deck was empty so no `EffectChoice` opened).
+        if dcgo_folds
+            && payload.prompt == "generic_int"
+            && !payload.unstamped
+            && matches!(payload.int_value, Some(0) | Some(1) | Some(2) | Some(3))
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                let matches_tamer = |card_id: &str, timing: Option<crate::enums::EffectTiming>| {
+                    match payload.int_value {
+                        Some(0) => matches!(
+                            (card_id, timing),
+                            ("BT27-104", Some(crate::enums::EffectTiming::EndOfYourTurn) | None)
+                        ),
+                        Some(1) | Some(2) => matches!(
+                            (card_id, timing),
+                            ("BT27-089", Some(crate::enums::EffectTiming::OnAddToHand) | None)
+                                | ("BT27-096", Some(crate::enums::EffectTiming::OnDiscardHand) | None)
+                                | ("BT27-098", Some(crate::enums::EffectTiming::OnAnyDeletion) | None)
+                                | ("BT27-104", Some(crate::enums::EffectTiming::EndOfYourTurn) | None)
+                        ),
+                        Some(3) => matches!(
+                            (card_id, timing),
+                            ("BT27-089", Some(crate::enums::EffectTiming::OnAddToHand) | None)
+                                | ("BT27-096", Some(crate::enums::EffectTiming::OnDiscardHand) | None)
+                                | ("BT27-098", Some(crate::enums::EffectTiming::OnAnyDeletion) | None)
+                        ),
+                        _ => false,
+                    }
+                };
+                p.is_optional
+                    && p.selecting_player == actor
+                    && ((matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                        && p.effect_choices.as_ref().is_some_and(|entries| {
+                            entries.len() == 1
+                                && entries[0]
+                                    .source_card
+                                    .and_then(|c| game.card_data_for_handle(c))
+                                    .is_some_and(|d| matches_tamer(&d.card_id, entries[0].timing))
+                        }))
+                        || (matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                            && game
+                                .card_data_for_handle(p.source_card)
+                                .is_some_and(|d| matches_tamer(&d.card_id, None))))
             })
         {
             let phase_before = game.current_phase.py_name().to_string();
             let memory_before = game.memory;
             let turn_number = game.turn_count;
-            game.decode_action(crate::action::space::PASS, actor);
-            self.cursor += 1;
-            return ReplayStepResult {
-                step_number: self.cursor, player_id: actor, action_id: crate::action::space::PASS,
-                phase_before, phase_after: game.current_phase.py_name().to_string(),
-                memory_before, memory_after: game.memory, turn_number,
-                is_game_over: game.game_over, winner_id: game.winner, divergences: Vec::new(),
+            let src_card = game.pending_selection.as_ref().and_then(|p| {
+                if matches!(p.kind, crate::selection::SelectionKind::TriggerOrder) {
+                    p.effect_choices.as_ref().and_then(|e| e.first()).and_then(|e| e.source_card)
+                } else {
+                    Some(p.source_card)
+                }
+            });
+            if matches!(payload.int_value, Some(0) | Some(3)) {
+                game.decode_action(crate::action::space::PASS, actor);
+                self.cursor += 1;
+                return ReplayStepResult {
+                    step_number: self.cursor,
+                    player_id: actor,
+                    action_id: crate::action::space::PASS,
+                    phase_before,
+                    phase_after: game.current_phase.py_name().to_string(),
+                    memory_before,
+                    memory_after: game.memory,
+                    turn_number,
+                    is_game_over: game.game_over,
+                    winner_id: game.winner,
+                    divergences: Vec::new(),
+                };
+            }
+            let accept_action = {
+                let p = game.pending_selection.as_ref().unwrap();
+                if matches!(p.kind, crate::selection::SelectionKind::Replacement) {
+                    crate::action::space::REPLACEMENT_ACCEPT
+                } else {
+                    p.effect_choices
+                        .as_ref()
+                        .and_then(|e| e.first())
+                        .map(|e| e.action_id)
+                        .unwrap_or(crate::action::space::PASS)
+                }
             };
+            game.decode_action(accept_action, actor);
+            let parked_inner_choice = game.pending_selection.as_ref().is_some_and(|q| {
+                q.selecting_player == actor
+                    && matches!(q.kind, crate::selection::SelectionKind::EffectChoice)
+                    && src_card.is_none_or(|h| q.source_card == h)
+            });
+            if !parked_inner_choice {
+                self.cursor += 1;
+                return ReplayStepResult {
+                    step_number: self.cursor,
+                    player_id: actor,
+                    action_id: accept_action,
+                    phase_before,
+                    phase_after: game.current_phase.py_name().to_string(),
+                    memory_before,
+                    memory_after: game.memory,
+                    turn_number,
+                    is_game_over: game.game_over,
+                    winner_id: game.winner,
+                    divergences: Vec::new(),
+                };
+            }
         }
 
         // An UNSTAMPED yes/no (`SelectionRow::unstamped`): a remote seat's
@@ -4372,6 +7086,30 @@ impl ReplayDriver {
                         break;
                     };
                     if who != actor || payload.engine_action == Some(id) {
+                        break;
+                    }
+                    // If the very next recorded row is `actor`'s own explicit pick
+                    // answering this exact parked prompt (e.g. `raw-20261124T071011Z#g3`
+                    // step 89: unstamped `generic_bool false` declining fizzled `EX12-074`,
+                    // followed immediately by step 90 `SelectPermanentEffect (1,0)`
+                    // answering `EX12-045`'s 1-target `OppField`), DCGO did NOT skip
+                    // this prompt — leave it for step 90!
+                    let next_row_answers_lone_pick = self
+                        .source
+                        .steps()
+                        .get(self.cursor as usize + 1)
+                        .and_then(|s| s.selection.as_ref())
+                        .is_some_and(|next| {
+                            next.actor == actor
+                                && next.prompt != "MultipleSkills"
+                                && next.prompt != "generic_bool"
+                                && next.targets.as_ref().is_some_and(|t| !t.is_empty())
+                                && {
+                                    let remapped = self.remap_target_row_with_identity(game, next);
+                                    super::selection_resolve::resolve_next(game, &remapped, 0) == Ok(Some(id))
+                                }
+                        });
+                    if next_row_answers_lone_pick {
                         break;
                     }
                     game.decode_action(id, who);
@@ -4426,6 +7164,78 @@ impl ReplayDriver {
                             winner_id: game.winner,
                             divergences: Vec::new(),
                         };
+                    }
+                    // Single `OptionalSkill False` before a turn change / action
+                    // row / other seat's selection (`1124-g3`, `1208-g9`): DCGO
+                    // offered only 1 of our pooled optional triggers, the player
+                    // declined it, and control moved on. Prove via a clone that
+                    // PASSing the optional TriggerOrder advances cleanly to the
+                    // next recorded step's actor/phase.
+                    if let Some(next_step) = steps.get(cur + 1) {
+                        let hands_off = match next_step.selection.as_ref() {
+                            None => true,
+                            Some(sel) => sel.actor != actor,
+                        };
+                        if hands_off {
+                            let mut probe = game.clone();
+                            probe.decode_action(crate::action::space::PASS, actor);
+                            let matches_next = match next_step.selection.as_ref() {
+                                None => {
+                                    probe.pending_selection.is_none()
+                                        && (next_step.actor == probe.turn_player()
+                                            || next_step.action_id == crate::action::space::CONCEDE_GAME
+                                            || next_step.phase == probe.current_phase.py_name())
+                                }
+                                Some(sel) => {
+                                    probe
+                                        .pending_selection
+                                        .as_ref()
+                                        .is_some_and(|q| q.selecting_player == sel.actor)
+                                        || (probe.pending_selection.is_none()
+                                            && probe.turn_player() == sel.actor)
+                                }
+                            };
+                            if matches_next {
+                                let (phase_before, memory_before) =
+                                    (game.current_phase.py_name().to_string(), game.memory);
+                                let order_cards = game
+                                    .pending_selection
+                                    .as_ref()
+                                    .and_then(|p| p.effect_choices.as_ref())
+                                    .map(|cs| {
+                                        cs.iter()
+                                            .map(|c| {
+                                                c.source_card
+                                                    .and_then(|h| game.card_data_for_handle(h))
+                                                    .map(|d| d.card_id.as_str())
+                                                    .unwrap_or("?")
+                                            })
+                                            .collect::<Vec<_>>()
+                                            .join(",")
+                                    })
+                                    .unwrap_or_default();
+                                *game = probe;
+                                self.notes.push(format!(
+                                    "row {}: unstamped generic_bool false of P{actor} declined optional \
+                                     {n}-entry TriggerOrder [{order_cards}] before next step (P{}, {})",
+                                    self.cursor, next_step.actor, next_step.phase
+                                ));
+                                self.cursor += 1;
+                                return ReplayStepResult {
+                                    step_number: self.cursor,
+                                    player_id: actor,
+                                    action_id: crate::action::space::PASS,
+                                    phase_before,
+                                    phase_after: game.current_phase.py_name().to_string(),
+                                    memory_before,
+                                    memory_after: game.memory,
+                                    turn_number: game.turn_count,
+                                    is_game_over: game.game_over,
+                                    winner_id: game.winner,
+                                    divergences: Vec::new(),
+                                };
+                            }
+                        }
                     }
                 }
             }
@@ -4522,6 +7332,67 @@ impl ReplayDriver {
                             }
                         }
                     }
+                    // No-pick counterpart (`1119-g2` step 53..54): DCGO asks an
+                    // unpayable optional trigger (`EX11-035` `[All Turns]` when
+                    // hand holds 0 valid `[Avian]/[Bird]` cards; `EX11_035.cs:140`
+                    // omits the hand check) which the player declines (`false`),
+                    // followed immediately by `actor`'s `unstamped generic_bool true`
+                    // accepting a no-pick optional gate (`EX11-032` inherited
+                    // unsuspend) and then a non-selection (e.g. a Main action).
+                    // Prove it strictly: `yes_opt` is a concrete accept id whose
+                    // resolution completes with no follow-up prompt, while
+                    // declining the parked gate leaves NO prompt and NO post-decline
+                    // effect activity of `actor` (guaranteeing `cur + 1: true`
+                    // would diverge).
+                    let next_after_is_not_actor_selection = steps
+                        .get(cur + 2)
+                        .is_none_or(|s| s.selection.as_ref().is_none_or(|sel| sel.actor != actor));
+                    if next_is_true && pick_after.is_none() && next_after_is_not_actor_selection {
+                        if let Some(yes_id) = yes_opt {
+                            let mut accept_probe = game.clone();
+                            accept_probe.decode_action(yes_id, actor);
+                            if accept_probe.pending_selection.is_none() {
+                                let events_before = game.events.len();
+                                let mut decline_probe = game.clone();
+                                decline_probe.decode_action(crate::action::space::PASS, actor);
+                                let no_post_decline_activity = decline_probe
+                                    .events
+                                    .get(events_before..)
+                                    .is_some_and(|w| effect_activity(w, actor).is_empty());
+                                if decline_probe.pending_selection.is_none() && no_post_decline_activity {
+                                    let (phase_before, memory_before) =
+                                        (game.current_phase.py_name().to_string(), game.memory);
+                                    let parked = game
+                                        .pending_selection
+                                        .as_ref()
+                                        .map(|p| format!("{:?} '{}'", p.kind, p.prompt))
+                                        .unwrap_or_default();
+                                    self.notes.push(format!(
+                                        "row {}: unstamped generic_bool false of P{actor} consumed with no effect \
+                                         before P{actor}'s {parked}: the following standalone generic_bool true is \
+                                         answered only by accepting {parked} (declining leaves no prompt or activity), \
+                                         proving this decline belonged to a preceding DCGO optional trigger the engine \
+                                         pre-filtered as unpayable",
+                                        self.cursor
+                                    ));
+                                    self.cursor += 1;
+                                    return ReplayStepResult {
+                                        step_number: self.cursor,
+                                        player_id: actor,
+                                        action_id: 0,
+                                        phase_before,
+                                        phase_after: game.current_phase.py_name().to_string(),
+                                        memory_before,
+                                        memory_after: game.memory,
+                                        turn_number: game.turn_count,
+                                        is_game_over: game.game_over,
+                                        winner_id: game.winner,
+                                        divergences: Vec::new(),
+                                    };
+                                }
+                            }
+                        }
+                    }
                 }
             }
             let next = self
@@ -4533,14 +7404,92 @@ impl ReplayDriver {
             // The window starts where the last decision began; a start past the
             // end of the log is a window the replay does not know, never the
             // whole log (`unstamped_window`).
+            let prev_chosen_card: Option<&str> = self
+                .cursor
+                .checked_sub(1)
+                .and_then(|idx| self.source.steps().get(idx as usize))
+                .and_then(|s| s.selection.as_ref())
+                .filter(|prev| {
+                    prev.actor == actor
+                        && prev.prompt == "MultipleSkills"
+                        && prev.int_value.is_some_and(|v| v >= 0)
+                })
+                .and_then(|prev| prev.chosen_effect_card.as_deref())
+                .filter(|c| !c.is_empty());
             let classified = match Self::unstamped_window(&game.events, self.unstamped_window_start) {
-                Ok(window) => Self::classify_unstamped_answer(game, actor, value, next, self.cursor, window),
+                Ok(window) => Self::classify_unstamped_answer_with_prev(
+                    game,
+                    actor,
+                    value,
+                    next,
+                    self.cursor,
+                    window,
+                    prev_chosen_card,
+                ),
                 Err(reason) => UnstampedAnswer::Halt(format!("row {}: {reason}", self.cursor)),
+            };
+            let counter_field_card = if value
+                && game.pending_selection.as_ref().is_some_and(|p| {
+                    p.selecting_player == actor
+                        && matches!(p.kind, crate::selection::SelectionKind::Hand)
+                        && p.prompt == "Counter (blast / option / field ability)"
+                }) {
+                let target_aid = match &classified {
+                    UnstampedAnswer::Apply(Some(id)) => Some(*id),
+                    _ => None,
+                };
+                target_aid.and_then(|aid| {
+                    game.pending_selection_resume
+                        .as_ref()
+                        .and_then(|rs| rs.frames.last())
+                        .and_then(|f| match f {
+                            crate::resume::ResumeFrame::CounterSelection(st) => Some(st),
+                            _ => None,
+                        })
+                        .and_then(|st| {
+                            st.valid_action_ids
+                                .iter()
+                                .zip(&st.candidates)
+                                .find(|(&a, _)| a == aid)
+                                .and_then(|(_, c)| match c {
+                                    crate::combat::CounterCandidate::FieldAbility { perm_index } => game
+                                        .players
+                                        .get(actor as usize)
+                                        .and_then(|pl| pl.battle_area.get(*perm_index as usize))
+                                        .map(|perm| perm.top_card().handle()),
+                                    _ => None,
+                                })
+                        })
+                })
+            } else {
+                None
             };
             let answer = match classified {
                 UnstampedAnswer::Apply(answer) => {
                     if let Some(id) = answer {
                         game.decode_action(id, actor);
+                        // Activating an optional `[Counter]` field ability
+                        // (`EX12-057`, `1124-g34` step 148) via DCGO's single
+                        // `OptionalSkill true` selects the Counter candidate
+                        // AND parks the effect's own `Replacement` accept gate;
+                        // accept that paired gate in the same step when no
+                        // second `generic_bool` row follows.
+                        if let Some(src_handle) = counter_field_card {
+                            let next_is_actors_bool = next.is_some_and(|n| {
+                                n.actor == actor && n.unstamped && n.prompt == "generic_bool"
+                            });
+                            if !next_is_actors_bool
+                                && game.pending_selection.as_ref().is_some_and(|p| {
+                                    p.selecting_player == actor
+                                        && p.is_optional
+                                        && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                                        && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                                        && p.source_card == src_handle
+                                })
+                            {
+                                game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                            }
+                        }
                     }
                     answer
                 }
@@ -4745,14 +7694,40 @@ impl ReplayDriver {
             )
             && payload.targets.as_deref().is_some_and(|ts| {
                 matches!(ts, [t] if t.frame == -1 && t.player != actor)
-                    && game.pending_attack.as_ref().is_some_and(|atk| {
+                    && (game.pending_attack.as_ref().is_some_and(|atk| {
                         atk.is_overclock
                             && atk.attacker.player == actor
                             && matches!(
                                 atk.original_target,
                                 crate::selection::AttackTarget::Player(p) if p == ts[0].player
                             )
-                    })
+                    }) || (game.pending_attack.is_none()
+                        && game.pending_selection.is_none()
+                        && self
+                            .cursor
+                            .checked_sub(1)
+                            .and_then(|i| self.source.steps().get(i as usize))
+                            .is_some_and(|prev| prev.selection.is_some())
+                        && {
+                            // `unstamped_window_start` was already bumped at the
+                            // top of `step()` for this row, so scan back from the
+                            // tail of `game.events` past end-of-attack / turn-pass
+                            // bookkeeping until the last action/attack event.
+                            game.events.iter().rev().take(32).find_map(|ev| match ev {
+                                crate::events::GameEvent::Attack {
+                                    player,
+                                    target_field_index: None,
+                                    target_player: Some(tp),
+                                    ..
+                                } => Some(*player == actor && *tp == ts[0].player),
+                                crate::events::GameEvent::Attack { .. }
+                                | crate::events::GameEvent::Play { effect_initiated: false, .. }
+                                | crate::events::GameEvent::Digivolve { .. }
+                                | crate::events::GameEvent::Hatch { .. }
+                                | crate::events::GameEvent::BreedingMove { .. } => Some(false),
+                                _ => None,
+                            }) == Some(true)
+                        }))
             })
         {
             self.notes.push(format!(
@@ -4864,6 +7839,80 @@ impl ReplayDriver {
             }
         }
 
+        // P-206 Digital Gate Open `[Security]` (`1124-g10` step 168):
+        // P-206.yaml models "You may play 1 Digimon (cost <= 3) from hand or trash
+        // free" as TWO EffectChoices: ["Play Digimon", "Decline"] followed by
+        // ["From hand", "From trash"]. DCGO skips the outer Play/Decline prompt
+        // (its hand/trash pick is `canNoSelect: true`) and sends the stamped
+        // `"From hand" / "From trash"` `generic_bool` directly followed by the
+        // card pick. Accept `"Play Digimon"` and resolve the zone bool on the
+        // inner `["From hand", "From trash"]` choice BEFORE `stamped_bool_meaning_mismatch`.
+        if dcgo_folds
+            && payload.prompt == "generic_bool"
+            && !payload.unstamped
+            && payload.engine_action.is_none()
+            && payload.bool_value.is_some()
+            && payload.card_ids.is_none()
+            && payload.targets.is_none()
+            && payload.int_value.is_none()
+            && payload.count.is_none()
+            && payload.cancel != Some(true)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                    && p.prompt == "You may play 1 Digimon card (play cost 3 or less) without paying the cost"
+                    && p.valid_action_ids.len() == 2
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "P-206")
+            })
+            && self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|n| {
+                    n.actor == actor
+                        && (n.card_ids.as_ref().is_some_and(|c| !c.is_empty()) || n.cancel == Some(true))
+                })
+        {
+            let accept_act = game.pending_selection.as_ref().unwrap().valid_action_ids[0];
+            let mut probe = game.clone();
+            probe.decode_action(accept_act, actor);
+            let zone_act = probe.pending_selection.as_ref().and_then(|q| {
+                if q.selecting_player != actor {
+                    return None;
+                }
+                super::selection_resolve::mode_bool_branches(&probe, q)
+                    .map(|(t_act, f_act)| if payload.bool_value.unwrap() { t_act } else { f_act })
+            });
+            if let Some(za) = zone_act {
+                let (phase_before, memory_before) = (game.current_phase.py_name().to_string(), game.memory);
+                probe.decode_action(za, actor);
+                *game = probe;
+                self.set_pick_zone_hint(actor);
+                self.notes.push(format!(
+                    "row {}: accepted P-206 [Security] Play/Decline gate and mapped stamped zone generic_bool {} onto From hand / From trash",
+                    self.cursor,
+                    payload.bool_value.unwrap()
+                ));
+                self.cursor += 1;
+                return ReplayStepResult {
+                    step_number: self.cursor,
+                    player_id: actor,
+                    action_id: za,
+                    phase_before,
+                    phase_after: game.current_phase.py_name().to_string(),
+                    memory_before,
+                    memory_after: game.memory,
+                    turn_number: game.turn_count,
+                    is_game_over: game.game_over,
+                    winner_id: game.winner,
+                    divergences: Vec::new(),
+                };
+            }
+        }
+
         // What a PvP `generic_bool` may answer. See `stamped_bool_meaning_mismatch`.
         if dcgo_folds {
             if let Some(reason) = self.stamped_bool_meaning_mismatch(game, payload) {
@@ -4880,6 +7929,62 @@ impl ReplayDriver {
             }
         }
 
+        // `BT25-085` BeelStarmon `[WD][WA][Counter][OPT]` unsuspend
+        // (`BT25_085.cs`, `1129-g18` step 113): DCGO asks `SelectPermanentEffect
+        // (canNoSelect: true)` then `SelectCardEffect (Mode.Discard, canNoSelect:
+        // true)` and calls `RemoveUse()` if the player cancels the card pick.
+        // Our engine models the opt-out on the outer optional gate (`PASS`
+        // refunds OPT) and makes the inner source trash mandatory once accepted.
+        // When DCGO picks a host permanent and immediately cancels the follow-up
+        // `SelectCardEffect`, decline the outer gate (`PASS`) and consume both rows.
+        if dcgo_folds
+            && payload.prompt == "SelectPermanentEffect"
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.card_ids.is_none()
+            && payload.targets.as_ref().is_some_and(|ts| ts.len() == 1 && ts[0].player == actor && ts[0].frame >= 0)
+            && Self::is_outer_optional_gate(game)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "BT25-085")
+            })
+            && self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|n| {
+                    n.actor == actor
+                        && n.prompt == "SelectCardEffect"
+                        && n.cancel == Some(true)
+                        && n.card_ids.as_ref().is_none_or(|c| c.is_empty())
+                })
+        {
+            let (phase_before, memory_before) = (game.current_phase.py_name().to_string(), game.memory);
+            game.decode_action(crate::action::space::PASS, actor);
+            self.notes.push(format!(
+                "row {}..{}: folded DCGO BT25-085 host SelectPermanentEffect + cancelled SelectCardEffect into outer-gate PASS (refunding OPT)",
+                self.cursor,
+                self.cursor + 1
+            ));
+            self.cursor += 2;
+            return ReplayStepResult {
+                step_number: self.cursor,
+                player_id: actor,
+                action_id: crate::action::space::PASS,
+                phase_before,
+                phase_after: game.current_phase.py_name().to_string(),
+                memory_before,
+                memory_after: game.memory,
+                turn_number: game.turn_count,
+                is_game_over: game.game_over,
+                winner_id: game.winner,
+                divergences: Vec::new(),
+            };
+        }
+
         // DCGO folds a "you may" gate into the pick itself (`canNoSelect`): the
         // effect is registered non-optional, so there is no `OptionalSkill` row -
         // an affirmative pick row IS the acceptance. Our engine models the same
@@ -4890,6 +7995,175 @@ impl ReplayDriver {
         // prompt. A cancel row (decline) is left to resolve as the PASS.
         if dcgo_folds {
             accept_outer_gate_for_pick(game, payload);
+        }
+
+        // Forced 2-of-2 DNA `AnyField` selection (`1119-g11`, `BT23-027` ->
+        // `BT25-038`): when `select_dna_pair` (`ResumeSelectKind::DnaPairLeft`)
+        // parks `AnyField` with exactly 2 legal materials `[a0, a1]`, DCGO's
+        // `DNADigivolvePermanentsIntoHandOrTrashCard` auto-selects the unique
+        // pair without emitting a `SelectPermanentEffect` row and proceeds
+        // straight to the resulting DNA Digimon's prompt (e.g. `BT25-038`'s
+        // `generic_int 1`). Fold only when the row does not answer `AnyField`,
+        // picking `first` leaves `[second]` as the lone partner, and completing
+        // the DNA parks a prompt this row answers.
+        if dcgo_folds
+            && payload.targets.is_none()
+            && payload.cancel != Some(true)
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::AnyField)
+                    && p.valid_action_ids.len() == 2
+            })
+            && game.pending_selection_resume.as_ref().is_some_and(|r| {
+                matches!(
+                    r.frames.last(),
+                    Some(crate::resume::ResumeFrame::RunTail {
+                        select_kind: crate::resume::ResumeSelectKind::DnaPairLeft { .. },
+                        ..
+                    })
+                )
+            })
+            && resolve_next(game, payload, 0).is_err()
+        {
+            let ids = game
+                .pending_selection
+                .as_ref()
+                .map(|p| p.valid_action_ids.clone())
+                .unwrap_or_default();
+            if ids.len() == 2 {
+                for (first, second) in [(ids[0], ids[1]), (ids[1], ids[0])] {
+                    let mut probe = game.clone();
+                    probe.decode_action(first, actor);
+                    let lone_second = probe.pending_selection.as_ref().is_some_and(|q| {
+                        q.selecting_player == actor
+                            && matches!(q.kind, crate::selection::SelectionKind::AnyField)
+                            && q.valid_action_ids == [second]
+                    });
+                    if !lone_second {
+                        continue;
+                    }
+                    probe.decode_action(second, actor);
+                    self.answer_forced_single_ordering_prompt(&mut probe);
+                    let row_fits_after = matches!(resolve_next(&probe, payload, 0), Ok(Some(_)))
+                        || Self::int_menu_trigger_entry(&probe, payload, actor).is_some()
+                        || (folds_int_menu_row(payload)
+                            && probe.pending_selection.as_ref().is_some_and(|q| {
+                                q.selecting_player == actor
+                                    && matches!(q.kind, crate::selection::SelectionKind::UnionZone { .. })
+                                    && q.effect_choices.is_none()
+                                    && probe
+                                        .card_data_for_handle(q.source_card)
+                                        .is_some_and(|d| super::selection_resolve::dcgo_card_has_int_menu(&d.card_id))
+                            }))
+                        || (payload.prompt == "MultipleSkills"
+                            && probe.pending_selection.as_ref().is_some_and(|q| {
+                                q.selecting_player == actor
+                                    && matches!(q.kind, crate::selection::SelectionKind::TriggerOrder)
+                            }))
+                        || (probe.pending_selection.as_ref().is_some_and(|q| {
+                            q.is_optional
+                                && q.selecting_player == actor
+                                && q.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                        }) && {
+                            let mut accepted = probe.clone();
+                            accepted.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                            matches!(resolve_next(&accepted, payload, 0), Ok(Some(_)))
+                        });
+                    if row_fits_after {
+                        *game = probe;
+                        self.notes.push(format!(
+                            "row {}: folded forced 2-of-2 DNA AnyField pair ({first}, {second}) \
+                             that DCGO resolved without a selection row before P{actor}'s {}",
+                            self.cursor, payload.prompt
+                        ));
+                        break;
+                    }
+                }
+            }
+        }
+
+        // DCGO "From which area?" INT menu (`EX13-074`, `1205-143206-g1` step 21
+        // & `1205-143206-g4` step 18->19) arriving while our engine still parks
+        // the effect's outer optional accept/decline `Replacement` gate before
+        // its `UnionZone` (`HAND | TRASH`) pick. Probe accepting the gate: if it
+        // opens a hand-or-trash `UnionZone` (or fresh zone-card pick) of the same
+        // `dcgo_int_zone_menu` card, decline the gate on `dont` (when no pick
+        // follows) or accept the gate and consume the zone int when
+        // `hand_or_trash_int_menu` validates the next pick row.
+        if dcgo_folds
+            && folds_int_menu_row(payload)
+            && Self::is_outer_optional_gate(game)
+            && game.pending_selection.as_ref().is_some_and(|p| p.selecting_player == actor)
+        {
+            let gate_src = game.pending_selection.as_ref().map(|p| p.source_card);
+            let card_id = gate_src
+                .and_then(|h| game.card_data_for_handle(h))
+                .map(|d| d.card_id.clone())
+                .unwrap_or_default();
+            if let Some((_, _, dont)) = super::selection_resolve::dcgo_int_zone_menu(&card_id) {
+                let mut probe = game.clone();
+                probe.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                let opens_zone_union = probe.pending_selection.as_ref().is_some_and(|q| {
+                    q.selecting_player == actor
+                        && q.effect_choices.is_none()
+                        && Some(q.source_card) == gate_src
+                        && (matches!(&q.kind, crate::selection::SelectionKind::UnionZone { zones }
+                            if zones.contains(crate::selection::UnionZoneSet::HAND)
+                                && zones.contains(crate::selection::UnionZoneSet::TRASH))
+                            || super::selection_resolve::fresh_zone_card_pick_stands_for_zone_menu(&probe))
+                });
+                if opens_zone_union {
+                    let (phase_before, memory_before) = (game.current_phase.py_name().to_string(), game.memory);
+                    if dont == payload.int_value {
+                        let next_names_cards = self
+                            .source
+                            .steps()
+                            .get(self.cursor as usize + 1)
+                            .and_then(|s| s.selection.as_ref())
+                            .is_some_and(|n| {
+                                n.actor == actor
+                                    && n.int_value.is_none()
+                                    && n.bool_value.is_none()
+                                    && n.count.is_none()
+                                    && n.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+                            });
+                        if !next_names_cards {
+                            game.decode_action(crate::action::space::PASS, actor);
+                            self.cursor += 1;
+                            return ReplayStepResult {
+                                step_number: self.cursor,
+                                player_id: actor,
+                                action_id: crate::action::space::PASS,
+                                phase_before,
+                                phase_after: game.current_phase.py_name().to_string(),
+                                memory_before,
+                                memory_after: game.memory,
+                                turn_number: game.turn_count,
+                                is_game_over: game.game_over,
+                                winner_id: game.winner,
+                                divergences: Vec::new(),
+                            };
+                        }
+                    } else if matches!(self.hand_or_trash_int_menu(&probe, payload), Ok(None)) {
+                        *game = probe;
+                        self.set_pick_zone_hint(actor);
+                        self.cursor += 1;
+                        return ReplayStepResult {
+                            step_number: self.cursor,
+                            player_id: actor,
+                            action_id: crate::action::space::REPLACEMENT_ACCEPT,
+                            phase_before,
+                            phase_after: game.current_phase.py_name().to_string(),
+                            memory_before,
+                            memory_after: game.memory,
+                            turn_number: game.turn_count,
+                            is_game_over: game.game_over,
+                            winner_id: game.winner,
+                            divergences: Vec::new(),
+                        };
+                    }
+                }
+            }
         }
 
         // CHRONOMON: HOLY MODE (BT26-016)'s "From which area will you select a
@@ -4942,7 +8216,8 @@ impl ReplayDriver {
                 (matches!(&p.kind, crate::selection::SelectionKind::UnionZone { zones }
                     if zones.contains(crate::selection::UnionZoneSet::HAND)
                         && zones.contains(crate::selection::UnionZoneSet::TRASH))
-                    || super::selection_resolve::fresh_zone_card_pick_stands_for_zone_menu(game))
+                    || super::selection_resolve::fresh_zone_card_pick_stands_for_zone_menu(game)
+                    || super::selection_resolve::inflight_zone_card_pick_stands_for_zone_menu(game))
                     && p.effect_choices.is_none()
                     && p.selecting_player == actor
             })
@@ -5051,6 +8326,199 @@ impl ReplayDriver {
             };
         }
 
+        // Subject-indifferent multi-member deletion/departure batch subject
+        // prompt (`"Choose the impending deletion this effect processes"`,
+        // `replacement_deletion_batch.rs:141-178`). Non-cancelling would-leave
+        // subscribers (`BT22-052` "+2 memory", `BT20-091` "may play 1 Omekamon
+        // from hand", `1119-g5` step 174-177) never consult the chosen leaving
+        // subject and never mark any batch member prevented, so DCGO never asks
+        // which leaving Digimon the effect processes. Probe EVERY selectable
+        // subject `sid` on a clone: commit `subject_ids[0]` ONLY when every
+        // `sid` finishes the replacement body (either immediately, or after
+        // answering the body's inner prompt with `payload`) with the exact same
+        // post-body game state, event activity, and batch-member flags.
+        if dcgo_folds
+            && payload.engine_action.is_none()
+            && payload.cancel != Some(true)
+            && payload.targets.as_ref().is_none_or(|t| t.is_empty())
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && !p.is_optional
+                    && matches!(p.kind, crate::selection::SelectionKind::AnyField)
+                    && p.prompt == "Choose the impending deletion this effect processes"
+                    && p.valid_action_ids.len() >= 2
+            })
+        {
+            let subject_ids = game
+                .pending_selection
+                .as_ref()
+                .unwrap()
+                .valid_action_ids
+                .clone();
+            let base_parked_len = game.parked_replacement.len();
+            let ev0 = game.events.len();
+            let batch_members_fingerprint = |g: &Game| -> Option<String> {
+                let stack = g.pending_selection_resume.as_ref()?;
+                for frame in &stack.frames {
+                    if let crate::resume::ResumeFrame::OptionalReplacement(state) = frame {
+                        if let Some(w) = state.window.as_ref() {
+                            let dbg = format!("{w:?}");
+                            if let Some(start) = dbg.find("members: [") {
+                                let rest = &dbg[start..];
+                                if let Some(end) = rest.find("], pending_subject:") {
+                                    return Some(rest[..=end].to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+                None
+            };
+            let post_body_fingerprint = |g: &Game| {
+                let pending_sig = g.pending_selection.as_ref().map(|q| {
+                    let labels: Vec<String> = q
+                        .effect_choices
+                        .as_deref()
+                        .unwrap_or(&[])
+                        .iter()
+                        .map(|e| format!("{}:{}:{}", e.action_id, e.is_optional, e.label))
+                        .collect();
+                    (
+                        q.selecting_player,
+                        format!("{:?}", q.kind),
+                        q.is_optional,
+                        q.prompt.clone(),
+                        q.source_card,
+                        q.valid_action_ids.clone(),
+                        labels,
+                    )
+                });
+                let zones: Vec<_> = (0..2)
+                    .map(|pid| {
+                        let pl = g.player(pid);
+                        let board: Vec<_> = pl
+                            .battle_area
+                            .iter()
+                            .map(|p| {
+                                (
+                                    p.top_card().handle(),
+                                    p.is_suspended,
+                                    p.card_sources.len(),
+                                )
+                            })
+                            .collect();
+                        let hand: Vec<_> = pl.hand.iter().map(|c| c.handle()).collect();
+                        let mut trash: Vec<_> = pl.trash.iter().map(|c| c.handle()).collect();
+                        trash.sort_by_key(|h| h.0);
+                        (
+                            board,
+                            hand,
+                            trash,
+                            pl.security.len(),
+                            pl.breeding_area.as_ref().map(|p| p.top_card().handle()),
+                        )
+                    })
+                    .collect();
+                (
+                    g.memory,
+                    format!("{:?}", g.current_phase),
+                    g.turn_count,
+                    g.game_over,
+                    pending_sig,
+                    zones,
+                    effect_activity(&g.events[ev0..], 0),
+                    effect_activity(&g.events[ev0..], 1),
+                    batch_members_fingerprint(g),
+                )
+            };
+            // Case A: body finishes immediately on `decode_action(sid, actor)`.
+            let mut first_fp_a = None;
+            let mut all_a = true;
+            for &sid in &subject_ids {
+                let mut sub = game.clone();
+                sub.decode_action(sid, actor);
+                let still_subject = sub.pending_selection.as_ref().is_some_and(|q| {
+                    matches!(q.kind, crate::selection::SelectionKind::AnyField)
+                        && q.prompt == "Choose the impending deletion this effect processes"
+                });
+                if still_subject || sub.parked_replacement.len() > base_parked_len {
+                    all_a = false;
+                    break;
+                }
+                let fp = post_body_fingerprint(&sub);
+                if let Some(ref want) = first_fp_a {
+                    if &fp != want {
+                        all_a = false;
+                        break;
+                    }
+                } else {
+                    first_fp_a = Some(fp);
+                }
+            }
+            // Case B: body parks an inner prompt answered by `payload`, and
+            // stepping `payload` finishes the body identically for every `sid`.
+            let mut all_b = false;
+            if !all_a {
+                let mut first_inner_sig = None;
+                let mut first_fp_b = None;
+                all_b = true;
+                for &sid in &subject_ids {
+                    let mut sub = game.clone();
+                    sub.decode_action(sid, actor);
+                    let inner_sig = sub.pending_selection.as_ref().map(|q| {
+                        (
+                            q.selecting_player,
+                            format!("{:?}", q.kind),
+                            q.is_optional,
+                            q.prompt.clone(),
+                            q.source_card,
+                            q.valid_action_ids.clone(),
+                        )
+                    });
+                    let Ok(Some(act)) = super::selection_resolve::resolve_next_dcgo(&sub, payload, 0)
+                    else {
+                        all_b = false;
+                        break;
+                    };
+                    if let Some(ref want) = first_inner_sig {
+                        if inner_sig.as_ref() != Some(want) {
+                            all_b = false;
+                            break;
+                        }
+                    } else {
+                        first_inner_sig = inner_sig;
+                    }
+                    sub.decode_action(act, actor);
+                    if sub.parked_replacement.len() > base_parked_len {
+                        all_b = false;
+                        break;
+                    }
+                    let fp = post_body_fingerprint(&sub);
+                    if let Some(ref want) = first_fp_b {
+                        if &fp != want {
+                            all_b = false;
+                            break;
+                        }
+                    } else {
+                        first_fp_b = Some(fp);
+                    }
+                }
+            }
+            if all_a || all_b {
+                let src = game
+                    .pending_selection
+                    .as_ref()
+                    .and_then(|p| game.card_data_for_handle(p.source_card))
+                    .map(|d| d.card_id.clone())
+                    .unwrap_or_else(|| "?".into());
+                game.decode_action(subject_ids[0], actor);
+                self.notes.push(format!(
+                    "row {}: auto-answered subject-indifferent batch replacement subject prompt for {src} before P{actor}'s {}",
+                    self.cursor, payload.prompt
+                ));
+            }
+        }
+
         // A mandatory ONE-candidate field pick in front of a `MultipleSkills` row.
         // DCGO skips a pick with a single candidate (EX13-026 Kudamon's "place 1
         // face down under 1 of your [DATA SQUAD] Tamers" with one such Tamer), so
@@ -5088,6 +8556,31 @@ impl ReplayDriver {
                 game.decode_action(id, who);
                 self.answer_forced_single_ordering_prompt(game);
             }
+            // If a silent/lone prompt (e.g. a 1-entry cost-reduction EffectChoice
+            // or a 1-candidate OwnField/Trash pick left by an earlier trigger) is
+            // parked ahead of the actor's `TriggerOrder`, probe clearing it with
+            // `answer_lone_prompts_before_row`. Commit ONLY when clearing it lands
+            // directly on the actor's `TriggerOrder` / `REPLACEMENT_ORDER_PROMPT`
+            // so `MultipleSkills` dispatches cleanly instead of falling through to
+            // `resolve_next` after line 6035 (`1129-g13` step 11, `1124-g37` step 76).
+            if game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && !matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                    && !(matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                        && (p.prompt == REPLACEMENT_ORDER_PROMPT || p.prompt == PLAY_COST_ORDER_PROMPT))
+            }) {
+                let mut probe = game.clone();
+                self.answer_lone_prompts_before_row(&mut probe, payload, actor, self.cursor as usize);
+                self.answer_forced_single_ordering_prompt(&mut probe);
+                if probe.pending_selection.as_ref().is_some_and(|q| {
+                    q.selecting_player == actor
+                        && (matches!(q.kind, crate::selection::SelectionKind::TriggerOrder)
+                            || (matches!(q.kind, crate::selection::SelectionKind::EffectChoice)
+                                && (q.prompt == REPLACEMENT_ORDER_PROMPT || q.prompt == PLAY_COST_ORDER_PROMPT)))
+                }) {
+                    *game = probe;
+                }
+            }
         }
 
         // A card-less `MultipleSkills` index against an order prompt of 2+
@@ -5099,11 +8592,23 @@ impl ReplayDriver {
         // DCGO's 0 is the play, our 0 the delete). The actor's next recorded row
         // decides; see `remote_trigger_order_choice`. A row that does carry the
         // card keeps the path through `resolve_next`.
+        // `chosen_effect_card: Some("")` from a lingering / token effect when
+        // the parked order has no `TOKEN_` entry carries no usable card ID and
+        // must go through the card-less lookahead rather than positional
+        // `int_value` fallback (`raw-20261124T071011Z#g3` step 87).
+        let effective_card_less = payload.chosen_effect_card.is_none()
+            || (payload.chosen_effect_card.as_deref() == Some("")
+                && !game.pending_selection.as_ref().is_some_and(|p| {
+                    p.effect_choices.as_ref().is_some_and(|es| {
+                        es.iter()
+                            .any(|e| p.valid_action_ids.contains(&e.action_id) && e.label.starts_with("TOKEN_"))
+                    })
+                }));
         if dcgo_folds
             && !stamped_order_action
             && payload.prompt == "MultipleSkills"
             && payload.int_value.is_some_and(|v| v >= 0)
-            && payload.chosen_effect_card.is_none()
+            && effective_card_less
             && payload.card_ids.is_none()
             && payload.targets.is_none()
             && payload.cancel != Some(true)
@@ -5180,7 +8685,7 @@ impl ReplayDriver {
                         p.selecting_player == actor
                             && (matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
                                 || (matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
-                                    && p.prompt == REPLACEMENT_ORDER_PROMPT))
+                                    && (p.prompt == REPLACEMENT_ORDER_PROMPT || p.prompt == PLAY_COST_ORDER_PROMPT)))
                     })
                     .map(|p| {
                         p.effect_choices
@@ -5234,9 +8739,10 @@ impl ReplayDriver {
                         let prompt = game.pending_selection.as_ref().map(|p| p.prompt.as_str()).unwrap_or_default();
                         let index = payload.int_value.unwrap_or_default();
                         let reason = if verdict == LookaheadVerdict::AllRefuted {
+                            let detail = last_all_refuted_suffix();
                             format!(
                                 "MultipleSkills index {index} (chose {cid}'s effect): every entry {matching:?} of the \
-                                 order prompt '{prompt}' belongs to {cid}, and the rows that follow {REFUTED_ORDER}"
+                                 order prompt '{prompt}' belongs to {cid}, and the rows that follow {REFUTED_ORDER}{detail}"
                             )
                         } else {
                             format!(
@@ -5304,9 +8810,10 @@ impl ReplayDriver {
             .get(self.cursor as usize + 1)
             .and_then(|s| s.selection.as_ref())
             .is_some_and(|n| {
+                let n_remapped = self.remap_target_row_with_identity(game, n);
                 n.actor == actor
                     && n.prompt != "MultipleSkills"
-                    && (matches!(super::selection_resolve::resolve_next(game, n, 0), Ok(Some(_)))
+                    && (matches!(super::selection_resolve::resolve_next(game, &n_remapped, 0), Ok(Some(_)))
                         || (n.prompt == "generic_int"
                             && n.int_value.is_some()
                             && n.card_ids.is_none()
@@ -5325,9 +8832,15 @@ impl ReplayDriver {
                                                         .get(self.cursor as usize + 2)
                                                         .and_then(|s| s.selection.as_ref())
                                                         .is_some_and(|n2| {
+                                                            let n2_remapped =
+                                                                self.remap_target_row_with_identity(game, n2);
                                                             n2.actor == actor
                                                                 && matches!(
-                                                                    super::selection_resolve::resolve_next(game, n2, 0),
+                                                                    super::selection_resolve::resolve_next(
+                                                                        game,
+                                                                        &n2_remapped,
+                                                                        0
+                                                                    ),
                                                                     Ok(Some(_))
                                                                 )
                                                         })
@@ -5346,14 +8859,31 @@ impl ReplayDriver {
         // (BT21-001)'s digivolve pick met the second index).
         let chosen_by_previous_index = |p: &crate::selection::PendingSelection| {
             self.order_answer.is_some_and(|(at, src)| {
-                src == p.source_card && at < self.cursor && p.selecting_player == actor
+                src == p.source_card
+                    && at < self.cursor
+                    && p.selecting_player == actor
+                    && ((at + 1)..self.cursor).all(|k| {
+                        self.source
+                            .steps()
+                            .get(k as usize)
+                            .and_then(|s| s.selection.as_ref())
+                            .is_some_and(|s| {
+                                s.actor == actor
+                                    && s.unstamped
+                                    && s.prompt == "generic_bool"
+                                    && s.bool_value.is_some()
+                            })
+                    })
             })
         };
         let own_prompt_of_chosen_effect = |p: &crate::selection::PendingSelection| match payload
             .chosen_effect_card
             .as_deref()
         {
-            Some(cid) => super::selection_resolve::source_card_matches_dcgo_chosen_card(game, p.source_card, cid),
+            Some(cid) => {
+                !(matches!(p.kind, crate::selection::SelectionKind::Replacement) && chosen_by_previous_index(p))
+                    && super::selection_resolve::source_card_matches_dcgo_chosen_card(game, p.source_card, cid)
+            }
             None => {
                 !chosen_by_previous_index(p)
                     && (Self::is_outer_optional_gate(game) || game.pending_is_optional_activation() || next_row_answers_it)
@@ -5371,9 +8901,9 @@ impl ReplayDriver {
                 !matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
                     && p.selecting_player == actor
                     && own_prompt_of_chosen_effect(p)
-                    // a replacement order is DCGO's MultipleSkills panel too: the row's card answers it
+                    // a replacement or play-cost order is DCGO's MultipleSkills panel too: the row's card answers it
                     && !(matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
-                        && p.prompt == REPLACEMENT_ORDER_PROMPT
+                        && (p.prompt == REPLACEMENT_ORDER_PROMPT || p.prompt == PLAY_COST_ORDER_PROMPT)
                         && payload.chosen_effect_card.as_deref().is_some_and(|cid| {
                             p.effect_choices.as_ref().is_some_and(|es| {
                                 es.iter().any(|e| {
@@ -5435,7 +8965,17 @@ impl ReplayDriver {
         // [1, 1] arriving while an optional lone OwnField pick is parked,
         // raw-20261124T071011Z#g15 step 79): the count belongs to the prior
         // effect, not a later prompt proving the optional lone pick was taken.
-        if dcgo_folds && !is_unit_count_row(payload) && !is_forced_count_row(payload) {
+        if dcgo_folds
+            && !is_unit_count_row(payload)
+            && !is_forced_count_row(payload)
+            && !(is_candidateless_gt1_count_row(payload)
+                && (self.digivolve_cost_count_evidence(game, payload).is_ok()
+                    || (self
+                        .count_evidence
+                        .as_ref()
+                        .is_some_and(|b| b.row + 1 == self.cursor && game.de_digivolve_instances.wrapping_sub(b.de_instances) >= 1)
+                        && self.forced_count_evidence(game, payload).is_ok())))
+        {
             self.answer_lone_prompts_before_row(game, payload, actor, self.cursor as usize);
         }
 
@@ -5563,9 +9103,55 @@ impl ReplayDriver {
             && (game.pending_selection.as_ref().is_some_and(|p| {
                 matches!(&p.kind, crate::selection::SelectionKind::UnionZone { zones }
                     if zones.contains(crate::selection::UnionZoneSet::MATERIAL))
-            }) || payload.targets.as_ref().and_then(|t| t.first()).is_some_and(|t| {
-                source_multi_carrier_has_candidate(game, t)
-            }))
+            }) || {
+                let remapped = self.remap_target_row_with_identity(game, raw_payload);
+                remapped
+                    .targets
+                    .as_ref()
+                    .and_then(|t| t.first())
+                    .is_some_and(|t| {
+                        if source_multi_carrier_has_candidate(game, t) {
+                            return true;
+                        }
+                        // When DCGO prepends new duplicate copies while Rust
+                        // appends them (e.g. `EX10-064` x2 in `1129-g15` step 99),
+                        // positional fallback can map onto the empty copy if
+                        // `card_index` wasn't paired yet; accept the carrier row
+                        // if another copy of the same card ID on `t.player`'s
+                        // board holds a legal candidate AND the next row's card
+                        // resolves directly on the parked prompt.
+                        let Some(raw_t) = raw_payload.targets.as_ref().and_then(|ts| ts.first()) else {
+                            return false;
+                        };
+                        let recorded = if raw_t.player == 0 {
+                            raw_payload.board_p0.as_ref()
+                        } else {
+                            raw_payload.board_p1.as_ref()
+                        };
+                        let Some(want) = recorded.and_then(|r| r.get(raw_t.frame as usize)) else {
+                            return false;
+                        };
+                        let any_copy_has_cand = engine_board_ids(game, t.player)
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, id)| board_id_matches(want, id))
+                            .any(|(slot, _)| {
+                                let mut alt = t.clone();
+                                alt.frame = slot as i32;
+                                source_multi_carrier_has_candidate(game, &alt)
+                            });
+                        any_copy_has_cand
+                            && self
+                                .source
+                                .steps()
+                                .get(self.cursor as usize + 1)
+                                .and_then(|s| s.selection.as_ref())
+                                .is_some_and(|n| {
+                                    super::selection_resolve::resolve_next_dcgo(game, n, 0)
+                                        .is_ok_and(|a| a.is_some())
+                                })
+                    })
+            })
             && next_row_names_pick
             && self
                 .source
@@ -5594,6 +9180,96 @@ impl ReplayDriver {
         // unrelated permanent prompt, so it must not make the int look like a
         // narrowing step (BT25-085 Option: "Do not place a card" = 3).
         let generic_zone_int = zone_choice_int;
+        // BT25-092 Asuna Shiroki [Main]: "From hand" (true) / "From digivolution cards"
+        // (false) is followed on the false branch by DCGO's two-step carrier + source pick
+        // (`SelectPermanentEffect` + `SelectCardEffect`). Our engine parks ONE `UnionZone`
+        // (`HAND | MATERIAL`) pick; merge the carrier + source rows so `selection_resolve`
+        // resolves the exact source under that exact carrier, and consume all 3 rows.
+        if dcgo_folds
+            && payload.prompt == "generic_bool"
+            && !payload.unstamped
+            && payload.bool_value.is_some()
+            && payload.card_ids.is_none()
+            && payload.targets.is_none()
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(
+                        p.kind,
+                        crate::selection::SelectionKind::UnionZone { zones }
+                            if zones.contains(crate::selection::UnionZoneSet::MATERIAL)
+                    )
+                    && game
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| {
+                            (d.card_id == "BT25-092" || d.card_id == "BT24-065")
+                                && super::selection_resolve::dcgo_bool_zone_menu(&d.card_id)
+                                    .and_then(|(_, _, mat)| mat)
+                                    == payload.bool_value
+                        })
+            })
+        {
+            let carrier_row = self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .filter(|r| {
+                    r.actor == actor
+                        && r.prompt == "SelectPermanentEffect"
+                        && r.targets.as_ref().is_some_and(|t| !t.is_empty())
+                })
+                .cloned();
+            let card_row = self
+                .source
+                .steps()
+                .get(self.cursor as usize + 2)
+                .and_then(|s| s.selection.as_ref())
+                .filter(|r| {
+                    r.actor == actor
+                        && r.prompt == "SelectCardEffect"
+                        && r.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+                })
+                .cloned();
+            if let (Some(carrier), Some(mut merged)) = (carrier_row, card_row) {
+                let carrier = self.remap_target_row_with_identity(game, &carrier);
+                merged.targets = carrier.targets.clone();
+                if merged.board_p0.is_none() {
+                    merged.board_p0 = carrier.board_p0.clone();
+                }
+                if merged.board_p1.is_none() {
+                    merged.board_p1 = carrier.board_p1.clone();
+                }
+                merged.zone = Some("DigivolutionCards".to_string());
+                let resolved_action = resolve_next(game, &merged, 0).ok().flatten().or_else(|| {
+                    let mut fallback = merged.clone();
+                    fallback.targets = None;
+                    resolve_next(game, &fallback, 0).ok().flatten()
+                });
+                if let Some(action_id) = resolved_action {
+                    game.decode_action(action_id, actor);
+                    self.notes.push(format!(
+                        "rows {}..={}: folded 'From digivolution cards' (bool + carrier + source) into UnionZone action {}",
+                        self.cursor,
+                        self.cursor + 2,
+                        action_id
+                    ));
+                    self.cursor += 3;
+                    return ReplayStepResult {
+                        step_number: self.cursor,
+                        player_id: actor,
+                        action_id,
+                        phase_before,
+                        phase_after: game.current_phase.py_name().to_string(),
+                        memory_before,
+                        memory_after: game.memory,
+                        turn_number,
+                        is_game_over: game.game_over,
+                        winner_id: game.winner,
+                        divergences: Vec::new(),
+                    };
+                }
+            }
+        }
         // DCGO's "From hand" / "From trash" (or "From digivolution cards")
         // question (`SetBoolSelection`) in front of a card pick is ONE union
         // prompt over both zones in the engine. The bool only names the zone of
@@ -5620,6 +9296,9 @@ impl ReplayDriver {
                     winner_id: game.winner,
                     divergences: Vec::new(),
                 };
+            }
+            Some(Ok(ZoneBool::MaterialMenu)) => {
+                self.pick_zone_hint = Some((self.cursor + 1, "DigivolutionCards"));
             }
             Some(Ok(_)) => self.set_pick_zone_hint(actor),
             _ => {}
@@ -5861,6 +9540,48 @@ impl ReplayDriver {
             };
         }
 
+        // Cancel counterpart of the inverse fold below: when the engine models
+        // a "by trashing/returning ..., ..." cost as a leading accept/decline
+        // `EffectChoice` (`ST24-06` / `ST24-10`) where DCGO asks only a
+        // `canNoSelect` pick, a recorded `cancel: true` pick declines the gate.
+        if dcgo_folds
+            && payload.cancel == Some(true)
+            && payload.bool_value.is_none()
+            && payload.int_value.is_none()
+            && payload.card_ids.as_ref().is_none_or(|c| c.is_empty())
+            && payload.targets.as_ref().is_none_or(|t| t.is_empty())
+        {
+            let decline = game.pending_selection.as_ref().and_then(|p| {
+                if !matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                    || p.selecting_player != actor
+                {
+                    return None;
+                }
+                let (_, no_id) = super::selection_resolve::yes_no_branches(p)?;
+                Some(no_id)
+            });
+            if let Some(no_id) = decline {
+                let phase_before = game.current_phase.py_name().to_string();
+                let memory_before = game.memory;
+                let turn_number = game.turn_count;
+                game.decode_action(no_id, actor);
+                self.cursor += 1;
+                return ReplayStepResult {
+                    step_number: self.cursor,
+                    player_id: actor,
+                    action_id: no_id,
+                    phase_before,
+                    phase_after: game.current_phase.py_name().to_string(),
+                    memory_before,
+                    memory_after: game.memory,
+                    turn_number,
+                    is_game_over: game.game_over,
+                    winner_id: game.winner,
+                    divergences: Vec::new(),
+                };
+            }
+        }
+
         // The inverse fold: the engine models a "by returning N cards, ..." cost as
         // a leading accept/decline `EffectChoice` that DCGO never asks - it asks
         // only the `canNoSelect` card pick. A recorded card/target pick that names
@@ -5900,6 +9621,80 @@ impl ReplayDriver {
                 game.decode_action(yes, actor);
             }
         }
+        // DCGO cards whose optional `WhenRemoveField` replacement goes straight
+        // into an inner 1-based/0-based `SetIntSelection` menu without asking a
+        // separate Yes/No `OptionalSkill` (`1124-g34` step 135: `EX12-034`
+        // `"Hand" / "Sources" / "Don't play"`, where `EX12-034.yaml` parks
+        // `SelectionKind::Replacement` accept/decline first, and inside a
+        // multi-member departure batch also parks `"Choose the impending
+        // deletion this effect processes"` even though EX12-034 never uses the
+        // leaving subject): probe accepting the replacement on a clone (and,
+        // if a multi-member subject pick appears, verify every subject yields
+        // the exact same `EffectChoice` accepting `payload`), then apply so
+        // `payload` lands directly on the inner `EffectChoice`.
+        if dcgo_folds
+            && payload.prompt == "generic_int"
+            && payload.int_value.is_some()
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && p.is_optional
+                    && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                    && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+            })
+        {
+            let mut probe = game.clone();
+            probe.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+            if matches!(
+                super::selection_resolve::resolve_next_dcgo(&probe, payload, 0),
+                Ok(Some(_))
+            ) {
+                game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+            } else if let Some(subject_ids) = probe
+                .pending_selection
+                .as_ref()
+                .filter(|q| {
+                    q.selecting_player == actor
+                        && !q.is_optional
+                        && matches!(q.kind, crate::selection::SelectionKind::AnyField)
+                        && q.prompt == "Choose the impending deletion this effect processes"
+                        && !q.valid_action_ids.is_empty()
+                })
+                .map(|q| q.valid_action_ids.clone())
+            {
+                let mut first_sig: Option<(String, Vec<u16>)> = None;
+                let mut all_match = true;
+                for sid in &subject_ids {
+                    let mut sub = probe.clone();
+                    sub.decode_action(*sid, actor);
+                    let sig = sub.pending_selection.as_ref().and_then(|r| {
+                        (r.selecting_player == actor
+                            && matches!(r.kind, crate::selection::SelectionKind::EffectChoice))
+                        .then(|| (r.prompt.clone(), r.valid_action_ids.clone()))
+                    });
+                    if sig.is_none()
+                        || !matches!(
+                            super::selection_resolve::resolve_next_dcgo(&sub, payload, 0),
+                            Ok(Some(_))
+                        )
+                    {
+                        all_match = false;
+                        break;
+                    }
+                    if let Some(ref want) = first_sig {
+                        if sig.as_ref() != Some(want) {
+                            all_match = false;
+                            break;
+                        }
+                    } else {
+                        first_sig = sig;
+                    }
+                }
+                if all_match {
+                    game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                    game.decode_action(subject_ids[0], actor);
+                }
+            }
+        }
 
         // Branch-then-pick: the engine leads with a branch `EffectChoice` that
         // DCGO derives from the card it asks for (BT25-078 Gazimon: DCGO picks
@@ -5913,12 +9708,19 @@ impl ReplayDriver {
         if let Some((branch, row_consumed)) =
             dcgo_folds.then(|| self.probe_branch_for_row(game, payload, actor, self.cursor as usize)).flatten()
         {
-            let was_trigger_order = game
-                .pending_selection
-                .as_ref()
-                .is_some_and(|p| matches!(p.kind, crate::selection::SelectionKind::TriggerOrder));
+            let was_order = game.pending_selection.as_ref().is_some_and(|p| {
+                matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                    || (matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                        && p.prompt == REPLACEMENT_ORDER_PROMPT)
+            });
             game.decode_action(branch, actor);
-            if was_trigger_order && Self::is_outer_optional_gate(game) {
+            let is_replacement_accept_gate = game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && p.is_optional
+                    && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                    && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+            });
+            if was_order && (Self::is_outer_optional_gate(game) || is_replacement_accept_gate) {
                 game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
             }
             // A cancel whose chosen branch left nothing to decline (the effect
@@ -5938,6 +9740,72 @@ impl ReplayDriver {
                     winner_id: game.winner,
                     divergences: Vec::new(),
                 };
+            }
+        } else if dcgo_folds
+            && payload.prompt != "MultipleSkills"
+            && payload.cancel != Some(true)
+            && payload.bool_value.is_none()
+            && payload.int_value.is_none()
+            && (payload.targets.as_ref().is_some_and(|t| !t.is_empty())
+                || payload.card_ids.as_ref().is_some_and(|c| !c.is_empty()))
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && (matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                        || (matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                            && p.prompt == REPLACEMENT_ORDER_PROMPT))
+                    && p.valid_action_ids.len() >= 2
+            })
+            && super::selection_resolve::resolve_next(game, payload, 0).is_err()
+        {
+            // Two or more entries of an engine `TriggerOrder` or
+            // `REPLACEMENT_ORDER_PROMPT` both accept this non-`MultipleSkills`
+            // pick row (`1124-g3` step 90, `1204-g3` step 166: DCGO did not
+            // emit `MultipleSkills`, while our engine has 2+ entries that accept
+            // the pick). Run `lookahead_trigger_order` from `self.cursor` over
+            // the qualifying entries so downstream rows disambiguate them.
+            let ids = game
+                .pending_selection
+                .as_ref()
+                .map(|p| p.valid_action_ids.clone())
+                .unwrap_or_default();
+            let sources = order_entry_sources(game);
+            let identity_free = entries_are_copies_of_one_card(game);
+            let mut branches: Vec<(u16, Game)> = Vec::new();
+            for id in ids {
+                let mut probe = game.clone();
+                probe.decode_action(id, actor);
+                let is_rep_gate = probe.pending_selection.as_ref().is_some_and(|p| {
+                    p.selecting_player == actor
+                        && p.is_optional
+                        && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                        && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                });
+                if Self::is_outer_optional_gate(&probe) || is_rep_gate {
+                    probe.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                }
+                let remapped_probe = self.remap_target_row_with_identity(&probe, raw_payload);
+                if matches!(
+                    super::selection_resolve::resolve_next(&probe, &remapped_probe, 0),
+                    Ok(Some(_))
+                ) {
+                    branches.push((id, probe));
+                }
+            }
+            if branches.len() >= 2 {
+                if let LookaheadVerdict::Proved(entry) =
+                    self.lookahead_trigger_order(game, branches, self.cursor, &sources, identity_free)
+                {
+                    game.decode_action(entry, actor);
+                    let is_rep_gate = game.pending_selection.as_ref().is_some_and(|p| {
+                        p.selecting_player == actor
+                            && p.is_optional
+                            && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                            && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                    });
+                    if Self::is_outer_optional_gate(game) || is_rep_gate {
+                        game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                    }
+                }
             }
         }
 
@@ -6070,10 +9938,50 @@ impl ReplayDriver {
                         break;
                     }
                     Err(why) => {
+                        if payload.candidates.is_none() {
+                            if let Ok(evidence) = self.digivolve_cost_count_evidence(game, payload) {
+                                self.notes.push(format!(
+                                    "row {}: SelectCountEffect 1 of P{actor} (recorder 0.2.0, no candidates) \
+                                     consumed with no effect: {evidence}",
+                                    self.cursor
+                                ));
+                                break;
+                            }
+                        }
                         self.notes.push(format!(
                             "row {}: the count of 1 is not a proven <De-Digivolve> instance count: {why}",
                             self.cursor
                         ));
+                    }
+                }
+            }
+            // Candidate-less `SelectCountEffect` (`count >= 2`, recorder 0.2.0)
+            // when our engine asked no count prompt: either DCGO's printed
+            // digivolve-cost count on an auto-resolved / free effect-digivolve
+            // (`EX10-031` count 3, `EX12-048` count 4, `ST24-05` count 2), or a
+            // `<De-Digivolve N>` count (`EX12-057` count 2) the engine resolved
+            // without prompting.
+            if picks_done == 0 && is_candidateless_gt1_count_row(payload) && !matches!(resolved, Ok(Some(_))) {
+                if let Ok(evidence) = self.digivolve_cost_count_evidence(game, payload) {
+                    self.notes.push(format!(
+                        "row {}: SelectCountEffect {} of P{actor} (recorder 0.2.0, no candidates) consumed \
+                         with no effect: {evidence}",
+                        self.cursor,
+                        payload.count.unwrap_or_default()
+                    ));
+                    break;
+                }
+                if self.count_evidence.as_ref().is_some_and(|b| {
+                    b.row + 1 == self.cursor && game.de_digivolve_instances.wrapping_sub(b.de_instances) >= 1
+                }) {
+                    if let Ok(evidence) = self.forced_count_evidence(game, payload) {
+                        self.notes.push(format!(
+                            "row {}: SelectCountEffect {} of P{actor} (recorder 0.2.0, no candidates) consumed \
+                             with no effect: the engine resolved <De-Digivolve> without a count ({evidence})",
+                            self.cursor,
+                            payload.count.unwrap_or_default()
+                        ));
+                        break;
                     }
                 }
             }
@@ -6164,6 +10072,59 @@ impl ReplayDriver {
                 }
                 Ok(None) => break,
                 Ok(Some(id)) => {
+                    // Multi-Tamer / multi-carrier source loop (`BT10-093` Yuu Amano
+                    // in `1129-g15` step 43): DCGO picks a carrier Tamer, picks 1+
+                    // cards under it, then loops to another carrier Tamer and picks
+                    // more cards under it before ending the `up to N` prompt. Do NOT
+                    // send a trailing `PASS` after this carrier's card pick when the
+                    // next two rows are another carrier (`SelectPermanentEffect`
+                    // holding a live candidate) + `SelectCardEffect` for the same
+                    // still-open `SourceMulti` / `Material` / `UnionZone(MATERIAL)`
+                    // selection.
+                    if dcgo_folds
+                        && id == crate::action::space::PASS
+                        && picks_done > 0
+                        && picks_done >= n_picks
+                    {
+                        let next_is_carrier_loop = self
+                            .source
+                            .steps()
+                            .get(self.cursor as usize + 1)
+                            .and_then(|s| s.selection.as_ref())
+                            .filter(|c| {
+                                c.actor == actor
+                                    && c.prompt == "SelectPermanentEffect"
+                                    && c.cancel != Some(true)
+                                    && c.card_ids.is_none()
+                                    && c.targets.as_ref().is_some_and(|t| !t.is_empty())
+                            })
+                            .is_some_and(|carrier| {
+                                let remapped = self.remap_target_row_with_identity(game, carrier);
+                                let carrier_ok = game.pending_selection.as_ref().is_some_and(|p| {
+                                    p.selecting_player == actor
+                                        && (matches!(
+                                            &p.kind,
+                                            crate::selection::SelectionKind::UnionZone { zones }
+                                                if zones.contains(crate::selection::UnionZoneSet::MATERIAL)
+                                        ) || remapped.targets.as_ref().and_then(|t| t.first()).is_some_and(|t| {
+                                            source_multi_carrier_has_candidate(game, t)
+                                        }))
+                                });
+                                carrier_ok
+                                    && self
+                                        .source
+                                        .steps()
+                                        .get(self.cursor as usize + 2)
+                                        .and_then(|s| s.selection.as_ref())
+                                        .is_some_and(|cards| {
+                                            cards.actor == actor
+                                                && cards.card_ids.as_ref().is_some_and(|ids| !ids.is_empty())
+                                        })
+                            });
+                        if next_is_carrier_loop {
+                            break;
+                        }
+                    }
                     // The resolver emits ids from the prompt's own candidates (or
                     // PASS); the engine's checks decide. A rejected answer would be a
                     // silent no-op in `decode_action`, so it is a divergence here.
@@ -6466,7 +10427,10 @@ impl ReplayDriver {
             // either seat has no choice to make, so it stays answered.
             let optional_lone_pick = pending.is_optional
                 && pending.selecting_player == actor
-                && !matches!(pending.kind, crate::selection::SelectionKind::Replacement);
+                && !matches!(
+                    pending.kind,
+                    crate::selection::SelectionKind::Replacement | crate::selection::SelectionKind::Target
+                );
             if (pending.is_optional && !optional_lone_pick) || pending.valid_action_ids.len() != 1 {
                 break;
             }
@@ -6476,6 +10440,13 @@ impl ReplayDriver {
             // rule as the lone-pick loop in front of it above). Another seat's
             // prompt is left for the actor check, which reports the row.
             if payload.prompt == "MultipleSkills" && pending.selecting_player != actor {
+                break;
+            }
+            // DCGO ALWAYS prompts `BlockTiming` (`SelectPermanentEffect`, even for a
+            // lone mandatory `<Collision>` blocker such as `BT6-084` in `1124-g3`
+            // step 135): never silently auto-block here when a preceding vacuous
+            // optional-bool row of the attacker lands ahead of the defender's block row.
+            if game.current_phase == crate::enums::GamePhase::BlockTiming {
                 break;
             }
             // DCGO's first half of a two-step digivolution-source pick: a
@@ -6492,9 +10463,20 @@ impl ReplayDriver {
             if carrier_only_row
                 && (matches!(&pending.kind, crate::selection::SelectionKind::UnionZone { zones }
                     if zones.contains(crate::selection::UnionZoneSet::MATERIAL))
-                    || payload.targets.as_ref().and_then(|t| t.first()).is_some_and(|t| {
-                        source_multi_carrier_has_candidate(game, t)
-                    }))
+                    || {
+                        let raw_for_carrier = self
+                            .source
+                            .steps()
+                            .get(row_at)
+                            .and_then(|s| s.selection.as_ref())
+                            .unwrap_or(payload);
+                        let remapped = self.remap_target_row_with_identity(game, raw_for_carrier);
+                        remapped
+                            .targets
+                            .as_ref()
+                            .and_then(|t| t.first())
+                            .is_some_and(|t| source_multi_carrier_has_candidate(game, t))
+                    })
                 && self
                     .source
                     .steps()
@@ -6506,7 +10488,52 @@ impl ReplayDriver {
             {
                 break;
             }
-            if super::selection_resolve::resolve_next(game, payload, 0).is_ok() {
+            if payload.prompt == "generic_int"
+                && payload.int_value == Some(2)
+                && matches!(pending.kind, crate::selection::SelectionKind::OwnField)
+                && game
+                    .card_data_for_handle(pending.source_card)
+                    .is_some_and(|d| super::selection_resolve::dcgo_placement_area_menu(&d.card_id))
+            {
+                break;
+            }
+            // A mandatory 1-card `OrderedPermutation` is NEVER prompted by DCGO
+            // (`answer_forced_single_ordering_prompt`), so drain it before
+            // checking `resolve_next` — otherwise a recorded card pick for a
+            // LATER prompt (e.g. `BT26-091` `SelectHandEffect ["BT25-023"]` in
+            // `1124-g33` step 27) can accidentally match the 1 remaining
+            // revealed card when both share a card ID.
+            let is_forced_single_perm =
+                matches!(pending.kind, crate::selection::SelectionKind::OrderedPermutation { remaining: 1 })
+                    && !pending.is_optional
+                    && pending.valid_action_ids.len() == 1;
+            // Do NOT auto-answer a 1-candidate pick when `payload` is DCGO's
+            // unstamped `generic_bool true` ("use this optional effect?") AND
+            // the very next row (`row_at + 1`) is `actor`'s own pick that
+            // resolves against `pending` (e.g. `BT20-084` in `1124-g3`,
+            // `ST24-13` in `1208-g4`, `EX13-069` in `1124-g34`): let
+            // `generic_bool true` be consumed as a no-op outer confirm so
+            // `row_at + 1` answers `pending` directly.
+            if !is_forced_single_perm
+                && payload.unstamped
+                && payload.prompt == "generic_bool"
+                && payload.bool_value == Some(true)
+                && pending.selecting_player == actor
+                && self
+                    .source
+                    .steps()
+                    .get(row_at + 1)
+                    .and_then(|s| s.selection.as_ref())
+                    .is_some_and(|next| {
+                        next.actor == actor && {
+                            let remapped = self.remap_target_row_with_identity(game, next);
+                            super::selection_resolve::resolve_next(game, &remapped, 0).is_ok()
+                        }
+                    })
+            {
+                break;
+            }
+            if !is_forced_single_perm && super::selection_resolve::resolve_next(game, payload, 0).is_ok() {
                 break;
             }
             let (forced_actor, forced) = (pending.selecting_player, pending.valid_action_ids[0]);
@@ -6529,12 +10556,108 @@ impl ReplayDriver {
         }
         self.answer_forced_single_ordering_prompt(game);
         self.answer_dcgo_silent_partition_pick(game);
+        self.answer_dcgo_silent_arts_dna_digivolve(game, at);
         self.answer_dcgo_silent_lone_target_pick(game, at);
         if let Some(reason) = self.dcgo_unrecorded_stack_order(game, at) {
             return Some(reason);
         }
         self.answer_dcgo_ordinary_cost_route(game, at);
         None
+    }
+
+    /// Answer a parked optional DNA `<Arts Digivolve>` target prompt when
+    /// `DcgoRecorder` did not hook `SelectJogressCard` inside `PlayCardClass`
+    /// (`raw-20261205T155013Z#g7` step 137: `BT27-103` DNA-digivolved onto the
+    /// unique pair `EX13-060` + `BT27-015` with no recorded
+    /// `SelectPermanentEffect`, and `BT27-103` appears on P0's next recorded
+    /// board snapshot).
+    ///
+    /// Inspects the next recorded board snapshot for `actor`:
+    /// - if `pending_option.card` appears on `actor`'s next board and the
+    ///   first pick offers a unique DNA pair (`valid.len() == 2` ->
+    ///   `valid.len() == 1`), commit that unique pair;
+    /// - if `pending_option.card` does NOT appear on `actor`'s next board,
+    ///   decline (`PASS`).
+    fn answer_dcgo_silent_arts_dna_digivolve(&mut self, game: &mut Game, at: usize) {
+        if self.policy != StepPolicy::CheckThenApply || !self.source.omits_dcgo_silent_prompts() {
+            return;
+        }
+        let Some(opt) = game.pending_option.as_ref() else {
+            return;
+        };
+        if opt.resolution_phase != crate::selection::OptionResolutionPhase::ArtsSelectTarget {
+            return;
+        }
+        let Some(pending) = game.pending_selection.as_ref() else {
+            return;
+        };
+        if !pending.is_optional || !pending.prompt.contains("first Digimon for Arts Digivolve") {
+            return;
+        }
+        let actor = pending.selecting_player;
+        let steps = self.source.steps();
+        // If the very next recorded row is `actor`'s own field-target selection
+        // (or cancel), DCGO DID record this Arts Digivolve decision.
+        if steps.get(at).and_then(|s| s.selection.as_ref()).is_some_and(|sel| {
+            sel.actor == actor
+                && (sel.prompt == "SelectPermanentEffect"
+                    || sel.targets.as_ref().is_some_and(|t| !t.is_empty()))
+        }) {
+            return;
+        }
+        let opt_card_id = opt.card.card_id(&game.card_data).to_string();
+        let next_board: Option<&Vec<String>> = steps.get(at..).and_then(|tail| {
+            tail.iter().find_map(|st| {
+                st.selection
+                    .as_ref()
+                    .and_then(|sel| {
+                        if actor == 0 {
+                            sel.board_p0.as_ref()
+                        } else {
+                            sel.board_p1.as_ref()
+                        }
+                    })
+                    .or_else(|| {
+                        if actor == 0 {
+                            st.board_p0.as_ref()
+                        } else {
+                            st.board_p1.as_ref()
+                        }
+                    })
+            })
+        });
+        let Some(next_board) = next_board else {
+            return;
+        };
+        let appears_on_next_board = next_board.iter().any(|cid| cid == &opt_card_id);
+        if appears_on_next_board {
+            if pending.valid_action_ids.len() == 2 {
+                let first = pending.valid_action_ids[0];
+                let mut probe = game.clone();
+                probe.decode_action(first, actor);
+                let second_unique = probe.pending_selection.as_ref().and_then(|p2| {
+                    (p2.selecting_player == actor
+                        && p2.prompt.contains("second Digimon for Arts Digivolve")
+                        && p2.valid_action_ids.len() == 1)
+                        .then_some(p2.valid_action_ids[0])
+                });
+                if let Some(second) = second_unique {
+                    probe.decode_action(second, actor);
+                    *game = probe;
+                    self.notes.push(format!(
+                        "row {at}: auto-committed unique DNA <Arts Digivolve> pair ({first}, {second}) for \
+                         {opt_card_id} (DcgoRecorder omits SelectJogressCard; {opt_card_id} appears on P{actor}'s \
+                         next recorded board)"
+                    ));
+                }
+            }
+        } else {
+            game.decode_action(crate::action::space::PASS, actor);
+            self.notes.push(format!(
+                "row {at}: auto-declined DNA <Arts Digivolve> for {opt_card_id} ({opt_card_id} absent from \
+                 P{actor}'s next recorded board)"
+            ));
+        }
     }
 
     /// Answer a parked, mandatory, ONE-option card-ordering prompt that DCGO
@@ -6651,6 +10774,23 @@ impl ReplayDriver {
         for (id, card) in entries {
             let mut probe = game.clone();
             probe.decode_action(id, actor);
+            // A card whose DCGO int menu includes its own decline (e.g.
+            // `BT25-038` Shakkoumon: 1=hand, 2=sources, 3=don't) may sit behind
+            // an outer optional `Replacement` accept gate in our engine
+            // (`1119-g11` step 53). Unwrap the gate on the probe when the card
+            // has a verified int menu so `int_menu_trigger_entry` matches it.
+            if Self::is_outer_optional_gate(&probe) {
+                let gate_is_this_card = probe.pending_selection.as_ref().is_some_and(|gp| {
+                    gp.selecting_player == actor
+                        && gp.source_card == card
+                        && probe
+                            .card_data_for_handle(gp.source_card)
+                            .is_some_and(|d| super::selection_resolve::dcgo_card_has_int_menu(&d.card_id))
+                });
+                if gate_is_this_card {
+                    probe.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                }
+            }
             let Some(p) = probe.pending_selection.as_ref() else {
                 continue;
             };
@@ -6760,13 +10900,20 @@ impl ReplayDriver {
     /// whose only accept id is the entry's?
     fn is_lone_cost_reduction_gate(game: &Game, p: &crate::selection::PendingSelection) -> bool {
         let entry_ids: Vec<u16> = p.effect_choices.iter().flatten().map(|e| e.action_id).collect();
-        let is_lone_frame = match game.pending_selection_resume.as_ref().map(|r| r.frames.as_slice()) {
-            Some([crate::resume::ResumeFrame::PlayFromHandCostReductionPrompt(s)]) => s.order.is_none(),
-            Some([crate::resume::ResumeFrame::InteractiveOptionUseCostReductionPrompt(s)]) => s.choices.is_empty(),
-            Some([crate::resume::ResumeFrame::InteractiveDigivolveCostReductionPrompt(_)]) => true,
+        let is_lone_frame = match game.pending_selection_resume.as_ref().and_then(|r| r.frames.last()) {
+            Some(crate::resume::ResumeFrame::PlayFromHandCostReductionPrompt(_)) => true,
+            Some(crate::resume::ResumeFrame::InteractiveOptionUseCostReductionPrompt(s)) => s.choices.is_empty(),
+            Some(crate::resume::ResumeFrame::InteractiveDigivolveCostReductionPrompt(_)) => true,
             _ => false,
         };
-        is_lone_frame && entry_ids.len() == 1 && p.valid_action_ids == entry_ids
+        let is_before_pay_cost_gate = p.effect_choices.as_deref().is_some_and(|es| {
+            es.len() == 1 && es[0].timing == Some(crate::enums::EffectTiming::BeforePayCost)
+        }) && (p.prompt.ends_with("to reduce digivolution cost?")
+            || p.prompt.ends_with("to reduce play cost?")
+            || p.prompt.ends_with("to reduce Option-use cost?"));
+        (is_lone_frame || is_before_pay_cost_gate)
+            && entry_ids.len() == 1
+            && p.valid_action_ids == entry_ids
     }
 
     /// Is the parked prompt a clause-level "you may" accept/decline gate
@@ -6812,12 +10959,34 @@ impl ReplayDriver {
         use crate::action::space::{PASS, REPLACEMENT_ACCEPT};
         use crate::selection::SelectionKind;
         let p = game.pending_selection.as_ref()?;
-        if p.selecting_player != actor || !p.is_optional {
+        if p.selecting_player != actor {
+            return None;
+        }
+        // BT23-057 Gankoomon (`BT23_057.cs:379,396`): DCGO registers the
+        // `[On Play]/[When Digivolving]` token-play trigger with `optional: true`
+        // (`OptionalSkill`, unstamped `generic_bool`), whereas our YAML models
+        // "You may play 1 [Hinukamuy] Token" as a mandatory-trigger inner
+        // `EffectChoice` (`["Play token", "Don't play token"]`, `is_optional: false`).
+        if matches!(p.kind, SelectionKind::EffectChoice)
+            && game
+                .card_data_for_handle(p.source_card)
+                .is_some_and(|d| d.card_id == "BT23-057")
+        {
+            if let Some((yes, no)) = super::selection_resolve::yes_no_branches(p) {
+                return Some(Some(if value { yes } else { no }));
+            }
+        }
+        if !p.is_optional {
             return None;
         }
         let yes = match p.kind {
             SelectionKind::Replacement if p.valid_action_ids == [REPLACEMENT_ACCEPT] => Some(REPLACEMENT_ACCEPT),
             SelectionKind::TriggerOrder if p.valid_action_ids.len() == 1 => Some(p.valid_action_ids[0]),
+            // `BT20-083` `[On Deletion]` ("you may hatch in your breeding area" /
+            // breeding permanent pick, `1129-g13` step 36 & `1124-g37` step 99):
+            // DCGO records an unstamped `generic_bool` (`true` = accept, `false` =
+            // decline), while the engine parks a 1-target optional `BreedingPermanent`.
+            SelectionKind::BreedingPermanent if p.valid_action_ids.len() == 1 => Some(p.valid_action_ids[0]),
             // A `BeforePayCost` optional cost reduction ("by X, reduce the play
             // cost"; BT22-094): DCGO asks the activation as an `OptionalSkill`
             // Yes/No before the cost is paid; the engine parks the lone reducer
@@ -6833,6 +11002,41 @@ impl ReplayDriver {
             // DCGO asks the activation as an OptionalSkill Yes/No before the picks:
             // yes = proceed to the following pick rows, no = PASS (place 0).
             SelectionKind::CountCappedMultiSelect { min: 0, picked: 0, .. } => None,
+            // Single-candidate on-field `[Counter]` ability (`EX12-057` `[Counter]`
+            // play `[Paishu]` Token in `1124-g34` step 149): DCGO asks it as an
+            // unstamped `OptionalSkill` bool with no follow-up card pick, while the
+            // engine parks `SelectionKind::Hand` `"Counter (blast / option / field ability)"`
+            // with one `CounterCandidate::FieldAbility` candidate.
+            SelectionKind::Hand
+                if p.prompt == "Counter (blast / option / field ability)"
+                    && p.valid_action_ids.len() == 1
+                    && game.pending_selection_resume.as_ref().is_some_and(|rs| {
+                        matches!(
+                            rs.frames.last(),
+                            Some(crate::resume::ResumeFrame::CounterSelection(st))
+                                if matches!(
+                                    st.candidates.as_slice(),
+                                    [crate::combat::CounterCandidate::FieldAbility { .. }]
+                                )
+                        )
+                    }) =>
+            {
+                Some(p.valid_action_ids[0])
+            }
+            // Optional UnionZone (`1124-g12`), optional OppField (`1205-155013-g13`),
+            // optional OwnField (`1204-g1`), optional Hand (`1204-g2` step 52),
+            // or optional Target (`AD1-006` `"Attack with this Digimon?"` in
+            // `1204-g1` step 149) where the card folded "You may ..." into the
+            // pick: an unstamped `OptionalSkill False` declines it with PASS.
+            SelectionKind::UnionZone { .. }
+            | SelectionKind::OppField
+            | SelectionKind::OwnField
+            | SelectionKind::Hand
+            | SelectionKind::Target
+                if !value =>
+            {
+                return Some(Some(PASS));
+            }
             _ if game.pending_is_optional_activation() => None,
             _ => return None,
         };
@@ -6891,6 +11095,25 @@ impl ReplayDriver {
     /// hand card can legally DNA digivolve, so it pops `OptionalSkill`, accepts
     /// `true`, and exits as a silent no-op straight into the opponent's turn;
     /// our engine pre-checks DNA legality and skips the vacuous trigger.
+    /// Does `actor`'s board satisfy DCGO's `BT25_009.cs` Bearmon `[Start of Your
+    /// Main Phase]` `CanActivateCondition` (own turn, memory <= 4, `BT25-009` on
+    /// battle area)? DCGO omits checking whether hand holds a legal Beast/Animal/
+    /// Sovereign/TS digivolve candidate, so it pops `OptionalSkill` and exits as
+    /// a silent no-op on `true`, while our engine pre-checks `has_digivolve_candidate`.
+    fn has_vacuous_bt25_009_somp_trigger(game: &Game, actor: PlayerId) -> bool {
+        let mem = if game.memory_pair.0 == actor {
+            game.memory
+        } else {
+            -game.memory
+        };
+        game.turn_player() == actor
+            && matches!(game.current_phase, crate::enums::GamePhase::Main)
+            && mem <= 4
+            && game.player(actor).battle_area.iter().any(|perm| {
+                perm.top_card().card_id(&game.card_data) == "BT25-009"
+            })
+    }
+
     fn has_vacuous_bt21_046_eot_trigger(game: &Game, actor: PlayerId) -> bool {
         let player = game.player(actor);
         if player.hand.is_empty() {
@@ -6982,6 +11205,145 @@ impl ReplayDriver {
                     .take(p.card_sources.len().saturating_sub(1))
                     .any(|c| c.card_id(&game.card_data) == "BT26-001")
         })
+    }
+
+    /// Does `actor`'s board satisfy a DCGO vacuous optional trigger whose C#
+    /// `CanActivateCondition` omits target / digivolve / refire legality while
+    /// our YAML faithfully pre-checks legality and skips the trigger?
+    ///
+    /// - `BT11-112` (Rina Shinomiya, `Nov19#g3` step 70): Tamer on field while
+    ///   own `[Veedramon]` Digimon without a `[When Digivolving]` effect suspends.
+    /// - `EX12-002` (Mococomon, `Nov24#g34` step 31): inherited `[Your Turn]`
+    ///   digivolve-into-`[SW]` trigger when no legal `[SW]` digivolve sits in hand.
+    /// - `BT25-005` (Pinamon, `Nov29#g18` step 68): inherited `[Your Turn]`
+    ///   digivolve-into-`[Three Musketeers]`/`[TS]` trigger when no legal digivolve sits in hand.
+    /// - `P-176` (Dorimon, `Dec05#g8` step 41): inherited `[When Attacking]`
+    ///   digivolve-into-`[Chronicle]` trigger when attacking Digimon has no legal digivolve.
+    fn vacuous_dcgo_optional_card(game: &Game, actor: PlayerId) -> Option<&'static str> {
+        let player = game.player(actor);
+        let has_inherited = |cid: &str| {
+            player.battle_area.iter().any(|p| {
+                p.is_digimon(&game.card_data)
+                    && p.card_sources
+                        .iter()
+                        .take(p.card_sources.len().saturating_sub(1))
+                        .any(|c| c.card_id(&game.card_data) == cid)
+            })
+        };
+        if player.battle_area.iter().any(|p| {
+            p.is_tamer(&game.card_data) && p.top_card().card_id(&game.card_data) == "BT11-112"
+        }) && player.battle_area.iter().any(|p| {
+            p.is_digimon(&game.card_data)
+                && p.top_card().card_name(&game.card_data).contains("Veedramon")
+        }) {
+            return Some("BT11-112");
+        }
+        if (game.turn_player() == actor
+            || game.current_phase == crate::enums::GamePhase::Breeding)
+            && has_inherited("EX12-002")
+        {
+            return Some("EX12-002");
+        }
+        if (game.turn_player() == actor
+            || game.current_phase == crate::enums::GamePhase::Breeding)
+            && has_inherited("BT25-005")
+        {
+            return Some("BT25-005");
+        }
+        if (game.turn_player() == actor
+            || game.current_phase == crate::enums::GamePhase::Breeding)
+            && has_inherited("P-176")
+        {
+            return Some("P-176");
+        }
+        // `EX13-067` (Nokia Shiramine, `EX13_067.cs:49-54`, `1124-g7` step 57):
+        // DCGO gates `[Your Turn]` on_digivolve only on `suspend_self` (even when
+        // the digivolved Digimon has neither [Greymon] nor [Garurumon] in its name,
+        // e.g. `EX13-016` Omnimon), while our YAML pre-checks name + playable
+        // [Gabumon]/[Agumon] in hand/trash.
+        let has_unsuspended_ex13_067 = player.battle_area.iter().any(|p| {
+            p.is_tamer(&game.card_data)
+                && !p.is_suspended
+                && p.top_card().card_id(&game.card_data) == "EX13-067"
+        });
+        if has_unsuspended_ex13_067 {
+            let has_greymon_digimon = player.battle_area.iter().any(|p| {
+                p.is_digimon(&game.card_data) && p.top_card().card_name(&game.card_data).contains("Greymon")
+            });
+            let has_garurumon_digimon = player.battle_area.iter().any(|p| {
+                p.is_digimon(&game.card_data) && p.top_card().card_name(&game.card_data).contains("Garurumon")
+            });
+            let has_hand_or_trash_name = |exact: &str| {
+                player
+                    .hand
+                    .iter()
+                    .chain(player.trash.iter())
+                    .any(|c| c.card_name(&game.card_data) == exact)
+            };
+            let playable_pair = (has_greymon_digimon && has_hand_or_trash_name("Gabumon"))
+                || (has_garurumon_digimon && has_hand_or_trash_name("Agumon"));
+            if !playable_pair {
+                return Some("EX13-067");
+            }
+        }
+        // `BT22-017` (Gabumon, `BT22_017.cs:148-165`, `1124-g7` step 83) and
+        // `BT22-008` (Agumon, `BT22_008.cs:152-169`): DCGO gates inherited
+        // `[End of Your Turn]` DNA digivolve only on `HandCards.Count >= 1` and
+        // another own Digimon existing on battle area (without checking whether
+        // any card in hand can legally DNA digivolve from that Digimon), while
+        // our engine pre-checks DNA legality and skips the trigger.
+        if (game.turn_player() == actor
+            || matches!(
+                game.current_phase,
+                crate::enums::GamePhase::EndTurn
+                    | crate::enums::GamePhase::EndOfTurnAction
+                    | crate::enums::GamePhase::Breeding
+            ))
+            && !player.hand.is_empty()
+            && player
+                .battle_area
+                .iter()
+                .filter(|p| p.is_digimon(&game.card_data))
+                .count()
+                >= 2
+        {
+            if has_inherited("BT22-017") {
+                return Some("BT22-017");
+            }
+            if has_inherited("BT22-008") {
+                return Some("BT22-008");
+            }
+        }
+        // `BT13-101` (Miki Kurosaki & Megumi Shirakawa, `BT13_101.cs:49`,
+        // `1119-g21` step 66): DCGO gates `[On Play]` only on `HandCards.Count >= 1`
+        // even when hand holds no `[PawnChessmon]` Digimon, while our engine skips
+        // the empty hand selection.
+        if player.battle_area.iter().any(|p| {
+            p.is_tamer(&game.card_data) && p.top_card().card_id(&game.card_data) == "BT13-101"
+        }) && !player.hand.is_empty()
+            && !player
+                .hand
+                .iter()
+                .any(|c| c.card_name(&game.card_data).contains("PawnChessmon"))
+        {
+            return Some("BT13-101");
+        }
+        // `BT24-007` (Tsunomon, `BT24_007.cs:36-40`, `1124-g12` step 39): DCGO's
+        // inherited `[Your Turn][OPT] OnDiscardHand` checks only
+        // `IsExistOnBattleAreaDigimon` without checking memory affordability,
+        // while our engine filters it out via `affordable_with_cost: { reduce: 2 }`
+        // (CR 4.3 §1-3-2) and rotates the turn.
+        if has_inherited("BT24-007")
+            && player.trash.iter().any(|c| {
+                let d = &game.card_data[c.data_index];
+                d.card_kind == crate::enums::CardKind::Digimon
+                    && d.level.unwrap_or(0) >= 4
+                    && d.traits.iter().any(|t| t == "Demon" || t == "Titan")
+            })
+        {
+            return Some("BT24-007");
+        }
+        None
     }
 
     /// Fold DCGO's `BT26_016.cs:104-160` "From which area will you select a
@@ -7111,8 +11473,56 @@ impl ReplayDriver {
         row: u32,
         window: &[crate::events::GameEvent],
     ) -> UnstampedAnswer {
+        Self::classify_unstamped_answer_with_prev(game, actor, value, next, row, window, None)
+    }
+
+    fn classify_unstamped_answer_with_prev(
+        game: &Game,
+        actor: PlayerId,
+        value: bool,
+        next: Option<&crate::dcgo_recording::SelectionRow>,
+        row: u32,
+        window: &[crate::events::GameEvent],
+        prev_chosen_card: Option<&str>,
+    ) -> UnstampedAnswer {
         if let Some(answer) = Self::dcgo_use_optional_answer(game, actor, value) {
             return UnstampedAnswer::Apply(answer);
+        }
+        // Multi-candidate Counter prompt (e.g. Blast Digivolve in hand +
+        // on-field `[Counter]` ability like `EX12-057` in `1124-g34` step 149):
+        // when DCGO sends an unstamped `OptionalSkill true` NOT followed by
+        // `actor`'s card pick (so it is NOT Blast Digivolve / Counter Option)
+        // and `CounterSelection` holds a UNIQUE `CounterCandidate::FieldAbility`,
+        // activate that unique field counter ability.
+        if value
+            && next.is_none_or(|n| n.actor != actor || n.card_ids.as_ref().is_none_or(|c| c.is_empty()))
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::Hand)
+                    && p.prompt == "Counter (blast / option / field ability)"
+            })
+        {
+            let field_acts: Vec<u16> = game
+                .pending_selection_resume
+                .as_ref()
+                .and_then(|rs| rs.frames.last())
+                .and_then(|f| match f {
+                    crate::resume::ResumeFrame::CounterSelection(st) => Some(st),
+                    _ => None,
+                })
+                .map(|st| {
+                    st.valid_action_ids
+                        .iter()
+                        .zip(&st.candidates)
+                        .filter_map(|(&aid, cand)| {
+                            matches!(cand, crate::combat::CounterCandidate::FieldAbility { .. }).then_some(aid)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            if let [only] = field_acts.as_slice() {
+                return UnstampedAnswer::Apply(Some(*only));
+            }
         }
         let parked = game
             .pending_selection
@@ -7126,17 +11536,55 @@ impl ReplayDriver {
         // outer optional `TriggerOrder`, the actor's very next `MultipleSkills`
         // row explicitly answers that parked `TriggerOrder`. Treat the fizzled
         // `false` like the `pending_selection.is_none()` case: consume as a note
-        // when no unrecorded effect activity ran, or `CannotTell` if activity did.
+        // when no unrecorded effect activity ran, or when the immediately
+        // preceding `MultipleSkills` row named the declined card (e.g. EX12-074
+        // in `1124-g3` step 89) and that card neither ran in `activity` nor
+        // remains in the parked `TriggerOrder`.
         let parked_multi_trigger_order_answered_next = !value
             && game.pending_selection.as_ref().is_some_and(|p| {
                 p.selecting_player == actor
                     && matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
                     && p.valid_action_ids.len() >= 2
             })
-            && next.is_some_and(|n| n.actor == actor && n.prompt == "MultipleSkills");
+            && next.is_some_and(|n| n.actor == actor);
         if parked_multi_trigger_order_answered_next {
             let activity = effect_activity(window, actor);
             if !activity.is_empty() {
+                if let Some(cid) = prev_chosen_card {
+                    let still_in_order = game.pending_selection.as_ref().is_some_and(|p| {
+                        p.effect_choices.iter().flatten().any(|e| {
+                            p.valid_action_ids.contains(&e.action_id)
+                                && e.source_card.is_some_and(|c| {
+                                    super::selection_resolve::source_card_matches_dcgo_chosen_card(game, c, cid)
+                                })
+                        })
+                    });
+                    if !still_in_order && !activity.iter().any(|s| s.contains(cid)) {
+                        return UnstampedAnswer::Note(format!(
+                            "row {row}: unstamped generic_bool false (P{actor} declined {cid} chosen by row {}) \
+                             consumed with no effect before P{actor}'s next row for {parked}: the engine's \
+                             unrecorded activity ({}) did not involve {cid}",
+                            row.saturating_sub(1),
+                            activity.join("; ")
+                        ));
+                    }
+                }
+                if Self::has_vacuous_ex12_074_attack_trigger(game, actor)
+                    && !activity.iter().any(|s| s.contains("EX12-074"))
+                {
+                    return UnstampedAnswer::Note(format!(
+                        "row {row}: unstamped generic_bool false (P{actor} declined EX12-074's vacuous DCGO \
+                         OptionalSkill) consumed with no effect before P{actor}'s next row for {parked}"
+                    ));
+                }
+                if let Some(vacuous) = Self::vacuous_dcgo_optional_card(game, actor) {
+                    if !activity.iter().any(|s| s.contains(vacuous)) {
+                        return UnstampedAnswer::Note(format!(
+                            "row {row}: unstamped generic_bool false (P{actor} declined {vacuous}'s vacuous DCGO \
+                             OptionalSkill) consumed with no effect before P{actor}'s next row for {parked}"
+                        ));
+                    }
+                }
                 return UnstampedAnswer::CannotTell(format!(
                     "row {row}: unstamped generic_bool false (P{actor} declined an optional effect in DCGO) before \
                      P{actor}'s MultipleSkills for {parked}, while the engine resolved effects with no recorded answer \
@@ -7176,6 +11624,14 @@ impl ReplayDriver {
         if game.pending_selection.is_none() {
             let activity = effect_activity(window, actor);
             if value && activity.is_empty() {
+                if Self::has_vacuous_bt25_009_somp_trigger(game, actor) {
+                    return UnstampedAnswer::Note(format!(
+                        "row {row}: unstamped generic_bool true (P{actor} used BT25-009's vacuous DCGO [Start of \
+                         Your Main Phase] OptionalSkill, BT25_009.cs) consumed with no effect: DCGO omits \
+                         hand-digivolve legality in CanActivateCondition and exits as a no-op, while the engine \
+                         pre-checks has_digivolve_candidate and skips the trigger"
+                    ));
+                }
                 if game.turn_player() != actor && Self::has_vacuous_bt21_046_eot_trigger(game, actor) {
                     return UnstampedAnswer::Note(format!(
                         "row {row}: unstamped generic_bool true (P{actor} used BT21-046's vacuous DCGO [End of Your \
@@ -7222,6 +11678,15 @@ impl ReplayDriver {
                          digivolve-route legality in CanActivateCondition while the engine pre-checks digivolve legality \
                          and skips the trigger"
                     ));
+                }
+                if let Some(vacuous_cid) = Self::vacuous_dcgo_optional_card(game, actor) {
+                    if !activity.iter().any(|s| s.contains(vacuous_cid)) {
+                        return UnstampedAnswer::Note(format!(
+                            "row {row}: unstamped generic_bool false (P{actor} declined {vacuous_cid}'s vacuous DCGO \
+                             OptionalSkill) consumed with no effect: DCGO omits target/digivolve legality in \
+                             CanActivateCondition while the engine pre-checks legality and skips the trigger"
+                        ));
+                    }
                 }
                 return UnstampedAnswer::CannotTell(format!(
                     "row {row}: unstamped generic_bool false (P{actor} declined an optional effect in DCGO) with no \
@@ -7432,8 +11897,8 @@ impl ReplayDriver {
         };
         let facts = Self::top_cards_trashed(game, base, payload.actor, Some(n))?;
         Ok(format!(
-            "since row {}: {}; {n} card(s) went from that Digimon to the trash [{}] and it stayed on the field",
-            base.row, facts.targets, facts.names
+            "since row {}: {}; {} of {n} card(s) went from that Digimon to the trash [{}] and it stayed on the field",
+            base.row, facts.targets, facts.trashed, facts.names
         ))
     }
 
@@ -7478,9 +11943,54 @@ impl ReplayDriver {
                 }
             },
         };
-        let facts = Self::top_cards_trashed(game, &base, actor, None)?;
-        let total = facts.trashed;
         let instances = game.de_digivolve_instances.wrapping_sub(base.de_instances) as usize;
+        let facts = match Self::top_cards_trashed(game, &base, actor, None) {
+            Ok(f) => f,
+            Err(err) => {
+                // AoE `<De-Digivolve 1>` (e.g. `BT9-112` DeathXmon `[On Play]`
+                // `<De-Digivolve 1>` all opponent's Digimon, `1119-g21` step 77):
+                // no single `EffectTarget` was chosen and multiple opponent
+                // stacks (possibly then deleted by the follow-up Lv<=4 sweep)
+                // each opened one `{1}` count in DCGO iff they held >=1
+                // digivolution card (`s.cards.len() >= 2`).
+                let opp = 1 - actor;
+                let eligible_opp_stacks = base
+                    .stacks
+                    .iter()
+                    .filter(|s| s.player == opp && s.cards.len() >= 2)
+                    .count();
+                let aoe_budget = instances.min(eligible_opp_stacks);
+                let actor_acted = self
+                    .source
+                    .steps()
+                    .get(base.row as usize)
+                    .is_some_and(|st| st.actor == actor);
+                if instances >= 1 && aoe_budget >= 1 && actor_acted {
+                    if position >= aoe_budget {
+                        return Err(format!(
+                            "this is count {} of an AoE <De-Digivolve> run, but the engine's {instances} instance(s) \
+                             across {eligible_opp_stacks} opponent Digimon with digivolution cards open only \
+                             {aoe_budget} count(s)",
+                            position + 1
+                        ));
+                    }
+                    self.count_run = Some(CountRun {
+                        actor,
+                        last_row: self.cursor,
+                        consumed: position + 1,
+                        base: base.clone(),
+                    });
+                    return Ok(format!(
+                        "since row {}: AoE <De-Digivolve> ({instances} instance(s), {eligible_opp_stacks} opponent \
+                         Digimon with digivolution cards); count {} of {aoe_budget}",
+                        base.row,
+                        position + 1
+                    ));
+                }
+                return Err(err);
+            }
+        };
+        let total = facts.trashed;
         if instances < total {
             return Err(format!(
                 "the engine started {instances} <De-Digivolve> instance(s) in that window but trashed {total} \
@@ -7542,6 +12052,68 @@ impl ReplayDriver {
         Ok(format!("since row {}: {}; {detail}", base.row, facts.targets))
     }
 
+    /// Evidence that a candidate-less `SelectCountEffect` (`count == c`) is
+    /// DCGO's printed digivolution-cost prompt ("Which digivolution cost do you
+    /// pay?", CardController.cs:720-736) for a digivolution our engine already
+    /// resolved on the preceding row without prompting (e.g. a free /
+    /// auto-resolved effect digivolve onto `EX10-031` count 3, `EX12-048` count
+    /// 4, or `ST24-05` count 2).
+    fn digivolve_cost_count_evidence(
+        &self,
+        game: &Game,
+        payload: &crate::dcgo_recording::SelectionRow,
+    ) -> Result<String, String> {
+        use crate::events::GameEvent;
+        let Some(c) = payload.count else {
+            return Err("count row carries no count".into());
+        };
+        let Some(base) = self.count_evidence.as_ref().filter(|b| b.row + 1 == self.cursor) else {
+            return Err("no recorded decision in front of it shows the engine digivolving".into());
+        };
+        let window = Self::unstamped_window(&game.events, base.events)?;
+        let actor = payload.actor;
+        for e in window.iter().rev() {
+            let (player, top_card_id, memory_paid) = match e {
+                GameEvent::Digivolve { player, top_card_id, memory_paid, .. }
+                | GameEvent::EvalDigivolve { player, top_card_id, memory_paid, .. } => {
+                    (*player, top_card_id.as_str(), *memory_paid)
+                }
+                _ => continue,
+            };
+            if player != actor {
+                continue;
+            }
+            let printed_match = game
+                .card_id_index
+                .get(top_card_id)
+                .and_then(|&idx| game.card_data.get(idx))
+                .is_some_and(|d| d.digivolution_costs().iter().any(|ec| i32::from(ec.memory_cost) == c));
+            #[cfg(feature = "dsl-yaml-loader")]
+            let alt_match = game.alt_path_registry.get(top_card_id).is_some_and(|paths| {
+                paths.iter().any(|ap| {
+                    matches!(
+                        ap.kind,
+                        digimon_dsl::compiled::CompiledAltPathKind::Digivolve
+                            | digimon_dsl::compiled::CompiledAltPathKind::ActivatedDigivolve
+                    ) && matches!(ap.cost, Some(digimon_dsl::compiled::CompiledCost::Literal(v)) if v == c)
+                })
+            });
+            #[cfg(not(feature = "dsl-yaml-loader"))]
+            let alt_match = false;
+            if printed_match || alt_match || i32::from(memory_paid) == c {
+                return Ok(format!(
+                    "row {} already digivolved P{actor}'s {top_card_id} (paid {memory_paid}) without a \
+                     cost-choice prompt, and {c} is a printed/alt digivolution cost of {top_card_id}",
+                    base.row
+                ));
+            }
+        }
+        Err(format!(
+            "no digivolution of P{actor} with printed/paid cost {c} ran since row {}",
+            base.row
+        ))
+    }
+
     /// The engine moved the TOP `expect` cards (any number >= 1 when `None`) of
     /// ONE permanent of one player from the battle area to the trash since
     /// `base`, the permanent stayed on the field holding the cards below them,
@@ -7584,7 +12156,52 @@ impl ReplayDriver {
         let owners: HashSet<PlayerId> = trashed.iter().map(|(p, _)| *p).collect();
         let name = |h: &crate::card_source::CardHandle| game.card_data_for_handle(*h).map(|d| d.card_id.clone()).unwrap_or_default();
         let names = trashed.iter().map(|(p, h)| format!("P{p}'s {}", name(h))).collect::<Vec<_>>().join(", ");
-        let n = expect.unwrap_or(trashed.len());
+        let de_inst = game.de_digivolve_instances.wrapping_sub(base.de_instances) as usize;
+        // `<De-Digivolve N>` stops at Lv.3 (CR 4.3 16-12-4) while DCGO still
+        // opens `SelectCountEffect` whenever the target holds a digivolution
+        // card (`CardController.cs:5281-5297`), e.g. `LM-025` `<De-Digivolve 1>`
+        // on Lv.3 `BT22-008` over a Lv.2 Egg (0 trashed, `1119-g6` step 34).
+        if trashed.is_empty() && de_inst >= 1 {
+            if let Some(stack) = base.stacks.iter().find(|s| {
+                chosen.contains(&s.top_card_id)
+                    && s.cards.len() >= 2
+                    && game.player(s.player).battle_area.iter().enumerate().any(|(index, perm)| {
+                        perm.card_sources.iter().map(|c| c.handle()).eq(s.cards.iter().copied())
+                            && perm
+                                .level_for_rules(
+                                    &game.card_data,
+                                    &game.modifiers,
+                                    crate::permanent::PermanentHandle {
+                                        player: s.player,
+                                        index: index as u8,
+                                    },
+                                )
+                                .is_some_and(|l| l <= 3)
+                    })
+            }) {
+                return Ok(TopTrashFacts {
+                    owner: stack.player,
+                    trashed: 0,
+                    names,
+                    targets: targets.join("; "),
+                    remaining: stack.cards.clone(),
+                });
+            }
+        }
+        // `<De-Digivolve N>` with N >= 2 can trash fewer than N cards when it
+        // hits the Lv.3 floor or runs out of digivolution cards mid-way (e.g.
+        // `EX12-057` `<De-Digivolve 2>` on Lv.4 over `[Egg, Lv.3]` -> 1 trashed,
+        // `1124-g30` step 64). Allow `0 < trashed.len() < expected_n` when a
+        // `<De-Digivolve>` instance ran and verify the remaining stack is at the
+        // floor below.
+        let partial_floor_ok = expect.is_some_and(|exp| {
+            de_inst >= 1 && !trashed.is_empty() && trashed.len() < exp && owners.len() == 1
+        });
+        let n = if partial_floor_ok {
+            trashed.len()
+        } else {
+            expect.unwrap_or(trashed.len())
+        };
         if trashed.is_empty() || trashed.len() != n || owners.len() > 1 {
             return Err(format!(
                 "since row {} began the engine moved {} card(s) from the battle area to the trash ([{names}]), not \
@@ -7614,7 +12231,6 @@ impl ReplayDriver {
             // in trash, `keep == 0`, raw-20261124T071011Z#g19 step 42). Only
             // accept when `<De-Digivolve>` instances actually ran in this
             // window and `actor`'s effect targeted this stack's top card.
-            let de_inst = game.de_digivolve_instances.wrapping_sub(base.de_instances) as usize;
             if de_inst >= 1 && chosen.contains(&stack.top_card_id) {
                 return Ok(TopTrashFacts {
                     owner,
@@ -7634,11 +12250,33 @@ impl ReplayDriver {
         let remains = |perm: &crate::permanent::Permanent| {
             perm.card_sources.iter().map(|c| c.handle()).eq(stack.cards[..keep].iter().copied())
         };
-        if !game.player(owner).battle_area.iter().any(remains) {
+        let Some((rem_idx, rem_perm)) = game.player(owner).battle_area.iter().enumerate().find(|(_, p)| remains(p)) else {
             return Err(format!(
                 "no permanent of P{owner} holds the cards that were below the {n} trashed ([{names}]): the \
                  Digimon left the field (deleted or returned), which is not a <De-Digivolve {n}>"
             ));
+        };
+        if partial_floor_ok {
+            let at_floor = keep <= 1
+                || rem_perm
+                    .level_for_rules(
+                        &game.card_data,
+                        &game.modifiers,
+                        crate::permanent::PermanentHandle {
+                            player: owner,
+                            index: rem_idx as u8,
+                        },
+                    )
+                    .is_some_and(|l| l <= 3);
+            if !at_floor {
+                return Err(format!(
+                    "since row {} began the engine moved {} card(s) from the battle area to the trash ([{names}]), \
+                     not the {} of one Digimon the count names (remaining top is neither Lv.<=3 nor source-less)",
+                    base.row,
+                    trashed.len(),
+                    expect.unwrap_or(n)
+                ));
+            }
         }
         if !chosen.contains(&stack.top_card_id) {
             return Err(format!(
@@ -7921,8 +12559,9 @@ impl ReplayDriver {
                                 .map(|i| i as u16)
                         })
                         .collect();
+                    let all_tokens = cid.is_empty() && unpaired_ks.iter().all(|&k| k >= 100);
                     if unpaired_slots.len() == unpaired_hs.len()
-                        && interchangeable_copies(game, player, &unpaired_slots)
+                        && (all_tokens || interchangeable_copies(game, player, &unpaired_slots))
                     {
                         // Only freshly-minted tokens (`cid.is_empty()`, normalized
                         // from `TOKEN_*`) carry monotonic creation-order DCGO
@@ -8215,37 +12854,46 @@ impl ReplayDriver {
         game: &Game,
         row: &crate::dcgo_recording::SelectionRow,
     ) -> crate::dcgo_recording::SelectionRow {
-        if let Some([t]) = row.targets.as_deref() {
-            if t.frame >= 0 {
-                if let (Some(k), Some(recorded)) = (
-                    t.card_index,
-                    if t.player == 0 {
-                        row.board_p0.as_ref()
-                    } else {
-                        row.board_p1.as_ref()
-                    },
-                ) {
-                    if let Some(want) = recorded.get(t.frame as usize) {
-                        if recorded.iter().filter(|id| *id == want).count() >= 2 {
+        if let Some(targets) = row.targets.as_deref() {
+            if !targets.is_empty() {
+                let mut remapped_any_identity = false;
+                let mut new_targets = Vec::with_capacity(targets.len());
+                for t in targets {
+                    let mut target = t.clone();
+                    if t.frame >= 0 {
+                        let recorded = if t.player == 0 {
+                            row.board_p0.as_ref()
+                        } else {
+                            row.board_p1.as_ref()
+                        };
+                        if let Some(want) = recorded.and_then(|r| r.get(t.frame as usize)) {
+                            let rec_copies = recorded.map(|r| r.iter().filter(|id| *id == want).count()).unwrap_or(0);
                             let copies: Vec<usize> = engine_board_ids(game, t.player)
                                 .iter()
                                 .enumerate()
                                 .filter(|(_, id)| board_id_matches(want, id))
                                 .map(|(j, _)| j)
                                 .collect();
-                            if copies.len() >= 2 {
-                                if let Some(Ok(j)) = self.dcgo_identity_slot(game, t.player, k, &copies) {
-                                    let mut out = row.clone();
-                                    out.board_p0 = None;
-                                    out.board_p1 = None;
-                                    let mut target = t.clone();
-                                    target.frame = j as i32;
-                                    out.targets = Some(vec![target]);
-                                    return out;
+                            if rec_copies >= 2 && copies.len() >= 2 {
+                                if let Some(k) = t.card_index {
+                                    if let Some(Ok(j)) = self.dcgo_identity_slot(game, t.player, k, &copies) {
+                                        target.frame = j as i32;
+                                        remapped_any_identity = true;
+                                    }
                                 }
+                            } else if rec_copies == 1 && copies.len() == 1 {
+                                target.frame = copies[0] as i32;
                             }
                         }
                     }
+                    new_targets.push(target);
+                }
+                if remapped_any_identity {
+                    let mut out = row.clone();
+                    out.board_p0 = None;
+                    out.board_p1 = None;
+                    out.targets = Some(new_targets);
+                    return out;
                 }
             }
         }
@@ -8277,6 +12925,38 @@ impl ReplayDriver {
         if copies.len() < 2 {
             return None;
         }
+        // Do NOT intercept DCGO's carrier-only `SelectPermanentEffect` in front
+        // of a source/material card pick (`UnionZone(MATERIAL)`, `SourceMulti`,
+        // `Material` — e.g. `BT21-083` x2 DigiXros material carrier in `1204-g1`
+        // step 41): let `material_carrier_row` fold the carrier row so the
+        // immediately following `SelectCardEffect` resolves the card.
+        if payload.card_ids.is_none()
+            && payload.cancel != Some(true)
+            && payload.bool_value.is_none()
+            && payload.int_value.is_none()
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == payload.actor
+                    && (matches!(&p.kind, crate::selection::SelectionKind::UnionZone { zones }
+                        if zones.contains(crate::selection::UnionZoneSet::MATERIAL))
+                        || matches!(
+                            p.kind,
+                            crate::selection::SelectionKind::SourceMulti { .. }
+                                | crate::selection::SelectionKind::Material
+                        ))
+            })
+            && self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|n| {
+                    n.actor == payload.actor
+                        && n.prompt != "MultipleSkills"
+                        && n.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+                })
+        {
+            return None;
+        }
         // The row meets the engine's prompt as the ordinary path would: a
         // clause-level "you may" accept DCGO folds into this pick is accepted
         // first (`accept_outer_gate_for_pick`; raw-20261113T025510Z#g6 raw seq
@@ -8285,6 +12965,28 @@ impl ReplayDriver {
         // body's own pick, not refused at the gate.
         let mut gated = game.clone();
         accept_outer_gate_for_pick(&mut gated, payload);
+        // Mirror the leading yes/no `EffectChoice` accept fold (`ST24-06` /
+        // `ST24-10`, line ~5930): DCGO skips the yes/no modal and goes straight
+        // to the target pick, so when two copies of the named target sit on
+        // board (`Dec04#g5`: two `ST24-13`), accept the yes/no modal on `gated`
+        // before resolving the copy against the target pick it opens.
+        if payload.cancel != Some(true)
+            && payload.bool_value.is_none()
+            && payload.int_value.is_none()
+        {
+            let yes_gate = gated.pending_selection.as_ref().and_then(|p| {
+                if !matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                    || p.selecting_player != payload.actor
+                {
+                    return None;
+                }
+                let (yes, _) = super::selection_resolve::yes_no_branches(p)?;
+                Some(yes)
+            });
+            if let Some(yes) = yes_gate {
+                gated.decode_action(yes, payload.actor);
+            }
+        }
         // If the engine is still parked on a `TriggerOrder` or branch
         // `EffectChoice` (DCGO skipped `MultipleSkills` or a branch choice and
         // jumped straight to the field pick, e.g. `raw-20261124T071011Z#g19`
@@ -8303,10 +13005,27 @@ impl ReplayDriver {
                 self.probe_branch_for_row(&gated, &probe_row, payload.actor, self.cursor as usize)
             {
                 gated.decode_action(branch, payload.actor);
-                if Self::is_outer_optional_gate(&gated) {
+                let is_rep_gate = gated.pending_selection.as_ref().is_some_and(|p| {
+                    p.selecting_player == payload.actor
+                        && p.is_optional
+                        && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+                        && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                });
+                if Self::is_outer_optional_gate(&gated) || is_rep_gate {
                     gated.decode_action(crate::action::space::REPLACEMENT_ACCEPT, payload.actor);
                 }
             }
+        }
+        // If `gated` is STILL parked on an order prompt (`TriggerOrder` or
+        // `REPLACEMENT_ORDER_PROMPT`, e.g. 2+ entries accept the pick as in
+        // `1204-g3` step 166), return `None` so `apply_selection_step`'s
+        // `lookahead_trigger_order` fallback disambiguates the order first.
+        if gated.pending_selection.as_ref().is_some_and(|p| {
+            matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                || (matches!(p.kind, crate::selection::SelectionKind::EffectChoice)
+                    && p.prompt == REPLACEMENT_ORDER_PROMPT)
+        }) {
+            return None;
         }
         let game = &gated;
         // The target names its copy by DCGO card identity, paired with an
@@ -8338,7 +13057,35 @@ impl ReplayDriver {
                     let mut target = t.clone();
                     target.frame = j as i32;
                     row.targets = Some(vec![target]);
-                    resolve_row_on_clone(game, &row).map_err(|reason| format!("its copy in slot {j}: {reason}"))
+                    resolve_row_on_clone(game, &row)
+                        .map(|(mut g, last)| {
+                            // Mirror `st24_06_single_tamer_two_fd_fold`: when a single
+                            // recorded Tamer pick answered pick 1 of 2 (`remaining: 2 -> 1`)
+                            // and the next row is NOT another Tamer pick by this actor,
+                            // DCGO trashed both bottom face-down cards from this same Tamer.
+                            let needs_second = matches!(
+                                g.pending_selection_resume.as_ref().and_then(|s| s.frames.last()),
+                                Some(crate::resume::ResumeFrame::RunTail {
+                                    select_kind: crate::resume::ResumeSelectKind::FieldPermanent {
+                                        post: Some(crate::resume::FieldPermanentPostAction::TrashBottomFaceDownSourcesPick { remaining: 1, .. }),
+                                        ..
+                                    },
+                                    ..
+                                })
+                            ) && g.pending_selection.as_ref().is_some_and(|p| {
+                                p.selecting_player == payload.actor && p.valid_action_ids.contains(&last)
+                            }) && !self
+                                .source
+                                .steps()
+                                .get(self.cursor as usize + 1)
+                                .and_then(|s| s.selection.as_ref())
+                                .is_some_and(|r| r.actor == payload.actor && r.prompt == "SelectPermanentEffect");
+                            if needs_second {
+                                g.decode_action(last, payload.actor);
+                            }
+                            (g, last)
+                        })
+                        .map_err(|reason| format!("its copy in slot {j}: {reason}"))
                 });
                 return Some(named.map_err(|why| {
                     format!(
@@ -8375,7 +13122,7 @@ impl ReplayDriver {
         }
         let slots: Vec<u16> = answered.iter().map(|(j, _, _)| *j).collect();
         let branches: Vec<(u16, Game)> = answered.iter().map(|(j, g, _)| (*j, g.clone())).collect();
-        let verdict = self.lookahead_trigger_order(branches, self.cursor + 1, &[], false);
+        let verdict = self.lookahead_trigger_order(game, branches, self.cursor + 1, &[], false);
         if let LookaheadVerdict::Proved(j) = verdict {
             let (_, g, last) = answered.into_iter().find(|(k, _, _)| *k == j)?;
             return Some(Ok((g, last)));
@@ -8397,7 +13144,8 @@ impl ReplayDriver {
         // an undecided copy as an ambiguity (it ends that branch's evidence)
         // and an all-refuted one as a refutation.
         let why = if verdict == LookaheadVerdict::AllRefuted {
-            format!("the next {LOOKAHEAD_ROWS} rows {REFUTED_ORDER}")
+            let detail = last_all_refuted_suffix();
+            format!("the next {LOOKAHEAD_ROWS} rows {REFUTED_ORDER}{detail}")
         } else {
             format!(
                 "they lead to different games and the next {LOOKAHEAD_ROWS} rows do not tell them apart, so which \
@@ -8498,13 +13246,23 @@ impl ReplayDriver {
                 })
         };
         let mut order_at = 1u32;
+        let mut single_card_with_cancel = false;
         if payload.prompt == "SelectHandEffect" {
             // The trash pick follows the hand pick when the trash holds a candidate (a cancel is an
             // empty pick). The order row is over the cards chosen so far, so it is tried first: a
             // trash pick can never repeat a hand card's name (`CanTargetCondition_ByPreSelecetedList`).
             match at(1) {
                 Some(n) if is_order_of(n, &members) => {}
-                Some(n) if n.actor == actor && n.prompt == "SelectCardEffect" && n.cancel == Some(true) => order_at = 2,
+                Some(n) if n.actor == actor && n.prompt == "SelectCardEffect" && n.cancel == Some(true) => {
+                    order_at = 2;
+                    if members.len() == 1 {
+                        // 1 hand card picked + trash pick cancelled (`BT18-097` in
+                        // `1129-g2` step 100..101): DCGO emits no stacking-order row
+                        // for a single card, so fold the hand pick and trash cancel
+                        // together without letting the cancel spill onto the next prompt.
+                        single_card_with_cancel = true;
+                    }
+                }
                 Some(n) if membership(n) && n.prompt == "SelectCardEffect" => {
                     members.extend(n.card_ids.clone().unwrap_or_default().into_iter().map(|c| (false, c)));
                     order_at = 2;
@@ -8512,9 +13270,13 @@ impl ReplayDriver {
                 _ => {}
             }
         }
-        let order = match at(order_at) {
-            Some(n) if is_order_of(n, &members) => n.card_ids.clone().unwrap_or_default(),
-            _ => return None,
+        let (order, rows_consumed) = if single_card_with_cancel {
+            (members.iter().map(|(_, c)| c.clone()).collect(), 2u32)
+        } else {
+            match at(order_at) {
+                Some(n) if is_order_of(n, &members) => (n.card_ids.clone().unwrap_or_default(), order_at + 1),
+                _ => return None,
+            }
         };
         {
             let mut names: Vec<&String> = members.iter().map(|(_, c)| c).collect();
@@ -8580,7 +13342,7 @@ impl ReplayDriver {
             g.decode_action(PASS, actor);
             last = PASS;
         }
-        Some(Ok((g, last, order_at + 1)))
+        Some(Ok((g, last, rows_consumed)))
     }
 
     /// The entry of the actor's parked trigger order whose zone loop
@@ -9272,6 +14034,21 @@ impl ReplayDriver {
                             }
                         }
                     }
+                } else if sel.actor == actor
+                    && matches!(sel.prompt.as_str(), "SelectHandEffect" | "SelectCardEffect")
+                    && sel.cancel != Some(true)
+                    && sel.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+                {
+                    if let Ok(Some(a)) = super::selection_resolve::resolve_next_dcgo(&probe, sel, 0) {
+                        probe.decode_action(a, actor);
+                    } else {
+                        break;
+                    }
+                } else if sel.actor == actor && sel.prompt == "SelectCountEffect" {
+                    if let Ok(Some(a)) = super::selection_resolve::resolve_next_dcgo(&probe, sel, 0) {
+                        probe.decode_action(a, actor);
+                    }
+                    continue;
                 } else {
                     break;
                 }
@@ -9436,11 +14213,12 @@ impl ReplayDriver {
             return None;
         };
         let with_trash = zones.contains(UnionZoneSet::TRASH);
-        if !zones.contains(UnionZoneSet::HAND) || !(with_trash || zones.contains(UnionZoneSet::MATERIAL)) {
+        let with_material = zones.contains(UnionZoneSet::MATERIAL);
+        if !zones.contains(UnionZoneSet::HAND) || !(with_trash || with_material) {
             return None;
         }
         let card = game.card_data_for_handle(p.source_card).map(|d| d.card_id.clone()).unwrap_or_default();
-        let (hand_value, trash_value) = dcgo_bool_zone_menu(&card)?;
+        let (hand_value, trash_value, material_value) = dcgo_bool_zone_menu(&card)?;
         let row = self.cursor;
         if let Some(do_it) = dcgo_bool_gate_before_zone_menu(&card).filter(|_| self.zone_menu_row != Some(row)) {
             if value != do_it {
@@ -9498,6 +14276,8 @@ impl ReplayDriver {
             PickZone::Hand
         } else if with_trash && trash_value == Some(value) {
             PickZone::Trash
+        } else if with_material && !with_trash && material_value == Some(value) {
+            PickZone::Material
         } else {
             return Some(Err(format!(
                 "row {row}: P{actor}'s generic_bool {value} meets {card}'s pick over the hand and the {other}; in \
@@ -9519,13 +14299,24 @@ impl ReplayDriver {
                 && (n.card_ids.as_ref().is_some_and(|c| !c.is_empty())
                     || (n.cancel == Some(true) && n.targets.as_ref().is_none_or(|t| t.is_empty())))
         });
-        if pick.and_then(menu_pick_zone) == Some(zone) {
+        if zone == PickZone::Material {
+            if pick.is_some_and(|n| {
+                n.prompt == "SelectCardEffect"
+                    && matches!(n.zone.as_deref(), None | Some("DigivolutionCards") | Some("Custom"))
+            }) {
+                return Some(Ok(ZoneBool::MaterialMenu));
+            }
+        } else if pick.and_then(menu_pick_zone) == Some(zone) {
             return Some(Ok(ZoneBool::Menu));
         }
         Some(Err(format!(
             "row {row}: P{actor}'s generic_bool {value} is {card}'s \"From {}\" (its DCGO menu), so DCGO's next \
              decision is P{actor}'s pick there, but row {} is {}",
-            if zone == PickZone::Hand { "hand" } else { "trash" },
+            match zone {
+                PickZone::Hand => "hand",
+                PickZone::Trash => "trash",
+                PickZone::Material => "digivolution cards",
+            },
             row + 1,
             self.source
                 .steps()
@@ -9633,6 +14424,16 @@ impl ReplayDriver {
         if pick.and_then(menu_pick_zone) == Some(zone) {
             return Ok(None);
         }
+        // Opponent surrendered right after `actor` chose the zone (`1205-g1` step 95):
+        // no follow-up pick row was recorded because the game ended immediately.
+        if self
+            .source
+            .steps()
+            .get(row as usize + 1)
+            .is_some_and(|s| s.selection.is_none() && s.action_id == crate::action::space::CONCEDE_GAME)
+        {
+            return Ok(None);
+        }
         Err(format!(
             "row {row}: P{actor}'s generic_int {v} is {card}'s \"From {}\", so DCGO's next decision is \
              P{actor}'s pick there, but row {} is {}",
@@ -9691,6 +14492,40 @@ impl ReplayDriver {
         if super::selection_resolve::is_top_bottom_choice(p) {
             return None;
         }
+        // BT25-092 "From digivolution cards" (false) followed by carrier + source pick:
+        // folded by the 3-row BT25-092 material handler in `step()`.
+        if !value
+            && matches!(
+                p.kind,
+                crate::selection::SelectionKind::UnionZone { zones }
+                    if zones.contains(crate::selection::UnionZoneSet::MATERIAL)
+            )
+            && game
+                .card_data_for_handle(p.source_card)
+                .is_some_and(|d| d.card_id == "BT25-092" || d.card_id == "BT24-065")
+            && self
+                .source
+                .steps()
+                .get(self.cursor as usize + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|r| {
+                    r.actor == actor
+                        && r.prompt == "SelectPermanentEffect"
+                        && r.targets.as_ref().is_some_and(|t| !t.is_empty())
+                })
+            && self
+                .source
+                .steps()
+                .get(self.cursor as usize + 2)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|r| {
+                    r.actor == actor
+                        && r.prompt == "SelectCardEffect"
+                        && r.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+                })
+        {
+            return None;
+        }
         // A pick over the hand and another zone of a card whose DCGO script
         // asks the zone as a bool: the bool must name the zone of the pick that
         // follows (`hand_zone_bool`), whatever its value.
@@ -9721,6 +14556,18 @@ impl ReplayDriver {
         }
         let card = game.card_data_for_handle(p.source_card).map(|d| d.card_id.clone()).unwrap_or_default();
         if super::selection_resolve::dcgo_card_asks_yes_no_bool(&card) {
+            return None;
+        }
+        // A stamped SetBoolSelection arriving against a multi-entry
+        // `TriggerOrder` (`1124-g2` step 96: `EX11-074`'s `"Will you unsuspend
+        // this Digimon?"` when DCGO ran `EX11-074` alone without `MultipleSkills`):
+        // let `probe_branch_for_row` resolve the unique trigger that parks a
+        // stamped Yes/No prompt.
+        if matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+            && self
+                .probe_branch_for_row(game, payload, actor, self.cursor as usize)
+                .is_some()
+        {
             return None;
         }
         Some(format!(
@@ -9946,10 +14793,10 @@ impl ReplayDriver {
         use super::selection_resolve::{payload_pick_count, resolve_next};
         use crate::action::space::{PASS, REPLACEMENT_ACCEPT};
         use crate::selection::SelectionKind;
-        const REPLACEMENT_ORDER: &str = REPLACEMENT_ORDER_PROMPT;
         let is_order_prompt = |p: &crate::selection::PendingSelection| {
             matches!(p.kind, SelectionKind::TriggerOrder)
-                || (matches!(p.kind, SelectionKind::EffectChoice) && p.prompt == REPLACEMENT_ORDER)
+                || (matches!(p.kind, SelectionKind::EffectChoice)
+                    && (p.prompt == REPLACEMENT_ORDER_PROMPT || p.prompt == PLAY_COST_ORDER_PROMPT))
         };
         let pending = game.pending_selection.as_ref()?;
         if !is_order_prompt(pending) || pending.selecting_player != actor {
@@ -10000,6 +14847,14 @@ impl ReplayDriver {
             let mut gate_answers = Vec::new();
             while let Some(sel) = steps.get(at).and_then(|s| s.selection.as_ref()) {
                 if sel.actor == actor && sel.unstamped && sel.prompt == "generic_bool" && sel.bool_value.is_some() {
+                    // A single trigger chosen from `MultipleSkills` never has a
+                    // second unstamped `OptionalSkill False` gate after its own
+                    // `OptionalSkill` answer (e.g. `1124-g12` step 117: `BT26-059`
+                    // activates on `true` and deletes `BT7-038`, then the trailing
+                    // `false` belongs to a subsequent trigger).
+                    if !gate_answers.is_empty() && sel.bool_value == Some(false) {
+                        break;
+                    }
                     gate_answers.push((at, sel.clone()));
                     at += 1;
                 } else {
@@ -10028,6 +14883,54 @@ impl ReplayDriver {
             n.card_ids.as_ref().is_some_and(|c| !c.is_empty()) || n.targets.as_ref().is_some_and(|t| !t.is_empty())
         };
         if let (Some(siblings), None) = (lone_filtered.as_ref(), evidence.as_ref().filter(names_something)) {
+            // When the lone offered trigger is optional, the very next row is
+            // `actor`'s single unstamped `generic_bool false` declining it, and
+            // declining leaves no further prompt for `actor` while the row
+            // after that exits `actor`'s selection sequence (e.g. next turn's
+            // Breeding action, `raw-20261124T071011Z#g33` step 65), both
+            // choosing+declining the offered trigger and choosing a filtered
+            // sibling + skipping leave the exact same post-trigger state.
+            if gate_answers.len() == 1 && gate_answers[0].1.bool_value == Some(false) {
+                let next_exits_actor_selections = self
+                    .source
+                    .steps()
+                    .get(branch_cursor as usize)
+                    .is_none_or(|s| s.actor != actor || s.selection.is_none());
+                if next_exits_actor_selections {
+                    if pending.is_optional {
+                        let mut probe = game.clone();
+                        probe.decode_action(PASS, actor);
+                        if probe
+                            .pending_selection
+                            .as_ref()
+                            .is_none_or(|p| p.selecting_player != actor)
+                        {
+                            return Some(Ok(PASS));
+                        }
+                    }
+                    let mut probe = game.clone();
+                    probe.decode_action(entries[0].0, actor);
+                    let decline_id = Self::dcgo_use_optional_answer(&probe, actor, false)
+                        .flatten()
+                        .or_else(|| {
+                            probe
+                                .pending_selection
+                                .as_ref()
+                                .filter(|p| p.selecting_player == actor && p.is_optional)
+                                .map(|_| crate::action::space::PASS)
+                        });
+                    if let Some(decline_id) = decline_id {
+                        probe.decode_action(decline_id, actor);
+                        if probe
+                            .pending_selection
+                            .as_ref()
+                            .is_none_or(|p| p.selecting_player != actor)
+                        {
+                            return Some(Ok(entries[0].0));
+                        }
+                    }
+                }
+            }
             return Some(Err(format!(
                 "card-less MultipleSkills index {dcgo_index} (DCGO's own ordering, no chosen_effect_card) {AMBIGUOUS_ORDER}:                  the engine offers ONE trigger ({}) and filters {} more ([{}]) that DCGO's list kept, and the actor's                  next row names no card or target (or cancels), so nothing proves DCGO chose the offered trigger and                  not a filtered one",
                 entries[0].1,
@@ -10254,6 +15157,65 @@ impl ReplayDriver {
                     return Some(Ok(hits[0]));
                 }
             }
+            // Symmetric O(1) match for `dcgo_bool_zone_menu` stamped `generic_bool`
+            // (e.g. `P-224` "From hand" = true / "From trash" = false followed by
+            // `SelectCardEffect` in trash): a UNIQUE qualifying entry whose own
+            // `source_card` parks `UnionZone` matching the bool + next pick proves
+            // the choice without burning nested lookahead depth.
+            if let Some(menu_row) = steps.get(branch_cursor as usize).and_then(|s| s.selection.as_ref()).filter(|n| {
+                n.actor == actor
+                    && !n.unstamped
+                    && n.prompt == "generic_bool"
+                    && n.bool_value.is_some()
+                    && n.card_ids.is_none()
+                    && n.targets.is_none()
+                    && n.int_value.is_none()
+                    && n.count.is_none()
+                    && n.cancel != Some(true)
+            }) {
+                let bval = menu_row.bool_value.unwrap_or_default();
+                let next_pick = steps.get(branch_cursor as usize + 1).and_then(|s| s.selection.as_ref());
+                let entry_sources = order_entry_sources(game);
+                let hits: Vec<u16> = qualifying
+                    .iter()
+                    .filter(|(id, _, _, branch_start, _)| {
+                        let expected_src = entry_sources.iter().find(|(e, _)| e == id).map(|(_, s)| *s);
+                        branch_start.pending_selection.as_ref().is_some_and(|p| {
+                            p.selecting_player == actor
+                                && p.effect_choices.is_none()
+                                && expected_src == Some(p.source_card)
+                                && matches!(p.kind, SelectionKind::UnionZone { .. })
+                                && branch_start.card_data_for_handle(p.source_card).is_some_and(|d| {
+                                    super::selection_resolve::dcgo_bool_zone_menu(&d.card_id).is_some_and(
+                                        |(hand_v, trash_v, mat_v)| {
+                                            use super::selection_resolve::{menu_pick_zone, PickZone};
+                                            let want_zone = if hand_v == Some(bval) {
+                                                Some(PickZone::Hand)
+                                            } else if trash_v == Some(bval) {
+                                                Some(PickZone::Trash)
+                                            } else if mat_v == Some(bval) {
+                                                Some(PickZone::Material)
+                                            } else {
+                                                None
+                                            };
+                                            want_zone.is_some_and(|wz| {
+                                                next_pick.is_some_and(|n2| {
+                                                    n2.actor == actor
+                                                        && (wz == PickZone::Material
+                                                            || menu_pick_zone(n2) == Some(wz))
+                                                })
+                                            })
+                                        },
+                                    )
+                                })
+                        })
+                    })
+                    .map(|(id, _, _, _, _)| *id)
+                    .collect();
+                if hits.len() == 1 {
+                    return Some(Ok(hits[0]));
+                }
+            }
         }
         // Still several, leading to different games right after the row: the
         // order may only LOOK observable (two copies of one effect - EX12-061 and
@@ -10261,18 +15223,29 @@ impl ReplayDriver {
         // differ only in which copy is still pending). Replay the rows that
         // follow under each entry: entries that meet the same game are the same
         // choice, and an entry the later rows refute is not DCGO's.
+        // When every qualifying entry is a physical copy of the same card
+        // (`identity_free`, e.g. `1129-g17` step 36 `EX13-018` x2 where `L44`'s
+        // `board_indexes_p1` shows copy 55 digivolved while copy 54 stayed on
+        // board), check DCGO's upcoming `board_indexes` in O(1) before lookahead.
+        if identity_free {
+            let ids: Vec<u16> = qualifying.iter().map(|q| q.0).collect();
+            if let Some(proved) = self.board_index_disambiguates_same_card_entries(game, actor, &ids) {
+                return Some(Ok(proved));
+            }
+        }
         let labels = qualifying.iter().map(|q| q.1.as_str()).collect::<Vec<_>>().join(" | ");
         let branches: Vec<(u16, Game)> = qualifying.into_iter().map(|(id, _, _, g, _)| (id, g)).collect();
-        match self.lookahead_trigger_order(branches, branch_cursor, &order_entry_sources(game), identity_free) {
+        match self.lookahead_trigger_order(game, branches, branch_cursor, &order_entry_sources(game), identity_free) {
             LookaheadVerdict::Proved(id) => return Some(Ok(id)),
             // Not an ambiguity: no entry leads to what DCGO recorded, so the
             // order (or the branch that led to it, inside a lookahead) is
             // wrong.
             LookaheadVerdict::AllRefuted => {
+                let detail = last_all_refuted_suffix();
                 return Some(Err(format!(
                     "card-less MultipleSkills index {dcgo_index} (DCGO's own ordering, no chosen_effect_card): \
                      every entry [{labels}] of the {prompt_text:?} prompt fits the actor's {evidence_text}, but the \
-                     next {LOOKAHEAD_ROWS} rows {REFUTED_ORDER}"
+                     next {LOOKAHEAD_ROWS} rows {REFUTED_ORDER}{detail}"
                 )))
             }
             LookaheadVerdict::Undecided => {}
@@ -10308,7 +15281,7 @@ impl ReplayDriver {
         if branches.iter().all(|(_, g)| order_branch_digest(g, identity_free) == first) {
             LookaheadVerdict::Proved(branches[0].0)
         } else {
-            self.lookahead_trigger_order(branches, self.cursor + 1, sources, identity_free)
+            self.lookahead_trigger_order(game, branches, self.cursor + 1, sources, identity_free)
         }
     }
 
@@ -10334,7 +15307,8 @@ impl ReplayDriver {
         use crate::selection::SelectionKind;
         let is_order_prompt = |p: &crate::selection::PendingSelection| {
             matches!(p.kind, SelectionKind::TriggerOrder)
-                || (matches!(p.kind, SelectionKind::EffectChoice) && p.prompt == REPLACEMENT_ORDER_PROMPT)
+                || (matches!(p.kind, SelectionKind::EffectChoice)
+                    && (p.prompt == REPLACEMENT_ORDER_PROMPT || p.prompt == PLAY_COST_ORDER_PROMPT))
         };
         // The entry's effect leads with a branch `EffectChoice` that DCGO
         // folds into the pick itself (BT20-087's "which area?" ahead of
@@ -10381,6 +15355,93 @@ impl ReplayDriver {
                 && matches!(super::selection_resolve::resolve_next_dcgo(&accepted, &row, 0), Ok(Some(_)))
             {
                 *probe = accepted;
+            }
+        }
+        // `EX12-077` Proximamon `[On Play][When Digivolving]` parks `UnionZone`
+        // (pick 2 cards) before `OwnField` (host Digimon), whereas DCGO emits
+        // `SelectPermanentEffect` (host Digimon) followed by `generic_int` (1/2)
+        // and `SelectCardEffect` (2 cards). Recognize this 5-row sequence here
+        // so `MultipleSkills` disambiguation matches `EX12-077 slot 2`.
+        if !self.source.answers_engine_only_prompts()
+            && row.prompt == "SelectPermanentEffect"
+            && row.targets.as_ref().is_some_and(|t| t.len() == 1 && t[0].player == actor)
+            && probe.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, SelectionKind::UnionZone { .. })
+                    && probe
+                        .card_data_for_handle(p.source_card)
+                        .is_some_and(|d| d.card_id == "EX12-077")
+            })
+            && self
+                .source
+                .steps()
+                .get(branch_cursor + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|n| n.actor == actor && n.prompt == "generic_int" && matches!(n.int_value, Some(1) | Some(2)))
+        {
+            return Ok(());
+        }
+        // DCGO two-step material/source pick (`material_carrier_row`, e.g.
+        // `1129-g15` step 39 `PLAY_COST_ORDER_PROMPT` for `EX10-064` + `BT10-093`):
+        // a carrier-only `SelectPermanentEffect` (targets, no cards) followed by
+        // `actor`'s `card_ids` pick row matches a parked `SourceMulti` whose
+        // carrier holds a candidate (or `UnionZone(MATERIAL)`).
+        if !self.source.answers_engine_only_prompts()
+            && row.card_ids.is_none()
+            && row.cancel != Some(true)
+            && row.bool_value.is_none()
+            && row.int_value.is_none()
+            && row.targets.as_ref().is_some_and(|t| !t.is_empty())
+            && probe.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && (matches!(&p.kind, SelectionKind::UnionZone { zones }
+                            if zones.contains(crate::selection::UnionZoneSet::MATERIAL))
+                        || row
+                            .targets
+                            .as_ref()
+                            .and_then(|t| t.first())
+                            .is_some_and(|t| source_multi_carrier_has_candidate(&*probe, t)))
+            })
+            && self
+                .source
+                .steps()
+                .get(branch_cursor + 1)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|n| {
+                    n.actor == actor && n.card_ids.as_ref().is_some_and(|c| !c.is_empty())
+                })
+        {
+            return Ok(());
+        }
+        // DCGO redundant attacker-confirmation `SelectPermanentEffect` (own
+        // Digimon) followed by `SelectAttackEffect` answering the parked
+        // `SelectionKind::Target` prompt (`1204-g1` step 56, `BT21-083`).
+        if !self.source.answers_engine_only_prompts()
+            && row.prompt == "SelectPermanentEffect"
+            && row.card_ids.is_none()
+            && row.cancel != Some(true)
+            && row.targets.as_ref().is_some_and(|ts| {
+                ts.len() == 1 && ts[0].player == actor && ts[0].frame >= 0
+            })
+            && probe.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor && matches!(p.kind, SelectionKind::Target)
+            })
+            && super::selection_resolve::resolve_next_dcgo(&*probe, row, 0).is_err()
+        {
+            if let Some(next_sel) = self
+                .source
+                .steps()
+                .get(branch_cursor + 1)
+                .and_then(|s| s.selection.as_ref())
+                .filter(|n| n.actor == actor && n.prompt == "SelectAttackEffect")
+            {
+                let next_remapped = self.remap_target_row_with_identity(&*probe, next_sel);
+                if matches!(
+                    super::selection_resolve::resolve_next_dcgo(&*probe, &next_remapped, 0),
+                    Ok(Some(_))
+                ) {
+                    return Ok(());
+                }
             }
         }
         // A pick row is answered by a PICK prompt of the actor: an order
@@ -10475,6 +15536,7 @@ impl ReplayDriver {
     /// ambiguity).
     fn lookahead_trigger_order(
         &mut self,
+        origin_game: &Game,
         branches: Vec<(u16, Game)>,
         from: u32,
         sources: &[(u16, crate::card_source::CardHandle)],
@@ -10485,105 +15547,624 @@ impl ReplayDriver {
         if self.lookahead_depth >= MAX_LOOKAHEAD_DEPTH {
             return LookaheadVerdict::Undecided;
         }
-        let run_pass = |driver: &mut Self, branches: &[(u16, Game)], max_rows: u32| -> Vec<LookaheadRun> {
-            let mut runs: Vec<LookaheadRun> = Vec::new();
-            let (policy, raid_retarget, depth) = (driver.policy, driver.raid_retarget, driver.lookahead_depth);
-            let unstamped_window_start = driver.unstamped_window_start;
-            for (id, base_game) in branches {
-                let id = *id;
-                let mut g = base_game.clone();
-                // The sub-driver borrows the real source for its rows; the guard
-                // gives it back when dropped, including while unwinding a panic, so
-                // this driver never keeps the `NoRecordedSteps` placeholder.
-                let mut lent = LentSource::lend(
-                    &mut driver.source,
-                    ReplayDriver {
-                        source: Box::new(NoRecordedSteps),
-                        cursor: from,
-                        verify: false,
-                        policy,
-                        divergences: Vec::new(),
-                        digivolve_operand_fallbacks: Vec::new(),
-                        inferred_skipped: Vec::new(),
-                        notes: Vec::new(),
-                        raid_retarget,
-                        paused: false,
-                        lookahead_depth: depth + 1,
-                        lookahead_max_rows: max_rows,
-                        pick_zone_hint: None,
-                        zone_menu_row: driver.zone_menu_row,
-                        unstamped_window_start,
-                        order_answer: sources.iter().find(|(e, _)| *e == id).map(|(_, src)| (order_row, *src)),
-                        dcgo_cards: driver.dcgo_cards.clone(),
-                        count_evidence: driver.count_evidence.clone(),
-                        count_run: driver.count_run.clone(),
-                    },
-                );
-                let sub = &mut lent.sub;
-                let mut seen = Vec::new();
-                for _ in 0..max_rows {
-                    if sub.is_complete() {
-                        break;
-                    }
-                    let before = sub.cursor;
-                    sub.step(&mut g);
-                    if sub.paused || sub.cursor == before {
-                        break;
-                    }
-                    seen.push((sub.cursor, order_branch_digest(&g, identity_free)));
+        if self.lookahead_depth == 0 {
+            let cap = if branches.len() >= 4 { 2400 } else { 4000 };
+            LOOKAHEAD_BUDGET.with(|b| b.set(cap));
+            LAST_ALL_REFUTED_DETAIL.with(|d| d.borrow_mut().clear());
+        } else if LOOKAHEAD_BUDGET.with(|b| b.get()) == 0 {
+            return LookaheadVerdict::Undecided;
+        }
+        let recorded_winner = self.source.recorded_winner();
+        let total_steps_u32 = self.source.steps().len() as u32;
+        let total_steps = Some(total_steps_u32);
+        let memo_entries: Vec<u16> = branches.iter().map(|(id, _)| *id).collect();
+        let memo_key = (
+            total_steps_u32,
+            order_row,
+            branch_digest(origin_game),
+            identity_free,
+            memo_entries,
+            self.raid_retarget,
+            self.zone_menu_row,
+            self.order_answer,
+            origin_game.events.len().saturating_sub(self.unstamped_window_start),
+        );
+        if self.lookahead_depth > 0 {
+            if let Some((cached, detail)) = LOOKAHEAD_MEMO.with(|m| m.borrow().get(&memo_key).cloned()) {
+                if cached == LookaheadVerdict::AllRefuted && !detail.is_empty() {
+                    LAST_ALL_REFUTED_DETAIL.with(|d| {
+                        if d.borrow().is_empty() {
+                            *d.borrow_mut() = detail;
+                        }
+                    });
                 }
-                let nested = |d: &Divergence, marker: &str| {
-                    matches!(&d.kind, DivergenceKind::SelectionResolution { reason } if reason.contains(marker))
+                return cached;
+            }
+        }
+        let cache_if_definitive = |v: LookaheadVerdict| -> LookaheadVerdict {
+            if v != LookaheadVerdict::Undecided {
+                let detail = if v == LookaheadVerdict::AllRefuted {
+                    LAST_ALL_REFUTED_DETAIL.with(|d| d.borrow().clone())
+                } else {
+                    String::new()
                 };
-                let refuted_at = sub
+                LOOKAHEAD_MEMO.with(|m| {
+                    let mut map = m.borrow_mut();
+                    if map.len() >= 2048 {
+                        map.clear();
+                    }
+                    map.insert(memo_key.clone(), (v, detail));
+                });
+            }
+            v
+        };
+
+        struct BranchState {
+            entry: u16,
+            game: Game,
+            sub: ReplayDriver,
+            seen: Vec<(u32, u64)>,
+            stopped: bool,
+            rows_done: u32,
+            consumed_branch_bool_row: Option<u32>,
+            ambiguous_max_reached: Option<u32>,
+        }
+
+        // Deduplicate branches that ALREADY reach the exact same initial digest
+        // before stepping (e.g. `Nov24#g27` step 148: 3 identical `EX13-045`
+        // copies collapse 4x4x3 -> 2x2x2 subtrees with zero semantic change).
+        let mut deduped_branches: Vec<(u16, Game)> = Vec::with_capacity(branches.len());
+        let mut seen_init_digests: HashSet<u64> = HashSet::with_capacity(branches.len());
+        for (id, base_game) in branches {
+            let d = order_branch_digest(&base_game, identity_free);
+            if seen_init_digests.insert(d) {
+                deduped_branches.push((id, base_game));
+            }
+        }
+        if deduped_branches.len() == 1 {
+            return cache_if_definitive(LookaheadVerdict::Proved(deduped_branches[0].0));
+        }
+
+        let (policy, raid_retarget, depth) = (self.policy, self.raid_retarget, self.lookahead_depth);
+        let unstamped_window_start = self.unstamped_window_start;
+        let saved_branch_bool_row = CONSUMED_BRANCH_BOOL_ROW.with(|c| c.get());
+        let mut states: Vec<BranchState> = deduped_branches
+            .into_iter()
+            .map(|(id, base_game)| BranchState {
+                entry: id,
+                game: base_game,
+                // Never propagate EXTENDED/FULL_GAME row caps into nested depth > 0
+                // (prevents O(b^5 * 256) blow-ups on consecutive card-less MultipleSkills).
+                sub: ReplayDriver {
+                    source: Box::new(NoRecordedSteps),
+                    cursor: from,
+                    verify: false,
+                    policy,
+                    divergences: Vec::new(),
+                    digivolve_operand_fallbacks: Vec::new(),
+                    inferred_skipped: Vec::new(),
+                    notes: Vec::new(),
+                    raid_retarget,
+                    paused: false,
+                    lookahead_depth: depth + 1,
+                    lookahead_max_rows: LOOKAHEAD_ROWS,
+                    pick_zone_hint: None,
+                    zone_menu_row: self.zone_menu_row,
+                    unstamped_window_start,
+                    order_answer: sources.iter().find(|(e, _)| *e == id).map(|(_, src)| (order_row, *src)),
+                    dcgo_cards: self.dcgo_cards.clone(),
+                    count_evidence: self.count_evidence.clone(),
+                    count_run: self.count_run.clone(),
+                },
+                seen: Vec::new(),
+                stopped: from >= total_steps_u32,
+                rows_done: 0,
+                consumed_branch_bool_row: saved_branch_bool_row,
+                ambiguous_max_reached: None,
+            })
+            .collect();
+
+        let nested_div = |d: &Divergence, marker: &str| {
+            matches!(&d.kind, DivergenceKind::SelectionResolution { reason } if reason.contains(marker))
+        };
+        let build_runs = |states: &[BranchState]| -> (Vec<LookaheadRun>, Vec<String>) {
+            let mut runs = Vec::with_capacity(states.len());
+            let mut refutation_details = Vec::new();
+            for st in states {
+                let first_refutation = st
+                    .sub
                     .divergences
                     .iter()
-                    .filter(|d| !nested(d, AMBIGUOUS_ORDER) && !nested(d, REFUTED_ORDER))
-                    .map(|d| d.step)
-                    .min();
-                let nested_refuted_at = if refuted_at.is_none() {
-                    sub.divergences.iter().filter(|d| nested(d, REFUTED_ORDER)).map(|d| d.step).min()
+                    .filter(|d| !nested_div(d, AMBIGUOUS_ORDER) && !nested_div(d, REFUTED_ORDER))
+                    .min_by_key(|d| d.step);
+                let refuted_at = first_refutation.map(|d| d.step);
+                if let Some(d) = first_refutation {
+                    let why = match &d.kind {
+                        DivergenceKind::SelectionResolution { reason } => reason.clone(),
+                        other => {
+                            if let Some(note) = st.sub.notes.last() {
+                                format!("{other:?} ({note})")
+                            } else {
+                                format!("{other:?}")
+                            }
+                        }
+                    };
+                    let short: String = why.chars().take(700).collect();
+                    refutation_details.push(format!("{}->step {}: {short}", st.entry, d.step));
+                }
+                let nested_refutation = if refuted_at.is_none() {
+                    st.sub
+                        .divergences
+                        .iter()
+                        .filter(|d| nested_div(d, REFUTED_ORDER))
+                        .min_by_key(|d| d.step)
                 } else {
                     None
                 };
-                let terminal_winner = (sub.is_complete() && g.game_over).then_some(g.winner);
+                let nested_refuted_at = nested_refutation.map(|d| d.step);
+                if let Some(d) = nested_refutation {
+                    if let DivergenceKind::SelectionResolution { reason } = &d.kind {
+                        let short: String = reason.chars().take(700).collect();
+                        refutation_details.push(format!("{}->nref {}: {short}", st.entry, d.step));
+                    }
+                }
+                let ambiguous_at = if refuted_at.is_none() && nested_refuted_at.is_none() {
+                    st.sub
+                        .divergences
+                        .iter()
+                        .filter(|d| nested_div(d, AMBIGUOUS_ORDER))
+                        .map(|d| d.step)
+                        .min()
+                } else {
+                    None
+                };
+                let terminal_winner = (st.sub.cursor >= total_steps_u32 && st.game.game_over).then_some(st.game.winner);
                 runs.push(LookaheadRun {
-                    entry: id,
-                    seen,
-                    reached: sub.cursor,
+                    entry: st.entry,
+                    seen: st.seen.clone(),
+                    reached: st.sub.cursor,
                     refuted_at,
                     nested_refuted_at,
+                    ambiguous_at,
+                    ambiguous_max_reached: if ambiguous_at.is_some() {
+                        st.ambiguous_max_reached
+                    } else {
+                        None
+                    },
                     terminal_winner,
                 });
             }
-            runs
+            (runs, refutation_details)
         };
-        let initial_rows = self.lookahead_max_rows.max(LOOKAHEAD_ROWS);
-        let recorded_winner = self.source.recorded_winner();
-        let total_steps = Some(self.source.steps().len() as u32);
-        let runs = run_pass(self, &branches, initial_rows);
+
+        // Step branches fairly in lockstep (1 row per active branch per round,
+        // each receiving a fair budget slice `remaining / active`) with early
+        // convergence exit whenever all surviving branches reach the same
+        // `(cursor, digest)` past every refuted branch. Persistent `states`
+        // avoid re-running earlier rows across Pass 1 -> Pass 2 -> Pass 3.
+        let advance_branches = |driver: &mut Self, states: &mut [BranchState], target_rows: u32| {
+            let mut active_min_cursor: Option<u32> = None;
+            loop {
+                let min_cur = states
+                    .iter()
+                    .filter(|st| !st.stopped && st.rows_done < target_rows && st.sub.cursor < total_steps_u32)
+                    .map(|st| st.sub.cursor)
+                    .min();
+                let Some(cur_floor) = min_cur else {
+                    break;
+                };
+                if LOOKAHEAD_BUDGET.with(|b| b.get()) == 0 {
+                    break;
+                }
+                let active = states
+                    .iter()
+                    .filter(|st| {
+                        !st.stopped
+                            && st.rows_done < target_rows
+                            && st.sub.cursor < total_steps_u32
+                            && (!identity_free || st.sub.cursor == cur_floor)
+                    })
+                    .count();
+                if active == 0 {
+                    break;
+                }
+                let mut stepped_indices: Vec<usize> = Vec::with_capacity(active);
+                for (idx, st) in states.iter_mut().enumerate() {
+                    if st.stopped
+                        || st.rows_done >= target_rows
+                        || st.sub.cursor >= total_steps_u32
+                        || (identity_free && st.sub.cursor != cur_floor)
+                    {
+                        continue;
+                    }
+                    let total_rem = LOOKAHEAD_BUDGET.with(|b| b.get());
+                    if total_rem == 0 {
+                        break;
+                    }
+                    let slice = (total_rem / active as u32).max(1);
+                    let reserved = total_rem - slice;
+                    LOOKAHEAD_BUDGET.with(|b| b.set(slice - 1));
+                    let before = st.sub.cursor;
+                    CONSUMED_BRANCH_BOOL_ROW.with(|c| c.set(st.consumed_branch_bool_row));
+                    LAST_AMBIGUOUS_MAX_REACHED.with(|c| c.set(None));
+                    {
+                        let lent = LentSource::lend(&mut driver.source, &mut st.sub);
+                        lent.sub.step(&mut st.game);
+                    }
+                    let sub_amb_max = LAST_AMBIGUOUS_MAX_REACHED.with(|c| c.take());
+                    st.consumed_branch_bool_row = CONSUMED_BRANCH_BOOL_ROW.with(|c| c.get());
+                    CONSUMED_BRANCH_BOOL_ROW.with(|c| c.set(saved_branch_bool_row));
+                    let leftover = LOOKAHEAD_BUDGET.with(|b| b.get());
+                    LOOKAHEAD_BUDGET.with(|b| b.set(reserved + leftover));
+                    st.rows_done += 1;
+                    if st.sub.paused || st.sub.cursor == before {
+                        st.stopped = true;
+                        if sub_amb_max.is_some() {
+                            st.ambiguous_max_reached = sub_amb_max;
+                        }
+                    } else {
+                        if !identity_free {
+                            st.seen.push((st.sub.cursor, branch_digest(&st.game)));
+                        } else {
+                            stepped_indices.push(idx);
+                        }
+                        if st.sub.cursor >= total_steps_u32 {
+                            st.stopped = true;
+                        }
+                    }
+                }
+                // For `identity_free == true`, compute the expensive
+                // `identity_free_digest` ONLY at convergence checkpoints
+                // (first 4 rows, every 8th row, pass boundary, or when a
+                // selection chain settles / hits a TriggerOrder) AND only when
+                // >= 2 live branches share `(cursor, coarse_identity_free_key)`.
+                if identity_free && !stepped_indices.is_empty() {
+                    let mut by_key: HashMap<(u32, u64), Vec<usize>> = HashMap::new();
+                    for (i, st) in states.iter().enumerate() {
+                        if st.sub.divergences.is_empty() && st.rows_done > 0 {
+                            let ck = coarse_identity_free_key(&st.game);
+                            by_key.entry((st.sub.cursor, ck)).or_default().push(i);
+                        }
+                    }
+                    for ((cur, _), idxs) in by_key {
+                        if idxs.len() >= 2 && idxs.iter().any(|i| stepped_indices.contains(i)) {
+                            let checkpoint = idxs.iter().any(|&i| {
+                                let st = &states[i];
+                                st.rows_done <= 4
+                                    || st.rows_done % 8 == 0
+                                    || st.rows_done >= target_rows
+                                    || st.stopped
+                                    || st.game.pending_selection.is_none()
+                                    || matches!(
+                                        st.game.pending_selection.as_ref().map(|p| &p.kind),
+                                        Some(crate::selection::SelectionKind::TriggerOrder)
+                                    )
+                            });
+                            if checkpoint {
+                                for i in idxs {
+                                    let st = &mut states[i];
+                                    if !st.seen.iter().any(|(c, _)| *c == cur) {
+                                        let d = identity_free_digest(&st.game);
+                                        st.seen.push((cur, d));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                let _ = active_min_cursor.replace(cur_floor);
+                let (runs, _) = build_runs(&*states);
+                let settled = settle_nested_refutations(&runs);
+                let standing: Vec<&LookaheadRun> = settled.iter().filter(|r| r.refuted_at.is_none()).collect();
+                if standing.is_empty() {
+                    break;
+                }
+                let max_refuted = settled.iter().filter_map(|r| r.refuted_at).max();
+                if standing.len() == 1
+                    && standing[0].nested_refuted_at.is_none()
+                    && max_refuted.is_none_or(|mr| {
+                        let eff = standing[0].reached.max(standing[0].ambiguous_max_reached.unwrap_or(0));
+                        eff > mr
+                            || (standing[0].reached == mr && standing[0].ambiguous_at == Some(mr))
+                    })
+                {
+                    break;
+                }
+                if standing.len() >= 2 && standing.iter().all(|r| r.nested_refuted_at.is_none()) {
+                    let converged = standing[0].seen.iter().any(|(cursor, digest)| {
+                        max_refuted.is_none_or(|mr| *cursor > mr)
+                            && standing[1..]
+                                .iter()
+                                .all(|r| r.seen.iter().any(|(c, d)| c == cursor && d == digest))
+                    });
+                    if converged {
+                        break;
+                    }
+                }
+            }
+        };
+
+        let break_identical_copy_tie = |final_runs: &[LookaheadRun]| -> Option<u16> {
+            let settled = settle_nested_refutations(final_runs);
+            let standing: Vec<&LookaheadRun> = settled.iter().filter(|r| r.refuted_at.is_none()).collect();
+            if standing.len() < 2
+                || !standing
+                    .iter()
+                    .all(|r| r.nested_refuted_at == standing[0].nested_refuted_at)
+            {
+                return None;
+            }
+            let reached = standing[0].reached;
+            let eff_reached = reached.max(standing[0].ambiguous_max_reached.unwrap_or(0));
+            if !standing.iter().all(|r| {
+                r.reached == reached && r.reached.max(r.ambiguous_max_reached.unwrap_or(0)) == eff_reached
+            }) {
+                return None;
+            }
+            if !settled.iter().filter_map(|r| r.refuted_at).all(|row| eff_reached > row) {
+                return None;
+            }
+            let standing_ids: Vec<u16> = standing.iter().map(|r| r.entry).collect();
+            // Case A: Every surviving branch is an indistinguishable physical
+            // copy of the same card/effect (same owner, suspension, sources,
+            // linked cards, modifiers) and NO recorded step through the
+            // lookahead horizon distinguished them (even if all copies hit the
+            // exact same downstream `nested_refuted_at` fault). Break tie to
+            // first slot so replay advances to the real downstream divergence.
+            if entries_are_indistinguishable_copies(origin_game, &standing_ids) {
+                return Some(standing[0].entry);
+            }
+            // Case B: Same-card copies (e.g. surrender recordings where
+            // `game_over == false` at `total_steps`, or two copies whose face-down
+            // tuck order never mattered) that ALL replayed every remaining row
+            // of the recording cleanly with identical terminal outcome.
+            if identity_free
+                && standing[0].nested_refuted_at.is_none()
+                && reached == total_steps_u32
+                && standing.iter().all(|r| r.terminal_winner == standing[0].terminal_winner)
+            {
+                return Some(standing[0].entry);
+            }
+            None
+        };
+
+        let is_symmetric_copy_common_refutation = |final_runs: &[LookaheadRun]| -> Option<u16> {
+            if final_runs.len() < 2 {
+                return None;
+            }
+            let first_ref = final_runs[0].refuted_at?;
+            if first_ref <= from || !final_runs.iter().all(|r| r.refuted_at == Some(first_ref)) {
+                return None;
+            }
+            let all_ids: Vec<u16> = final_runs.iter().map(|r| r.entry).collect();
+            if entries_are_indistinguishable_copies(origin_game, &all_ids) {
+                Some(final_runs[0].entry)
+            } else {
+                None
+            }
+        };
+
+        let initial_rows = if self.lookahead_depth == 0 {
+            self.lookahead_max_rows.max(LOOKAHEAD_ROWS)
+        } else {
+            LOOKAHEAD_ROWS
+        };
+        advance_branches(self, &mut states, initial_rows);
+        let (runs, details) = build_runs(&states);
         let verdict = lookahead_verdict_with_outcome(&runs, self.lookahead_depth, recorded_winner, total_steps);
+        let fallback_refuted_details = |final_runs: &[LookaheadRun]| -> String {
+            final_runs
+                .iter()
+                .map(|r| {
+                    format!(
+                        "{}->reached={}/{} ref={:?} nref={:?} amb={:?} win={:?}",
+                        r.entry, r.reached, total_steps_u32, r.refuted_at, r.nested_refuted_at, r.ambiguous_at, r.terminal_winner
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" ;; ")
+        };
+        if verdict == LookaheadVerdict::AllRefuted {
+            if self.lookahead_depth == 0 {
+                if let Some(sym_id) = is_symmetric_copy_common_refutation(&runs) {
+                    return cache_if_definitive(LookaheadVerdict::Proved(sym_id));
+                }
+            }
+            let detail_text = if !details.is_empty() {
+                details.join(" ;; ")
+            } else {
+                fallback_refuted_details(&runs)
+            };
+            if !detail_text.is_empty() {
+                LAST_ALL_REFUTED_DETAIL.with(|d| {
+                    if self.lookahead_depth == 0 || d.borrow().is_empty() {
+                        *d.borrow_mut() = detail_text;
+                    }
+                });
+            }
+        }
+
+        if verdict == LookaheadVerdict::Undecided {
+            // If every surviving branch after Pass 1 (16 rows) is an
+            // indistinguishable physical copy (`entries_are_indistinguishable_copies`),
+            // break the tie right here ONLY when no future recorded step's
+            // `targets` references any DCGO `card_index` mapped to those copies
+            // (prevents burning 15s on `1129-g12` row 102's 2 identical empty
+            // `BT26-091` Tamers, while NOT breaking `1129-g2` row 88's 3
+            // `AD1-023` Tamers prematurely at depth >= 1 before `L104` names
+            // `card_index: 56` and `L114..L116` needs both `AD1-015` sources).
+            let allow_early_copy_tie = {
+                let settled_p1 = settle_nested_refutations(&runs);
+                let standing_p1: Vec<&LookaheadRun> =
+                    settled_p1.iter().filter(|r| r.refuted_at.is_none()).collect();
+                let standing_handles: Vec<crate::card_source::CardHandle> = standing_p1
+                    .iter()
+                    .filter_map(|r| sources.iter().find(|(e, _)| *e == r.entry).map(|(_, h)| *h))
+                    .collect();
+                let mapped_dcgo_ids: Vec<i32> = self
+                    .dcgo_cards
+                    .iter()
+                    .filter_map(|(k, h)| standing_handles.contains(h).then_some(*k))
+                    .collect();
+                !self.source.steps()[from as usize..].iter().any(|s| {
+                    s.selection.as_ref().is_some_and(|sel| {
+                        sel.targets.as_ref().is_some_and(|ts| {
+                            ts.iter()
+                                .any(|t| t.card_index.is_some_and(|ci| mapped_dcgo_ids.contains(&ci)))
+                        })
+                    })
+                })
+            };
+            if allow_early_copy_tie {
+                if let Some(tie_id) = break_identical_copy_tie(&runs) {
+                    return cache_if_definitive(LookaheadVerdict::Proved(tie_id));
+                }
+            }
+        }
         if verdict == LookaheadVerdict::Undecided
-            && self.lookahead_depth == 0
+            && (self.lookahead_depth <= 1 || (self.lookahead_depth <= 3 && states.len() <= 3))
             && initial_rows < EXTENDED_LOOKAHEAD_ROWS
             && runs.iter().filter(|r| r.refuted_at.is_none()).count() >= 2
+            && LOOKAHEAD_BUDGET.with(|b| b.get()) > 0
         {
-            let extended = run_pass(self, &branches, EXTENDED_LOOKAHEAD_ROWS);
-            let ext_verdict = lookahead_verdict_with_outcome(&extended, self.lookahead_depth, recorded_winner, total_steps);
-            if ext_verdict != LookaheadVerdict::Undecided {
-                return ext_verdict;
+            advance_branches(self, &mut states, EXTENDED_LOOKAHEAD_ROWS);
+            let (extended, ext_details) = build_runs(&states);
+            let ext_verdict =
+                lookahead_verdict_with_outcome(&extended, self.lookahead_depth, recorded_winner, total_steps);
+            if ext_verdict == LookaheadVerdict::AllRefuted {
+                if self.lookahead_depth == 0 {
+                    if let Some(sym_id) = is_symmetric_copy_common_refutation(&extended) {
+                        return cache_if_definitive(LookaheadVerdict::Proved(sym_id));
+                    }
+                }
+                let detail_text = if !ext_details.is_empty() {
+                    ext_details.join(" ;; ")
+                } else {
+                    fallback_refuted_details(&extended)
+                };
+                if !detail_text.is_empty() {
+                    LAST_ALL_REFUTED_DETAIL.with(|d| {
+                        if self.lookahead_depth == 0 || d.borrow().is_empty() {
+                            *d.borrow_mut() = detail_text;
+                        }
+                    });
+                }
             }
-            let remaining = (self.source.steps().len() as u32).saturating_sub(from);
-            if remaining > EXTENDED_LOOKAHEAD_ROWS
+            if ext_verdict != LookaheadVerdict::Undecided {
+                return cache_if_definitive(ext_verdict);
+            }
+            let remaining = total_steps_u32.saturating_sub(from);
+            if self.lookahead_depth == 0
+                && remaining > EXTENDED_LOOKAHEAD_ROWS
                 && remaining <= FULL_GAME_LOOKAHEAD_ROWS
                 && extended.iter().filter(|r| r.refuted_at.is_none()).count() >= 2
+                && LOOKAHEAD_BUDGET.with(|b| b.get()) > 0
             {
-                let full = run_pass(self, &branches, remaining);
-                return lookahead_verdict_with_outcome(&full, self.lookahead_depth, recorded_winner, total_steps);
+                advance_branches(self, &mut states, remaining);
+                let (full, full_details) = build_runs(&states);
+                let full_verdict =
+                    lookahead_verdict_with_outcome(&full, self.lookahead_depth, recorded_winner, total_steps);
+                if full_verdict == LookaheadVerdict::AllRefuted {
+                    if let Some(sym_id) = is_symmetric_copy_common_refutation(&full) {
+                        return cache_if_definitive(LookaheadVerdict::Proved(sym_id));
+                    }
+                    if !full_details.is_empty() {
+                        LAST_ALL_REFUTED_DETAIL.with(|d| *d.borrow_mut() = full_details.join(" ;; "));
+                    }
+                }
+                if full_verdict == LookaheadVerdict::Undecided {
+                    if let Some(tie_id) = break_identical_copy_tie(&full) {
+                        return cache_if_definitive(LookaheadVerdict::Proved(tie_id));
+                    }
+                    let max_sub = full
+                        .iter()
+                        .filter(|r| r.refuted_at.is_none() && r.nested_refuted_at.is_none())
+                        .map(|r| r.reached.max(r.ambiguous_max_reached.unwrap_or(0)))
+                        .max();
+                    LAST_AMBIGUOUS_MAX_REACHED.with(|c| c.set(max_sub));
+                    let summary: Vec<String> = full
+                        .iter()
+                        .zip(states.iter())
+                        .map(|(r, st)| {
+                            let d0 = st.sub.divergences.first().map(|d| format!("{:?}", d.kind)).unwrap_or_default();
+                            let d0_short: String = d0.chars().take(1200).collect();
+                            format!(
+                                "{}:reached={}/{} ref={:?} nref={:?} amb={:?} amax={:?} win={:?} div={d0_short}",
+                                r.entry, r.reached, total_steps_u32, r.refuted_at, r.nested_refuted_at, r.ambiguous_at, r.ambiguous_max_reached, r.terminal_winner
+                            )
+                        })
+                        .collect();
+                    self.notes.push(format!(
+                        "row {order_row}: lookahead Undecided (full, id_free={identity_free}, budget_left={}): [{}]",
+                        LOOKAHEAD_BUDGET.with(|b| b.get()),
+                        summary.join(" | ")
+                    ));
+                }
+                return cache_if_definitive(full_verdict);
             }
-            return ext_verdict;
+            if let Some(tie_id) = break_identical_copy_tie(&extended) {
+                return cache_if_definitive(LookaheadVerdict::Proved(tie_id));
+            }
+            if ext_verdict == LookaheadVerdict::Undecided {
+                let max_sub = extended
+                    .iter()
+                    .filter(|r| r.refuted_at.is_none() && r.nested_refuted_at.is_none())
+                    .map(|r| r.reached.max(r.ambiguous_max_reached.unwrap_or(0)))
+                    .max();
+                LAST_AMBIGUOUS_MAX_REACHED.with(|c| c.set(max_sub));
+            }
+            if self.lookahead_depth == 0 && ext_verdict == LookaheadVerdict::Undecided {
+                let summary: Vec<String> = extended
+                    .iter()
+                    .zip(states.iter())
+                    .map(|(r, st)| {
+                        let d0 = st.sub.divergences.first().map(|d| format!("{:?}", d.kind)).unwrap_or_default();
+                        let d0_short: String = d0.chars().take(1200).collect();
+                        format!(
+                            "{}:reached={}/{} ref={:?} nref={:?} amb={:?} amax={:?} win={:?} div={d0_short}",
+                            r.entry, r.reached, total_steps_u32, r.refuted_at, r.nested_refuted_at, r.ambiguous_at, r.ambiguous_max_reached, r.terminal_winner
+                        )
+                    })
+                    .collect();
+                self.notes.push(format!(
+                    "row {order_row}: lookahead Undecided (id_free={identity_free}, budget_left={}): [{}]",
+                    LOOKAHEAD_BUDGET.with(|b| b.get()),
+                    summary.join(" | ")
+                ));
+            }
+            return cache_if_definitive(ext_verdict);
         }
-        verdict
+        if verdict == LookaheadVerdict::Undecided {
+            if let Some(tie_id) = break_identical_copy_tie(&runs) {
+                return cache_if_definitive(LookaheadVerdict::Proved(tie_id));
+            }
+            let max_sub = runs
+                .iter()
+                .filter(|r| r.refuted_at.is_none() && r.nested_refuted_at.is_none())
+                .map(|r| r.reached.max(r.ambiguous_max_reached.unwrap_or(0)))
+                .max();
+            LAST_AMBIGUOUS_MAX_REACHED.with(|c| c.set(max_sub));
+            if self.lookahead_depth == 0 {
+                let summary: Vec<String> = runs
+                    .iter()
+                    .zip(states.iter())
+                    .map(|(r, st)| {
+                        let d0 = st.sub.divergences.first().map(|d| format!("{:?}", d.kind)).unwrap_or_default();
+                        let d0_short: String = d0.chars().take(1200).collect();
+                        format!(
+                            "{}:reached={}/{} ref={:?} nref={:?} amb={:?} amax={:?} win={:?} div={d0_short}",
+                            r.entry, r.reached, total_steps_u32, r.refuted_at, r.nested_refuted_at, r.ambiguous_at, r.ambiguous_max_reached, r.terminal_winner
+                        )
+                    })
+                    .collect();
+                self.notes.push(format!(
+                    "row {order_row}: lookahead Undecided (pass1, id_free={identity_free}, budget_left={}): [{}]",
+                    LOOKAHEAD_BUDGET.with(|b| b.get()),
+                    summary.join(" | ")
+                ));
+            }
+        }
+        cache_if_definitive(verdict)
     }
 
     /// The branch of a parked (non-yes/no) `EffectChoice` that the recorded row
@@ -10603,14 +16184,22 @@ impl ReplayDriver {
         // (recording no row) when one is left, while the engine orders every
         // queued trigger. A recorded `MultipleSkills` row is handled by
         // `resolve_next`; any other pick row names the trigger that ran.
-        let is_trigger_order = matches!(pending.kind, SelectionKind::TriggerOrder)
+        let is_replacement_order = matches!(pending.kind, SelectionKind::EffectChoice)
+            && pending.prompt == REPLACEMENT_ORDER_PROMPT
             && payload.prompt != "MultipleSkills";
+        let is_trigger_order = (matches!(pending.kind, SelectionKind::TriggerOrder)
+            && payload.prompt != "MultipleSkills")
+            || is_replacement_order;
+        let is_stamped_bool_on_trigger_order =
+            is_trigger_order && !payload.unstamped && payload.bool_value.is_some();
+        let is_int_on_trigger_order =
+            is_trigger_order && payload.prompt == "generic_int" && payload.int_value.is_some();
         if !(matches!(pending.kind, SelectionKind::EffectChoice) || is_trigger_order)
             || (!is_trigger_order && game.pending_selection_resume.is_none())
             || pending.selecting_player != actor
             || super::selection_resolve::yes_no_branches(pending).is_some()
-            || payload.bool_value.is_some()
-            || payload.int_value.is_some()
+            || (payload.bool_value.is_some() && !is_stamped_bool_on_trigger_order)
+            || (payload.int_value.is_some() && !is_int_on_trigger_order)
             || payload.count.is_some()
         {
             return None;
@@ -10624,7 +16213,9 @@ impl ReplayDriver {
             && named_card.is_none()
             && payload.targets.as_ref().is_none_or(|t| t.is_empty());
         let is_named_pick = named_card.is_some()
-            || payload.targets.as_ref().is_some_and(|t| !t.is_empty());
+            || payload.targets.as_ref().is_some_and(|t| !t.is_empty())
+            || is_stamped_bool_on_trigger_order
+            || is_int_on_trigger_order;
         if !is_cancel && !is_named_pick {
             return None;
         }
@@ -10632,35 +16223,66 @@ impl ReplayDriver {
         if !is_cancel && super::selection_resolve::resolve_next(game, payload, 0).is_ok() {
             return None;
         }
-        if let Some(want) = named_card.as_deref() {
-            let belongs = entries.iter().any(|e| {
-                e.source_card
-                    .and_then(|c| game.card_data_for_handle(c))
-                    .is_some_and(|d| d.card_id == want)
-            });
-            if belongs {
-                return None;
+        if payload.prompt != "SelectHandEffect" {
+            if let Some(want) = named_card.as_deref() {
+                let belongs = entries.iter().any(|e| {
+                    e.source_card
+                        .and_then(|c| game.card_data_for_handle(c))
+                        .is_some_and(|d| d.card_id == want)
+                });
+                if belongs {
+                    return None;
+                }
             }
         }
         // (branch action, the recorded row is fully answered by the branch,
         // digest of the game after the row is applied under that branch)
         let mut passing: Vec<(u16, bool, u64)> = Vec::new();
-        // The prompt each qualifying branch leaves parked BEFORE the row is
-        // applied: (source_card, kind, prompt text, offered ids). Including
-        // `source_card` ensures two distinct triggers that share a generic cost
-        // prompt (e.g. ST23-01 vs BT25-057 both asking "Choose a Tamer to trash
-        // a face-down card from under" in `Nov24#g24` step 46) are never
-        // conflated with a fizzled trigger leaving the SAME trigger's prompt —
-        // they return `None` so `remote_trigger_order_choice` lookahead can
-        // tell them apart by their payoffs.
-        let mut shown: Vec<(Option<crate::card_source::CardHandle>, String, String, Vec<u16>)> = Vec::new();
+        // The prompt + observable pre-pick state each qualifying branch leaves
+        // parked BEFORE the row is applied: (source_card, kind, prompt text,
+        // offered ids, revealed card handles, memory, zone lengths). Including
+        // `source_card` avoids conflating distinct triggers sharing a generic
+        // cost prompt (`Nov24#g24` step 46), and including `revealed_cards` /
+        // `memory` / zone counts ensures a silent state-mutating trigger (e.g.
+        // `BT6-005` Pagumon revealing and bottom-decking before `BT19-055`
+        // reveals in `1204-g7` step 51) is never conflated with a truly fizzled
+        // no-op trigger — returning `None` so `remote_trigger_order_choice`
+        // lookahead proves the real order from downstream rows.
+        let mut shown: Vec<(
+            Option<crate::card_source::CardHandle>,
+            String,
+            String,
+            Vec<u16>,
+            Vec<crate::card_source::CardHandle>,
+            i16,
+            (usize, usize, usize),
+            (usize, usize, usize),
+        )> = Vec::new();
         for entry in entries {
             let mut probe = game.clone();
             probe.decode_action(entry.action_id, actor);
             // A chosen "you may" trigger parks its own accept/decline first; the
             // row is the acceptance AND the pick (see the implied-accept fold).
-            if is_trigger_order && Self::is_outer_optional_gate(&probe) {
-                probe.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+            // Only valid when accepting parks THIS trigger's own pick prompt —
+            // if accepting ran the trigger to completion (e.g. BT11-112 paying
+            // suspend_self and fizzling with no When Digivolving) and spilled
+            // into a waiting sibling trigger (`accepted.effect_queue.len() <
+            // queue_len_before`, `raw-20261124T071011Z#g4` step 37), the pick
+            // belongs to that sibling, not this entry.
+            let is_replacement_accept_gate = is_replacement_order
+                && probe.pending_selection.as_ref().is_some_and(|q| {
+                    q.selecting_player == actor
+                        && q.is_optional
+                        && matches!(q.kind, SelectionKind::Replacement)
+                        && q.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+                });
+            if is_trigger_order && (Self::is_outer_optional_gate(&probe) || is_replacement_accept_gate) {
+                let queue_len_before = probe.effect_queue.len();
+                let mut accepted = probe.clone();
+                accepted.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                if accepted.effect_queue.len() >= queue_len_before {
+                    probe = accepted;
+                }
             }
             let qualifies = if is_cancel {
                 // The decline is legal when the follow-up prompt is optional, or
@@ -10673,6 +16295,29 @@ impl ReplayDriver {
                             || matches!(p.kind, SelectionKind::OrderedPermutation { .. })
                     }
                 }
+            } else if is_stamped_bool_on_trigger_order {
+                // Only an entry whose own parked prompt is a stamped Yes/No
+                // `EffectChoice` accepted by `stamped_bool_meaning_mismatch`
+                // (e.g. `EX11-074`'s `"Will you unsuspend this Digimon?"` in
+                // `1124-g2` step 96) can answer a stamped `SetBoolSelection`.
+                matches!(
+                    probe.pending_selection.as_ref().map(|p| &p.kind),
+                    Some(SelectionKind::EffectChoice)
+                ) && self.stamped_bool_meaning_mismatch(&probe, payload).is_none()
+                    && matches!(super::selection_resolve::resolve_next(&probe, payload, 0), Ok(Some(_)))
+            } else if is_int_on_trigger_order {
+                // Only an entry whose own parked prompt is an `EffectChoice`
+                // menu accepting this card-authored `generic_int` (e.g.
+                // `BT27-016` `int 0` = "Don't return a card" when `BT10-085`
+                // mandatory gain-1-memory shares the `TriggerOrder`,
+                // `1205T143206Z-g5` step 53).
+                matches!(
+                    probe.pending_selection.as_ref().map(|p| &p.kind),
+                    Some(SelectionKind::EffectChoice)
+                ) && matches!(
+                    super::selection_resolve::resolve_next_dcgo(&probe, payload, 0),
+                    Ok(Some(_))
+                )
             } else {
                 // A card pick is answered by a PICK prompt. An ordering prompt
                 // (what an unfillable branch leaves behind) also "accepts" a card
@@ -10690,14 +16335,49 @@ impl ReplayDriver {
                 // branches that do not (see the selection below).
                 let mut applied = probe.clone();
                 if !is_cancel {
-                    if let Ok(Some(id)) = super::selection_resolve::resolve_next(&applied, payload, 0) {
+                    let resolved = if is_int_on_trigger_order {
+                        super::selection_resolve::resolve_next_dcgo(&applied, payload, 0)
+                    } else {
+                        super::selection_resolve::resolve_next(&applied, payload, 0)
+                    };
+                    if let Ok(Some(id)) = resolved {
                         applied.decode_action(id, actor);
                     }
                 }
                 passing.push((entry.action_id, fizzled, branch_digest(&applied)));
+                let revealed_handles: Vec<crate::card_source::CardHandle> =
+                    probe.revealed_cards.iter().map(|c| c.handle()).collect();
+                let z0 = (
+                    probe.players[0].hand.len(),
+                    probe.players[0].deck.len(),
+                    probe.players[0].trash.len(),
+                );
+                let z1 = (
+                    probe.players[1].hand.len(),
+                    probe.players[1].deck.len(),
+                    probe.players[1].trash.len(),
+                );
                 shown.push(match probe.pending_selection.as_ref() {
-                    Some(p) => (Some(p.source_card), format!("{:?}", p.kind), p.prompt.clone(), p.valid_action_ids.clone()),
-                    None => (None, String::new(), String::new(), Vec::new()),
+                    Some(p) => (
+                        Some(p.source_card),
+                        format!("{:?}", p.kind),
+                        p.prompt.clone(),
+                        p.valid_action_ids.clone(),
+                        revealed_handles,
+                        probe.memory,
+                        z0,
+                        z1,
+                    ),
+                    None => (
+                        None,
+                        String::new(),
+                        String::new(),
+                        Vec::new(),
+                        revealed_handles,
+                        probe.memory,
+                        z0,
+                        z1,
+                    ),
                 });
             }
         }
@@ -10718,7 +16398,47 @@ impl ReplayDriver {
         }
         let passing: Vec<(u16, bool)> = passing.iter().map(|(a, f, _)| (*a, *f)).collect();
         match passing.as_slice() {
-            [only] => Some(*only),
+            [only] => {
+                // Even when only ONE branch accepts the card pick directly
+                // (e.g. `BT24-058` Blimpmon in `1119-g11` step 71, where label 0
+                // `"Add to hand"` opens `choose_from_reveal` while label 1 opens
+                // `select_own_permanent`), DCGO still emits its post-pick
+                // `SetBoolSelection` ("Add to hand" vs "Place as bottom source")
+                // at `row_at + 1`. Mark that confirming bool row consumed so it
+                // does not collide with `order_remainder`'s own top/bottom bool.
+                if !is_cancel {
+                    if let Some((true_label, false_label)) = game
+                        .card_data_for_handle(pending.source_card)
+                        .and_then(|d| dcgo_pick_then_branch_bool(&d.card_id))
+                    {
+                        let steps = self.source.steps();
+                        let next_bool = match steps.get(row_at + 1).and_then(|s| s.selection.as_ref()) {
+                            Some(sel) if sel.actor == actor && sel.prompt == "generic_bool" && !sel.unstamped => {
+                                Some((row_at + 1, sel))
+                            }
+                            Some(sel) if sel.actor == actor && sel.prompt == "SelectCardEffect" => {
+                                steps.get(row_at + 2).and_then(|s| s.selection.as_ref()).and_then(|next2| {
+                                    (next2.actor == actor
+                                        && next2.prompt == "generic_bool"
+                                        && !next2.unstamped)
+                                        .then_some((row_at + 2, next2))
+                                })
+                            }
+                            _ => None,
+                        };
+                        if let Some((bool_idx, n)) = next_bool {
+                            if let Some(bv) = n.bool_value {
+                                let want = crate::action::space::SEL_REVEAL_START
+                                    + if bv { true_label } else { false_label };
+                                if only.0 == want {
+                                    CONSUMED_BRANCH_BOOL_ROW.with(|c| c.set(Some(bool_idx as u32)));
+                                }
+                            }
+                        }
+                    }
+                }
+                Some(*only)
+            }
             [first, second] if !is_cancel => {
                 // DCGO's own bool AFTER the pick names the branch - only for a
                 // card whose DCGO script asks exactly that bool right after the
@@ -10727,13 +16447,28 @@ impl ReplayDriver {
                 // label index (never by its position among the passing ones).
                 let card = game.card_data_for_handle(pending.source_card)?.card_id.clone();
                 let (true_label, false_label) = dcgo_pick_then_branch_bool(&card)?;
-                let n = self.source.steps().get(row_at + 1)?.selection.as_ref()?;
-                if n.actor != actor || n.prompt != "generic_bool" || n.unstamped {
-                    return None;
-                }
+                // DCGO may emit the branch bool immediately at `row_at + 1`, OR
+                // after an intervening remainder-order `SelectCardEffect` at `row_at + 1`
+                // (e.g. `BT25-078` Gazimon in `Nov29#g18` steps 55-57).
+                let steps = self.source.steps();
+                let (bool_idx, n) = match steps.get(row_at + 1).and_then(|s| s.selection.as_ref()) {
+                    Some(sel) if sel.actor == actor && sel.prompt == "generic_bool" && !sel.unstamped => {
+                        (row_at + 1, sel)
+                    }
+                    Some(sel) if sel.actor == actor && sel.prompt == "SelectCardEffect" => {
+                        let next2 = steps.get(row_at + 2)?.selection.as_ref()?;
+                        if next2.actor != actor || next2.prompt != "generic_bool" || next2.unstamped {
+                            return None;
+                        }
+                        (row_at + 2, next2)
+                    }
+                    _ => return None,
+                };
                 let want = crate::action::space::SEL_REVEAL_START
                     + if n.bool_value? { true_label } else { false_label };
-                [first, second].into_iter().find(|(id, _)| *id == want).copied()
+                let hit = [first, second].into_iter().find(|(id, _)| *id == want).copied()?;
+                CONSUMED_BRANCH_BOOL_ROW.with(|c| c.set(Some(bool_idx as u32)));
+                Some(hit)
             }
             _ => None,
         }
@@ -10751,6 +16486,46 @@ impl ReplayDriver {
     /// overlaps the field pick's ID. Without that evidence, leave a currently
     /// legal ID alone: it could be an answer to the prompt.
     fn answer_dcgo_silent_lone_target_pick(&mut self, game: &mut Game, at: usize) {
+        let sel_info: Option<(PlayerId, bool)> = match self.source.steps().get(at) {
+            None => return,
+            Some(step) => step
+                .selection
+                .as_ref()
+                .map(|sel| (sel.actor, sel.prompt != "MultipleSkills")),
+        };
+        // Cross-actor mandatory 1-candidate field pick (e.g. `EX13-026` Kudamon's
+        // lone `[DATA SQUAD]` Tamer in `1203-g4` step 15 & `1204-g2` step 36,
+        // `EX13_026.cs:222-253` skipping the UI when `Count <= 1`): when the next
+        // recorded row is a non-`MultipleSkills` selection belonging to the OTHER
+        // seat, drain the mandatory lone field pick(s) + forced 1-card deck order
+        // on a probe and commit ONLY if the game cleanly reaches `None` or the
+        // next row's own actor.
+        if let Some((sel_actor, not_multi)) = sel_info {
+            if not_multi {
+                let mut probe = game.clone();
+                let mut drained = false;
+                for _ in 0..4 {
+                    let Some((who, action)) = self.dcgo_silent_lone_field_pick(&probe) else {
+                        break;
+                    };
+                    if who == sel_actor {
+                        break;
+                    }
+                    probe.decode_action(action, who);
+                    self.answer_forced_single_ordering_prompt(&mut probe);
+                    drained = true;
+                }
+                if drained
+                    && probe
+                        .pending_selection
+                        .as_ref()
+                        .is_none_or(|p| p.selecting_player == sel_actor)
+                {
+                    *game = probe;
+                }
+            }
+            return;
+        }
         for _ in 0..4 {
             let Some(step) = self.source.steps().get(at) else {
                 return;
@@ -10799,6 +16574,7 @@ impl ReplayDriver {
         }
         let pending = game.pending_selection.as_ref()?;
         (!pending.is_optional
+            && game.current_phase != crate::enums::GamePhase::BlockTiming
             && pending.valid_action_ids.len() == 1
             && matches!(
                 pending.kind,
@@ -10829,7 +16605,7 @@ impl ReplayDriver {
     /// evidence rather than refuting it). Only a playback row stamped with an
     /// `engine_action` the prompt accepts answers it. Never fired in the
     /// committed corpus or the 2026-11-13 PvP games when it was replaced.
-    fn dcgo_unrecorded_stack_order(&self, game: &Game, at: usize) -> Option<String> {
+    fn dcgo_unrecorded_stack_order(&mut self, game: &mut Game, at: usize) -> Option<String> {
         use crate::selection::SelectionKind;
         if self.policy != StepPolicy::CheckThenApply {
             return None;
@@ -10859,13 +16635,95 @@ impl ReplayDriver {
             .card_data_for_handle(pending.source_card)
             .map(|d| d.card_id.clone())
             .unwrap_or_default();
+        let pending_prompt = pending.prompt.clone();
+        let pending_actor = pending.selecting_player;
+        let pending_count = pending.valid_action_ids.len();
+        // Cards verified in DCGO C# to build their `DeckBottomBounceClass`
+        // target list from `Enemy.GetBattleAreaDigimons().Filter(...)` in
+        // ascending DCGO `FieldPermanents` order (`Player.cs:621-640`):
+        // `AddLibraryBottomCards` appends `list[0], list[1], ..., list[last]`
+        // (`LibraryCards.Add`, index 0 = top), so `list[last]` (HIGHEST DCGO
+        // frame index) is placed deepest. Our engine's `"Choose the bottommost
+        // remaining card"` picks deepest-first (`commit_simultaneous_returns`
+        // reverses `d.ordered` before bottom-inserting each card), so picking
+        // the candidate with the largest DCGO field index at each step
+        // reproduces DCGO's exact bottom-deck order deterministically.
+        if pending_prompt == "Choose the bottommost remaining card"
+            && matches!(src.as_str(), "EX13-023" | "EX13-024" | "BT20-045")
+        {
+            let steps_len = self.source.steps().len();
+            let nearest_dcgo_board = |owner: u8| -> Option<Vec<i32>> {
+                (0..=at.min(steps_len.saturating_sub(1)))
+                    .rev()
+                    .find_map(|r| {
+                        self.source.dcgo_board_indexes(r as u32).map(|(p0, p1)| {
+                            if owner == 0 { p0.to_vec() } else { p1.to_vec() }
+                        })
+                    })
+            };
+            let mut picked_ids: Vec<String> = Vec::new();
+            for _ in 0..16 {
+                let Some(p) = game.pending_selection.as_ref() else {
+                    break;
+                };
+                if p.is_optional
+                    || p.kind != SelectionKind::AnyField
+                    || p.valid_action_ids.len() < 2
+                    || p.prompt != "Choose the bottommost remaining card"
+                {
+                    break;
+                }
+                let actor = p.selecting_player;
+                let mut best: Option<(usize, u16, String)> = None;
+                for &aid in &p.valid_action_ids {
+                    let (pl, slot) = crate::action::space::decode_attack(aid);
+                    let pl_u8 = pl as u8;
+                    let slot_usize = slot as usize;
+                    let top_handle = game
+                        .players
+                        .get(pl_u8 as usize)
+                        .and_then(|player| player.battle_area.get(slot_usize))
+                        .map(|perm| perm.top_card().handle());
+                    let cid = top_handle
+                        .and_then(|h| game.card_data_for_handle(h))
+                        .map(|d| d.card_id.clone())
+                        .unwrap_or_default();
+                    let dcgo_pos = top_handle
+                        .and_then(|h| {
+                            self.dcgo_cards
+                                .iter()
+                                .find_map(|(&ci, &ch)| (ch == h).then_some(ci))
+                        })
+                        .and_then(|ci| {
+                            nearest_dcgo_board(pl_u8)
+                                .and_then(|idxs| idxs.iter().position(|&x| x == ci))
+                        })
+                        .unwrap_or(slot_usize);
+                    if best.as_ref().is_none_or(|(bpos, _, _)| dcgo_pos > *bpos) {
+                        best = Some((dcgo_pos, aid, cid));
+                    }
+                }
+                let Some((_, pick_aid, pick_cid)) = best else {
+                    break;
+                };
+                picked_ids.push(pick_cid);
+                game.decode_action(pick_aid, actor);
+            }
+            if !picked_ids.is_empty() {
+                self.notes.push(format!(
+                    "row {at}: resolved DCGO silent {src} DeckBottomBounceClass order (descending FieldPermanents -> bottommost first: {:?})",
+                    picked_ids
+                ));
+                return None;
+            }
+        }
         Some(format!(
             "row {at}: P{}'s '{}' ({src}, {} cards) is an order DCGO decided without asking and without a row \
              (DeckBottomBounceClass places them in its card script's target-list order, CardController.cs:2650-2668): \
              which card DCGO put deepest is ambiguous from the recording, and the replay does not guess it",
-            pending.selecting_player,
-            pending.prompt,
-            pending.valid_action_ids.len()
+            pending_actor,
+            pending_prompt,
+            pending_count
         ))
     }
 
@@ -11109,6 +16967,10 @@ impl ReplayDriver {
         // An order of two or more effects of the row's actor, answered by a
         // `MultipleSkills` row: remember which effect the row chose.
         let row_at = self.cursor;
+        if row_at == 0 && self.lookahead_depth == 0 {
+            LOOKAHEAD_MEMO.with(|m| m.borrow_mut().clear());
+            CONSUMED_BRANCH_BOOL_ROW.with(|c| c.set(None));
+        }
         self.reconcile_board_indexes(game, row_at);
         let order_before = game
             .pending_selection
@@ -11132,6 +16994,17 @@ impl ReplayDriver {
                     .iter()
                     .find(|(id, _)| *id == result.action_id)
                     .map(|(_, src)| (row_at, *src)),
+                // Swallowing a `MultipleSkills` row against a single parked
+                // prompt (e.g. a `Replacement` outer-optional gate) claims that
+                // prompt for this `MultipleSkills` row so a second consecutive
+                // `MultipleSkills` row cannot also be swallowed against the same
+                // unanswered prompt (`1124-g25`, `1205-143206-g5` `BT13-013`).
+                None if is_order_row && self.cursor == row_at + 1 && result.action_id == 0 => {
+                    game.pending_selection
+                        .as_ref()
+                        .filter(|p| p.selecting_player == result.player_id)
+                        .map(|p| (row_at, p.source_card))
+                }
                 // A run of the actor's unstamped "use?" answers keeps it: they
                 // belong to the effect it chose.
                 _ if self.order_answer.is_some()
@@ -11214,6 +17087,36 @@ impl ReplayDriver {
         if self.is_complete() || self.paused {
             return self.no_progress_result(game);
         }
+        // A recorded concede ends the game immediately; DCGO can still flush
+        // a stray row (e.g. `generic_int`, `1205-155013-g10` step 49) from an
+        // in-flight prompt right after `CONCEDE_GAME`. Consume any trailing row
+        // after a recorded concede as a harmless no-op so neither direct
+        // stepping nor trigger-order lookahead treats it as a divergence.
+        if game.game_over
+            && game.terminal_outcome_reason == Some(crate::game::TerminalOutcomeReason::Concede)
+            && !self.source.answers_engine_only_prompts()
+            && self.policy == StepPolicy::CheckThenApply
+        {
+            let actor = self.source.steps()[self.cursor as usize].actor;
+            self.notes.push(format!(
+                "row {}: consumed stray post-concede row (game already ended via Concede)",
+                self.cursor
+            ));
+            self.cursor += 1;
+            return ReplayStepResult {
+                step_number: self.cursor,
+                player_id: actor,
+                action_id: 0,
+                phase_before: game.current_phase.py_name().to_string(),
+                phase_after: game.current_phase.py_name().to_string(),
+                memory_before: game.memory,
+                memory_after: game.memory,
+                turn_number: game.turn_count,
+                is_game_over: game.game_over,
+                winner_id: game.winner,
+                divergences: Vec::new(),
+            };
+        }
         // A refire record the engine left for the previous row is stamped with
         // THIS row (`refire_duplicate_effect_pick_fold` reads the stamp).
         if let Some(rec) = game.last_collapsed_refire.as_mut() {
@@ -11233,7 +17136,7 @@ impl ReplayDriver {
             .steps()
             .get(self.cursor as usize + 1)
             .and_then(|s| s.selection.as_ref())
-            .is_some_and(|r| is_forced_count_row(r) || is_unit_count_row(r))
+            .is_some_and(|r| is_forced_count_row(r) || is_unit_count_row(r) || is_candidateless_gt1_count_row(r))
             // A unit count that itself follows a unit count is judged against
             // the run's own window (`CountRun`): re-capturing here would
             // replace the base the row in front of it is read against.
@@ -11292,7 +17195,11 @@ impl ReplayDriver {
         // A legacy raw ID must never acquire a different meaning simply because
         // an owned physical-card page now occupies that ID range. Stop before
         // remapping, mask checks, callbacks or mutation, even under Trust.
-        if legacy_owned_card_alias(game, self.source.action_schema_version()) {
+        // CONCEDE_GAME is exempt: conceding ends the game immediately and never
+        // answers a card-page row.
+        if action_id != crate::action::space::CONCEDE_GAME
+            && legacy_owned_card_alias(game, self.source.action_schema_version())
+        {
             self.divergences.push(Divergence {
                 step: self.cursor, action_id, actor, phase: phase_rec.clone(),
                 kind: DivergenceKind::SelectionResolution {
@@ -11555,6 +17462,158 @@ impl ReplayDriver {
                     game.decode_action(crate::action::space::PASS, who);
                 }
             }
+            // Proven CR 4.3 vs DCGO vacuous-optional-refire divergence
+            // (`1205T155013Z-g7` step 137, `bt27_103.rs:84-90`): after `BT27-103`
+            // DNA `<Arts Digivolve>` with 0 opponent Digimon, CR 4.3 queues both
+            // the mandatory `<Recovery +1>` and the optional Option-`[Main]`
+            // refire in `TriggerOrder`, whereas DCGO omits `MultipleSkills` +
+            // `generic_bool` for the zero-effect refire and runs `<Recovery +1>`
+            // straight into the opponent's next turn (`Breeding` `action 60`).
+            // Drain ONLY when every entry in the other seat's `TriggerOrder` is
+            // either a mandatory no-pick or an optional entry whose acceptance
+            // parks no prompt and emits zero `effect_activity`, and declining the
+            // vacuous optional entries lands directly on `actor` with `action_id`
+            // legal in the action mask.
+            if !self.source.answers_engine_only_prompts()
+                && action_id != crate::action::space::CONCEDE_GAME
+                && game.pending_selection.as_ref().is_some_and(|p| {
+                    matches!(p.kind, crate::selection::SelectionKind::TriggerOrder)
+                        && p.selecting_player != actor
+                        && p.valid_action_ids.len() >= 2
+                })
+            {
+                let owner = game.pending_selection.as_ref().unwrap().selecting_player;
+                let mut probe = game.clone();
+                let mut all_vacuous_or_mandatory_nopick = true;
+                let mut drained_steps = 0usize;
+                while let Some(p) = probe.pending_selection.as_ref() {
+                    if drained_steps >= 8 || p.selecting_player != owner {
+                        all_vacuous_or_mandatory_nopick = false;
+                        break;
+                    }
+                    drained_steps += 1;
+                    if matches!(p.kind, crate::selection::SelectionKind::TriggerOrder) {
+                        let entries = p.effect_choices.clone().unwrap_or_default();
+                        let valid = p.valid_action_ids.clone();
+                        let mut mandatory_id = None;
+                        let mut vacuous_opt_id = None;
+                        for e in &entries {
+                            if !valid.contains(&e.action_id) {
+                                continue;
+                            }
+                            if !e.is_optional {
+                                mandatory_id = Some(e.action_id);
+                                break;
+                            }
+                            // Verify optional entry is provably vacuous: accepting
+                            // its outer gate parks no prompt and emits zero
+                            // state-changing effect activity for `owner`.
+                            let mut check = probe.clone();
+                            check.decode_action(e.action_id, owner);
+                            if Self::is_outer_optional_gate(&check) {
+                                let ev0 = check.events.len();
+                                check.decode_action(crate::action::space::REPLACEMENT_ACCEPT, owner);
+                                let no_activity = check
+                                    .events
+                                    .get(ev0..)
+                                    .is_some_and(|w| effect_activity(w, owner).is_empty());
+                                let no_inner_prompt = check.pending_selection.as_ref().is_none_or(|q| {
+                                    matches!(q.kind, crate::selection::SelectionKind::TriggerOrder)
+                                        || q.selecting_player != owner
+                                });
+                                if no_activity && no_inner_prompt {
+                                    vacuous_opt_id = Some(e.action_id);
+                                } else {
+                                    all_vacuous_or_mandatory_nopick = false;
+                                    break;
+                                }
+                            } else {
+                                all_vacuous_or_mandatory_nopick = false;
+                                break;
+                            }
+                        }
+                        if !all_vacuous_or_mandatory_nopick {
+                            break;
+                        }
+                        if let Some(mid) = mandatory_id {
+                            probe.decode_action(mid, owner);
+                        } else if let Some(oid) = vacuous_opt_id {
+                            probe.decode_action(oid, owner);
+                            if Self::is_outer_optional_gate(&probe) {
+                                probe.decode_action(crate::action::space::PASS, owner);
+                            } else {
+                                all_vacuous_or_mandatory_nopick = false;
+                                break;
+                            }
+                        } else {
+                            all_vacuous_or_mandatory_nopick = false;
+                            break;
+                        }
+                    } else if Self::is_outer_optional_gate(&probe) {
+                        let ev0 = probe.events.len();
+                        let mut check = probe.clone();
+                        check.decode_action(crate::action::space::REPLACEMENT_ACCEPT, owner);
+                        let no_activity = check
+                            .events
+                            .get(ev0..)
+                            .is_some_and(|w| effect_activity(w, owner).is_empty());
+                        let no_inner_prompt = check.pending_selection.is_none();
+                        if no_activity && no_inner_prompt {
+                            probe.decode_action(crate::action::space::PASS, owner);
+                        } else {
+                            all_vacuous_or_mandatory_nopick = false;
+                            break;
+                        }
+                    } else {
+                        all_vacuous_or_mandatory_nopick = false;
+                        break;
+                    }
+                }
+                if all_vacuous_or_mandatory_nopick
+                    && probe.pending_selection.is_none()
+                    && current_decision_player(&probe) == actor
+                    && crate::action::build_action_mask(&probe, actor)
+                        .get(action_id as usize)
+                        .is_some_and(|v| *v > 0.5)
+                {
+                    *game = probe;
+                    self.notes.push(format!(
+                        "row {}: drained P{owner}'s mandatory no-pick + vacuous optional TriggerOrder entries before P{actor}'s action_id={action_id} ({phase_rec})",
+                        self.cursor
+                    ));
+                }
+            }
+            // Official ruling Q7274 vs DCGO divergence (`1129-g14` step 86):
+            // after an immediate replacement has already prevented a leave/deletion,
+            // DCGO stops asking remaining optional replacements in that window and
+            // advances straight to the next recorded action (`action_id`). Drain
+            // the post-cancel offer(s) when doing so makes `action_id` legal for
+            // `actor`.
+            if !self.source.answers_engine_only_prompts()
+                && action_id != crate::action::space::CONCEDE_GAME
+                && (is_post_cancel_replacement_window(game)
+                    || is_vacuous_optional_replacement(game))
+            {
+                let mut probe = game.clone();
+                if drain_post_cancel_replacements(&mut probe)
+                    && probe.pending_selection.is_none()
+                    && current_decision_player(&probe) == actor
+                    && crate::action::build_action_mask(&probe, actor)
+                        .get(action_id as usize)
+                        .is_some_and(|v| *v > 0.5)
+                {
+                    let was_owner = game
+                        .pending_selection
+                        .as_ref()
+                        .map(|p| p.selecting_player)
+                        .unwrap_or(actor);
+                    *game = probe;
+                    self.notes.push(format!(
+                        "row {}: drained P{was_owner}'s post-cancel Q7274 optional replacement(s) before P{actor}'s action_id={action_id} ({phase_rec})",
+                        self.cursor
+                    ));
+                }
+            }
             // Differential pre-check: does the engine agree the recorded actor
             // is on decision, and is the recorded action legal here?
             // A surrender is available to either seat at any moment (DCGO's Surrender button is not tied to whose
@@ -11584,6 +17643,21 @@ impl ReplayDriver {
                 };
             }
             if expected != actor {
+                if let Some(p) = game.pending_selection.as_ref() {
+                    let src = game
+                        .card_data_for_handle(p.source_card)
+                        .map(|d| d.card_id.as_str())
+                        .unwrap_or("?");
+                    self.notes.push(format!(
+                        "row {}: action_id={action_id} of P{actor} ({phase_rec}) met parked {:?} P{} ({src}, optional={}, valid={:?}) '{}'",
+                        self.cursor, p.kind, p.selecting_player, p.is_optional, p.valid_action_ids, p.prompt
+                    ));
+                } else {
+                    self.notes.push(format!(
+                        "row {}: action_id={action_id} of P{actor} ({phase_rec}) met engine phase {:?}, turn P{}, memory {}",
+                        self.cursor, game.current_phase, game.turn_player(), game.memory
+                    ));
+                }
                 self.divergences.push(Divergence {
                     step: self.cursor,
                     action_id,
@@ -11615,6 +17689,36 @@ impl ReplayDriver {
             let legal = action_id == crate::action::space::CONCEDE_GAME
                 || mask.get(action_id as usize).copied().unwrap_or(0.0) > 0.5;
             if !legal {
+                if let Some(p) = game.pending_selection.as_ref() {
+                    let src = game
+                        .card_data_for_handle(p.source_card)
+                        .map(|d| d.card_id.as_str())
+                        .unwrap_or("?");
+                    let choices_desc = p
+                        .effect_choices
+                        .as_deref()
+                        .filter(|es| !es.is_empty())
+                        .map(|es| {
+                            let items: Vec<String> = es
+                                .iter()
+                                .filter(|e| p.valid_action_ids.contains(&e.action_id))
+                                .map(|e| {
+                                    let cid = e
+                                        .source_card
+                                        .and_then(|c| game.card_data_for_handle(c))
+                                        .map(|d| d.card_id.as_str())
+                                        .unwrap_or("?");
+                                    format!("{}:{cid}(opt={})", e.action_id, e.is_optional)
+                                })
+                                .collect();
+                            format!(" entries=[{}]", items.join(", "))
+                        })
+                        .unwrap_or_default();
+                    self.notes.push(format!(
+                        "row {}: action_id={action_id} of P{actor} ({phase_rec}) missed mask on parked {:?} P{} ({src}, optional={}, valid={:?}{choices_desc}) '{}'",
+                        self.cursor, p.kind, p.selecting_player, p.is_optional, p.valid_action_ids, p.prompt
+                    ));
+                }
                 let sample = sample_legal_ids(&mask, 10);
                 self.divergences.push(Divergence {
                     step: self.cursor,
@@ -11654,6 +17758,110 @@ impl ReplayDriver {
             memory_pair_before,
             game,
         );
+
+        // Cancelled DCGO `[Main]` UI confirmation (`1119-g5` step 205-206:
+        // `EX11-071` Cool Boy `[Main]` "By returning this Tamer to the bottom
+        // of the deck, you may play 1..."). DCGO pops up an `OptionalSkill`
+        // confirmation (`generic_bool`) BEFORE paying the irreversible
+        // activation cost; clicking `false` cancels the declaration with zero
+        // state change, so the permanent stays on board. Our engine pays the
+        // activation cost immediately on `[Main]` declaration without a Yes/No
+        // gate. When a legal `FIELD_EFFECT_SLOT_FOR_MAIN` action on `permanent`
+        // is immediately followed by `actor`'s unstamped `generic_bool false`,
+        // probing `decode_action(action_id, actor)` pays an irreversible cost
+        // on that permanent (leaves `battle_area` or changes orientation) with
+        // no outer-optional confirmation gate, and the following row still
+        // shows the permanent on board (or re-declares the same action), skip
+        // the cancelled `(declaration, generic_bool false)` pair as a no-op.
+        if !self.source.answers_engine_only_prompts() {
+            use crate::action::space::{
+                EFFECTS_PER_PERMANENT, FIELD_EFFECT_END, FIELD_EFFECT_SLOT_FOR_MAIN,
+                FIELD_EFFECT_START,
+            };
+            if (FIELD_EFFECT_START..FIELD_EFFECT_END).contains(&action_id)
+                && (action_id - FIELD_EFFECT_START) % EFFECTS_PER_PERMANENT
+                    == FIELD_EFFECT_SLOT_FOR_MAIN
+            {
+                let permanent = ((action_id - FIELD_EFFECT_START) / EFFECTS_PER_PERMANENT) as usize;
+                let next_is_decline = self
+                    .source
+                    .steps()
+                    .get(cur + 1)
+                    .and_then(|s| s.selection.as_ref())
+                    .is_some_and(|sel| {
+                        sel.actor == actor
+                            && sel.prompt == "generic_bool"
+                            && sel.unstamped
+                            && sel.bool_value == Some(false)
+                    });
+                if next_is_decline {
+                    if let Some(perm_before) = game.player(actor).battle_area.get(permanent) {
+                        let top_handle = perm_before.top_card().handle();
+                        let was_suspended = perm_before.is_suspended;
+                        let cid = perm_before.top_card().card_id(&game.card_data).to_string();
+                        let mut probe = game.clone();
+                        probe.decode_action(action_id, actor);
+                        let paid_cost_on_perm = probe.pending_optional_activation_effect().is_none()
+                            && match probe
+                                .player(actor)
+                                .battle_area
+                                .iter()
+                                .find(|p| p.top_card().handle() == top_handle)
+                            {
+                                None => true,
+                                Some(p) => p.is_suspended != was_suspended,
+                            };
+                        let cur_board = if actor == 0 {
+                            self.source.steps()[cur].board_p0.as_ref()
+                        } else {
+                            self.source.steps()[cur].board_p1.as_ref()
+                        };
+                        let next2_confirms_present = self
+                            .source
+                            .steps()
+                            .get(cur + 2)
+                            .is_some_and(|s2| {
+                                let redeclared = s2.selection.is_none()
+                                    && s2.actor == actor
+                                    && s2.action_id == raw_action_id;
+                                let b2 = if actor == 0 {
+                                    s2.board_p0.as_ref()
+                                } else {
+                                    s2.board_p1.as_ref()
+                                };
+                                let same_count = match (cur_board, b2) {
+                                    (Some(b1), Some(b2)) => {
+                                        b1.iter().filter(|x| x.as_str() == cid).count()
+                                            == b2.iter().filter(|x| x.as_str() == cid).count()
+                                    }
+                                    _ => false,
+                                };
+                                redeclared || same_count
+                            });
+                        if paid_cost_on_perm && next2_confirms_present {
+                            self.notes.push(format!(
+                                "row {}: skipped cancelled DCGO [Main] UI confirmation ({cid} action_id={action_id} + unstamped generic_bool false)",
+                                self.cursor
+                            ));
+                            self.cursor += 2;
+                            return ReplayStepResult {
+                                step_number: self.cursor,
+                                player_id: actor,
+                                action_id: 0,
+                                phase_before,
+                                phase_after: game.current_phase.py_name().to_string(),
+                                memory_before,
+                                memory_after: game.memory,
+                                turn_number,
+                                is_game_over: game.game_over,
+                                winner_id: game.winner,
+                                divergences: Vec::new(),
+                            };
+                        }
+                    }
+                }
+            }
+        }
 
         game.decode_action(action_id, actor);
         if let Some(target) = self.raid_retarget.take() {
@@ -12935,6 +19143,8 @@ mod tests {
     fn run(entry: u16, from: u32, reached: u32, refuted_at: Option<u32>) -> LookaheadRun {
         LookaheadRun {
             nested_refuted_at: None,
+            ambiguous_at: None,
+            ambiguous_max_reached: None,
             terminal_winner: None,
             entry,
             seen: (from + 1..=reached).map(|c| (c, entry as u64 * 1000 + c as u64)).collect(),
@@ -13101,7 +19311,7 @@ mod tests {
         let game = build_empty_game(&filler_card_data()).expect("empty game");
         armed.store(true, std::sync::atomic::Ordering::SeqCst);
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            driver.lookahead_trigger_order(vec![(30, game.clone()), (31, game)], 0, &[], false)
+            driver.lookahead_trigger_order(&game, vec![(30, game.clone()), (31, game.clone())], 0, &[], false)
         }));
         assert!(outcome.is_err(), "the branch panicked");
         armed.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -13919,7 +20129,7 @@ effects:
             r.game.enqueue_triggered(EffectTiming::StartOfYourMainPhase, TriggerSource::Permanent(t));
         }
         let (hand, memory) = (r.game.players[0].hand.len(), r.game.memory);
-        let (g, last, _) = dcgo_decline_stack(&r.game, 0, 0, None, false).expect("the decline applies");
+        let (g, last, _) = dcgo_decline_stack(&r.game, 0, 0, None, None, false).expect("the decline applies");
         assert_eq!(last, crate::action::space::PASS, "the gate was declined");
         assert_eq!(g.memory, memory, "the gate's gain did not run");
         assert_eq!(g.players[0].hand.len(), hand, "neither draw ran");
@@ -13998,7 +20208,7 @@ effects:
                 let p = g.pending_selection.as_ref().expect("the forced trigger parks P1's pick");
                 assert_eq!(p.selecting_player, 1, "{}", p.prompt);
                 // The stack held no entry of the prompt's card: it is an outside card's prompt.
-                let outcome = dcgo_decline_stack(&g, 0, 0, Some(Vec::new()), true);
+                let outcome = dcgo_decline_stack(&g, 0, 0, Some(Vec::new()), None, true);
                 assert!(outcome.is_err(), "the forced run left P1's prompt parked, and the decline passed it");
             })
             .expect("spawn")
@@ -14203,9 +20413,12 @@ effects:
     fn footprint_reads_the_scheduled_provenance_deletions() {
         let entry = |g: &Game| crate::scheduled_effects::ScheduledProvenanceDeletion {
             token: crate::trigger_context::ProvenanceToken(1),
+            target_player: 0,
+            battle_identity: 1,
             controller: 0,
             source_card: g.players[0].hand[0].handle(),
             source_kind: crate::enums::EffectSourceKind::Digimon,
+            at_controller_turn: false,
         };
         assert!(footprint_differs(|g| {
             let e = entry(g);
@@ -16329,6 +22542,7 @@ dp: 3000
         };
         assert_eq!(
             driver.lookahead_trigger_order(
+                &r_good.game,
                 vec![(30, r_good.game.clone()), (31, r_bad.game.clone())],
                 0,
                 &[],

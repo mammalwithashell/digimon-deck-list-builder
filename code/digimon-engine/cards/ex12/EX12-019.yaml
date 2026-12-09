@@ -55,6 +55,11 @@ effects:
     once_per_turn: true
     optional: true
     active_when: { all_turns: true }
+    # DCGO EX12_019.cs:123 CanActivateCondition: `card.PermanentOfThisCard().CanUnsuspend`
+    # (must be suspended and not locked by CannotUnsuspend).
+    condition:
+      source_is_unsuspended: false
+      can_unsuspend: true
     summary: "[All Turns][OPT] When security stacks are removed from, this Digimon may unsuspend"
     process:
       - unsuspend: { target: source }

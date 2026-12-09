@@ -385,12 +385,14 @@ impl Player {
 
     /// Hatch: move top card from digitama deck to breeding area.
     /// Returns true if successful (digitama deck not empty, breeding area empty).
-    pub fn hatch(&mut self, turn: u16) -> bool {
+    /// Hatching is NOT playing (CR §11-1-1 / §12-2), so a hatched Digimon moved
+    /// to the battle area on the same turn does not suffer summoning sickness.
+    pub fn hatch(&mut self, _turn: u16) -> bool {
         if self.breeding_area.is_some() {
             return false;
         }
         if let Some(egg) = self.digitama_deck.pop() {
-            self.breeding_area = Some(Permanent::new(egg, turn));
+            self.breeding_area = Some(Permanent::new(egg, 0));
             true
         } else {
             false

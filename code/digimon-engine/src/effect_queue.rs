@@ -149,12 +149,11 @@ fn checked_option_security_activation_blocked(
     if timing != EffectTiming::SecuritySkill {
         return false;
     }
-    let Some(attacker) = game.security_resolution.as_ref().and_then(|state| {
+    let Some((attacker, card_kind)) = game.security_resolution.as_ref().and_then(|state| {
         (state.phase == crate::selection::SecurityPhase::SecuritySkillDrain
             && state.defender == player
-            && state.revealed_card == card
-            && state.card_kind == CardKind::Option)
-            .then_some(state.attacker)
+            && state.revealed_card == card)
+            .then_some(state.attacker.map(|a| (a, state.card_kind)))
             .flatten()
     }) else {
         return false;
@@ -165,7 +164,9 @@ fn checked_option_security_activation_blocked(
         return false;
     }
     game.tick_declarative_effects();
-    game.modifiers.has(attacker, ModifierType::DoesNotActivateOptionSecurityEffects)
+    game.modifiers.has(attacker, ModifierType::DoesNotActivateSecurityEffects)
+        || (card_kind == CardKind::Option
+            && game.modifiers.has(attacker, ModifierType::DoesNotActivateOptionSecurityEffects))
 }
 
 fn permanent_activation_blocked_for_timing(
@@ -505,13 +506,63 @@ impl Game {
     /// gaining player is carried in `affected_player` so a controller's observer
     /// can gate on "the opponent's hand gained cards." See G-ON-ADD-TO-HAND-OBSERVER.
     pub(crate) fn fire_on_add_to_hand_by_effect(&mut self, player: PlayerId) {
+        let cause_is_digimon = self
+            .current_effect_source_kind
+            .or_else(|| {
+                self.effect_source_card
+                    .map(|c| self.effect_source_kind_for_handle(c))
+            })
+            == Some(crate::enums::EffectSourceKind::Digimon);
+        let cause_effect = self.effect_source_player.and_then(|controller| {
+            self.effect_source_card
+                .map(|source_card| crate::trigger_context::EffectAttribution {
+                    controller,
+                    source_card: Some(source_card).into(),
+                    source_permanent: self.effect_source_permanent,
+                })
+        });
         self.enqueue_triggered(
             EffectTiming::OnAddToHand,
             TriggerSource::HandGained {
                 player,
                 effect_initiated: true,
+                cause_is_digimon,
+                cause_effect,
             },
         );
+    }
+
+    /// Fire breeding-area-only `[When Digivolving]` triggers (cards carrying
+    /// explicit `[Breeding] [When Digivolving]` clauses such as EX10-013
+    /// DemiDevimon). Ordinary battle-area `[When Digivolving]` clauses do NOT
+    /// have `breeding_zone == true` and stay suppressed (Q4300/Q4389/Q4429).
+    pub(crate) fn fire_breeding_when_digivolving(&mut self, player: PlayerId) {
+        let handle = PermanentHandle {
+            player,
+            index: BREEDING_TARGET as u8,
+        };
+        let Some(top_card) = self
+            .player(player)
+            .breeding_area
+            .as_ref()
+            .map(|p| p.top_card().handle())
+        else {
+            return;
+        };
+        let trigger_context = TriggerContext {
+            target_permanent: Some(handle),
+            target_card: Some(top_card).into(),
+            event_permanent: Some(handle),
+            event_card: Some(top_card).into(),
+            source_player: Some(player),
+            ..TriggerContext::default()
+        };
+        self.enqueue_from_breeding_permanent(
+            EffectTiming::WhenDigivolving,
+            handle,
+            Some(trigger_context),
+        );
+        self.maybe_drain_effect_queue();
     }
 
     pub fn enqueue_triggered(&mut self, timing: EffectTiming, source: TriggerSource) {
@@ -724,6 +775,8 @@ impl Game {
                             self.trigger_context_for_source(&source, Some(handle), timing);
                         self.enqueue_from_permanent(timing, handle, Some(trigger_context));
                     }
+                    let trash_ctx = self.trigger_context_for_source(&source, None, timing);
+                    self.enqueue_from_player_trash(timing, player, Some(trash_ctx));
                 }
             }
             TriggerSource::HandGained { .. } => {
@@ -769,6 +822,13 @@ impl Game {
                 if timing == EffectTiming::OnAllyPlayed {
                     let trigger_context = self.trigger_context_for_source(&source, None, timing);
                     self.enqueue_from_player_trash(timing, player, Some(trigger_context));
+                } else if timing == EffectTiming::OnEnterFieldAnyone {
+                    for p in 0..self.players.len() {
+                        let p = p as PlayerId;
+                        let trigger_context =
+                            self.trigger_context_for_source(&source, None, timing);
+                        self.enqueue_from_player_trash(timing, p, Some(trigger_context));
+                    }
                 }
             }
             TriggerSource::OptionPlaced { .. } => {
@@ -995,27 +1055,39 @@ impl Game {
             TriggerSource::SecurityPlaced {
                 affected_player, ..
             } => {
-                let count = self.player(affected_player).battle_area.len();
-                for i in 0..count {
-                    let handle = PermanentHandle {
-                        player: affected_player,
-                        index: i as u8,
-                    };
-                    let trigger_context =
-                        self.trigger_context_for_source(&source, Some(handle), timing);
-                    self.enqueue_from_permanent(timing, handle, Some(trigger_context));
-                }
-                let breeding_handle = PermanentHandle {
-                    player: affected_player,
-                    index: BREEDING_TARGET as u8,
+                let players: Vec<PlayerId> = if timing == EffectTiming::OnFaceUpSecurityIncreased {
+                    (0..self.players.len() as PlayerId).collect()
+                } else {
+                    vec![affected_player]
                 };
-                let trigger_context =
-                    self.trigger_context_for_source(&source, Some(breeding_handle), timing);
-                self.enqueue_from_breeding_permanent(
-                    timing,
-                    breeding_handle,
-                    Some(trigger_context),
-                );
+                for p in players {
+                    let count = self.player(p).battle_area.len();
+                    for i in 0..count {
+                        let handle = PermanentHandle {
+                            player: p,
+                            index: i as u8,
+                        };
+                        let trigger_context =
+                            self.trigger_context_for_source(&source, Some(handle), timing);
+                        self.enqueue_from_permanent(timing, handle, Some(trigger_context));
+                    }
+                    if p == affected_player {
+                        let breeding_handle = PermanentHandle {
+                            player: p,
+                            index: BREEDING_TARGET as u8,
+                        };
+                        let trigger_context = self.trigger_context_for_source(
+                            &source,
+                            Some(breeding_handle),
+                            timing,
+                        );
+                        self.enqueue_from_breeding_permanent(
+                            timing,
+                            breeding_handle,
+                            Some(trigger_context),
+                        );
+                    }
+                }
             }
             TriggerSource::SecurityDiscarded {
                 affected_player,
@@ -1364,11 +1436,59 @@ impl Game {
     ) {
         let Some(card_id) = self.players[owner as usize].trash.iter()
             .find(|c| c.handle() == card).map(|c| c.card_id(&self.card_data).to_owned()) else { return; };
-        // Nothing is pending for unrelated cards. This also keeps ordinary mill
-        // windows unchanged in archival verification states.
-        if !self.effects_for_card(&card_id, card).is_some_and(|effects| effects.iter().any(|effect|
-            effect.trash_zone && !effect.inherited && !effect.linked
-                && timing_flag_matches(effect, EffectTiming::OnDiscardDeck))) { return; }
+        // Record when either the trashed card itself has a trash-zone OnDiscardDeck
+        // trigger OR any battle-area permanent of `owner` has a field OnDiscardDeck
+        // observer (e.g. ST14-02 Yaamon, ST14-09 Ai & Mako).
+        let self_triggers = self.effects_for_card(&card_id, card).is_some_and(|effects| {
+            effects.iter().any(|effect| {
+                effect.trash_zone
+                    && !effect.inherited
+                    && !effect.linked
+                    && timing_flag_matches(effect, EffectTiming::OnDiscardDeck)
+            })
+        });
+        let field_observer = !self_triggers && {
+            let count = self.players[owner as usize].battle_area.len();
+            let mut found = false;
+            for i in 0..count {
+                let handle = PermanentHandle {
+                    player: owner,
+                    index: i as u8,
+                };
+                let adopted = self.succession_source_indices(handle);
+                let stack = self.players[owner as usize].battle_area[i].card_sources.clone();
+                let stack_size = stack.len();
+                for (source_index, src) in stack.iter().enumerate() {
+                    if source_index + 1 < stack_size && src.face_down {
+                        continue;
+                    }
+                    let cid = src.card_id(&self.card_data).to_owned();
+                    let is_adopted = adopted.contains(&source_index);
+                    if let Some(effs) = self.effects_for_card(&cid, src.handle()) {
+                        if effs.iter().any(|e| {
+                            !e.trash_zone
+                                && crate::game::Game::source_effect_is_active(
+                                    source_index,
+                                    stack_size,
+                                    is_adopted,
+                                    e,
+                                )
+                                && timing_flag_matches(e, EffectTiming::OnDiscardDeck)
+                        }) {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                if found {
+                    break;
+                }
+            }
+            found
+        };
+        if !self_triggers && !field_observer {
+            return;
+        }
         let generation = self.players[owner as usize].trash_entry_generations[&card];
         self.pending_deck_discards.push((owner, card, generation, cause));
     }
@@ -1380,7 +1500,6 @@ impl Game {
             let Some((card_id, source_kind)) = self.players[owner as usize].trash.iter()
                 .find(|c| c.handle() == card)
                 .map(|c| (c.card_id(&self.card_data).to_owned(), source_kind_for_card_kind(c.card_kind(&self.card_data)))) else { continue; };
-            let Some(effects) = self.effects_for_card(&card_id, card) else { continue; };
             let context = TriggerContext {
                 subject: Some(EventSubject::Card { card, zone: crate::enums::Zone::Trash }).into(),
                 event_card: Some(card).into(), target_card: Some(card).into(), deck_trash_generation: Some(generation),
@@ -1391,20 +1510,34 @@ impl Game {
                 moved_card_sets: vec![MovedCardSet { cards: vec![card], from: Some(crate::enums::Zone::Deck), to: Some(crate::enums::Zone::Trash) }].into(),
                 effect_initiated: true, ..Default::default()
             };
-            for (slot, effect) in effects.iter().enumerate() {
-                if effect.inherited || effect.linked || !effect.trash_zone
-                    || !timing_flag_matches(effect, EffectTiming::OnDiscardDeck) { continue; }
-                self.push_effect_with_identity(QueuedEffect {
-                source_identity: None,
-                source_card: card, source_permanent: None, source_kind,
-                    attribution_source_card: None, attribution_source_kind: None,
-                    bypass_once_per_turn: false, controller: owner,
-                    timing: EffectTiming::OnDiscardDeck, trigger_context: Some(context.clone()),
-                    effect_slot: slot as u8, is_optional: effect.optional,
-                    is_turn_player: owner == self.turn_player(), card_id: card_id.clone(),
-                    allow_below_top_liveness: false, dna_origin_context: self.current_dna_origin,
-                    granted_effect_id: None, keyword_effect: None, trigger_batch: 0, pending_processing: None, trash_zone_generation: None,
-                });
+            if let Some(effects) = self.effects_for_card(&card_id, card) {
+                for (slot, effect) in effects.iter().enumerate() {
+                    if effect.inherited || effect.linked || !effect.trash_zone
+                        || !timing_flag_matches(effect, EffectTiming::OnDiscardDeck) { continue; }
+                    self.push_effect_with_identity(QueuedEffect {
+                    source_identity: None,
+                    source_card: card, source_permanent: None, source_kind,
+                        attribution_source_card: None, attribution_source_kind: None,
+                        bypass_once_per_turn: false, controller: owner,
+                        timing: EffectTiming::OnDiscardDeck, trigger_context: Some(context.clone()),
+                        effect_slot: slot as u8, is_optional: effect.optional,
+                        is_turn_player: owner == self.turn_player(), card_id: card_id.clone(),
+                        allow_below_top_liveness: false, dna_origin_context: self.current_dna_origin,
+                        granted_effect_id: None, keyword_effect: None, trigger_batch: 0, pending_processing: None, trash_zone_generation: None,
+                    });
+                }
+            }
+            let count = self.players[owner as usize].battle_area.len();
+            for i in 0..count {
+                let handle = PermanentHandle {
+                    player: owner,
+                    index: i as u8,
+                };
+                self.enqueue_from_permanent(
+                    EffectTiming::OnDiscardDeck,
+                    handle,
+                    Some(context.clone()),
+                );
             }
         }
     }
@@ -1469,7 +1602,7 @@ impl Game {
         if self.pending_selection.is_none() {
             let mut ctx =
                 crate::effect_context::EffectContext::new(self, source_card, None, controller);
-            let _ = ctx.play_from_trash_free_unsuspended(card);
+            let _ = ctx.play_partition_card_free_unsuspended(card);
             return;
         }
         self.after_selection_resume_hooks.0.push(
@@ -1638,6 +1771,7 @@ impl Game {
         let mut pre_rules_check_clean = false;
         if self.effect_drain_depth == 1
             && self.draining_deferred == 0
+            && !self.option_body_pending
             && self.pending_selection.is_none()
             && !self.game_over
         {
@@ -2425,6 +2559,19 @@ impl Game {
                 // reads both.
                 self_digivolve_effect_initiated: timing == EffectTiming::WhenDigivolving
                     && self.pending_digivolve_effect_initiated,
+                digivolved_from_trash: timing == EffectTiming::WhenDigivolving
+                    && self.pending_digivolve_from_trash,
+                played_by_decode: timing == EffectTiming::OnPlay && self.pending_play_by_decode,
+                digixros_count: (timing == EffectTiming::OnPlay)
+                    .then(|| {
+                        self.pending_digixros_transaction
+                            .as_ref()
+                            .filter(|tx| {
+                                tx.is_digixros && Some(tx.played_card) == self.top_card_handle(handle)
+                            })
+                            .map(|tx| tx.digixros_count)
+                    })
+                    .flatten(),
                 ..TriggerContext::default()
             },
             TriggerSource::PlayerBattleArea(player) => TriggerContext {
@@ -2524,19 +2671,25 @@ impl Game {
                 source_player: Some(player),
                 effect_initiated,
                 dna_origin,
+                digivolved_from_trash: self.pending_digivolve_from_trash,
                 ..TriggerContext::default()
             },
             TriggerSource::HandGained {
                 player,
                 effect_initiated,
+                cause_is_digimon,
+                cause_effect,
             } => TriggerContext {
                 target_permanent: source_permanent,
                 target_card: (source_permanent.and_then(|h| self.top_card_handle(h))).into(),
                 // The player whose hand gained cards. `event_add_to_hand_player`
                 // predicates compare this against the observer's controller.
                 affected_player: Some(player),
-                source_player: Some(player),
+                source_player: cause_effect.map(|c| c.controller).or(Some(player)),
+                source_effect: cause_effect,
+                event_cause_effect: cause_effect,
                 effect_initiated,
+                event_cause_is_digimon: cause_is_digimon,
                 ..TriggerContext::default()
             },
             TriggerSource::EnteredField {
@@ -2552,6 +2705,7 @@ impl Game {
                 source_player: Some(player),
                 effect_initiated,
                 played_from_trash: self.pending_play_from_trash,
+                played_by_decode: self.pending_play_by_decode,
                 ..TriggerContext::default()
             },
             TriggerSource::Linked { player, host, card } => TriggerContext {
@@ -2685,10 +2839,23 @@ impl Game {
                 event_card: (Some(card)).into(),
                 event_source_card: Some(card),
                 event_host_card: Some(host_card),
-                event_host_permanent: Some(host),
+                // Rule-trashed sources (from return_to_hand / return_to_deck /
+                // grouped_return / place_in_security) are emitted AFTER
+                // `battle_area.remove(handle.index)` compacts the Vec, so
+                // `host` would alias the shifted neighbor permanent.
+                event_host_permanent: if matches!(cause, crate::trigger_context::EventCause::Rule) {
+                    None
+                } else {
+                    Some(host)
+                },
                 affected_player: Some(player),
                 source_player: Some(player),
                 cause: Some(cause),
+                effect_initiated: !matches!(
+                    cause,
+                    crate::trigger_context::EventCause::Rule
+                        | crate::trigger_context::EventCause::BattleDeletion
+                ),
                 moved_card_sets: (vec![crate::trigger_context::MovedCardSet {
                     cards: vec![card],
                     from: Some(crate::enums::Zone::BattleArea),
@@ -2810,6 +2977,17 @@ impl Game {
                 affected_player: Some(affected_player),
                 source_player: Some(source_player),
                 cause: Some(cause),
+                // Combat security checks pass `EventCause::SecurityRemoval` (not
+                // effect-initiated); effect-driven removals (`OwnEffect`,
+                // `OpponentEffect`, `Cost`, etc.) set `effect_initiated = true`
+                // so clauses like BT15-084 ("When an effect removes a card from
+                // your security stack") match DCGO's `cardEffect != null`.
+                effect_initiated: !matches!(
+                    cause,
+                    crate::trigger_context::EventCause::SecurityRemoval
+                        | crate::trigger_context::EventCause::BattleDeletion
+                        | crate::trigger_context::EventCause::Rule
+                ),
                 moved_card_sets: (vec![crate::trigger_context::MovedCardSet {
                     cards: vec![card],
                     from: Some(crate::enums::Zone::Security),
@@ -2854,6 +3032,17 @@ impl Game {
                 affected_player: Some(affected_player),
                 source_player: Some(source_player),
                 cause: Some(cause),
+                // Combat security checks pass `EventCause::SecurityRemoval` (not
+                // effect-initiated); effect-driven removals (`OwnEffect`,
+                // `OpponentEffect`, `Cost`, etc.) set `effect_initiated = true`
+                // so clauses like BT15-084 ("When an effect removes a card from
+                // your security stack") match DCGO's `cardEffect != null`.
+                effect_initiated: !matches!(
+                    cause,
+                    crate::trigger_context::EventCause::SecurityRemoval
+                        | crate::trigger_context::EventCause::BattleDeletion
+                        | crate::trigger_context::EventCause::Rule
+                ),
                 moved_card_sets: (vec![crate::trigger_context::MovedCardSet {
                     cards: vec![card],
                     from: Some(crate::enums::Zone::Security),
@@ -3573,6 +3762,12 @@ impl Game {
                 if effect.trash_zone {
                     continue;
                 }
+                // A `[Security]`-scoped clause (BT25-039, BT26-082) is active
+                // only while the card sits in the security stack — never from
+                // the battle area.
+                if effect.security {
+                    continue;
+                }
                 // An inherited effect (the lower portion of a digi card) is
                 // active ONLY while that card is a digivolution source beneath
                 // another card — the top Digimon activates it (RULES 15-3-1).
@@ -3679,11 +3874,14 @@ impl Game {
             .into_iter()
             .filter(|&keyword| !self.has_keyword_from_card_sources(handle, keyword))
             .collect();
-        if self
-            .modifiers
-            .has_materialized_declarative_keyword(handle, crate::enums::Keyword::Alliance)
-            && !self.has_keyword_from_card_sources(handle, crate::enums::Keyword::Alliance)
-        {
+        let has_source_alliance =
+            self.has_keyword_from_card_sources(handle, crate::enums::Keyword::Alliance);
+        let declarative_alliance_count = self.modifiers.materialized_declarative_keyword_count(
+            handle,
+            crate::enums::Keyword::Alliance,
+            has_source_alliance,
+        );
+        for _ in 0..declarative_alliance_count {
             registry_keywords.push(crate::enums::Keyword::Alliance);
         }
         let runtime_alliance_count = self
@@ -3925,7 +4123,9 @@ impl Game {
         // dispatches its top-scope effects through the carrier. Same entry
         // shape; `run_queued_effect_inner`'s liveness gate re-checks the card
         // is still the adopted one at activation time.
-        if stack_len <= 1 {
+        // CR 4.3 §15-3-1: inherited effects are only active on Digimon, never
+        // on cards placed under a Tamer or Option.
+        if stack_len <= 1 || !self.permanent_is_digimon_for_rules(handle) {
             return;
         }
         let adopted = self.succession_source_indices(handle);
@@ -4979,6 +5179,11 @@ impl Game {
         if checked_option_security_activation_blocked(self, qe.controller, qe.timing, qe.source_card) {
             return;
         }
+        if let Some(handle) = qe.source_permanent {
+            if permanent_activation_blocked_for_timing(self, handle, qe.timing) {
+                return;
+            }
+        }
         qe.source_kind = self.queued_effect_activation_kind(&qe);
         if qe.trigger_context.as_ref().is_some_and(|c| !c.simultaneous_play_members.is_empty()) {
             let members = self.matching_simultaneous_play_contexts(&qe);
@@ -4993,6 +5198,7 @@ impl Game {
         let prev_effect_source = self.effect_source_player;
         let prev_effect_source_card = self.effect_source_card;
         let prev_effect_source_permanent = self.effect_source_permanent;
+        let prev_effect_source_kind = self.current_effect_source_kind;
         let prev_trigger_context = self.current_trigger_context.clone();
         let prev_dna_origin = self.current_dna_origin;
         // §9-1-5 "as soon as the timing when its 1st [Main] effect has been
@@ -5009,6 +5215,7 @@ impl Game {
         self.effect_source_player = Some(qe.controller);
         self.effect_source_card = Some(attribution_source_card);
         self.effect_source_permanent = qe.source_permanent;
+        self.current_effect_source_kind = Some(qe.attribution_source_kind.unwrap_or(qe.source_kind));
         self.current_trigger_context = qe.trigger_context.clone();
         if qe.dna_origin_context.is_some() {
             self.current_dna_origin = qe.dna_origin_context;
@@ -5029,6 +5236,7 @@ impl Game {
         }
         self.current_dna_origin = prev_dna_origin;
         self.current_trigger_context = prev_trigger_context;
+        self.current_effect_source_kind = prev_effect_source_kind;
         self.effect_source_permanent = prev_effect_source_permanent;
         self.effect_source_card = prev_effect_source_card;
         self.effect_source_player = prev_effect_source;
@@ -5686,7 +5894,7 @@ impl Game {
         qe: &QueuedEffect,
         effect: &crate::effect::Effect,
     ) -> bool {
-        if qe.timing == EffectTiming::OnDiscardDeck {
+        if qe.timing == EffectTiming::OnDiscardDeck && effect.trash_zone {
             let player = &self.players[qe.controller as usize];
             return qe.trigger_context.as_ref().and_then(|ctx| ctx.deck_trash_generation)
                 .is_some_and(|generation| player.trash_entry_generations.get(&qe.source_card).copied() == Some(generation))
@@ -6041,11 +6249,13 @@ impl Game {
         let prev_effect_source = self.effect_source_player;
         let prev_effect_source_card = self.effect_source_card;
         let prev_effect_source_permanent = self.effect_source_permanent;
+        let prev_effect_source_kind = self.current_effect_source_kind;
         let prev_trigger_context = self.current_trigger_context.clone();
         let attribution_source_card = qe.attribution_source_card.unwrap_or(qe.source_card);
         self.effect_source_player = Some(qe.controller);
         self.effect_source_card = Some(attribution_source_card);
         self.effect_source_permanent = qe.source_permanent;
+        self.current_effect_source_kind = Some(qe.attribution_source_kind.unwrap_or(qe.source_kind));
         self.current_trigger_context = qe.trigger_context.clone();
         let event_delay_source = self.event_gated_delay_source(&qe);
         let start_delay_source = self.native_start_delay_cleanup_source(&qe);
@@ -6053,6 +6263,7 @@ impl Game {
         self.trash_event_gated_delay_after_activation(event_delay_source);
         self.cleanup_native_start_delay_after_activation(start_delay_source);
         self.current_trigger_context = prev_trigger_context;
+        self.current_effect_source_kind = prev_effect_source_kind;
         self.effect_source_permanent = prev_effect_source_permanent;
         self.effect_source_card = prev_effect_source_card;
         self.effect_source_player = prev_effect_source;
@@ -6100,6 +6311,14 @@ impl Game {
                             cause: pending.cause,
                         },
                     );
+                    // Move the discarded security card into trash BEFORE
+                    // draining `OnDiscardSecurity` so self-play-from-trash
+                    // effects (e.g. BT13-098, BT22-034) find the card in trash
+                    // even when `draining_deferred == 0`.
+                    if let Some(security) = self.pending_security.take() {
+                        let owner = security.card.owner;
+                        self.player_mut(owner).put_in_trash(security.card);
+                    }
                     // See `fire_effect_security_removal` (15-8-3-2).
                     self.maybe_drain_effect_queue();
                     if self.pending_selection.is_some() {
@@ -6675,6 +6894,7 @@ impl Game {
             crate::permanent::OptionState::Delayed {
                 trigger: crate::enums::DelayTrigger::EndOfThisTurn
                     | crate::enums::DelayTrigger::EndOfAllTurns
+                    | crate::enums::DelayTrigger::EndOfOpponentsTurn
                     | crate::enums::DelayTrigger::EndOfYourNextTurn
                     | crate::enums::DelayTrigger::StartOfYourNextTurn,
                 ..
@@ -6921,6 +7141,17 @@ impl Game {
     ) -> Option<SingleTriggerOptionalPrompt> {
         if !qe.is_optional {
             return None;
+        }
+        // §15-7-4 (Ver. 4.3): an optional effect whose processing condition
+        // cannot be paid right now (e.g. `activation_cost: { suspend_self }`
+        // on a `CannotSuspend` carrier) must never surface an outer/pre-cost
+        // accept/decline prompt; `run_queued_effect` will drop it silently.
+        if let Some(effects) = self.effects_for_queued(qe) {
+            if let Some(effect) = effects.get(qe.effect_slot as usize) {
+                if !self.queued_optional_condition_payable(qe, effect) {
+                    return None;
+                }
+            }
         }
         // Single trigger with activation_cost_fn + optional: true → the
         // player can decline the activation cost itself (e.g. "By returning

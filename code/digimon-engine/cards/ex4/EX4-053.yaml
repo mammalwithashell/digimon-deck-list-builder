@@ -1,0 +1,83 @@
+# EX4-053 Falcomon — Digimon, Lv.3, Purple, DP 1000, Cost 3.
+# Traits: Avian. Form: Rookie. Attribute: Vaccine.
+# Standard digivolve: Purple Lv.2 / Cost 0.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX4-053.md):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 purple Digimon card
+#   with [Ravemon] in its name or [Bird] or [Avian] in one of its traits and 1
+#   [Keenan Crier] among them to your hand. Place the rest at the bottom of
+#   your deck in any order.
+#   Inherited Effect:
+#   [On Deletion] If deleted outside of a battle, your opponent trashes 1 card
+#   in their hand.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX4/Purple/EX4_053.cs
+
+card: EX4-053
+name: Falcomon
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 1000
+traits: [Avian]
+form: Rookie
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 purple Digimon card with [Ravemon] in its name or [Bird] or [Avian] in one of its traits and 1 [Keenan Crier] among them to your hand. Place the rest at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 purple Digimon with [Ravemon] in name or [Bird]/[Avian] in traits and 1 [Keenan Crier] to hand; rest to bottom"
+    process:
+      - reveal_search:
+          of: you
+          count: 3
+          buckets:
+            - filter:
+                all_of:
+                  - kind: digimon
+                  - color_is: purple
+                  - any_of:
+                      - name_contains: Ravemon
+                      - trait_contains: Bird
+                      - trait_contains: Avian
+              to: hand
+              max: 1
+              optional: false
+              prompt: "Add 1 purple Digimon card with [Ravemon] in its name or [Bird] or [Avian] in any of its traits to your hand"
+            - filter: { name_is: "Keenan Crier" }
+              to: hand
+              max: 1
+              optional: false
+              prompt: "Add 1 [Keenan Crier] to your hand"
+          remainder: bottom
+
+  - text: "[On Deletion] If deleted outside of a battle, your opponent trashes 1 card in their hand."
+    scope: inherited
+    when: on_deletion
+    trigger_if:
+      not:
+        event_cause: battle_deletion
+    condition:
+      count_gte:
+        filter: { of: opponent, zone: [hand] }
+        n: 1
+    summary: "[Inherited][On Deletion] If not deleted by battle, opponent trashes 1 card from their hand"
+    process:
+      - as_selecting_player:
+          of: opponent
+          body:
+            - select_hand:
+                of: opponent
+                optional: false
+                bind_as: opp_discard
+                filter: {}
+                prompt: "Trash 1 card from your hand"
+            - trash_from_hand_by_index:
+                of: opponent
+                hand_index: opp_discard

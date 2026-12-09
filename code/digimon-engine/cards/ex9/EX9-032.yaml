@@ -71,19 +71,21 @@ effects:
           prompt: "Delete 1 of your Tokens or other Puppet Digimon"
       - delete_permanent: { target: cost_body }
       - select_hand:
-          optional: false
+          optional: true
           of: you
           bind_as: evo
           filter:
             all_of:
               - kind: digimon
               - trait_has: Puppet
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: free
           prompt: "Free-digivolve into a Puppet Digimon card"
       - effect_initiated_digivolve:
           target: source
           from_hand: evo
           cost: 0
-          ignore_requirements: true
 
   - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area other than by your effects, by deleting 1 of your Tokens or other [Puppet] trait Digimon, it doesn't leave."
     kind: replacement

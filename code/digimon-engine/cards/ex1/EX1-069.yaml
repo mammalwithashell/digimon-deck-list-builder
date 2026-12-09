@@ -1,0 +1,53 @@
+# EX1-069 Ultimate Connection! — Option, Black, Cost 1.
+#
+# Printed text (data/cards.json; DCGO EX1_069.cs cross-checked):
+#   [Main] You may trash 1 level 5 Digimon card with the [Cyborg] trait in your
+#   hand to gain 2 memory and <Draw 1> (Draw 1 card from your deck.)
+#   Security Effect [Security] Activate this card's [Main] effects.
+
+card: EX1-069
+name: "Ultimate Connection!"
+kind: option
+color: [black]
+cost: 1
+
+effects:
+  - text: "[Main] You may trash 1 level 5 Digimon card with the [Cyborg] trait in your hand to gain 2 memory and ＜Draw 1＞ (Draw 1 card from your deck.)"
+    when: main_from_hand
+    summary: "[Main] May trash 1 Lv.5 [Cyborg] Digimon from hand to gain 2 memory and <Draw 1>"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 5
+              - trait_has: Cyborg
+          prompt: "You may trash 1 level 5 Digimon card with the [Cyborg] trait in your hand to gain 2 memory and <Draw 1>"
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trashed }
+            - gain_memory: 2
+            - draw: { of: you, count: 1 }
+
+  - text: "[Security] Activate this card's [Main] effects."
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effects"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 5
+              - trait_has: Cyborg
+          prompt: "You may trash 1 level 5 Digimon card with the [Cyborg] trait in your hand to gain 2 memory and <Draw 1>"
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trashed }
+            - gain_memory: 2
+            - draw: { of: you, count: 1 }

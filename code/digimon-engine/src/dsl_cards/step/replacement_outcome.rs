@@ -84,10 +84,46 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             }
             true
         }
+        CompiledStep::FlipTopFaceUpSecurityFaceDownAndCancelReplacement { of } => {
+            let player = crate::dsl_cards::step::resolve_player(ctx, *of);
+            if ctx.flip_top_face_up_security_face_down(player) {
+                bindings.record_flipped_security(1);
+                set_outcome(ctx, ReplacementOutcome::Cancelled);
+            }
+            true
+        }
+        CompiledStep::TrashSelfFromSecurityAndCancelReplacement => {
+            if ctx.trash_security_card(ctx.player, ctx.source_card) {
+                set_outcome(ctx, ReplacementOutcome::Cancelled);
+            }
+            true
+        }
+        CompiledStep::TrashBreedingSelfAndCancelReplacement => {
+            let handle = crate::permanent::PermanentHandle {
+                player: ctx.player,
+                index: crate::action::space::BREEDING_TARGET as u8,
+            };
+            if ctx.trash_breeding_permanent(handle) {
+                set_outcome(ctx, ReplacementOutcome::Cancelled);
+            }
+            true
+        }
+        CompiledStep::MoveBreedingSelfAndCancelAllMatchingLeaves { .. } => {
+            if ctx.move_from_breeding_by_effect(ctx.player) {
+                set_outcome(ctx, ReplacementOutcome::Cancelled);
+            }
+            true
+        }
+        CompiledStep::CancelAllMatchingLeaves { .. } => {
+            set_outcome(ctx, ReplacementOutcome::Cancelled);
+            true
+        }
         CompiledStep::PlacePermanentBottomSecurityAndCancelReplacement {
             of,
             target,
             to_owner,
+            face_up,
+            all_matching: _,
         } => {
             if let Some(ResolvedBinding::Permanent(handle)) =
                 resolve_binding_ref(target, ctx, bindings)
@@ -108,14 +144,17 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                 } else {
                     crate::dsl_cards::step::resolve_player(ctx, *of)
                 };
-                // "By placing X ..., they don't leave": the leave is
-                // cancelled only if X's placement was processed (§15-1-9:
-                // a token / Digi-Egg meets it without entering security;
-                // §15-7-1, and §15-7-2 when it wasn't). X's own would-leave
-                // shield (e.g. its controller's <Guard>) may park the
-                // placement — the finalize step waits behind it.
                 ctx.game.security_placement_receipts.push((card.0, false));
-                ctx.place_sourceless_permanent_bottom_security(player, handle);
+                if *face_up {
+                    let _ = ctx.place_permanent_on_security(
+                        player,
+                        handle,
+                        crate::enums::StackPosition::Bottom,
+                        true,
+                    );
+                } else {
+                    ctx.place_sourceless_permanent_bottom_security(player, handle);
+                }
                 let finalize = [CompiledStep::SecurityPlacementCancelFinalize { card: card.0 }];
                 super::run_steps_with_runtime(
                     &finalize,

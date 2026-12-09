@@ -117,6 +117,12 @@ pub struct EffectResultLog {
     /// `effect_trashed_any_hand_card` / `trashed_hand_card_matching` result
     /// predicates (P-212). G-DSL-EFFECT-TRASHED-HAND-CARD.
     pub trashed_from_hand: Vec<CardHandle>,
+    /// Number of digivolution source cards trashed by this effect. Read by
+    /// `effect_trashed_any_source`.
+    pub trashed_sources: usize,
+    /// Number of security cards flipped (face-up or face-down) by this effect.
+    /// Read by `effect_flipped_security`.
+    pub flipped_security: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,6 +135,8 @@ pub struct EffectResultLogCursor {
     digivolved: usize,
     added_to_hand: usize,
     trashed_from_hand: usize,
+    trashed_sources: usize,
+    flipped_security: usize,
 }
 
 impl Bindings {
@@ -294,6 +302,8 @@ impl Bindings {
             digivolved: self.result_log.digivolved.len(),
             added_to_hand: self.result_log.added_to_hand.len(),
             trashed_from_hand: self.result_log.trashed_from_hand.len(),
+            trashed_sources: self.result_log.trashed_sources,
+            flipped_security: self.result_log.flipped_security,
         }
     }
 
@@ -337,6 +347,14 @@ impl Bindings {
         self.result_log.trashed_from_hand.push(card);
     }
 
+    pub fn record_trashed_sources(&mut self, count: usize) {
+        self.result_log.trashed_sources = self.result_log.trashed_sources.saturating_add(count);
+    }
+
+    pub fn record_flipped_security(&mut self, count: usize) {
+        self.result_log.flipped_security = self.result_log.flipped_security.saturating_add(count);
+    }
+
     /// Append the entries `other`'s result log has beyond this one, for each
     /// list where this log is a prefix of `other`'s (the lineage case, see
     /// `merge_slots_from`). A list that is not a prefix belongs to an
@@ -367,6 +385,12 @@ impl Bindings {
         adopt(&mut mine.digivolved, &theirs.digivolved);
         adopt(&mut mine.added_to_hand, &theirs.added_to_hand);
         adopt(&mut mine.trashed_from_hand, &theirs.trashed_from_hand);
+        if theirs.trashed_sources > mine.trashed_sources {
+            mine.trashed_sources = theirs.trashed_sources;
+        }
+        if theirs.flipped_security > mine.flipped_security {
+            mine.flipped_security = theirs.flipped_security;
+        }
     }
 
     pub fn merge_result_log_from_since(&mut self, other: &Bindings, cursor: EffectResultLogCursor) {
@@ -410,6 +434,18 @@ impl Bindings {
             other.result_log.trashed_from_hand[cursor.trashed_from_hand..]
                 .iter()
                 .copied(),
+        );
+        self.result_log.trashed_sources = self.result_log.trashed_sources.saturating_add(
+            other
+                .result_log
+                .trashed_sources
+                .saturating_sub(cursor.trashed_sources),
+        );
+        self.result_log.flipped_security = self.result_log.flipped_security.saturating_add(
+            other
+                .result_log
+                .flipped_security
+                .saturating_sub(cursor.flipped_security),
         );
     }
 

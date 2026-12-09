@@ -131,7 +131,7 @@ fn authored_new_steps_and_deck_evidence_are_traversed_without_blessing_reference
 #[test]
 fn runtime_security_play_receipts_walk_all_correlated_literal_fields() {
     use digimon_dsl::compiled::CompiledStep;
-    let steps=vec![CompiledStep::SecurityPlayCaptured{receipt:7,player:1,card:23},CompiledStep::SecurityPlayFinalize{receipt:7,player:1,card:23}];
+    let steps=vec![CompiledStep::SecurityPlayCaptured{receipt:7,player:1,card:23,cost_delta:None},CompiledStep::SecurityPlayFinalize{receipt:7,player:1,card:23,bind_as:None}];
     let rows=nodes(&steps);
     for kind in ["SecurityPlayCaptured","SecurityPlayFinalize"] {
         for (field,value) in [("receipt",json!(7)),("player",json!(1)),("card",json!(23))] {

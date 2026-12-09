@@ -1,0 +1,101 @@
+# BT20-086 Altea — Tamer, Black, Cost 4.
+# Traits: LIBERATOR.
+#
+# Printed text (data/cards.json; DCGO BT20_086.cs cross-checked):
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [Start of Your Main Phase] By placing 1 black Digimon card with the
+#   [Cyborg] or [Machine] trait with a play cost of 4 or less from your hand or
+#   trash at the bottom of your Digimon with such trait, flip your opponent's
+#   top face down security card face up.
+#   [Security] Play this card without paying the cost.
+
+card: BT20-086
+name: Altea
+kind: tamer
+color: [black]
+cost: 4
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[Start of Your Main Phase] By placing 1 black Digimon card with the [Cyborg] or [Machine] trait with a play cost of 4 or less from your hand or trash at the bottom of your Digimon with such trait, flip your opponent's top face down security card face up."
+    when: start_of_your_main_phase
+    optional: true
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            any_of:
+              - trait_has: Cyborg
+              - trait_has: Machine
+        - any_of:
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  kind: digimon
+                  color_is: black
+                  play_cost_lte: 4
+                  any_of:
+                    - trait_has: Cyborg
+                    - trait_has: Machine
+                n: 1
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [trash]
+                  kind: digimon
+                  color_is: black
+                  play_cost_lte: 4
+                  any_of:
+                    - trait_has: Cyborg
+                    - trait_has: Machine
+                n: 1
+    summary: "[Start of Your Main Phase] By placing 1 play cost <= 4 black [Cyborg]/[Machine] Digimon from hand or trash as bottom source of your [Cyborg]/[Machine] Digimon, flip opponent's top face-down security card face up"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: Cyborg
+                  - trait_has: Machine
+          prompt: "Choose 1 of your [Cyborg] or [Machine] trait Digimon to receive a bottom digivolution card"
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: false
+          bind_as: source_card
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: black
+              - play_cost_lte: 4
+              - any_of:
+                  - trait_has: Cyborg
+                  - trait_has: Machine
+          prompt: "Place 1 play cost 4 or lower black [Cyborg] or [Machine] Digimon card from your hand or trash at the bottom of that Digimon's digivolution cards"
+      - place_as_bottom_source:
+          source: source_card
+          target: host
+          bind_placed_as: placed
+      - if:
+          condition: { binding_present: placed }
+          then:
+            - flip_security_face_up: { of: opponent }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

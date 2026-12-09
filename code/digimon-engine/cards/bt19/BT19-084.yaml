@@ -1,0 +1,105 @@
+# BT19-084 Winr — Tamer, Green, Cost 3.
+# Traits: LIBERATOR.
+#
+# Printed text (official Bandai DB & BT19-084 card image):
+#   [Start of Your Main Phase] If you have face-up security cards, gain 1 memory.
+#   [Main] By suspending this Tamer, 1 of your Digimon may digivolve into a
+#   Digimon card in your face-up security cards. If this effect digivolved, you
+#   may place 1 Digimon card with the [Royal Base] trait from your hand face up
+#   as the bottom security card.
+# Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Green/BT19_084.cs
+
+card: BT19-084
+name: Winr
+kind: tamer
+color: [green]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] If you have face-up security cards, gain 1 memory."
+    when: start_of_your_main_phase
+    condition: { face_up_security_count_gte: 1 }
+    summary: "[Start of Your Main Phase] If you have face-up security cards, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Main] By suspending this Tamer, 1 of your Digimon may digivolve into a Digimon card in your face-up security cards. If this effect digivolved, you may place 1 Digimon card with the [Royal Base] trait from your hand face up as the bottom security card."
+    when: main_on_field
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - can_change_orientation: true
+    summary: "[Main] Suspend this Tamer; 1 of your Digimon may digivolve into a face-up security Digimon card; if it digivolved, may place 1 [Royal Base] Digimon from hand face up as bottom security"
+    process:
+      - activation_cost: { suspend_self: true }
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: you
+                zone: [security]
+                all_of:
+                  - is_face_up_security: true
+                  - kind: digimon
+              n: 1
+          then:
+            - select_own_permanent:
+                optional: true
+                bind_as: evo_base
+                filter: { kind: digimon }
+                prompt: "Choose 1 of your Digimon to digivolve into a Digimon card in your face-up security cards"
+            - if:
+                condition: { binding_present: evo_base }
+                then:
+                  - select_security:
+                      of: you
+                      optional: true
+                      bind_as: evo_card
+                      filter:
+                        all_of:
+                          - is_face_up_security: true
+                          - kind: digimon
+                          - can_digivolve_onto_with_cost:
+                              target: evo_base
+                              cost: printed
+                      prompt: "Choose a Digimon card in your face-up security cards to digivolve into"
+                  - if:
+                      condition: { binding_present: evo_card }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: evo_base
+                            source: evo_card
+                            cost: printed
+      - if:
+          condition:
+            all_of:
+              - effect_digivolved_any_digimon: true
+              - controller_can_add_security: true
+          then:
+            - select_hand:
+                of: you
+                optional: true
+                bind_as: rb_hand
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: "Royal Base"
+                prompt: "You may place 1 [Royal Base] trait Digimon card from your hand face up as your bottom security card"
+            - if:
+                condition: { binding_present: rb_hand }
+                then:
+                  - place_on_security:
+                      of: you
+                      source: { card: { binding: rb_hand, zone: hand } }
+                      position: bottom
+                      face_up: true
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

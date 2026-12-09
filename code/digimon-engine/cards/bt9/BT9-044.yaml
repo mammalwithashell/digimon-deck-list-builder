@@ -1,0 +1,79 @@
+# BT9-044 Magnamon (X Antibody) — Digimon, Lv.6, Yellow/Blue, DP 11000, Cost 12.
+# Traits: Holy Warrior, Royal Knight, X Antibody. Attribute: Vaccine.
+# Digivolve: Yellow Lv.5 / cost 3; Blue Lv.5 / cost 3; [Digivolve] [Magnamon]: Cost 4.
+#
+# Printed text (data/cards.json; DCGO BT9_044.cs cross-checked):
+#   [Opponent's Turn] When an opponent's Digimon attacks, if a card with the
+#   [Armor Form] trait or [X Antibody] is in this Digimon's digivolution cards,
+#   you may switch the target of an attack to this Digimon.
+#   [All Turns] When this Digimon would be deleted, you may place the top card
+#   of this Digimon on top of your security stack face down to prevent that
+#   deletion.
+
+card: BT9-044
+name: Magnamon (X Antibody)
+kind: digimon
+level: 6
+color: [yellow, blue]
+cost: 12
+dp: 11000
+attribute: Vaccine
+traits: ["Holy Warrior", "Royal Knight", "X Antibody"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      name_is: Magnamon
+    cost: 4
+
+effects:
+  - text: "[Opponent's Turn] When an opponent's Digimon attacks, if a card with the [Armor Form] trait or [X Antibody] is in this Digimon's digivolution cards, you may switch the target of an attack to this Digimon."
+    when: on_opponent_attack
+    optional: true
+    active_when: { opponents_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    condition:
+      self_source_count:
+        filter:
+          any_of:
+            - trait_has: "Armor Form"
+            - name_is: "X Antibody"
+        op: gte
+        value: 1
+    summary: "[Opponent's Turn] When opponent's Digimon attacks, if [Armor Form]/[X Antibody] in sources, may switch attack target to this Digimon"
+    process:
+      - redirect_attack_target:
+          optional: false
+          new_target: source
+
+  - text: "[All Turns] When this Digimon would be deleted, you may place the top card of this Digimon on top of your security stack face down to prevent that deletion."
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - self_source_count: { op: gte, value: 1 }
+    summary: "[All Turns] When this Digimon would be deleted, may place its top card on top of your security stack face down to prevent that deletion"
+    process:
+      - security_place_top_card:
+          carrier: source
+          of: you
+          position: top
+          face: down
+          bind_success_as: placed
+      - if:
+          condition: { equals: [placed, 1] }
+          then:
+            - cancel_replacement: {}

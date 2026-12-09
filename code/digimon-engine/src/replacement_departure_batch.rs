@@ -15,14 +15,28 @@ pub(crate) fn start_departure_batch(
     position: Option<crate::enums::StackPosition>,
     include_sources: bool,
 ) {
+    game.tick_declarative_effects();
+    let route_timing = if position.is_some() {
+        EffectTiming::WhenWouldBeReturnedToDeck
+    } else {
+        EffectTiming::WhenWouldBeReturnedToHand
+    };
     let members: Vec<_> = handles
         .iter()
         .filter_map(|h| {
             capture_subject_card(game, ReplacementSubject::Permanent(*h)).map(|identity| {
+                let cause = game.infer_effect_cause(h.player);
+                let passively_blocked = passive_cancel_applies(
+                    game,
+                    route_timing,
+                    ReplacementSubject::Permanent(*h),
+                    cause,
+                    game.effect_source_player,
+                );
                 DeletionWindowMember {
                     original: *h,
                     identity,
-                    prevented: false,
+                    prevented: passively_blocked,
                     terminal: false,
                     substituted: false,
                 }
@@ -78,7 +92,11 @@ pub(crate) fn start_departure_batch(
 }
 fn capture_departure_candidates(game: &mut crate::game::Game, window: &mut ReplacementWindow) {
     window.remaining.clear();
-    for i in 0..window.deletion_batch.as_ref().unwrap().members.len() {
+    let member_count = window.deletion_batch.as_ref().unwrap().members.len();
+    for i in 0..member_count {
+        if window.deletion_batch.as_ref().unwrap().members[i].prevented {
+            continue;
+        }
         for c in deletion_member_candidates(game, window, i, false) {
             if !window
                 .remaining

@@ -1,0 +1,31 @@
+# BT5-105 Ultimate Flare — Option, Black, Cost 8.
+#
+# Printed text (official Bandai DB data/card_bundles/BT5-105.md):
+#   [Main] Trigger <De-Digivolve 3> on 1 of your opponent's Digimon. Then,
+#     delete all of your opponent's Digimon with play costs of 3 or less.
+#   Security Effect: [Security] Activate this card's [Main] effect.
+card: BT5-105
+name: "Ultimate Flare"
+kind: option
+color: [black]
+cost: 8
+
+effects:
+  - text: "[Main] Trigger ＜De-Digivolve 3＞ on 1 of your opponent's Digimon. Then, delete all of your opponent's Digimon with play costs of 3 or less."
+    when: [main_from_hand, on_security]
+    summary: "[Main][Security] <De-Digivolve 3> 1 opponent Digimon; then delete all opponent Digimon with play cost 3 or less"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Trigger <De-Digivolve 3> on 1 of your opponent's Digimon"
+      - de_digivolve:
+          target: victim
+          amount: 3
+      - delete_all_permanents:
+          over:
+            owner: opponent
+            zone: [battle_area]
+            kind: digimon
+            play_cost_lte: 3

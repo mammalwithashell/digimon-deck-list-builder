@@ -19,7 +19,7 @@
 //! returns `true` because the variant was *matched*, not because it
 //! produced an effect.
 
-use digimon_dsl::compiled::CompiledStep;
+use digimon_dsl::compiled::{CompiledBindingRef, CompiledStep};
 
 use crate::card_source::CardHandle;
 use crate::dsl_cards::binding_ref::{
@@ -65,7 +65,7 @@ use crate::trigger_context::ProvenanceToken;
 /// route through `resolve_binding_ref` (strict) or
 /// `resolve_played_permanent_permissive` (carrier-aware) and treat token
 /// resolution as the source of truth.
-fn bind_played_with_provenance(
+pub(super) fn bind_played_with_provenance(
     bindings: &mut Bindings,
     ctx: &EffectContext<'_>,
     name: &str,
@@ -84,6 +84,28 @@ fn bind_played_with_provenance(
     // If the slot is empty (shouldn't happen for a just-played permanent),
     // skip the bind — same silent no-op convention as the rest of the
     // module uses for unresolvable / unexpected state.
+}
+
+/// Bind a play-verb result whose commit is currently parked on a nested
+/// selection (Assembly, DigiXros, BeforePayCost, WhenWouldPlay). The card's
+/// `CardHandle` is already known before the play parks; storing its
+/// `ProvenanceToken` (with sentinel fallback `index == u8::MAX`) lets the
+/// parked outer tail resolve the newly entered permanent once the play commits
+/// — and silently no-op if the play is cancelled or aborted.
+pub(super) fn bind_parked_play_with_provenance(
+    bindings: &mut Bindings,
+    name: &str,
+    owner: crate::enums::PlayerId,
+    card_handle: CardHandle,
+) {
+    bindings.insert_played_permanent(
+        name,
+        ProvenanceToken::from(card_handle),
+        PermanentHandle {
+            player: owner,
+            index: u8::MAX,
+        },
+    );
 }
 
 /// Translate the IR's `CompiledCostDelta` to the engine's `CostDelta`.
@@ -452,6 +474,12 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             if let Some(ResolvedBinding::HandIndex(owner, i)) =
                 resolve_binding_ref(hand_index, ctx, bindings)
             {
+                let card_handle = ctx
+                    .game
+                    .player(owner)
+                    .hand
+                    .get(i as usize)
+                    .map(|c| c.handle());
                 let delta = lower_cost_delta(cost_delta.as_ref(), ctx, bindings);
                 if let Some(played) = ctx.play_from_hand_with_cost(owner, i as usize, delta) {
                     bindings.record_played(played);
@@ -460,6 +488,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                     // body (mirrors PlayFromHandFree's bind_as threading).
                     if let Some(name) = bind_as {
                         bind_played_with_provenance(bindings, ctx, name, played);
+                    }
+                } else if ctx.game.pending_selection.is_some() {
+                    if let (Some(name), Some(handle)) = (bind_as, card_handle) {
+                        bind_parked_play_with_provenance(bindings, name, owner, handle);
                     }
                 }
             }
@@ -474,6 +506,12 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             if let Some(ResolvedBinding::HandIndex(owner, i)) =
                 resolve_binding_ref(hand_index, ctx, bindings)
             {
+                let card_handle = ctx
+                    .game
+                    .player(owner)
+                    .hand
+                    .get(i as usize)
+                    .map(|c| c.handle());
                 // G-DSL-PLAY-FROM-HAND-FREE-SUSPENDED (BT2-047 "play ...
                 // from your hand suspended"): the commit site consumes the
                 // G-PLAY-ENTERS-SUSPENDED slot, so the permanent enters
@@ -490,6 +528,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                     // permanent's handle to subsequent steps in the same body.
                     if let Some(name) = bind_as {
                         bind_played_with_provenance(bindings, ctx, name, played);
+                    }
+                } else if ctx.game.pending_selection.is_some() {
+                    if let (Some(name), Some(handle)) = (bind_as, card_handle) {
+                        bind_parked_play_with_provenance(bindings, name, owner, handle);
                     }
                 }
             }
@@ -551,6 +593,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                         bindings.record_played(played);
                         if let Some(name) = bind_as {
                             bind_played_with_provenance(bindings, ctx, name, played);
+                        }
+                    } else if ctx.game.pending_selection.is_some() {
+                        if let Some(name) = bind_as {
+                            bind_parked_play_with_provenance(bindings, name, owner, handle);
                         }
                     }
                 }
@@ -943,6 +989,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                     if let Some(name) = bind_as {
                         bind_played_with_provenance(bindings, ctx, name, played);
                     }
+                } else if ctx.game.pending_selection.is_some() {
+                    if let Some(name) = bind_as {
+                        bind_parked_play_with_provenance(bindings, name, owner, card);
+                    }
                 }
             }
             true
@@ -952,19 +1002,29 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
         CompiledStep::ScheduleDeletePlayedAtTurnEnd {
             binding,
             at_opponents_turn,
+            at_controller_turn,
         } => {
-            // Resolve the permanent binding produced by a preceding free-play
-            // step (`play_union_bound_free` / `play_from_hand_free` /
-            // `play_token` bind_as). PERMISSIVE resolver: if the played card
-            // is now a digivolution card under another top, the carrier is
-            // still the rules-correct deletion target (EX11-022 Karakurumon,
-            // EX11-061 Mirai Kinosaki, P-165 ShoeShoemon semantics — the
-            // `schedule_provenance_deletion` machinery exists exactly for
-            // this). Missing / wrong-kind binding: silent no-op (e.g. the
-            // optional play was declined).
             if let Some(handle) = resolve_played_permanent_permissive(binding, ctx, bindings) {
                 if *at_opponents_turn {
                     ctx.schedule_delete_at_end_of_opponents_turn(handle);
+                } else if *at_controller_turn {
+                    ctx.schedule_delete_at_end_of_controllers_turn(handle);
+                } else {
+                    ctx.schedule_delete_at_end_of_turn(handle);
+                }
+            }
+            true
+        }
+        CompiledStep::ScheduleDeleteAllPlayedAtTurnEnd {
+            at_opponents_turn,
+            at_controller_turn,
+        } => {
+            let played = bindings.result_log().played.clone();
+            for handle in played {
+                if *at_opponents_turn {
+                    ctx.schedule_delete_at_end_of_opponents_turn(handle);
+                } else if *at_controller_turn {
+                    ctx.schedule_delete_at_end_of_controllers_turn(handle);
                 } else {
                     ctx.schedule_delete_at_end_of_turn(handle);
                 }
@@ -993,14 +1053,45 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             true
         }
         // ── Play a specific bound card from the security stack ────────────
-        CompiledStep::PlaySecurityCard { of, card } => {
-            // G-PLAY-SELECTED-SECURITY-CARD: `card` is a CardHandle binding
-            // (typically from a prior `select_security`). Resolve the owner
-            // and play exactly that security card free.
+        CompiledStep::PlaySecurityCard {
+            of,
+            card,
+            cost_delta,
+            bind_as,
+        } => {
             let owner = resolve_player(ctx, *of);
+            let delta = if cost_delta.is_some() {
+                lower_cost_delta(cost_delta.as_ref(), ctx, bindings)
+            } else {
+                CostDelta::Free
+            };
             if let Some(ResolvedBinding::Card(handle)) = resolve_binding_ref(card, ctx, bindings) {
-                if let Some(played) = ctx.play_from_security_card(owner, handle) {
+                if let Some(played) = ctx.play_from_security_card_with_cost(owner, handle, delta) {
                     bindings.record_played(played);
+                    if let Some(name) = bind_as {
+                        bind_played_with_provenance(bindings, ctx, name, played);
+                    }
+                } else if ctx.game.pending_selection.is_some() {
+                    if let Some(name) = bind_as {
+                        bind_parked_play_with_provenance(bindings, name, owner, handle);
+                    }
+                }
+            }
+            true
+        }
+        CompiledStep::PlaySelfFromHand {
+            cost_delta,
+            bind_as,
+        } => {
+            let delta = lower_cost_delta(cost_delta.as_ref(), ctx, bindings);
+            if let Some(played) = ctx.play_self_from_hand_with_cost(delta) {
+                bindings.record_played(played);
+                if let Some(name) = bind_as {
+                    bind_played_with_provenance(bindings, ctx, name, played);
+                }
+            } else if ctx.game.pending_selection.is_some() {
+                if let Some(name) = bind_as {
+                    bind_parked_play_with_provenance(bindings, name, ctx.player, ctx.source_card);
                 }
             }
             true
@@ -1058,6 +1149,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
         } => {
             let target_handle = match resolve_binding_ref(target, ctx, bindings) {
                 Some(ResolvedBinding::Permanent(h)) => h,
+                _ if matches!(target, CompiledBindingRef::SelfRef) => match ctx.source_permanent {
+                    Some(h) => h,
+                    None => return true,
+                },
                 _ => return true,
             };
             let delta = lower_cost_delta(cost_delta.as_ref(), ctx, bindings);
@@ -1071,6 +1166,19 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             // For the batch path each handle is re-resolved to its CURRENT
             // index immediately before its play, because `play_from_materials`
             // removes the consumed source and shifts later indices down.
+            let is_decode = (matches!(
+                target,
+                digimon_dsl::compiled::CompiledBindingRef::Named(s)
+                    | digimon_dsl::compiled::CompiledBindingRef::Binding(s)
+                    if s == "replacement_subject"
+            ) || ctx.game.in_replacement_commit
+                || ctx.game.replacement_depth > 0
+                || !ctx.game.parked_replacement.is_empty())
+                && is_decode_source_card(ctx);
+            let prev_decode = ctx.game.pending_play_by_decode;
+            if is_decode {
+                ctx.game.pending_play_by_decode = true;
+            }
             match resolve_binding_ref(source_index, ctx, bindings) {
                 Some(ResolvedBinding::Literal(v)) if v >= 0 => {
                     if let Some(played) = ctx.play_from_materials_with_entry_options(
@@ -1098,6 +1206,15 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                             bindings.record_played(played);
                             if let Some(name) = bind_as {
                                 bind_played_with_provenance(bindings, ctx, name, played);
+                            }
+                        } else if ctx.game.pending_selection.is_some() {
+                            if let Some(name) = bind_as {
+                                bind_parked_play_with_provenance(
+                                    bindings,
+                                    name,
+                                    target_handle.player,
+                                    card,
+                                );
                             }
                         }
                     }
@@ -1132,6 +1249,7 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                 }
                 _ => {}
             }
+            ctx.game.pending_play_by_decode = prev_decode;
             true
         }
         CompiledStep::PlayUnderTamerSource {
@@ -1162,9 +1280,14 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             cost,
             ignore_requirements,
             ignore_level,
+            source_treated_as,
         } => {
             let target_handle = match resolve_binding_ref(target, ctx, bindings) {
                 Some(ResolvedBinding::Permanent(h)) => h,
+                _ if matches!(target, CompiledBindingRef::SelfRef) => match ctx.source_permanent {
+                    Some(h) => h,
+                    None => return true,
+                },
                 _ => return true,
             };
             let Some(source_ref) = resolve_card_source_ref(from_hand, ctx, bindings) else {
@@ -1191,6 +1314,14 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                     source_ref,
                     target_handle,
                     delta,
+                )
+            } else if let Some(profile) = source_treated_as.as_deref() {
+                ctx.effect_initiated_digivolve_from_source_treated_as(
+                    player,
+                    source_ref,
+                    target_handle,
+                    delta,
+                    profile,
                 )
             } else {
                 ctx.effect_initiated_digivolve_from_source(
@@ -1308,6 +1439,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
         } => {
             let target_handle = match resolve_binding_ref(target, ctx, bindings) {
                 Some(ResolvedBinding::Permanent(h)) => h,
+                _ if matches!(target, CompiledBindingRef::SelfRef) => match ctx.source_permanent {
+                    Some(h) => h,
+                    None => return true,
+                },
                 _ => return true,
             };
             let partner_card = match resolve_binding_ref(hand_partner, ctx, bindings) {
@@ -1365,6 +1500,10 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             // permanent, no [On Play] fires (DCGO CreateNewPermanent).
             let target_handle = match resolve_binding_ref(target, ctx, bindings) {
                 Some(ResolvedBinding::Permanent(h)) => h,
+                _ if matches!(target, CompiledBindingRef::SelfRef) => match ctx.source_permanent {
+                    Some(h) => h,
+                    None => return true,
+                },
                 _ => return true,
             };
             let trash_card = match resolve_binding_ref(trash_partner, ctx, bindings) {
@@ -1506,15 +1645,26 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             source,
             target,
             face_down,
+            bind_placed_as,
         } => {
             let target_handle = match resolve_binding_ref(target, ctx, bindings) {
                 Some(ResolvedBinding::Permanent(h)) => h,
+                _ if matches!(target, CompiledBindingRef::SelfRef) => match ctx.source_permanent {
+                    Some(h) => h,
+                    None => return true,
+                },
                 _ => return true,
             };
             let Some(source_ref) = resolve_card_source_ref(source, ctx, bindings) else {
                 return true;
             };
-            let _ = ctx.place_as_top_source(source_ref, target_handle, *face_down);
+            let placed_handle = peek_card_source_ref_handle(ctx, source_ref);
+            let placed = ctx.place_as_top_source(source_ref, target_handle, *face_down);
+            if placed {
+                if let (Some(name), Some(handle)) = (bind_placed_as.as_ref(), placed_handle) {
+                    bindings.insert_card(name, handle);
+                }
+            }
             true
         }
         CompiledStep::PlaceTopSourceAsBottom { target } => {
@@ -1529,15 +1679,65 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
         CompiledStep::TrashTopSource { target } => {
             if let Some(ResolvedBinding::Permanent(h)) = resolve_binding_ref(target, ctx, bindings)
             {
-                let _ = ctx.trash_top_source(h);
+                if ctx.trash_top_source(h) {
+                    bindings.record_trashed_sources(1);
+                }
             }
             true
         }
-        CompiledStep::TrashBottomSources { target, count, bind_trashed_as } => {
+        CompiledStep::TrashBottomSources {
+            target,
+            count,
+            bind_trashed_as,
+            filter,
+        } => {
             let trashed = match resolve_binding_ref(target, ctx, bindings) {
-                Some(ResolvedBinding::Permanent(h)) => ctx.trash_bottom_sources(h, *count),
+                Some(ResolvedBinding::Permanent(h)) => {
+                    if let Some(pred) = filter {
+                        let candidates: Vec<crate::card_source::CardHandle> = {
+                            let read = ctx.as_read();
+                            read.game
+                                .player(h.player)
+                                .battle_area
+                                .get(h.index as usize)
+                                .map(|perm| {
+                                    perm.card_sources
+                                        .iter()
+                                        .take(perm.card_sources.len().saturating_sub(1))
+                                        .filter(|cs| {
+                                            crate::dsl_cards::predicate::eval_predicate_with_bindings(
+                                                pred,
+                                                &read,
+                                                crate::dsl_cards::predicate::PredicateSubject::Card(
+                                                    cs.handle(),
+                                                ),
+                                                Some(bindings),
+                                            )
+                                        })
+                                        .take(*count as usize)
+                                        .map(|cs| cs.handle())
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        };
+                        let event = ctx.game.begin_source_move_event();
+                        let mut done = 0u8;
+                        for card in candidates {
+                            if ctx.trash_card_source(h, card) {
+                                done = done.saturating_add(1);
+                            }
+                        }
+                        ctx.game.end_source_move_event(event);
+                        done
+                    } else {
+                        ctx.trash_bottom_sources(h, *count)
+                    }
+                }
                 _ => 0,
             };
+            if trashed > 0 {
+                bindings.record_trashed_sources(trashed as usize);
+            }
             if let Some(name) = bind_trashed_as {
                 if trashed > 0 {
                     bindings.insert_literal(name, i64::from(trashed));
@@ -1550,4 +1750,21 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
 
         _ => false,
     }
+}
+
+pub(super) fn is_decode_source_card(ctx: &EffectContext<'_>) -> bool {
+    ctx.game.card_data_for_handle(ctx.source_card).is_some_and(|d| {
+        d.keywords.contains(&crate::enums::Keyword::Decode)
+            || d.effect_text.contains("Decode")
+            || d.inherited_text.contains("Decode")
+            || ctx
+                .game
+                .effects_for_card(&d.card_id, ctx.source_card)
+                .is_some_and(|effs| {
+                    effs.iter().any(|e| {
+                        e.timing == crate::enums::EffectTiming::WhenWouldLeaveBattleArea
+                            && e.name.contains("Decode")
+                    })
+                })
+    })
 }

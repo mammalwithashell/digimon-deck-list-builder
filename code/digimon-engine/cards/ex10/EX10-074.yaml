@@ -1,0 +1,122 @@
+# EX10-074 Beelzemon (ACE) — Digimon, Lv.6, Purple/Black, DP 12000, Cost 7.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+# Standard digivolve: Purple Lv.5 / Cost 4, Black Lv.5 / Cost 4.
+# Special digivolve: [Digivolve] While you have 20 or more cards in trash,
+#   Lv.3 w/[Impmon] in name: Cost 4.
+# Ace Overflow <-4>.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-074.md):
+#   [Hand] [Counter] ＜Blast Digivolve＞
+#   [On Play] [When Digivolving] [When Attacking] Trash the top 2 cards of your
+#     deck. Then, delete 1 of your opponent's play cost 6 or lower Digimon. For
+#     every 10 cards in your trash, add 3 to the play cost maximum.
+#   [On Play] [When Digivolving] If you have 10 or more cards in your trash, by
+#     returning 2 non-Digi-Egg cards from your trash to the top of the deck,
+#     ＜De-Digivolve 2＞ 1 of your opponent's Digimon.
+#   Inherited: Ace Overflow ＜-4＞
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_074.cs
+
+card: EX10-074
+name: Beelzemon
+kind: digimon
+level: 6
+color: [purple, black]
+cost: 7
+dp: 12000
+traits: [Demon Lord, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+ace_overflow: -4
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 3, name_contains: Impmon }
+    cost: 4
+    condition:
+      count_gte:
+        filter: { of: you, zone: [trash] }
+        n: 20
+  - kind: burst_digivolve
+    marker: true
+    cost: 0
+
+effects:
+  - text: "[Hand] [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+    summary: "<Blast Digivolve>"
+
+  - text: "[On Play] [When Digivolving] [When Attacking] Trash the top 2 cards of your deck. Then, delete 1 of your opponent's play cost 6 or lower Digimon. For every 10 cards in your trash, add 3 to the play cost maximum."
+    when: [on_play, when_digivolving, when_attacking]
+    summary: "[On Play][When Digivolving][When Attacking] Trash top 2 of deck; then delete 1 opponent Digimon with play cost <= 6 (+3 per 10 cards in your trash)"
+    process:
+      - trash_from_top: { of: you, count: 2 }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - play_cost_lte:
+                  formula:
+                    base: 6
+                    per:
+                      card_count_in_zone:
+                        of: you
+                        zone: trash
+                    bucket: 10
+                    delta: 3
+          prompt: "Delete 1 of your opponent's play cost 6 or lower Digimon (+3 per 10 cards in trash)"
+      - delete_permanent: { target: victim }
+
+  - text: "[On Play] [When Digivolving] If you have 10 or more cards in your trash, by returning 2 non-Digi-Egg cards from your trash to the top of the deck, ＜De-Digivolve 2＞ 1 of your opponent's Digimon."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      all_of:
+        - count_gte:
+            filter: { of: you, zone: [trash] }
+            n: 10
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              not: { kind: digi_egg }
+            n: 2
+    summary: "[On Play][When Digivolving] If 10+ cards in trash, by returning 2 non-Digi-Egg cards from trash to deck top, <De-Digivolve 2> 1 opponent Digimon"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          min: 2
+          max: 2
+          optional_zero: true
+          filter: { not: { kind: digi_egg } }
+          bind_as: returned
+          prompt: "Return 2 non-Digi-Egg cards from your trash to the top of your deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned
+              n: 2
+          then:
+            - return_trash_list_to_deck_bottom:
+                of: you
+                cards: returned
+                destination: top
+            - select_opponent_permanent:
+                optional: false
+                bind_as: dedigi_target
+                filter: { kind: digimon }
+                prompt: "<De-Digivolve 2> 1 of your opponent's Digimon"
+            - de_digivolve:
+                target: dedigi_target
+                amount: 2
+                stop_at_level: 3

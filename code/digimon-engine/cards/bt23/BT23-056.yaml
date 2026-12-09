@@ -1,0 +1,86 @@
+# BT23-056 WereGarurumon — Digimon, Lv.5, Black, DP 7000, Cost 7.
+# Traits: Beastkin, CS. Form: Ultimate. Attribute: Virus.
+# Evo costs: Black Lv.4 / cost 3; Lv.4 w/[CS] trait / cost 3.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-056.md):
+#   <Blocker>
+#   [On Play] [When Digivolving] If you have a Tamer with the [CS] trait, give 1
+#   of your opponent's Digimon "[Start of Your Main Phase] This Digimon attacks."
+#   until their turn ends.
+#
+# Inherited effect:
+#   [All Turns] [Once Per Turn] When attack targets change, <De-Digivolve 1> 1
+#   of your opponent's Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Black/BT23_056.cs
+
+card: BT23-056
+name: WereGarurumon
+kind: digimon
+level: 5
+color: [black]
+cost: 7
+dp: 7000
+traits: [Beastkin, CS]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] [When Digivolving] If you have a Tamer with the [CS] trait, give 1 of your opponent's Digimon \"[Start of Your Main Phase] This Digimon attacks.\" until their turn ends."
+    when: [on_play, when_digivolving]
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+        trait_has: CS
+    summary: "[On Play][When Digivolving] If you have a [CS] Tamer, give 1 opponent Digimon '[Start of Your Main Phase] This Digimon attacks.' until their turn ends"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: forced_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to gain '[Start of Your Main Phase] This Digimon attacks.'"
+      - grant_triggered_effect:
+          target: forced_target
+          timing: start_of_your_main_phase
+          expiry: end_of_opponents_turn
+          body:
+            - force_attack:
+                attacker: carrier
+                targets: any
+                prompt: "This Digimon attacks"
+
+  - text: "[All Turns] [Once Per Turn] When attack targets change, ＜De-Digivolve 1＞ 1 of your opponent's Digimon."
+    scope: inherited
+    when: on_attack_target_change
+    once_per_turn: true
+    active_when: { all_turns: true }
+    summary: "[Inherited][All Turns][OPT] When attack targets change, <De-Digivolve 1> 1 of your opponent's Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: dd_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to <De-Digivolve 1>"
+      - de_digivolve:
+          target: dd_target
+          amount: 1
+          stop_at_level: 3

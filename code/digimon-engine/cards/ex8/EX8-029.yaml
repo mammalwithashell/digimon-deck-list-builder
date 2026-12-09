@@ -1,0 +1,124 @@
+# EX8-029 Aegisdramon — Digimon, Blue/Black/Yellow, Lv.7, cost 15, 15000 DP.
+# Traits: Cyborg, DS, Aquatic ((Rule) Trait: Has [Aquatic] Type).
+# Form: Mega. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-029.md):
+#   [Digivolve] Blue Lv.6: Cost 5; Black Lv.6: Cost 5; Yellow Lv.6: Cost 5
+#   [DNA Digivolve] Blue/purple Lv.6 + black/yellow Lv.6: Cost 0
+#   [DNA Digivolve] [Plesiomon] + Lv.5 w/[Seadramon] in name: Cost 0
+#     (Stack the 2 specified Digimon and digivolve unsuspended.)
+#   [When Digivolving] Return up to 14 play cost's total worth of your
+#     opponent's Digimon to the bottom of the deck. If DNA digivolving, you may
+#     play up to 12 play cost's total worth of [DS] trait cards from this
+#     Digimon's digivolution cards without paying the costs.
+#   [All Turns] While you have 1 or more memory, none of your [DS] trait Digimon
+#     are affected by your opponent's Digimon's effects. While you have 1 or
+#     less, none of your opponent's Digimon can activate [On Play] effects.
+#   (Rule) Trait: Has [Aquatic] Type.
+#
+# Official Q&A (data/card_bundles/EX8-029.md):
+#   "While you have 1 or more memory" refers to when the memory gauge is at 1 or
+#   further to the left on your side (`own_memory_gte: 1`). At exactly 1 memory,
+#   both `[All Turns]` clauses are active simultaneously.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Blue/EX8_029.cs
+#   - Two DNA recipes: (a) [Plesiomon] + Lv.5 w/[Seadramon] in name, cost 0;
+#     (b) Blue/Purple Lv.6 + Black/Yellow Lv.6, cost 0.
+#   - [When Digivolving]: mandatory up to 14 total play cost opponent Digimon
+#     returned simultaneously to deck bottom (`min_picks: 1`, tokens excluded as
+#     no printed play cost); then if DNA digivolving, optional up to 12 total
+#     play cost of [DS] trait cards played free simultaneously from this
+#     Digimon's digivolution cards (`select_zone_cards` over `self_materials` +
+#     `play_cards_free`).
+#   - [All Turns]: two continuous auras — `own_memory_gte: 1` grants all own
+#     [DS] Digimon opponent-Digimon `effect_immunity`; `own_memory_lte: 1`
+#     applies `CannotActivateOnPlayEffects` to all opponent Digimon.
+
+card: EX8-029
+name: Aegisdramon
+kind: digimon
+level: 7
+color: [blue, black, yellow]
+cost: 15
+dp: 15000
+traits: [Cyborg, DS, Aquatic]
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: blue }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 6, color_is: black }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 6, color_is: yellow }
+    cost: 5
+  - kind: dna_digivolve
+    materials:
+      - { level_eq: 6, color_only: [blue, purple] }
+      - { level_eq: 6, color_only: [black, yellow] }
+    cost: 0
+    stacks_unsuspended: true
+  - kind: dna_digivolve
+    materials:
+      - { name_is: "Plesiomon" }
+      - { level_eq: 5, name_contains: "Seadramon" }
+    cost: 0
+    stacks_unsuspended: true
+
+effects:
+  - when: when_digivolving
+    summary: "[When Digivolving] Return up to 14 play cost's total worth of your opponent's Digimon to the bottom of the deck. If DNA digivolving, you may play up to 12 play cost's total worth of [DS] trait cards from this Digimon's digivolution cards without paying the costs"
+    process:
+      - select_opponent_play_cost_budget:
+          play_cost_budget: 14
+          min_picks: 1
+          filter:
+            all_of:
+              - kind: digimon
+              - none_of: [{ kind: token }]
+          bind_as: bounced
+          prompt: "Return up to 14 play cost's total worth of your opponent's Digimon to the bottom of the deck"
+          then:
+            - return_to_deck:
+                target: bounced
+                position: bottom
+      - if:
+          condition: { dna_origin: true }
+          then:
+            - select_zone_cards:
+                zones: [self_materials]
+                filter:
+                  all_of:
+                    - trait_has: DS
+                    - any_of:
+                        - kind: digimon
+                        - kind: tamer
+                    - can_play_from_effect_without_cost: true
+                play_cost_budget: 12
+                optional_zero: true
+                bind_as: ds_plays
+                prompt: "You may play up to 12 play cost's total worth of [DS] trait cards from this Digimon's digivolution cards without paying the costs"
+            - play_cards_free: { cards: ds_plays }
+
+  - kind: aura
+    active_when: { own_memory_gte: 1 }
+    target:
+      of: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: DS
+    effect_immunity:
+      source_kind: digimon
+      source_controller: opponent
+    summary: "[All Turns] While you have 1 or more memory, none of your [DS] trait Digimon are affected by your opponent's Digimon's effects"
+
+  - kind: aura
+    active_when: { own_memory_lte: 1 }
+    target:
+      of: opponent
+      zone: [battle_area]
+      kind: digimon
+    modifier: CannotActivateOnPlayEffects
+    summary: "[All Turns] While you have 1 or less memory, none of your opponent's Digimon can activate [On Play] effects"

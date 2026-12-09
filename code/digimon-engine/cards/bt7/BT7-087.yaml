@@ -1,0 +1,96 @@
+# BT7-087 Koji Minamoto — Tamer, Blue, Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-087.md):
+#   [Security] Play this card without paying its memory cost.
+#   [Main][Once Per Turn] You may place 5 cards with [Hybrid] in their traits
+#     from your hand under this Tamer in any order to digivolve it into a
+#     [MagnaGarurumon] in your hand for its digivolution cost as if this Tamer
+#     is a level 5 blue Digimon.
+#   Inherited: [Your Turn][Once Per Turn] When an effect adds a card to your
+#     hand, gain 1 memory. Then, this Digimon can't be blocked for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT7/Blue/BT7_087.cs
+
+card: BT7-087
+name: Koji Minamoto
+kind: tamer
+color: [blue]
+cost: 3
+
+effects:
+  # Clause 1: [Main][Once Per Turn]
+  # Place 5 [Hybrid] cards from hand under this Tamer in any order (pick order
+  # places first pick closest to top, fifth pick at bottom), then may digivolve
+  # this Tamer into a [MagnaGarurumon] in hand at printed digivolution cost
+  # treating this Tamer as a level 5 blue Digimon.
+  - text: "[Main][Once Per Turn] You may place 5 cards with [Hybrid] in their traits from your hand under this Tamer in any order to digivolve it into a [MagnaGarurumon] in your hand for its digivolution cost as if this Tamer is a level 5 blue Digimon."
+    when: main_on_field
+    once_per_turn: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          trait_has: Hybrid
+        n: 5
+    summary: "[Main][OPT] Place 5 [Hybrid] cards from hand under this Tamer in any order to digivolve it into [MagnaGarurumon] in hand as a Lv.5 blue Digimon"
+    process:
+      - select_zone_cards:
+          of: you
+          zones: [hand]
+          filter: { trait_has: Hybrid }
+          min: 5
+          max: 5
+          bind_as: spirits
+          prompt: "Place 5 cards with [Hybrid] in their traits from your hand under this Tamer in any order (first pick on top)"
+      - if:
+          condition: { binding_present: spirits }
+          then:
+            - place_cards_as_bottom_sources: { cards: spirits, target: source }
+            - select_hand:
+                of: you
+                bind_as: evolution
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: MagnaGarurumon
+                    - can_digivolve_onto_with_cost:
+                        target: source
+                        cost: printed
+                        source_treated_as: level_5_blue_digimon
+                prompt: "You may digivolve this Tamer into a [MagnaGarurumon] in your hand for its digivolution cost as if this Tamer is a level 5 blue Digimon"
+            - if:
+                condition: { binding_present: evolution }
+                then:
+                  - effect_initiated_digivolve:
+                      target: source
+                      from_hand: evolution
+                      cost: printed
+                      source_treated_as: level_5_blue_digimon
+
+  # Clause 2: Inherited [Your Turn][Once Per Turn]
+  - text: "[Your Turn][Once Per Turn] When an effect adds a card to your hand, gain 1 memory. Then, this Digimon can't be blocked for the turn."
+    scope: inherited
+    when: on_add_to_hand
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_add_to_hand_player: you
+        - event_is_effect_initiated: true
+    summary: "[Inherited][Your Turn][OPT] When an effect adds a card to your hand, gain 1 memory; then this Digimon can't be blocked for the turn"
+    process:
+      - gain_memory: 1
+      - add_modifier:
+          target: source
+          modifier: CannotBeBlocked
+          value: 1
+          expiry: end_of_turn
+
+  # Clause 3: [Security] Play self free
+  - text: "[Security] Play this card without paying its memory cost."
+    when: on_security
+    summary: "[Security] Play this card without paying its memory cost"
+    process:
+      - play_from_security: {}

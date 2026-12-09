@@ -1,0 +1,74 @@
+# BT17-039 ShineGreymon — Digimon, Lv.6, Yellow, DP 11000, Cost 11.
+# Traits: Light Dragon. Form: Mega. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-039.md):
+#   Standard circle: Yellow Lv.5 / Cost 3
+#   [When Digivolving] You may play 1 [Marcus Damon] from your hand without
+#     paying the cost.
+#   [All Turns] [Once Per Turn] When this Digimon would leave the battle area
+#     by an opponent's effect, by returning 1 of your yellow Tamers to the hand,
+#     prevent it from leaving.
+
+card: BT17-039
+name: ShineGreymon
+kind: digimon
+level: 6
+color: [yellow]
+cost: 11
+dp: 11000
+form: Mega
+attribute: Vaccine
+traits: [Light Dragon]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] You may play 1 [Marcus Damon] from your hand without paying the cost."
+    when: when_digivolving
+    optional: true
+    summary: "[When Digivolving] You may play 1 [Marcus Damon] from your hand without paying the cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: marcus
+          optional: true
+          filter:
+            all_of:
+              - name_is: Marcus Damon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Marcus Damon] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: marcus }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area by an opponent's effect, by returning 1 of your yellow Tamers to the hand, prevent it from leaving."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - replacement_cause: opponent_effect
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+            color_is: yellow
+    summary: "[All Turns][OPT] When this Digimon would leave the battle area by an opponent's effect, by returning 1 of your yellow Tamers to the hand, prevent it from leaving"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: bounced_tamer
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: yellow
+          prompt: "Return 1 of your yellow Tamers to the hand to prevent this Digimon from leaving"
+      - return_to_hand: { target: bounced_tamer }
+      - if:
+          condition: { effect_returned_any_card: true }
+          then:
+            - cancel_replacement: {}

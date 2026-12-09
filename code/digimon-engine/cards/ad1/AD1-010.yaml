@@ -71,56 +71,70 @@ effects:
   #     card via `TriggerContext.event_card`.
   #   - "any of them have [Greymon] or [Matt Ishida]" → `any_of` of two
   #     `event_card_name_contains` predicates.
-  #   - Body: prompt for a Garurumon card in hand; effect-initiated digivolve
-  #     onto self with cost 0 and ignore_requirements: true (DCGO payCost: false
-  #     and isHand: true; ignore_requirements mirrors DCGO's "without paying
-  #     the cost" semantics — color/level requirements bypass).
-  #   - `optional: true` (printed: "may digivolve") so the player may decline.
+  #   - Body: prompt for a legally digivolvable Garurumon card in hand
+  #     (`can_digivolve_onto_with_cost: { target: source, cost: free }`), then
+  #     effect-initiated digivolve onto self with `cost: free` (requirements are
+  #     NOT ignored — printed text only says "without paying the cost", matching
+  #     DCGO `payCost: false, ignoreDigivolutionRequirementFixedCost: -1`).
+  #   - `optional: true` (printed: "may digivolve") with `select_hand: optional: true`
+  #     so the player may decline via PASS and 0-candidate hands exit cleanly.
   - when: on_enter_field_anyone
     optional: true
+    active_when: { all_turns: true }
     summary: "[All Turns] On ally play of [Greymon]/[Matt Ishida], may free-digivolve into [Garurumon] from hand"
-    condition:
-      any_of:
-        - event_card_name_contains: "Greymon"
-        - event_card_name_contains: "Matt Ishida"
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_card_name_contains: "Greymon"
+            - event_card_name_contains: "Matt Ishida"
     process:
       - select_hand:
-          optional: false
+          optional: true
           of: you
           bind_as: garu
           filter:
             all_of:
               - kind: digimon
               - name_contains: "Garurumon"
+              - can_digivolve_onto_with_cost: { target: source, cost: free }
           prompt: "Digivolve into a [Garurumon] from your hand without paying the cost"
-      - effect_initiated_digivolve:
-          target: self
-          from_hand: garu
-          cost: 0
-          ignore_requirements: true
+      - if:
+          condition: { binding_present: garu }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                from_hand: garu
+                cost: free
 
   - when: on_digivolve
     optional: true
+    active_when: { all_turns: true }
     summary: "[All Turns] On ally digivolve into [Greymon]/[Matt Ishida], may free-digivolve into [Garurumon] from hand"
-    condition:
-      any_of:
-        - event_card_name_contains: "Greymon"
-        - event_card_name_contains: "Matt Ishida"
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_card_name_contains: "Greymon"
+            - event_card_name_contains: "Matt Ishida"
     process:
       - select_hand:
-          optional: false
+          optional: true
           of: you
           bind_as: garu
           filter:
             all_of:
               - kind: digimon
               - name_contains: "Garurumon"
+              - can_digivolve_onto_with_cost: { target: source, cost: free }
           prompt: "Digivolve into a [Garurumon] from your hand without paying the cost"
-      - effect_initiated_digivolve:
-          target: self
-          from_hand: garu
-          cost: 0
-          ignore_requirements: true
+      - if:
+          condition: { binding_present: garu }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                from_hand: garu
+                cost: free
 
   # ─── Clause 3: Inherited <Jamming> ───────────────────────────────────────────
   #

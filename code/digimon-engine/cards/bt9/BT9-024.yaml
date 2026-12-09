@@ -1,0 +1,56 @@
+# BT9-024 Garurumon (X Antibody) — Digimon, Lv.4, Blue, DP 6000, Cost 5.
+# Traits: Beast, X Antibody. Attribute: Vaccine.
+# Digivolve: Blue Lv.3 / cost 2; [Digivolve] [Garurumon]: Cost 0.
+#
+# Printed text (data/cards.json; DCGO BT9_024.cs cross-checked):
+#   Inherited: [All Turns] When this Digimon has [Garurumon] or [Omnimon] in its
+#   name and would be deleted in battle, you may trash 2 cards of the same level
+#   in this Digimon's digivolution cards to prevent that deletion.
+
+card: BT9-024
+name: Garurumon (X Antibody)
+kind: digimon
+level: 4
+color: [blue]
+cost: 5
+dp: 6000
+attribute: Vaccine
+traits: [Beast, "X Antibody"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+  - kind: digivolve
+    from:
+      any_color: true
+      name_is: Garurumon
+    cost: 0
+
+effects:
+  - text: "[All Turns] When this Digimon has [Garurumon] or [Omnimon] in its name and would be deleted in battle, you may trash 2 cards of the same level in this Digimon's digivolution cards to prevent that deletion."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - any_of:
+            - source_name_contains: Garurumon
+            - source_name_contains: Omnimon
+        - replacement_cause: battle
+    summary: "[Inherited][All Turns] When this [Garurumon]/[Omnimon] would be deleted in battle, trash 2 same-level digivolution cards to prevent that deletion"
+    process:
+      - select_materials:
+          of_permanent: replacement_subject
+          min: 2
+          max: 2
+          same_by: level
+          bind_as: same_level_pair
+          prompt: "Trash 2 cards of the same level from this Digimon's digivolution cards to prevent deletion"
+      - trash_selected_materials:
+          target: replacement_subject
+          cards: same_level_pair
+      - cancel_replacement: {}

@@ -1,0 +1,80 @@
+# BT19-034 Kyubimon — Digimon, Lv.4, Yellow, DP 5000, Cost 5.
+# Traits: Mysterious Beast. Form: Champion. Attribute: Data.
+# Standard digivolve: Yellow Lv.3 / Cost 2.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT19-034.md):
+#   [When Digivolving] If you have 1 or fewer Tamers, you may play 1
+#   [Rika Nonaka] from your hand without paying the cost.
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When you use Option cards with a use cost of 2
+#   or more, 1 of your opponent's Digimon gets -2000 DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Yellow/BT19_034.cs
+
+card: BT19-034
+name: Kyubimon
+kind: digimon
+level: 4
+color: [yellow]
+cost: 5
+dp: 5000
+traits: [Mysterious Beast]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 2
+
+effects:
+  - text: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Rika Nonaka] from your hand without paying the cost."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_lte:
+        filter:
+          of: you
+          zone: [battle_area]
+          kind: tamer
+        n: 1
+    summary: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Rika Nonaka] from your hand without paying the cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: rika
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - name_is: "Rika Nonaka"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Rika Nonaka] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: rika }
+
+  - text: "[Your Turn] [Once Per Turn] When you use Option cards with a use cost of 2 or more, 1 of your opponent's Digimon gets -2000 DP for the turn."
+    scope: inherited
+    when: on_use_option
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: option
+        - event_card_use_cost_gte: 2
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Inherited][Your Turn][OPT] When you use an Option with use cost 2+, 1 opponent Digimon gets -2000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -2000 DP for the turn"
+      - add_dp_modifier:
+          target: target
+          value: -2000
+          expiry: end_of_turn

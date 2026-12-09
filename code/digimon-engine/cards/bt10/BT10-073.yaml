@@ -1,0 +1,57 @@
+card: BT10-073
+name: ChuuChuumon
+kind: digimon
+level: 3
+color: [purple]
+cost: 4
+dp: 1000
+traits: [Beast, Bagra Army]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 4 cards of your deck. Add 1 Digimon card with [Bagra Army] in one of its traits and 1 [Yuu Amano] among them to your hand. Place the rest at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal top 4, add 1 [Bagra Army] Digimon and 1 [Yuu Amano] to hand, rest to bottom"
+    process:
+      - reveal_search:
+          of: you
+          count: 4
+          buckets:
+            - filter:
+                all_of:
+                  - kind: digimon
+                  - trait_has: "Bagra Army"
+              to: hand
+              max: 1
+              optional: false
+              prompt: "Add 1 Digimon card with [Bagra Army] in one of its traits to your hand"
+            - filter:
+                name_is: "Yuu Amano"
+              to: hand
+              max: 1
+              optional: false
+              prompt: "Add 1 [Yuu Amano] to your hand"
+          remainder: bottom
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "[Opponent's Turn] When an effect trashes this digivolution card, gain 1 memory."
+    scope: inherited
+    when: on_digivolution_card_trashed
+    active_when: { opponents_turn: true }
+    condition:
+      trashed_source_card_id_is: BT10-073
+    trigger_if:
+      event_target_owner: you
+    summary: "Inherited [Opponent's Turn] When an effect trashes this digivolution card, gain 1 memory"
+    process:
+      - gain_memory: 1

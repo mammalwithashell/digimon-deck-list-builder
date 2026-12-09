@@ -1,0 +1,93 @@
+# BT23-030 Etemon — Digimon, Lv.5, Yellow/Black, DP 7000, Cost 7.
+# Traits: Puppet, CS. Form: Ultimate. Attribute: Virus.
+# Evo costs: Yellow Lv.4 / cost 4; Black Lv.4 / cost 4;
+#   Lv.4 w/[Sukamon] in name or w/[CS] trait / cost 3.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-030.md):
+#   <Alliance>
+#   [Main] [Once Per Turn] By paying 1 cost, you may play 1 play cost 3 or lower
+#   card with [Chuumon] or [Sukamon] in its name or the [CS] trait from your
+#   hand without paying the cost. Then, 1 of your level 3 or higher Digimon
+#   gains <Reboot> and <Blocker> until your opponent's turn ends.
+#
+# Inherited effect:
+#   <Alliance>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Yellow/BT23_030.cs
+
+card: BT23-030
+name: Etemon
+kind: digimon
+level: 5
+color: [yellow, black]
+cost: 7
+dp: 7000
+traits: [Puppet, CS]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - any_of:
+            - name_contains: Sukamon
+            - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "＜Alliance＞"
+    kind: grant_keyword
+    keyword: Alliance
+    summary: "<Alliance>"
+
+  - text: "[Main] [Once Per Turn] By paying 1 cost, you may play 1 play cost 3 or lower card with [Chuumon] or [Sukamon] in its name or the [CS] trait from your hand without paying the cost. Then, 1 of your level 3 or higher Digimon gains ＜Reboot＞ and ＜Blocker＞ until your opponent's turn ends."
+    when: main_on_field
+    once_per_turn: true
+    summary: "[Main][OPT] Pay 1 cost; may free-play a cost <= 3 [Chuumon]/[Sukamon] name or [CS] trait card from hand; then 1 of your Lv.3+ Digimon gains <Reboot> and <Blocker> until opponent's turn ends"
+    process:
+      - lose_memory: 1
+      - select_hand:
+          of: you
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - play_cost_lte: 3
+              - can_play_from_effect_without_cost: true
+              - any_of:
+                  - name_contains: Chuumon
+                  - name_contains: Sukamon
+                  - trait_has: CS
+          prompt: "You may play 1 play cost 3 or lower card with [Chuumon] or [Sukamon] in its name or the [CS] trait from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: play_pick }
+      - select_own_permanent:
+          optional: false
+          bind_as: guard_target
+          filter:
+            all_of:
+              - kind: digimon
+              - level_gte: 3
+          prompt: "Choose 1 of your level 3 or higher Digimon to gain <Reboot> and <Blocker>"
+      - grant_keyword:
+          target: guard_target
+          keyword: Reboot
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: guard_target
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+
+  - text: "＜Alliance＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Alliance
+    summary: "[Inherited] <Alliance>"

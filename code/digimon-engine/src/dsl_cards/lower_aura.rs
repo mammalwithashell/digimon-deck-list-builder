@@ -679,6 +679,16 @@ pub fn lower(
                         );
                     }
                 }
+                if let Some(imm) = effect_immunity {
+                    ctx.add_declarative_effect_immunity_modifier(
+                        h,
+                        imm.source_kind
+                            .map(crate::dsl_cards::step::modifiers::lower_effect_source_kind),
+                        crate::dsl_cards::step::modifiers::lower_effect_controller(
+                            imm.source_controller,
+                        ),
+                    );
+                }
             }
         });
 

@@ -1,0 +1,79 @@
+# BT7-080 Neemon — Digimon, Lv.3, White, DP 2000, Cost 3.
+# Traits: Beast. Form: Rookie. Attribute: Data.
+# No standard digivolve circles.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT7-080.md):
+#   [On Play] You may play 1 Tamer card with an inherited effect from your hand
+#   without paying its memory cost.
+#   [All Turns][Once Per Turn] When one of your Digimon with a Tamer card in
+#   its digivolution cards is deleted, you may play 1 Tamer card from your
+#   trash without paying its memory cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT7/White/BT7_080.cs
+
+card: BT7-080
+name: Neemon
+kind: digimon
+level: 3
+color: [white]
+cost: 3
+dp: 2000
+traits: [Beast]
+form: Rookie
+attribute: Data
+
+effects:
+  - text: "[On Play] You may play 1 Tamer card with an inherited effect from your hand without paying its memory cost."
+    when: on_play
+    optional: true
+    summary: "[On Play] You may play 1 Tamer card with an inherited effect from your hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: tamer
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - has_inherited: {}
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card with an inherited effect from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: tamer }
+
+  - text: "[All Turns][Once Per Turn] When one of your Digimon with a Tamer card in its digivolution cards is deleted, you may play 1 Tamer card from your trash without paying its memory cost."
+    when: on_any_deletion
+    active_when: { all_turns: true }
+    once_per_turn: true
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_had_source_matching:
+            kind: tamer
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - kind: tamer
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[All Turns][OPT] When your Digimon with a Tamer in its digivolution cards is deleted, you may play 1 Tamer from your trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: tamer
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card from your trash without paying the cost"
+      - if:
+          condition: { binding_present: tamer }
+          then:
+            - play_from_trash_free: { of: you, hand_index: tamer }
+          else:
+            - refund_opt: {}

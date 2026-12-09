@@ -1,0 +1,114 @@
+# BT8-065 CatchMamemon — Digimon, Lv.5, Black, DP 7000, Cost 6.
+# Traits: Mutant. Form: Ultimate. Attribute: Data.
+# Standard digivolve (official Bandai DB): Black Lv.4 / cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT8-065.md):
+#   [When Digivolving] You may return up to 4 Digimon cards with [Mamemon] in
+#     their names from your hand and/or trash to the top of your deck in any
+#     order. If you return 3 or more cards with this effect, ＜De-Digivolve 1＞
+#     1 of your opponent's Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT8/Black/BT8_065.cs
+
+card: BT8-065
+name: CatchMamemon
+kind: digimon
+level: 5
+color: [black]
+cost: 6
+dp: 7000
+traits: [Mutant]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] You may return up to 4 Digimon cards with [Mamemon] in their names from your hand and/or trash to the top of your deck in any order. If you return 3 or more cards with this effect, ＜De-Digivolve 1＞ 1 of your opponent's Digimon."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand, trash]
+          kind: digimon
+          name_contains: "Mamemon"
+        n: 1
+    summary: "[When Digivolving] You may return up to 4 [Mamemon] Digimon from hand/trash to top of deck; if 3+, <De-Digivolve 1> 1 opponent Digimon"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: ret_1
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: "Mamemon"
+          prompt: "Return up to 4 [Mamemon] Digimon cards from your hand or trash to the top of your deck (1/4)"
+      - if:
+          condition: { binding_present: ret_1 }
+          then:
+            - return_union_bound_to_deck: { binding: ret_1, position: top }
+            - select_union_zone:
+                of: you
+                zones: [hand, trash]
+                bind_as: ret_2
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_contains: "Mamemon"
+                prompt: "Return up to 4 [Mamemon] Digimon cards from your hand or trash to the top of your deck (2/4)"
+            - if:
+                condition: { binding_present: ret_2 }
+                then:
+                  - return_union_bound_to_deck: { binding: ret_2, position: top }
+                  - select_union_zone:
+                      of: you
+                      zones: [hand, trash]
+                      bind_as: ret_3
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_contains: "Mamemon"
+                      prompt: "Return up to 4 [Mamemon] Digimon cards from your hand or trash to the top of your deck (3/4)"
+                  - if:
+                      condition: { binding_present: ret_3 }
+                      then:
+                        - return_union_bound_to_deck: { binding: ret_3, position: top }
+                        - select_union_zone:
+                            of: you
+                            zones: [hand, trash]
+                            bind_as: ret_4
+                            optional: true
+                            filter:
+                              all_of:
+                                - kind: digimon
+                                - name_contains: "Mamemon"
+                            prompt: "Return up to 4 [Mamemon] Digimon cards from your hand or trash to the top of your deck (4/4)"
+                        - if:
+                            condition: { binding_present: ret_4 }
+                            then:
+                              - return_union_bound_to_deck: { binding: ret_4, position: top }
+                        - if:
+                            condition:
+                              any_permanent:
+                                of: opponent
+                                zone: [battle_area]
+                                kind: digimon
+                            then:
+                              - select_opponent_permanent:
+                                  optional: false
+                                  bind_as: dd_target
+                                  filter: { kind: digimon }
+                                  prompt: "Select 1 of your opponent's Digimon to <De-Digivolve 1>"
+                              - de_digivolve:
+                                  target: dd_target
+                                  amount: 1
+                                  stop_at_level: 3

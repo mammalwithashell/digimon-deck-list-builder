@@ -1,0 +1,92 @@
+# BT24-015 MetalGreymon — Digimon, Lv.5, Red/Black, DP 7000, Cost 7.
+# Traits: Cyborg, Titan, TS. Form: Ultimate. Attribute: Virus.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT24-015.md):
+#   Standard digivolve: Red Lv.4 / cost 4; Black Lv.4 / cost 4.
+#   [Digivolve] Lv.4 w/[Greymon] in name or w/[TS] trait: Cost 3.
+#   [Security] If your opponent has a level 6 or higher Digimon, play this card
+#     without battling and without paying the cost.
+#   ＜Blocker＞
+#   [All Turns] [Once Per Turn] When attack targets change, delete 1 of your
+#     opponent's Digimon with the lowest DP.
+#   Inherited: [When Attacking] [Once Per Turn] Delete 1 of your opponent's
+#     Digimon with ＜Blocker＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT24/Red/BT24_015.cs
+
+card: BT24-015
+name: MetalGreymon
+kind: digimon
+level: 5
+color: [red, black]
+cost: 7
+dp: 7000
+traits: [Cyborg, Titan, TS]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - any_of:
+            - name_contains: "Greymon"
+            - trait_has: TS
+    cost: 3
+
+effects:
+  - text: "[Security] If your opponent has a level 6 or higher Digimon, play this card without battling and without paying the cost."
+    when: on_security
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - level_gte: 6
+    summary: "[Security] If your opponent has a level 6 or higher Digimon, play this card without battling and without paying the cost"
+    process:
+      - play_from_security: {}
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[All Turns] [Once Per Turn] When attack targets change, delete 1 of your opponent's Digimon with the lowest DP."
+    when: on_attack_target_change
+    once_per_turn: true
+    active_when: { all_turns: true }
+    summary: "[All Turns][Once Per Turn] When attack targets change, delete 1 of your opponent's Digimon with the lowest DP"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          selector: lowest_dp
+          prompt: "Delete 1 of your opponent's Digimon with the lowest DP"
+      - delete_permanent: { target: victim }
+
+  - text: "[When Attacking] [Once Per Turn] Delete 1 of your opponent's Digimon with ＜Blocker＞."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][Once Per Turn] Delete 1 of your opponent's Digimon with <Blocker>"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: blocker_target
+          filter:
+            all_of:
+              - kind: digimon
+              - has_keyword: Blocker
+          prompt: "Delete 1 of your opponent's Digimon with <Blocker>"
+      - delete_permanent: { target: blocker_target }

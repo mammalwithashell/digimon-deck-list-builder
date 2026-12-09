@@ -49,6 +49,7 @@ effects:
     scope: inherited
     when: on_own_security_removed
     once_per_turn: true
+    optional: true
     active_when: { your_turn: true }
     condition:
       count_gte:
@@ -83,3 +84,5 @@ effects:
                 target: source
                 from_hand: evo
                 cost: { reduce: 1 }
+          else:
+            - refund_opt: {}

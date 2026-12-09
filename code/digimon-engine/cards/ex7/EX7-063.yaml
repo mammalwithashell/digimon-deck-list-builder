@@ -16,11 +16,40 @@ effects:
     process:
       - gain_memory: 1
 
+  - text: "[All Turns] When one of your Tokens or Digimon with the [Puppet] trait is deleted, by suspending this Tamer, you may play 1 level 3 Digimon card with the [Puppet] trait from your hand without paying the cost."
+    when: on_any_deletion
+    active_when: { all_turns: true }
+    optional: true
+    condition: { source_is_unsuspended: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_target_kind: token
+            - all_of:
+                - event_target_kind: digimon
+                - event_target_trait_has: Puppet
+    summary: "[All Turns] When one of your Tokens or [Puppet] Digimon is deleted, by suspending this Tamer, you may play 1 Lv.3 [Puppet] Digimon from hand free"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_hand:
+          of: you
+          bind_as: puppet_play
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - trait_has: Puppet
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 3 Digimon card with the [Puppet] trait from your hand without paying the cost"
+      - if:
+          condition: { binding_present: puppet_play }
+          then:
+            - play_from_hand_free: { of: you, hand_index: puppet_play }
+
   - text: "[Security] Play this card without paying the cost."
     when: on_security
     summary: "[Security] Play this card without paying the cost"
     process:
       - play_from_security: {}
-
-  # All-turns Token/Puppet deletion observer that suspends this Tamer to play a
-  # level 3 Puppet is omitted pending event context / suspend-cost follow-up.

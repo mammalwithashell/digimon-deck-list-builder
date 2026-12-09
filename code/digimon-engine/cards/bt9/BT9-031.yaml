@@ -1,0 +1,66 @@
+# BT9-031 MetalGarurumon (X Antibody) — Digimon, Lv.6, Blue, DP 12000, Cost 12.
+# Traits: Cyborg, X Antibody. Attribute: Data.
+# Digivolve: Blue Lv.5 / cost 4; [Digivolve] [MetalGarurumon]: Cost 1.
+#
+# Printed text (data/cards.json; DCGO BT9_031.cs cross-checked):
+#   [When Digivolving] Unsuspend this Digimon, and it gains <Blocker> (This
+#   Digimon can block in the blocker timing.) until the end of your opponent's
+#   turn.
+#   [Your Turn] [Once Per Turn] When this Digimon becomes unsuspended, if
+#   [MetalGarurumon] or [X Antibody] is in its digivolution cards, return all of
+#   your opponent's Digimon with the lowest level to their owner's hand.
+
+card: BT9-031
+name: MetalGarurumon (X Antibody)
+kind: digimon
+level: 6
+color: [blue]
+cost: 12
+dp: 12000
+attribute: Data
+traits: [Cyborg, "X Antibody"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      name_is: MetalGarurumon
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] Unsuspend this Digimon, and it gains ＜Blocker＞ (This Digimon can block in the blocker timing.) until the end of your opponent's turn."
+    when: when_digivolving
+    summary: "[When Digivolving] Unsuspend this Digimon and it gains <Blocker> until the end of your opponent's turn"
+    process:
+      - unsuspend: { target: source }
+      - grant_keyword:
+          target: source
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon becomes unsuspended, if [MetalGarurumon] or [X Antibody] is in its digivolution cards, return all of your opponent's Digimon with the lowest level to their owner's hand."
+    when: on_unsuspend
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_permanent_is_source: true
+    condition:
+      self_source_count:
+        filter:
+          any_of:
+            - name_is: MetalGarurumon
+            - name_is: "X Antibody"
+        op: gte
+        value: 1
+    summary: "[Your Turn][Once Per Turn] When this Digimon unsuspends, if [MetalGarurumon]/[X Antibody] in sources, return all of your opponent's lowest-level Digimon to hand"
+    process:
+      - return_all_to_hand:
+          over:
+            all_of:
+              - of: opponent
+              - zone: [battle_area]
+              - kind: digimon
+              - level_matches_aggregate: { selector: lowest_level, of: opponent }

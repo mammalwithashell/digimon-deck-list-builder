@@ -136,6 +136,7 @@ pub(crate) fn clause_references_breeding_area(
 
 fn predicate_names_breeding_area(p: &CompiledPredicate) -> bool {
     p.in_breeding == Some(true)
+        || p.source_in_breeding == Some(true)
         || p.zone
             .contains(&digimon_dsl::compiled::CompiledZone::Breeding)
         || p.all_of.iter().any(predicate_names_breeding_area)
@@ -391,6 +392,8 @@ impl CardEffect for DslCardEffect {
                         once_per_turn,
                         amount,
                         amount_fn,
+                        bonus_condition,
+                        bonus_amount,
                         pay_cost,
                         ..
                     } => {
@@ -482,6 +485,8 @@ impl CardEffect for DslCardEffect {
                                         .or_else(|| when_any_ally_used.clone()),
                                     when_any_ally_digivolves_into.clone(),
                                     shared_opt_group,
+                                    bonus_condition.clone(),
+                                    *bonus_amount,
                                 );
                                 if when_any_ally_used.is_some() {
                                     effect.reducer_cost_scope =
@@ -577,6 +582,7 @@ impl CardEffect for DslCardEffect {
                         active_when,
                         trigger,
                         process,
+                        main_places_in_battle_area,
                         ..
                     } => {
                         out.push(lower_delay::lower_with_raw(
@@ -585,6 +591,7 @@ impl CardEffect for DslCardEffect {
                             active_when.as_ref(),
                             *trigger,
                             process,
+                            *main_places_in_battle_area,
                             self.raw.clone(),
                         ));
                     }
@@ -648,6 +655,7 @@ impl CardEffect for DslCardEffect {
                         scope,
                         active_when,
                         filter,
+                        all_matching,
                         summary,
                         ..
                     } => {
@@ -660,6 +668,9 @@ impl CardEffect for DslCardEffect {
                         let mut builder = Effect::declarative(card).succession(move |ctx, sref| {
                             eval_predicate(&filter, ctx, PredicateSubject::Source(sref))
                         });
+                        if *all_matching {
+                            builder = builder.succession_all_matching();
+                        }
                         if let Some(aw) = active_when.clone() {
                             builder = builder.condition(move |rctx| {
                                 let subject = rctx
@@ -669,10 +680,7 @@ impl CardEffect for DslCardEffect {
                                 eval_predicate(&aw, rctx, subject)
                             });
                         }
-                        // Only a face-up (top-card) Succession is meaningful; an
-                        // inherited-scope one is inert (the adoption scan only
-                        // reads the top card's non-inherited markers).
-                        if !matches!(scope, CompiledScope::FaceUp) {
+                        if matches!(scope, CompiledScope::Inherited) {
                             builder = builder.inherited();
                         }
                         if let Some(summary) = summary {

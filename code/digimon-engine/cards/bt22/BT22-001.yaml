@@ -1,0 +1,36 @@
+# BT22-001 Puyoyomon — Digi-Egg, Lv.2, Blue, Cost 0.
+# Traits: Lesser, LIBERATOR. Form: In-Training.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-001.md;
+# DCGO BT22_001.cs cross-checked):
+#   Inherited Effect [Your Turn] [Once Per Turn] When effects place Digimon
+#   cards with [Aqua] or [Sea Animal] in any of their traits in this Digimon's
+#   digivolution cards, <Draw 1>.
+
+card: BT22-001
+name: Puyoyomon
+kind: digi_egg
+level: 2
+color: [blue]
+cost: 0
+traits: [Lesser, LIBERATOR]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When effects place Digimon cards with [Aqua] or [Sea Animal] in any of their traits in this Digimon's digivolution cards, ＜Draw 1＞."
+    scope: inherited
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_host_permanent_is_source: true
+        - event_added_card_any:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+    summary: "[Inherited][Your Turn][Once Per Turn] When effects place Digimon cards with [Aqua] or [Sea Animal] in any of their traits in this Digimon's digivolution cards, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

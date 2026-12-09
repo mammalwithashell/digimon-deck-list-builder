@@ -1,0 +1,90 @@
+# BT8-088 Davis Motomiya & Ken Ichijoji — Tamer, Blue/Green, Cost 4.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT8-088.md):
+#   [Start of Your Main Phase] If you have a blue Digimon in play, gain 1 memory.
+#   If you have a green Digimon in play, gain 1 memory.
+#   [Your Turn] When one of your Digimon digivolves into a Digimon with 2 or
+#   more colors, you may suspend this Tamer to unsuspend that Digimon.
+#   [Security] Play this card without paying its memory cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT8/Blue/BT8_088.cs
+#   - OnStartMainPhase: IsExistOnBattleArea && IsOwnerTurn; CanActivate gated
+#     on having a blue or green own battle-area Digimon; checks blue Digimon
+#     (+1 memory) and green Digimon (+1 memory) independently (a blue/green
+#     Digimon grants +2 memory total).
+#   - OnEnterFieldAnyone (CanTriggerWhenPermanentDigivolving): IsOwnerTurn &&
+#     own battle-area Digimon with CardColors.Count >= 2; isOptional true;
+#     CanActivate requires CanActivateSuspendCostEffect; suspends this Tamer
+#     and unsuspends the digivolved permanent (`event_target`).
+#   - SecuritySkill: PlaySelfTamerSecurityEffect.
+
+card: BT8-088
+name: "Davis Motomiya & Ken Ichijoji"
+kind: tamer
+color: [blue, green]
+cost: 4
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a blue Digimon in play, gain 1 memory. If you have a green Digimon in play, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_of:
+        - count_gte:
+            filter:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              color_is: blue
+            n: 1
+        - count_gte:
+            filter:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              color_is: green
+            n: 1
+    summary: "[Start of Your Main Phase] If you have a blue Digimon, gain 1 memory; if you have a green Digimon, gain 1 memory"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: you
+                zone: [battle_area]
+                kind: digimon
+                color_is: blue
+              n: 1
+          then:
+            - gain_memory: 1
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: you
+                zone: [battle_area]
+                kind: digimon
+                color_is: green
+              n: 1
+          then:
+            - gain_memory: 1
+
+  - text: "[Your Turn] When one of your Digimon digivolves into a Digimon with 2 or more colors, you may suspend this Tamer to unsuspend that Digimon."
+    when: on_digivolve
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_color_count_gte: 2
+    condition: { source_is_unsuspended: true }
+    summary: "[Your Turn] When one of your Digimon digivolves into a 2+ color Digimon, you may suspend this Tamer to unsuspend that Digimon"
+    process:
+      - activation_cost: { suspend_self: true }
+      - unsuspend: { target: event_target }
+
+  - text: "[Security] Play this card without paying its memory cost."
+    when: on_security
+    summary: "[Security] Play this card without paying its memory cost"
+    process:
+      - play_from_security: {}

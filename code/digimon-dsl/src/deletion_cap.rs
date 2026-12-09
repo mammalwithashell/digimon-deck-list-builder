@@ -111,6 +111,7 @@ pub(crate) fn child_bodies(step: &CompiledStep) -> Vec<&Vec<CompiledStep>> {
         | S::RepeatEffectChoice { body, .. }
         | S::RepeatEffectChoiceRemaining { body, .. }
         | S::ForEachRemaining { body, .. }
+        | S::PerSelectedCardsRemaining { body, .. }
         | S::AsSelectingPlayer { body, .. }
         | S::ForEach { body, .. }
         | S::PerSelected { body, .. }
@@ -154,6 +155,7 @@ pub(crate) fn child_bodies_mut(step: &mut CompiledStep) -> Vec<&mut Vec<Compiled
         | S::RepeatEffectChoice { body, .. }
         | S::RepeatEffectChoiceRemaining { body, .. }
         | S::ForEachRemaining { body, .. }
+        | S::PerSelectedCardsRemaining { body, .. }
         | S::AsSelectingPlayer { body, .. }
         | S::ForEach { body, .. }
         | S::PerSelected { body, .. }

@@ -1,0 +1,50 @@
+# BT23-020 Seadramon — Digimon, Lv.4, Blue/Purple, DP 5000, Cost 5.
+# Traits: Aquatic, Hudie, CS. Form: Champion. Attribute: Data.
+# Evo costs: Blue Lv.3 / cost 3; Purple Lv.3 / cost 3; Lv.3 w/[CS] trait / cost 2.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-020.md):
+#   <Alliance>
+#   [All Turns] [Once Per Turn] When this Digimon suspends, <Draw 1>.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Blue/BT23_020.cs
+
+card: BT23-020
+name: Seadramon
+kind: digimon
+level: 4
+color: [blue, purple]
+cost: 5
+dp: 5000
+traits: [Aquatic, Hudie, CS]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 3
+        - trait_has: CS
+    cost: 2
+
+effects:
+  - text: "＜Alliance＞"
+    kind: grant_keyword
+    keyword: Alliance
+    summary: "<Alliance>"
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon suspends, ＜Draw 1＞."
+    when: on_suspend
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if: { event_permanent_is_source: true }
+    summary: "[All Turns][OPT] When this Digimon suspends, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

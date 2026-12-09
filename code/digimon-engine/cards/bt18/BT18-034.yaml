@@ -1,0 +1,120 @@
+# BT18-034 Lucemon — Digimon, Lv.3, Yellow, DP 10000, Cost 10.
+# Traits: Angel. Form: Rookie. Attribute: Vaccine.
+# Special digivolution condition (official Bandai DB bundle data/card_bundles/BT18-034.md):
+#   [Digivolve] [Cupimon]: Cost 5.
+#
+# Printed text (official):
+#   [Start of Your Main Phase] [On Play] By trashing 1 card in your hand, your
+#     opponent may trash their top security card. If this effect didn't trash,
+#     ＜Recovery +1 ≪Deck≫＞.
+#   [End of Your Turn] [Once Per Turn] By placing 1 of your level 6 Digimon as
+#     the top security card, this Digimon may digivolve into [Lucemon: Chaos Mode]
+#     in your trash without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Yellow/BT18_034.cs
+
+card: BT18-034
+name: Lucemon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 10
+dp: 10000
+traits: [Angel]
+form: Rookie
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { any_color: true, name_is: "Cupimon" }
+    cost: 5
+
+effects:
+  - text: "[Start of Your Main Phase] [On Play] By trashing 1 card in your hand, your opponent may trash their top security card. If this effect didn't trash, ＜Recovery +1 ≪Deck≫＞."
+    when: [start_of_your_main_phase, on_play]
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[Start of Your Main Phase][On Play] By trashing 1 card in hand, opponent may trash top security; if not, Recovery +1 (Deck)"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1 card from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - if:
+          condition: { opponent_security_count_gte: 1 }
+          then:
+            - as_selecting_player:
+                of: opponent
+                body:
+                  - select_effect_choice:
+                      bind_as: opp_choice
+                      labels: ["Trash top security card", "Do not trash"]
+                      prompt: "You may trash your top security card (otherwise your opponent performs Recovery +1)"
+                  - if:
+                      condition: { equals: [opp_choice, 0] }
+                      then:
+                        - trash_top_security: { of: opponent, count: 1, bind_count_as: opp_trashed }
+      - if:
+          condition:
+            any_of:
+              - binding_absent: opp_trashed
+              - equals: [opp_trashed, 0]
+          then:
+            - recover: { of: you, count: 1 }
+
+  - text: "[End of Your Turn] [Once Per Turn] By placing 1 of your level 6 Digimon as the top security card, this Digimon may digivolve into [Lucemon: Chaos Mode] in your trash without paying the cost."
+    when: end_of_your_turn
+    once_per_turn: true
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - level_eq: 6
+          - owner_can_add_security: true
+    summary: "[End of Your Turn][Once Per Turn] By placing 1 of your Lv.6 Digimon on top of security, this Digimon may digivolve into [Lucemon: Chaos Mode] in trash free"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: lv6_target
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 6
+              - owner_can_add_security: true
+          prompt: "Place 1 of your level 6 Digimon as the top security card"
+      - place_on_security:
+          of: you
+          source: { permanent: lv6_target }
+          position: top
+          face_up: false
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: chaos_card
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Lucemon: Chaos Mode"
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: free
+                  ignore_requirements: false
+          prompt: "This Digimon may digivolve into [Lucemon: Chaos Mode] in your trash without paying the cost"
+      - if:
+          condition: { binding_present: chaos_card }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                source: chaos_card
+                cost: free
+                ignore_requirements: false

@@ -1,0 +1,106 @@
+# P-111 Knightmon — Digimon, Lv.5, Yellow/Black, DP 7000, Cost 7.
+# Traits: Warrior. Form: Ultimate. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-111.md):
+#   Standard digivolve: Yellow Lv.4 / cost 4; Black Lv.4 / cost 4
+#   <Blocker>
+#   [On Play] [When Digivolving] 1 of your opponent's Digimon gets -3000 DP for
+#     the turn for each of your Digimon.
+#   Inherited Effect:
+#   [All Turns] [Once Per Turn] When another Digimon attacks, you may play 1
+#     yellow or black level 3 Digimon card from your hand without paying the
+#     cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Yellow/P_111.cs
+
+card: P-111
+name: Knightmon
+kind: digimon
+level: 5
+color: [yellow, black]
+cost: 7
+dp: 7000
+traits: [Warrior]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] [When Digivolving] 1 of your opponent's Digimon gets -3000 DP for the turn for each of your Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] 1 opponent Digimon gets -3000 DP for the turn for each of your Digimon"
+    process:
+      - select_opponent_permanent:
+          bind_as: dp_target
+          optional: false
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -3000 DP for the turn for each of your Digimon"
+      - add_dp_modifier:
+          target: dp_target
+          value:
+            base: 0
+            per:
+              card_count_in_zone:
+                of: you
+                zone: battle_area
+                filter: { kind: digimon }
+            delta: -3000
+          expiry: end_of_turn
+
+  - text: "[All Turns] [Once Per Turn] When another Digimon attacks, you may play 1 black or yellow level 3 Digimon from your hand without paying the cost."
+    scope: inherited
+    when: [on_ally_attack, on_opponent_attack]
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_kind: digimon
+        - event_permanent_is_source: false
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          kind: digimon
+          level_eq: 3
+          any_of:
+            - color_is: yellow
+            - color_is: black
+          can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[Inherited][All Turns][OPT] When another Digimon attacks, you may play 1 yellow or black Lv.3 Digimon from your hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - any_of:
+                  - color_is: yellow
+                  - color_is: black
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 yellow or black level 3 Digimon card from your hand without paying the cost"
+      - if:
+          condition: { binding_present: play_pick }
+          then:
+            - play_from_hand_free:
+                of: you
+                hand_index: play_pick
+          else:
+            - refund_opt: {}

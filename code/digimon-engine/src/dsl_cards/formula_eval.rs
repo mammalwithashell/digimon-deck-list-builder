@@ -213,6 +213,9 @@ pub fn evaluate_with_bindings(
             let read = ctx.as_read();
             source_stack_dp_sum(target_name, filter.as_deref(), &read, target, bindings)
         }
+        CompiledFormula::LastDeletedDp => bindings
+            .and_then(|b| b.result_log().deleted.last().and_then(|(_, dp)| *dp))
+            .unwrap_or(0),
         CompiledFormula::RawRust(name) => {
             if let Some(value) = ctx.game.formula_extensions.evaluate(name, ctx, target) {
                 return value;
@@ -392,6 +395,9 @@ fn evaluate_read_with_raw_and_bindings(
             target: target_name,
             filter,
         } => source_stack_dp_sum(target_name, filter.as_deref(), ctx, target, bindings),
+        CompiledFormula::LastDeletedDp => bindings
+            .and_then(|b| b.result_log().deleted.last().and_then(|(_, dp)| *dp))
+            .unwrap_or(0),
         CompiledFormula::RawRust(name) => {
             if let Some(f) = raw.formula_fn(name) {
                 return f(ctx, target);
@@ -515,13 +521,13 @@ fn evaluate_per(
         }
         CompiledPerSelector::DistinctNamesCountScoped { zone, of, filter } => {
             let read = ctx.as_read();
-            players_for_ref(*of, ctx)
+            let card_name_sets: Vec<Vec<String>> = players_for_ref(*of, ctx)
                 .into_iter()
                 .flat_map(|player| {
-                    distinct_names_in_zone(*zone, player, &read, filter.as_deref(), bindings)
+                    distinct_name_sets_in_zone(*zone, player, &read, filter.as_deref(), bindings)
                 })
-                .collect::<HashSet<_>>()
-                .len() as i32
+                .collect();
+            max_distinct_name_matching(&card_name_sets) as i32
         }
         CompiledPerSelector::SourceStackCountFiltered { filter } => {
             let read = ctx.as_read();
@@ -546,6 +552,61 @@ fn evaluate_per(
         CompiledPerSelector::EventDeletedDigimonCount => {
             event_deleted_digimon_count(ctx.game, ctx.source_card)
         }
+        CompiledPerSelector::EventDeletedOpponentDigimonCount => {
+            event_deleted_opponent_digimon_count(ctx.game, ctx.player)
+        }
+        CompiledPerSelector::FaceUpSecurityCount { of } => players_for_ref(*of, ctx)
+            .into_iter()
+            .map(|player| {
+                let p = ctx.game.player(player);
+                p.security
+                    .iter()
+                    .filter(|c| p.face_up_security.contains(&c.card_index))
+                    .count() as i32
+            })
+            .sum(),
+        CompiledPerSelector::EffectDeletedCount => bindings
+            .map(|b| b.result_log().deleted.len() as i32)
+            .unwrap_or(0),
+        CompiledPerSelector::EffectTrashedHandCount => bindings
+            .map(|b| b.result_log().trashed_from_hand.len() as i32)
+            .unwrap_or(0),
+    }
+}
+
+fn event_deleted_opponent_digimon_count(
+    game: &crate::game::Game,
+    controller: PlayerId,
+) -> i32 {
+    let Some(trigger) = game.current_trigger_context.as_ref() else {
+        return 0;
+    };
+    if !trigger.simultaneous_play_members.is_empty() {
+        trigger
+            .simultaneous_play_members
+            .iter()
+            .filter(|m| {
+                m.deleted_object.as_ref().is_some_and(|snap| {
+                    matches!(
+                        snap.card_kind,
+                        crate::enums::CardKind::Digimon
+                            | crate::enums::CardKind::Token
+                            | crate::enums::CardKind::Dual
+                    ) && snap.former_controller != controller
+                })
+            })
+            .count() as i32
+    } else if trigger.deleted_object.as_ref().is_some_and(|snap| {
+        matches!(
+            snap.card_kind,
+            crate::enums::CardKind::Digimon
+                | crate::enums::CardKind::Token
+                | crate::enums::CardKind::Dual
+        ) && snap.former_controller != controller
+    }) {
+        1
+    } else {
+        0
     }
 }
 
@@ -559,7 +620,12 @@ fn event_deleted_digimon_count(game: &crate::game::Game, source_card: crate::car
             .iter()
             .filter(|m| {
                 m.deleted_object.as_ref().is_some_and(|snap| {
-                    snap.card_kind == crate::enums::CardKind::Digimon && snap.top_card != source_card
+                    matches!(
+                        snap.card_kind,
+                        crate::enums::CardKind::Digimon
+                            | crate::enums::CardKind::Token
+                            | crate::enums::CardKind::Dual
+                    ) && snap.top_card != source_card
                 })
             })
             .count() as i32
@@ -677,13 +743,13 @@ fn evaluate_per_read(
                 .len() as i32
         }
         CompiledPerSelector::DistinctNamesCountScoped { zone, of, filter } => {
-            players_for_ref_read(*of, ctx)
+            let card_name_sets: Vec<Vec<String>> = players_for_ref_read(*of, ctx)
                 .into_iter()
                 .flat_map(|player| {
-                    distinct_names_in_zone(*zone, player, ctx, filter.as_deref(), bindings)
+                    distinct_name_sets_in_zone(*zone, player, ctx, filter.as_deref(), bindings)
                 })
-                .collect::<HashSet<_>>()
-                .len() as i32
+                .collect();
+            max_distinct_name_matching(&card_name_sets) as i32
         }
         CompiledPerSelector::SourceStackCountFiltered { filter } => {
             source_stack_count_filtered(filter.as_deref(), ctx, bindings)
@@ -708,6 +774,25 @@ fn evaluate_per_read(
         CompiledPerSelector::EventDeletedDigimonCount => {
             event_deleted_digimon_count(ctx.game, ctx.source_card)
         }
+        CompiledPerSelector::EventDeletedOpponentDigimonCount => {
+            event_deleted_opponent_digimon_count(ctx.game, ctx.player)
+        }
+        CompiledPerSelector::FaceUpSecurityCount { of } => players_for_ref_read(*of, ctx)
+            .into_iter()
+            .map(|player| {
+                let p = ctx.game.player(player);
+                p.security
+                    .iter()
+                    .filter(|c| p.face_up_security.contains(&c.card_index))
+                    .count() as i32
+            })
+            .sum(),
+        CompiledPerSelector::EffectDeletedCount => bindings
+            .map(|b| b.result_log().deleted.len() as i32)
+            .unwrap_or(0),
+        CompiledPerSelector::EffectTrashedHandCount => bindings
+            .map(|b| b.result_log().trashed_from_hand.len() as i32)
+            .unwrap_or(0),
     }
 }
 
@@ -1327,16 +1412,75 @@ pub(crate) fn distinct_colors_in_zone(
 /// cards / permanents in `zone` for `player` that satisfy `filter` (duplicates
 /// included; the caller de-duplicates). Battle-area permanents contribute
 /// their synth-identity `card_names` — the same normalisation the
-/// `distinct_named_count_gte` predicate uses — so a `ChangeBaseCardName`
-/// overlay or a multi-name card counts each distinct name; other zones read
-/// each card's printed name(s).
-fn distinct_names_in_zone(
+/// Maximum number of cards/permanents that can be assigned pairwise distinct
+/// names when each item may contribute AT MOST ONE of its names (matching DCGO
+/// `Combinations.GetUniqueNameCardCount` and Bandai's "cards with different
+/// names" ruling: a single multi-name card such as `AD1-020` with
+/// `also_treated_as` can never count as more than 1 distinct-named card).
+pub(crate) fn max_distinct_name_matching(card_name_sets: &[Vec<String>]) -> usize {
+    if card_name_sets.is_empty() {
+        return 0;
+    }
+    // Map each distinct name string to a compact right-hand vertex id.
+    let mut name_to_id: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut adj: Vec<Vec<usize>> = Vec::with_capacity(card_name_sets.len());
+    for names in card_name_sets {
+        let mut row: Vec<usize> = Vec::with_capacity(names.len());
+        for name in names {
+            let next_id = name_to_id.len();
+            let id = *name_to_id.entry(name.as_str()).or_insert(next_id);
+            if !row.contains(&id) {
+                row.push(id);
+            }
+        }
+        adj.push(row);
+    }
+    // Kuhn's augmenting-path bipartite matching.
+    fn try_match(
+        u: usize,
+        adj: &[Vec<usize>],
+        visited: &mut [bool],
+        match_right: &mut [Option<usize>],
+    ) -> bool {
+        for &v in &adj[u] {
+            if visited[v] {
+                continue;
+            }
+            visited[v] = true;
+            if match_right[v].is_none()
+                || try_match(match_right[v].unwrap(), adj, visited, match_right)
+            {
+                match_right[v] = Some(u);
+                return true;
+            }
+        }
+        false
+    }
+    let num_names = name_to_id.len();
+    let mut match_right: Vec<Option<usize>> = vec![None; num_names];
+    let mut matched = 0usize;
+    for u in 0..adj.len() {
+        if adj[u].is_empty() {
+            continue;
+        }
+        let mut visited = vec![false; num_names];
+        if try_match(u, &adj, &mut visited, &mut match_right) {
+            matched += 1;
+        }
+    }
+    matched
+}
+
+/// Per-item name lists for `zone` — each entry is one permanent/card's set of
+/// names (including `also_treated_as` / `ChangeBaseCardName` overlays), fed
+/// into [`max_distinct_name_matching`] so every item counts at most once.
+fn distinct_name_sets_in_zone(
     zone: CompiledZone,
     player: PlayerId,
     ctx: &EffectReadContext<'_>,
     filter: Option<&CompiledPredicate>,
     bindings: Option<&Bindings>,
-) -> Vec<String> {
+) -> Vec<Vec<String>> {
     let player_state = ctx.game.player(player);
     match zone {
         CompiledZone::BattleArea => player_state
@@ -1363,7 +1507,6 @@ fn distinct_names_in_zone(
                         .card_names,
                 )
             })
-            .flatten()
             .collect(),
         CompiledZone::Breeding => player_state
             .breeding_area
@@ -1379,23 +1522,28 @@ fn distinct_names_in_zone(
                 })
             })
             .map(|perm| {
-                perm.top_card()
+                vec![perm
+                    .top_card()
                     .card_names(ctx.card_data())
                     .into_iter()
                     .map(str::to_string)
-                    .collect()
+                    .collect()]
             })
             .unwrap_or_default(),
-        CompiledZone::Hand => distinct_names_from_cards(&player_state.hand, filter, ctx, bindings),
-        CompiledZone::Deck => distinct_names_from_cards(&player_state.deck, filter, ctx, bindings),
+        CompiledZone::Hand => {
+            distinct_name_sets_from_cards(&player_state.hand, filter, ctx, bindings)
+        }
+        CompiledZone::Deck => {
+            distinct_name_sets_from_cards(&player_state.deck, filter, ctx, bindings)
+        }
         CompiledZone::Trash => {
-            distinct_names_from_cards(&player_state.trash, filter, ctx, bindings)
+            distinct_name_sets_from_cards(&player_state.trash, filter, ctx, bindings)
         }
         CompiledZone::Security => {
-            distinct_names_from_cards(&player_state.security, filter, ctx, bindings)
+            distinct_name_sets_from_cards(&player_state.security, filter, ctx, bindings)
         }
         CompiledZone::DigiEggDeck => {
-            distinct_names_from_cards(&player_state.digitama_deck, filter, ctx, bindings)
+            distinct_name_sets_from_cards(&player_state.digitama_deck, filter, ctx, bindings)
         }
         CompiledZone::Reveal => ctx
             .game
@@ -1412,7 +1560,7 @@ fn distinct_names_in_zone(
                     )
                 })
             })
-            .flat_map(|card| {
+            .map(|card| {
                 card.card_names(ctx.card_data())
                     .into_iter()
                     .map(str::to_string)
@@ -1434,7 +1582,7 @@ fn distinct_names_in_zone(
                     )
                 })
             })
-            .flat_map(|source| {
+            .map(|source| {
                 source
                     .card_names(ctx.card_data())
                     .into_iter()
@@ -1445,12 +1593,12 @@ fn distinct_names_in_zone(
     }
 }
 
-fn distinct_names_from_cards(
+fn distinct_name_sets_from_cards(
     cards: &[crate::card_source::CardSource],
     filter: Option<&CompiledPredicate>,
     ctx: &EffectReadContext<'_>,
     bindings: Option<&Bindings>,
-) -> Vec<String> {
+) -> Vec<Vec<String>> {
     cards
         .iter()
         .filter(|source| {
@@ -1463,7 +1611,7 @@ fn distinct_names_from_cards(
                 )
             })
         })
-        .flat_map(|source| {
+        .map(|source| {
             source
                 .card_names(ctx.card_data())
                 .into_iter()

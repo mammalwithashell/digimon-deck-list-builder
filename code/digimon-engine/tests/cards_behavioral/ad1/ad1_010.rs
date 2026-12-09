@@ -71,7 +71,13 @@ fn make_digimon(id: &str, name: &str, level: u8, dp: i32) -> CardData {
 }
 
 fn make_named_digimon(id: &str, name: &str) -> CardData {
-    make_digimon(id, name, 4, 5000)
+    let mut c = make_digimon(id, name, 5, 7000);
+    c.evo_costs = vec![EvoCost {
+        card_color: 1, // Blue (evolves onto Lv.4 Blue AD1-010)
+        level: 4,
+        memory_cost: 3,
+    }];
+    c
 }
 
 /// A named Tamer with no level/dp. The All-Turns observer's play half

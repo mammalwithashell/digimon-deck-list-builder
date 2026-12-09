@@ -175,26 +175,40 @@ effects:
       - if:
           condition: { your_turn: true }
           then:
-            - select_own_permanent:
-                bind_as: dna_anchor
+            - select_hand:
+                of: you
+                bind_as: dna_card
                 optional: true
                 filter:
                   all_of:
                     - kind: digimon
-                    - zone: [battle_area]
-                prompt: "Choose the first of 2 of your Digimon to DNA digivolve into [Shakkoumon]"
-            - may_dna_digivolve_now:
-                anchor: { binding: dna_anchor }
-                partner_filter:
-                  all_of:
-                    - of: you
-                    - kind: digimon
-                target_filter:
-                  all_of:
-                    - of: you
-                    - kind: digimon
-                    - name_contains: "Shakkoumon"
-                cost: 0
-                ignore_requirements: false
-                optional: true
-                prompt: "DNA digivolve 2 of your Digimon into [Shakkoumon] in the hand?"
+                    - name_is: "Shakkoumon"
+                    - dna_field_pair: { role: result }
+                prompt: "Select [Shakkoumon] in hand to DNA digivolve into"
+            - if:
+                condition: { binding_present: dna_card }
+                then:
+                  - select_dna_pair:
+                      left_filter:
+                        all_of:
+                          - kind: digimon
+                          - of: you
+                          - dna_field_pair: { role: first, result: dna_card }
+                      right_filter:
+                        all_of:
+                          - kind: digimon
+                          - of: you
+                          - dna_field_pair: { role: second, result: dna_card, first: dna_a }
+                      bind_left_as: dna_a
+                      bind_right_as: dna_b
+                      prompt: "Select 2 of your Digimon to DNA digivolve into [Shakkoumon]"
+                      optional: true
+                  - if:
+                      condition: { binding_present: dna_a }
+                      then:
+                        - effect_initiated_dna_digivolve:
+                            target_a: dna_a
+                            target_b: dna_b
+                            from_hand: dna_card
+                            cost: printed
+                            ignore_requirements: false

@@ -402,11 +402,29 @@ pub fn lower_for_kind_with_clause_index(
         // engine timing remains broad for native observers and scheduled
         // processing; only the printed DSL clause gets this qualifier.
         let end_of_attack_carrier = engine_timing == EffectTiming::EndOfAttack;
-        if trigger_if.is_some() || security_check_gate.is_some() || end_of_attack_carrier {
+        // CR 4.3 §4-7-8 / DCGO OnDigivolutionCardDiscarded: rule-trashed
+        // digivolution cards from a departing host (bounce to hand/deck,
+        // security placement, absorb-leave) are not trashed by an effect and
+        // must not trigger printed "When effects trash..." DSL clauses.
+        let source_trash_rejects_rule =
+            engine_timing == EffectTiming::OnDigivolutionCardTrashed;
+        if trigger_if.is_some()
+            || security_check_gate.is_some()
+            || end_of_attack_carrier
+            || source_trash_rejects_rule
+        {
             builder = builder.trigger_qualifier(move |rctx| {
                 if end_of_attack_carrier
                     && (rctx.source_permanent.is_none()
                         || rctx.event_permanent() != rctx.source_permanent)
+                {
+                    return false;
+                }
+                if source_trash_rejects_rule
+                    && matches!(
+                        rctx.event_cause(),
+                        Some(crate::trigger_context::EventCause::Rule)
+                    )
                 {
                     return false;
                 }
@@ -853,6 +871,7 @@ pub(crate) fn body_first_step_is_declinable(body: &[CompiledStep]) -> bool {
         | CompiledStep::SelectReveal { optional, .. }
         | CompiledStep::SelectSecurity { optional, .. }
         | CompiledStep::SelectOwnPermanent { optional, .. }
+        | CompiledStep::SelectOwnBreedingPermanent { optional, .. }
         | CompiledStep::SelectOpponentPermanent { optional, .. }
         | CompiledStep::SelectAnyPermanent { optional, .. }
         | CompiledStep::SelectMaterial { optional, .. }
@@ -998,7 +1017,8 @@ pub(crate) fn first_step_candidate_guard(
             Some(Box::new(move |rctx| {
                 players_for_compiled_ref(of, rctx).into_iter().any(|p| {
                     rctx.game.player(p).hand.iter().any(|card| {
-                        eval_predicate(&filter, rctx, PredicateSubject::Card(card.handle()))
+                        rctx.cost_target_card != Some(card.handle())
+                            && eval_predicate(&filter, rctx, PredicateSubject::Card(card.handle()))
                     })
                 })
             }))

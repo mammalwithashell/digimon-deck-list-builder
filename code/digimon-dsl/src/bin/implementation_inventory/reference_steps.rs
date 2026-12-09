@@ -1738,6 +1738,54 @@ impl Walk for digimon_dsl::step::StepSpec {
                 c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("PlayToBreedingFromTrash"));
                 value.walk(c, &format!("{}@PlayToBreedingFromTrash.0", path), role);
             }
+            digimon_dsl::step::StepSpec::FlipTopFaceUpSecurityFaceDown(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("FlipTopFaceUpSecurityFaceDown"));
+                value.walk(c, &format!("{}@FlipTopFaceUpSecurityFaceDown.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::FlipTopFaceUpSecurityFaceDownAndCancelReplacement(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("FlipTopFaceUpSecurityFaceDownAndCancelReplacement"));
+                value.walk(c, &format!("{}@FlipTopFaceUpSecurityFaceDownAndCancelReplacement.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::ReturnSelectedMaterialsToDeck(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("ReturnSelectedMaterialsToDeck"));
+                value.walk(c, &format!("{}@ReturnSelectedMaterialsToDeck.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::PlaySelfFromHand(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("PlaySelfFromHand"));
+                value.walk(c, &format!("{}@PlaySelfFromHand.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::CancelAllMatchingLeaves(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("CancelAllMatchingLeaves"));
+                value.walk(c, &format!("{}@CancelAllMatchingLeaves.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::ReturnSelfFromTrashToDeck(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("ReturnSelfFromTrashToDeck"));
+                value.walk(c, &format!("{}@ReturnSelfFromTrashToDeck.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::TrashSelfFromSecurityAndCancelReplacement(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("TrashSelfFromSecurityAndCancelReplacement"));
+                value.walk(c, &format!("{}@TrashSelfFromSecurityAndCancelReplacement.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::TrashBreedingSelfAndCancelReplacement(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("TrashBreedingSelfAndCancelReplacement"));
+                value.walk(c, &format!("{}@TrashBreedingSelfAndCancelReplacement.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::MoveBreedingSelfAndCancelAllMatchingLeaves(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("MoveBreedingSelfAndCancelAllMatchingLeaves"));
+                value.walk(c, &format!("{}@MoveBreedingSelfAndCancelAllMatchingLeaves.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::TrashHandList(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("TrashHandList"));
+                value.walk(c, &format!("{}@TrashHandList.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::ScheduleDeleteAllPlayedAtTurnEnd(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("ScheduleDeleteAllPlayedAtTurnEnd"));
+                value.walk(c, &format!("{}@ScheduleDeleteAllPlayedAtTurnEnd.0", path), role);
+            }
+            digimon_dsl::step::StepSpec::GrantKeywordToAllPlayed(value) => {
+                c.node(path, "digimon_dsl::step::StepSpec", "VARIANT", serde_json::json!("GrantKeywordToAllPlayed"));
+                value.walk(c, &format!("{}@GrantKeywordToAllPlayed.0", path), role);
+            }
 }
     }
 }
@@ -2242,10 +2290,11 @@ impl Walk for digimon_dsl::step::TrashBottomSourcesArgs {
             "COMPOSITE",
             serde_json::Value::Null,
         );
-        let digimon_dsl::step::TrashBottomSourcesArgs { target, count, bind_trashed_as } = self;
+        let digimon_dsl::step::TrashBottomSourcesArgs { target, count, bind_trashed_as, filter } = self;
         target.walk(c, &format!("{}.target", path), "EXISTING_INSTANCE_BINDING");
         count.walk(c, &format!("{}.count", path), "UNCLASSIFIED_STRING");
         bind_trashed_as.walk(c, &format!("{}.bind_trashed_as", path), "NEW_INSTANCE_BINDING");
+        filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::step::PermanentProperty {
@@ -3070,7 +3119,9 @@ impl Walk for digimon_dsl::step::PlaceOnSecurityArgs {
             include_sources,
             to_owner,
             bind_placed_as,
+            all_matching,
         } = self;
+        all_matching.walk(c, &format!("{}.all_matching", path), "UNCLASSIFIED_STRING");
         source.walk(c, &format!("{}.source", path), "EXISTING_INSTANCE_BINDING");
         of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
         position.walk(c, &format!("{}.position", path), "UNCLASSIFIED_STRING");
@@ -3342,7 +3393,9 @@ impl Walk for digimon_dsl::step::PlaceAsBottomSourceArgs {
             target,
             face_down,
             bind_placed_as,
+            all_matching,
         } = self;
+        all_matching.walk(c, &format!("{}.all_matching", path), "UNCLASSIFIED_STRING");
         source.walk(c, &format!("{}.source", path), "EXISTING_INSTANCE_BINDING");
         target.walk(c, &format!("{}.target", path), "EXISTING_INSTANCE_BINDING");
         face_down.walk(c, &format!("{}.face_down", path), "UNCLASSIFIED_STRING");
@@ -3380,7 +3433,9 @@ impl Walk for digimon_dsl::step::PlaceAsTopSourceArgs {
             source,
             target,
             face_down,
+            bind_placed_as,
         } = self;
+        bind_placed_as.walk(c, &format!("{}.bind_placed_as", path), "BINDING_DEFINITION");
         source.walk(c, &format!("{}.source", path), "EXISTING_INSTANCE_BINDING");
         target.walk(c, &format!("{}.target", path), "EXISTING_INSTANCE_BINDING");
         face_down.walk(c, &format!("{}.face_down", path), "UNCLASSIFIED_STRING");
@@ -3913,7 +3968,9 @@ impl Walk for digimon_dsl::step::EffectDigivolveArgs {
             cost,
             ignore_requirements,
             ignore_level,
+            source_treated_as,
         } = self;
+        source_treated_as.walk(c, &format!("{}.source_treated_as", path), "UNCLASSIFIED_STRING");
         target.walk(c, &format!("{}.target", path), "EXISTING_INSTANCE_BINDING");
         from_hand.walk(c, &format!("{}.from_hand", path), "UNCLASSIFIED_STRING");
         source.walk(c, &format!("{}.source", path), "EXISTING_INSTANCE_BINDING");
@@ -4756,7 +4813,9 @@ impl Walk for digimon_dsl::step::SelectOpponentSourcesArgs {
             bind_as,
             prompt,
             then,
+            include_tamers,
         } = self;
+        include_tamers.walk(c, &format!("{}.include_tamers", path), "UNCLASSIFIED_STRING");
         target.walk(c, &format!("{}.target", path), "EXISTING_INSTANCE_BINDING");
         filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
         min.walk(c, &format!("{}.min", path), "UNCLASSIFIED_STRING");
@@ -4860,6 +4919,12 @@ impl Walk for digimon_dsl::step::ZoneCardZone {
                 "ENUM_SCALAR",
                 serde_json::json!("LinkCards"),
             ),
+            digimon_dsl::step::ZoneCardZone::SelfMaterials => c.node(
+                path,
+                "digimon_dsl::step::ZoneCardZone",
+                "ENUM_SCALAR",
+                serde_json::json!("SelfMaterials"),
+            ),
         }
     }
 }
@@ -4880,11 +4945,13 @@ impl Walk for digimon_dsl::step::SelectZoneCardsArgs {
             optional_zero,
             distinct_by,
             play_cost_budget,
+            exact_level_sum,
             exclude,
             bind_as,
             prompt,
             prompt_key,
         } = self;
+        exact_level_sum.walk(c, &format!("{}.exact_level_sum", path), "UNCLASSIFIED_STRING");
         of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
         zones.walk(c, &format!("{}.zones", path), "UNCLASSIFIED_STRING");
         filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
@@ -5395,6 +5462,12 @@ impl Walk for digimon_dsl::step::DeleteTurnBoundary {
                 "ENUM_SCALAR",
                 serde_json::json!("OpponentsTurn"),
             ),
+            digimon_dsl::step::DeleteTurnBoundary::ControllerTurn => c.node(
+                path,
+                "digimon_dsl::step::DeleteTurnBoundary",
+                "ENUM_SCALAR",
+                serde_json::json!("ControllerTurn"),
+            ),
         }
     }
 }
@@ -5672,7 +5745,7 @@ digimon_dsl::compiled::CompiledStep::TrashFromTop{of,count,count_fn} => { c.node
 digimon_dsl::compiled::CompiledStep::AddToHandFromDeck{of,card} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("AddToHandFromDeck"));of.walk(c, &format!("{}.of", &format!("{}@AddToHandFromDeck",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@AddToHandFromDeck",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::AddToHandFromTrash{of,card} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("AddToHandFromTrash"));of.walk(c, &format!("{}.of", &format!("{}@AddToHandFromTrash",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@AddToHandFromTrash",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::AddToHandFromSecurity{of,card} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("AddToHandFromSecurity"));of.walk(c, &format!("{}.of", &format!("{}@AddToHandFromSecurity",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@AddToHandFromSecurity",path)), "EXISTING_INSTANCE_BINDING");},
-digimon_dsl::compiled::CompiledStep::PlaySecurityCard{of,card} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaySecurityCard"));of.walk(c, &format!("{}.of", &format!("{}@PlaySecurityCard",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@PlaySecurityCard",path)), "EXISTING_INSTANCE_BINDING");},
+digimon_dsl::compiled::CompiledStep::PlaySecurityCard{of,card,cost_delta,bind_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaySecurityCard"));of.walk(c, &format!("{}.of", &format!("{}@PlaySecurityCard",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@PlaySecurityCard",path)), "EXISTING_INSTANCE_BINDING");cost_delta.walk(c, &format!("{}@PlaySecurityCard.cost_delta",path), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}@PlaySecurityCard.bind_as",path), "BINDING_DEFINITION");},
 digimon_dsl::compiled::CompiledStep::TrashSelectedSecurity{of,card} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashSelectedSecurity"));of.walk(c, &format!("{}.of", &format!("{}@TrashSelectedSecurity",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@TrashSelectedSecurity",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::ReturnSelectedSecurityToDeck{of,card,position} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ReturnSelectedSecurityToDeck"));of.walk(c, &format!("{}.of", &format!("{}@ReturnSelectedSecurityToDeck",path)), "UNCLASSIFIED_STRING");card.walk(c, &format!("{}.card", &format!("{}@ReturnSelectedSecurityToDeck",path)), "EXISTING_INSTANCE_BINDING");position.walk(c, &format!("{}.position", &format!("{}@ReturnSelectedSecurityToDeck",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::ReturnTopSecurityToDeck{of,position} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ReturnTopSecurityToDeck"));of.walk(c, &format!("{}.of", &format!("{}@ReturnTopSecurityToDeck",path)), "UNCLASSIFIED_STRING");position.walk(c, &format!("{}.position", &format!("{}@ReturnTopSecurityToDeck",path)), "UNCLASSIFIED_STRING");},
@@ -5716,10 +5789,10 @@ digimon_dsl::compiled::CompiledStep::DeDigivolve{target,amount,amount_fn,stop_at
 digimon_dsl::compiled::CompiledStep::PlaceOnSecurity{of,source,position,face_up} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceOnSecurity"));of.walk(c, &format!("{}.of", &format!("{}@PlaceOnSecurity",path)), "UNCLASSIFIED_STRING");source.walk(c, &format!("{}.source", &format!("{}@PlaceOnSecurity",path)), "EXISTING_INSTANCE_BINDING");position.walk(c, &format!("{}.position", &format!("{}@PlaceOnSecurity",path)), "UNCLASSIFIED_STRING");face_up.walk(c, &format!("{}.face_up", &format!("{}@PlaceOnSecurity",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::PlayToken{controller,token_name,bind_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlayToken"));controller.walk(c, &format!("{}.controller", &format!("{}@PlayToken",path)), "UNCLASSIFIED_STRING");token_name.walk(c, &format!("{}.token_name", &format!("{}@PlayToken",path)), "TOKEN_CONSTRUCTION");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@PlayToken",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::PlaceAsBottomSource{source,target,face_down,bind_placed_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceAsBottomSource"));source.walk(c, &format!("{}.source", &format!("{}@PlaceAsBottomSource",path)), "EXISTING_INSTANCE_BINDING");target.walk(c, &format!("{}.target", &format!("{}@PlaceAsBottomSource",path)), "EXISTING_INSTANCE_BINDING");face_down.walk(c, &format!("{}.face_down", &format!("{}@PlaceAsBottomSource",path)), "UNCLASSIFIED_STRING");bind_placed_as.walk(c, &format!("{}.bind_placed_as", &format!("{}@PlaceAsBottomSource",path)), "BINDING_DEFINITION");},
-digimon_dsl::compiled::CompiledStep::PlaceAsTopSource{source,target,face_down} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceAsTopSource"));source.walk(c, &format!("{}.source", &format!("{}@PlaceAsTopSource",path)), "EXISTING_INSTANCE_BINDING");target.walk(c, &format!("{}.target", &format!("{}@PlaceAsTopSource",path)), "EXISTING_INSTANCE_BINDING");face_down.walk(c, &format!("{}.face_down", &format!("{}@PlaceAsTopSource",path)), "UNCLASSIFIED_STRING");},
+digimon_dsl::compiled::CompiledStep::PlaceAsTopSource{source,target,face_down,bind_placed_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceAsTopSource"));source.walk(c, &format!("{}.source", &format!("{}@PlaceAsTopSource",path)), "EXISTING_INSTANCE_BINDING");target.walk(c, &format!("{}.target", &format!("{}@PlaceAsTopSource",path)), "EXISTING_INSTANCE_BINDING");face_down.walk(c, &format!("{}.face_down", &format!("{}@PlaceAsTopSource",path)), "UNCLASSIFIED_STRING");bind_placed_as.walk(c, &format!("{}@PlaceAsTopSource.bind_placed_as",path), "BINDING_DEFINITION");},
 digimon_dsl::compiled::CompiledStep::PlaceTopSourceAsBottom{target} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceTopSourceAsBottom"));target.walk(c, &format!("{}.target", &format!("{}@PlaceTopSourceAsBottom",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::TrashTopSource{target} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashTopSource"));target.walk(c, &format!("{}.target", &format!("{}@TrashTopSource",path)), "EXISTING_INSTANCE_BINDING");},
-digimon_dsl::compiled::CompiledStep::TrashBottomSources{target,count,bind_trashed_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashBottomSources"));target.walk(c, &format!("{}.target", &format!("{}@TrashBottomSources",path)), "EXISTING_INSTANCE_BINDING");count.walk(c, &format!("{}.count", &format!("{}@TrashBottomSources",path)), "UNCLASSIFIED_STRING");bind_trashed_as.walk(c, &format!("{}.bind_trashed_as", &format!("{}@TrashBottomSources",path)), "NEW_INSTANCE_BINDING");},
+digimon_dsl::compiled::CompiledStep::TrashBottomSources{target,count,bind_trashed_as,filter} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashBottomSources"));target.walk(c, &format!("{}.target", &format!("{}@TrashBottomSources",path)), "EXISTING_INSTANCE_BINDING");count.walk(c, &format!("{}.count", &format!("{}@TrashBottomSources",path)), "UNCLASSIFIED_STRING");bind_trashed_as.walk(c, &format!("{}.bind_trashed_as", &format!("{}@TrashBottomSources",path)), "NEW_INSTANCE_BINDING");filter.walk(c, &format!("{}@TrashBottomSources.filter",path), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::TrashAllSources{target} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashAllSources"));target.walk(c, &format!("{}.target", &format!("{}@TrashAllSources",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::TrashBottomFaceDownSourceUnderTamer{of,optional,continue_on_decline,bind_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashBottomFaceDownSourceUnderTamer"));of.walk(c, &format!("{}.of", &format!("{}@TrashBottomFaceDownSourceUnderTamer",path)), "UNCLASSIFIED_STRING");optional.walk(c, &format!("{}.optional", &format!("{}@TrashBottomFaceDownSourceUnderTamer",path)), "UNCLASSIFIED_STRING");continue_on_decline.walk(c, &format!("{}.continue_on_decline", &format!("{}@TrashBottomFaceDownSourceUnderTamer",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@TrashBottomFaceDownSourceUnderTamer",path)), "BINDING_DEFINITION");},
 digimon_dsl::compiled::CompiledStep::TrashBottomFaceDownSourcesUnderTamers{of,count} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashBottomFaceDownSourcesUnderTamers"));of.walk(c, &format!("{}.of", &format!("{}@TrashBottomFaceDownSourcesUnderTamers",path)), "UNCLASSIFIED_STRING");count.walk(c, &format!("{}.count", &format!("{}@TrashBottomFaceDownSourcesUnderTamers",path)), "UNCLASSIFIED_STRING");},
@@ -5757,7 +5830,7 @@ digimon_dsl::compiled::CompiledStep::PlayFromMaterials{target,source_index,cost_
 },
 digimon_dsl::compiled::CompiledStep::PlaySelectedSourcesFree{source_refs} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaySelectedSourcesFree"));source_refs.walk(c, &format!("{}.source_refs", &format!("{}@PlaySelectedSourcesFree",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::PlayUnderTamerSource{source_refs,cost_delta,bind_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlayUnderTamerSource"));source_refs.walk(c, &format!("{}.source_refs", &format!("{}@PlayUnderTamerSource",path)), "EXISTING_INSTANCE_BINDING");cost_delta.walk(c, &format!("{}.cost_delta", &format!("{}@PlayUnderTamerSource",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@PlayUnderTamerSource",path)), "EXISTING_INSTANCE_BINDING");},
-digimon_dsl::compiled::CompiledStep::EffectInitiatedDigivolve{target,from_hand,cost,ignore_requirements,ignore_level} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("EffectInitiatedDigivolve"));target.walk(c, &format!("{}.target", &format!("{}@EffectInitiatedDigivolve",path)), "EXISTING_INSTANCE_BINDING");from_hand.walk(c, &format!("{}.from_hand", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");cost.walk(c, &format!("{}.cost", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");ignore_requirements.walk(c, &format!("{}.ignore_requirements", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");ignore_level.walk(c, &format!("{}.ignore_level", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");},
+digimon_dsl::compiled::CompiledStep::EffectInitiatedDigivolve{target,from_hand,cost,ignore_requirements,ignore_level,source_treated_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("EffectInitiatedDigivolve"));target.walk(c, &format!("{}.target", &format!("{}@EffectInitiatedDigivolve",path)), "EXISTING_INSTANCE_BINDING");from_hand.walk(c, &format!("{}.from_hand", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");cost.walk(c, &format!("{}.cost", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");ignore_requirements.walk(c, &format!("{}.ignore_requirements", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");ignore_level.walk(c, &format!("{}.ignore_level", &format!("{}@EffectInitiatedDigivolve",path)), "UNCLASSIFIED_STRING");source_treated_as.walk(c, &format!("{}@EffectInitiatedDigivolve.source_treated_as",path), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::AppFuse{from_zone,result_filter,optional,bind_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("AppFuse"));from_zone.walk(c, &format!("{}.from_zone", &format!("{}@AppFuse",path)), "UNCLASSIFIED_STRING");result_filter.walk(c, &format!("{}.result_filter", &format!("{}@AppFuse",path)), "UNCLASSIFIED_STRING");optional.walk(c, &format!("{}.optional", &format!("{}@AppFuse",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@AppFuse",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::EffectInitiatedDnaDigivolve{target_a,target_b,from_hand,cost,ignore_requirements,bind_as} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("EffectInitiatedDnaDigivolve"));target_a.walk(c, &format!("{}.target_a", &format!("{}@EffectInitiatedDnaDigivolve",path)), "UNCLASSIFIED_STRING");target_b.walk(c, &format!("{}.target_b", &format!("{}@EffectInitiatedDnaDigivolve",path)), "UNCLASSIFIED_STRING");from_hand.walk(c, &format!("{}.from_hand", &format!("{}@EffectInitiatedDnaDigivolve",path)), "UNCLASSIFIED_STRING");cost.walk(c, &format!("{}.cost", &format!("{}@EffectInitiatedDnaDigivolve",path)), "UNCLASSIFIED_STRING");ignore_requirements.walk(c, &format!("{}.ignore_requirements", &format!("{}@EffectInitiatedDnaDigivolve",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@EffectInitiatedDnaDigivolve",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::EffectInitiatedDnaDigivolveHandPartner{target,hand_partner,from_hand,cost,ignore_requirements} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("EffectInitiatedDnaDigivolveHandPartner"));target.walk(c, &format!("{}.target", &format!("{}@EffectInitiatedDnaDigivolveHandPartner",path)), "EXISTING_INSTANCE_BINDING");hand_partner.walk(c, &format!("{}.hand_partner", &format!("{}@EffectInitiatedDnaDigivolveHandPartner",path)), "UNCLASSIFIED_STRING");from_hand.walk(c, &format!("{}.from_hand", &format!("{}@EffectInitiatedDnaDigivolveHandPartner",path)), "UNCLASSIFIED_STRING");cost.walk(c, &format!("{}.cost", &format!("{}@EffectInitiatedDnaDigivolveHandPartner",path)), "UNCLASSIFIED_STRING");ignore_requirements.walk(c, &format!("{}.ignore_requirements", &format!("{}@EffectInitiatedDnaDigivolveHandPartner",path)), "UNCLASSIFIED_STRING");},
@@ -5771,7 +5844,9 @@ digimon_dsl::compiled::CompiledStep::PlaceSelfAtSecurity{position,face_up} => { 
 digimon_dsl::compiled::CompiledStep::PlaceSelfOptionAtSecurity{position,face_up} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceSelfOptionAtSecurity"));position.walk(c, &format!("{}.position", &format!("{}@PlaceSelfOptionAtSecurity",path)), "UNCLASSIFIED_STRING");face_up.walk(c, &format!("{}.face_up", &format!("{}@PlaceSelfOptionAtSecurity",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::PlacePermanentBottomSecurityAndCancelReplacement{of,target,
             to_owner,
-        } => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlacePermanentBottomSecurityAndCancelReplacement"));of.walk(c, &format!("{}.of", &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement",path)), "UNCLASSIFIED_STRING");target.walk(c, &format!("{}.target", &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement",path)), "EXISTING_INSTANCE_BINDING");to_owner.walk(c, &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement.to_owner", path), "UNCLASSIFIED_STRING");
+            face_up,
+            all_matching,
+        } => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlacePermanentBottomSecurityAndCancelReplacement"));of.walk(c, &format!("{}.of", &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement",path)), "UNCLASSIFIED_STRING");target.walk(c, &format!("{}.target", &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement",path)), "EXISTING_INSTANCE_BINDING");to_owner.walk(c, &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement.to_owner", path), "UNCLASSIFIED_STRING");face_up.walk(c, &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement.face_up", path), "UNCLASSIFIED_STRING");all_matching.walk(c, &format!("{}@PlacePermanentBottomSecurityAndCancelReplacement.all_matching", path), "UNCLASSIFIED_STRING");
 },
 digimon_dsl::compiled::CompiledStep::PlacePermanentOnSecurity{of,target,position,face_up,to_owner,bind_placed_as,result_receipt} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlacePermanentOnSecurity"));of.walk(c, &format!("{}.of", &format!("{}@PlacePermanentOnSecurity",path)), "UNCLASSIFIED_STRING");target.walk(c, &format!("{}.target", &format!("{}@PlacePermanentOnSecurity",path)), "EXISTING_INSTANCE_BINDING");position.walk(c, &format!("{}.position", &format!("{}@PlacePermanentOnSecurity",path)), "UNCLASSIFIED_STRING");face_up.walk(c, &format!("{}.face_up", &format!("{}@PlacePermanentOnSecurity",path)), "UNCLASSIFIED_STRING");to_owner.walk(c, &format!("{}.to_owner", &format!("{}@PlacePermanentOnSecurity",path)), "UNCLASSIFIED_STRING");bind_placed_as.walk(c, &format!("{}.bind_placed_as", &format!("{}@PlacePermanentOnSecurity",path)), "BINDING_DEFINITION");result_receipt.walk(c,&format!("{}@PlacePermanentOnSecurity.result_receipt",path),"EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::PlacePermanentOnSecurityAndHandleReplacement{of,target,position,face_up} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlacePermanentOnSecurityAndHandleReplacement"));of.walk(c, &format!("{}.of", &format!("{}@PlacePermanentOnSecurityAndHandleReplacement",path)), "UNCLASSIFIED_STRING");target.walk(c, &format!("{}.target", &format!("{}@PlacePermanentOnSecurityAndHandleReplacement",path)), "EXISTING_INSTANCE_BINDING");position.walk(c, &format!("{}.position", &format!("{}@PlacePermanentOnSecurityAndHandleReplacement",path)), "UNCLASSIFIED_STRING");face_up.walk(c, &format!("{}.face_up", &format!("{}@PlacePermanentOnSecurityAndHandleReplacement",path)), "UNCLASSIFIED_STRING");},
@@ -5822,9 +5897,9 @@ digimon_dsl::compiled::CompiledStep::SelectMaterials{of_permanent,max,filter,uni
 require_max.walk(c, &format!("{}@SelectMaterials.require_max", path), "UNCLASSIFIED_STRING");
 },
 digimon_dsl::compiled::CompiledStep::SelectOwnSources{target,filter,min,max,bind_as,prompt,then} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("SelectOwnSources"));target.walk(c, &format!("{}.target", &format!("{}@SelectOwnSources",path)), "EXISTING_INSTANCE_BINDING");filter.walk(c, &format!("{}.filter", &format!("{}@SelectOwnSources",path)), "UNCLASSIFIED_STRING");min.walk(c, &format!("{}.min", &format!("{}@SelectOwnSources",path)), "UNCLASSIFIED_STRING");max.walk(c, &format!("{}.max", &format!("{}@SelectOwnSources",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@SelectOwnSources",path)), "EXISTING_INSTANCE_BINDING");prompt.walk(c, &format!("{}.prompt", &format!("{}@SelectOwnSources",path)), "METADATA_NO_EXECUTABLE_REFERENCE");then.walk(c, &format!("{}.then", &format!("{}@SelectOwnSources",path)), "UNCLASSIFIED_STRING");},
-digimon_dsl::compiled::CompiledStep::SelectOpponentSources{target,filter,min,max,clamp_to_available,bind_as,prompt,then} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("SelectOpponentSources"));target.walk(c, &format!("{}.target", &format!("{}@SelectOpponentSources",path)), "EXISTING_INSTANCE_BINDING");filter.walk(c, &format!("{}.filter", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");min.walk(c, &format!("{}.min", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");max.walk(c, &format!("{}.max", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");clamp_to_available.walk(c, &format!("{}.clamp_to_available", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@SelectOpponentSources",path)), "EXISTING_INSTANCE_BINDING");prompt.walk(c, &format!("{}.prompt", &format!("{}@SelectOpponentSources",path)), "METADATA_NO_EXECUTABLE_REFERENCE");then.walk(c, &format!("{}.then", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");},
+digimon_dsl::compiled::CompiledStep::SelectOpponentSources{target,filter,min,max,clamp_to_available,bind_as,prompt,then,include_tamers} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("SelectOpponentSources"));target.walk(c, &format!("{}.target", &format!("{}@SelectOpponentSources",path)), "EXISTING_INSTANCE_BINDING");filter.walk(c, &format!("{}.filter", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");min.walk(c, &format!("{}.min", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");max.walk(c, &format!("{}.max", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");clamp_to_available.walk(c, &format!("{}.clamp_to_available", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@SelectOpponentSources",path)), "EXISTING_INSTANCE_BINDING");prompt.walk(c, &format!("{}.prompt", &format!("{}@SelectOpponentSources",path)), "METADATA_NO_EXECUTABLE_REFERENCE");then.walk(c, &format!("{}.then", &format!("{}@SelectOpponentSources",path)), "UNCLASSIFIED_STRING");include_tamers.walk(c, &format!("{}@SelectOpponentSources.include_tamers",path), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::SelectOpponentDpBudget{dp_budget,min_picks,filter,bind_as,prompt,then,deletion_cap} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("SelectOpponentDpBudget"));dp_budget.walk(c, &format!("{}.dp_budget", &format!("{}@SelectOpponentDpBudget",path)), "UNCLASSIFIED_STRING");min_picks.walk(c, &format!("{}.min_picks", &format!("{}@SelectOpponentDpBudget",path)), "UNCLASSIFIED_STRING");filter.walk(c, &format!("{}.filter", &format!("{}@SelectOpponentDpBudget",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@SelectOpponentDpBudget",path)), "EXISTING_INSTANCE_BINDING");prompt.walk(c, &format!("{}.prompt", &format!("{}@SelectOpponentDpBudget",path)), "METADATA_NO_EXECUTABLE_REFERENCE");then.walk(c, &format!("{}.then", &format!("{}@SelectOpponentDpBudget",path)), "UNCLASSIFIED_STRING");deletion_cap.walk(c, &format!("{}.deletion_cap", &format!("{}@SelectOpponentDpBudget",path)), "UNCLASSIFIED_STRING");},
-digimon_dsl::compiled::CompiledStep::SelectZoneCards{of,zones,filter,min,max,optional_zero,distinct_by,play_cost_budget,exclude,bind_as,prompt} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("SelectZoneCards"));of.walk(c, &format!("{}.of", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");zones.walk(c, &format!("{}.zones", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");filter.walk(c, &format!("{}.filter", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");min.walk(c, &format!("{}.min", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");max.walk(c, &format!("{}.max", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");optional_zero.walk(c, &format!("{}.optional_zero", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");distinct_by.walk(c, &format!("{}.distinct_by", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");play_cost_budget.walk(c, &format!("{}.play_cost_budget", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");exclude.walk(c, &format!("{}.exclude", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@SelectZoneCards",path)), "EXISTING_INSTANCE_BINDING");prompt.walk(c, &format!("{}.prompt", &format!("{}@SelectZoneCards",path)), "METADATA_NO_EXECUTABLE_REFERENCE");},
+digimon_dsl::compiled::CompiledStep::SelectZoneCards{of,zones,filter,min,max,optional_zero,distinct_by,play_cost_budget,exact_level_sum,exclude,bind_as,prompt} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("SelectZoneCards"));of.walk(c, &format!("{}.of", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");zones.walk(c, &format!("{}.zones", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");filter.walk(c, &format!("{}.filter", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");min.walk(c, &format!("{}.min", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");max.walk(c, &format!("{}.max", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");optional_zero.walk(c, &format!("{}.optional_zero", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");distinct_by.walk(c, &format!("{}.distinct_by", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");play_cost_budget.walk(c, &format!("{}.play_cost_budget", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");exact_level_sum.walk(c, &format!("{}@SelectZoneCards.exact_level_sum",path), "UNCLASSIFIED_STRING");exclude.walk(c, &format!("{}.exclude", &format!("{}@SelectZoneCards",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@SelectZoneCards",path)), "EXISTING_INSTANCE_BINDING");prompt.walk(c, &format!("{}.prompt", &format!("{}@SelectZoneCards",path)), "METADATA_NO_EXECUTABLE_REFERENCE");},
 digimon_dsl::compiled::CompiledStep::PlayCardsFree{cards} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlayCardsFree"));cards.walk(c, &format!("{}.cards", &format!("{}@PlayCardsFree",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::PlaceCardsAsBottomSources{cards,target} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceCardsAsBottomSources"));cards.walk(c, &format!("{}.cards", &format!("{}@PlaceCardsAsBottomSources",path)), "UNCLASSIFIED_STRING");target.walk(c, &format!("{}.target", &format!("{}@PlaceCardsAsBottomSources",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::PlaceCardsAsTopSources{cards,target} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlaceCardsAsTopSources"));cards.walk(c, &format!("{}.cards", &format!("{}@PlaceCardsAsTopSources",path)), "UNCLASSIFIED_STRING");target.walk(c, &format!("{}.target", &format!("{}@PlaceCardsAsTopSources",path)), "EXISTING_INSTANCE_BINDING");},
@@ -5851,7 +5926,7 @@ digimon_dsl::compiled::CompiledStep::If{condition,then,else_branch} => { c.node(
 digimon_dsl::compiled::CompiledStep::ForEach{over,bind_as,body} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ForEach"));over.walk(c, &format!("{}.over", &format!("{}@ForEach",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@ForEach",path)), "EXISTING_INSTANCE_BINDING");body.walk(c, &format!("{}.body", &format!("{}@ForEach",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::PerSelected{selection,bind_as,body} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PerSelected"));selection.walk(c, &format!("{}.selection", &format!("{}@PerSelected",path)), "EXISTING_INSTANCE_BINDING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@PerSelected",path)), "EXISTING_INSTANCE_BINDING");body.walk(c, &format!("{}.body", &format!("{}@PerSelected",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::ScheduleDelayed{when,body} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ScheduleDelayed"));when.walk(c, &format!("{}.when", &format!("{}@ScheduleDelayed",path)), "UNCLASSIFIED_STRING");body.walk(c, &format!("{}.body", &format!("{}@ScheduleDelayed",path)), "UNCLASSIFIED_STRING");},
-digimon_dsl::compiled::CompiledStep::ScheduleDeletePlayedAtTurnEnd{binding,at_opponents_turn} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ScheduleDeletePlayedAtTurnEnd"));binding.walk(c, &format!("{}.binding", &format!("{}@ScheduleDeletePlayedAtTurnEnd",path)), "EXISTING_INSTANCE_BINDING");at_opponents_turn.walk(c, &format!("{}.at_opponents_turn", &format!("{}@ScheduleDeletePlayedAtTurnEnd",path)), "UNCLASSIFIED_STRING");},
+digimon_dsl::compiled::CompiledStep::ScheduleDeletePlayedAtTurnEnd{binding,at_opponents_turn,at_controller_turn} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ScheduleDeletePlayedAtTurnEnd"));binding.walk(c, &format!("{}.binding", &format!("{}@ScheduleDeletePlayedAtTurnEnd",path)), "EXISTING_INSTANCE_BINDING");at_opponents_turn.walk(c, &format!("{}.at_opponents_turn", &format!("{}@ScheduleDeletePlayedAtTurnEnd",path)), "UNCLASSIFIED_STRING");at_controller_turn.walk(c, &format!("{}@ScheduleDeletePlayedAtTurnEnd.at_controller_turn",path), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::PlaceSelfAsDelayOption => c.node(path,"digimon_dsl::compiled::CompiledStep","ENUM_SCALAR",serde_json::json!("PlaceSelfAsDelayOption")),
 digimon_dsl::compiled::CompiledStep::LinkToOwnDigimon{optional,free,filter} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("LinkToOwnDigimon"));optional.walk(c, &format!("{}.optional", &format!("{}@LinkToOwnDigimon",path)), "UNCLASSIFIED_STRING");free.walk(c, &format!("{}.free", &format!("{}@LinkToOwnDigimon",path)), "UNCLASSIFIED_STRING");filter.walk(c, &format!("{}.filter", &format!("{}@LinkToOwnDigimon",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::ReduceLinkCost{amount} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ReduceLinkCost"));amount.walk(c, &format!("{}.amount", &format!("{}@ReduceLinkCost",path)), "UNCLASSIFIED_STRING");},
@@ -6015,17 +6090,19 @@ digimon_dsl::compiled::CompiledStep::MayDnaDigivolveNow{anchor,partner_filter,ta
                 target_breeding.walk(c, &format!("{}@FieldSourceCaptured.target_breeding", path), "UNCLASSIFIED_STRING");
                 face_down.walk(c, &format!("{}@FieldSourceCaptured.face_down", path), "UNCLASSIFIED_STRING");
             }
-            digimon_dsl::compiled::CompiledStep::SecurityPlayCaptured { receipt, player, card } => {
+            digimon_dsl::compiled::CompiledStep::SecurityPlayCaptured { receipt, player, card, cost_delta } => {
                 c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("SecurityPlayCaptured"));
                 receipt.walk(c, &format!("{}@SecurityPlayCaptured.receipt", path), "UNCLASSIFIED_STRING");
                 player.walk(c, &format!("{}@SecurityPlayCaptured.player", path), "UNCLASSIFIED_STRING");
                 card.walk(c, &format!("{}@SecurityPlayCaptured.card", path), "UNCLASSIFIED_STRING");
+                cost_delta.walk(c, &format!("{}@SecurityPlayCaptured.cost_delta", path), "UNCLASSIFIED_STRING");
             }
-            digimon_dsl::compiled::CompiledStep::SecurityPlayFinalize { receipt, player, card } => {
+            digimon_dsl::compiled::CompiledStep::SecurityPlayFinalize { receipt, player, card, bind_as } => {
                 c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("SecurityPlayFinalize"));
                 receipt.walk(c, &format!("{}@SecurityPlayFinalize.receipt", path), "UNCLASSIFIED_STRING");
                 player.walk(c, &format!("{}@SecurityPlayFinalize.player", path), "UNCLASSIFIED_STRING");
                 card.walk(c, &format!("{}@SecurityPlayFinalize.card", path), "UNCLASSIFIED_STRING");
+                bind_as.walk(c, &format!("{}@SecurityPlayFinalize.bind_as", path), "BINDING_DEFINITION");
             }
             digimon_dsl::compiled::CompiledStep::FieldSourceFinalize { receipt, bind_as, source_anchor, source_breeding, rebind } => {
                 c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("FieldSourceFinalize"));
@@ -6035,7 +6112,133 @@ digimon_dsl::compiled::CompiledStep::MayDnaDigivolveNow{anchor,partner_filter,ta
                 source_breeding.walk(c, &format!("{}@FieldSourceFinalize.source_breeding", path), "UNCLASSIFIED_STRING");
                 rebind.walk(c, &format!("{}@FieldSourceFinalize.rebind", path), "EXISTING_INSTANCE_BINDING");
             }
+            digimon_dsl::compiled::CompiledStep::FlipTopFaceUpSecurityFaceDown { of } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("FlipTopFaceUpSecurityFaceDown"));
+                of.walk(c, &format!("{}@FlipTopFaceUpSecurityFaceDown.of", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::FlipTopFaceUpSecurityFaceDownAndCancelReplacement { of } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("FlipTopFaceUpSecurityFaceDownAndCancelReplacement"));
+                of.walk(c, &format!("{}@FlipTopFaceUpSecurityFaceDownAndCancelReplacement.of", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::ReturnSelectedMaterialsToDeck { target, cards, position } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("ReturnSelectedMaterialsToDeck"));
+                target.walk(c, &format!("{}@ReturnSelectedMaterialsToDeck.target", path), "EXISTING_INSTANCE_BINDING");
+                cards.walk(c, &format!("{}@ReturnSelectedMaterialsToDeck.cards", path), "EXISTING_INSTANCE_BINDING");
+                position.walk(c, &format!("{}@ReturnSelectedMaterialsToDeck.position", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::PlaySelfFromHand { cost_delta, bind_as } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("PlaySelfFromHand"));
+                cost_delta.walk(c, &format!("{}@PlaySelfFromHand.cost_delta", path), "UNCLASSIFIED_STRING");
+                bind_as.walk(c, &format!("{}@PlaySelfFromHand.bind_as", path), "BINDING_DEFINITION");
+            }
+            digimon_dsl::compiled::CompiledStep::CancelAllMatchingLeaves { filter } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("CancelAllMatchingLeaves"));
+                filter.walk(c, &format!("{}@CancelAllMatchingLeaves.filter", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::ReturnSelfFromTrashToDeck { position } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("ReturnSelfFromTrashToDeck"));
+                position.walk(c, &format!("{}@ReturnSelfFromTrashToDeck.position", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::TrashSelfFromSecurityAndCancelReplacement => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "ENUM_SCALAR", serde_json::json!("TrashSelfFromSecurityAndCancelReplacement"));
+            }
+            digimon_dsl::compiled::CompiledStep::TrashBreedingSelfAndCancelReplacement => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "ENUM_SCALAR", serde_json::json!("TrashBreedingSelfAndCancelReplacement"));
+            }
+            digimon_dsl::compiled::CompiledStep::MoveBreedingSelfAndCancelAllMatchingLeaves { filter } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("MoveBreedingSelfAndCancelAllMatchingLeaves"));
+                filter.walk(c, &format!("{}@MoveBreedingSelfAndCancelAllMatchingLeaves.filter", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::ScheduleDeleteAllPlayedAtTurnEnd { at_opponents_turn, at_controller_turn } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("ScheduleDeleteAllPlayedAtTurnEnd"));
+                at_opponents_turn.walk(c, &format!("{}@ScheduleDeleteAllPlayedAtTurnEnd.at_opponents_turn", path), "UNCLASSIFIED_STRING");
+                at_controller_turn.walk(c, &format!("{}@ScheduleDeleteAllPlayedAtTurnEnd.at_controller_turn", path), "UNCLASSIFIED_STRING");
+            }
+            digimon_dsl::compiled::CompiledStep::GrantKeywordToAllPlayed { keyword, value, expiry } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("GrantKeywordToAllPlayed"));
+                keyword.walk(c, &format!("{}@GrantKeywordToAllPlayed.keyword", path), "ENGINE_KEYWORD_NAME");
+                value.walk(c, &format!("{}@GrantKeywordToAllPlayed.value", path), "UNCLASSIFIED_STRING");
+                expiry.walk(c, &format!("{}@GrantKeywordToAllPlayed.expiry", path), "ENGINE_EXPIRY_NAME");
+            }
+            digimon_dsl::compiled::CompiledStep::TrashHandList { of, cards } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("TrashHandList"));
+                of.walk(c, &format!("{}@TrashHandList.of", path), "UNCLASSIFIED_STRING");
+                cards.walk(c, &format!("{}@TrashHandList.cards", path), "EXISTING_INSTANCE_BINDING");
+            }
+            digimon_dsl::compiled::CompiledStep::PerSelectedCardsRemaining { cards, bind_as, body } => {
+                c.node(path, "digimon_dsl::compiled::CompiledStep", "VARIANT", serde_json::json!("PerSelectedCardsRemaining"));
+                cards.walk(c, &format!("{}@PerSelectedCardsRemaining.cards", path), "UNCLASSIFIED_STRING");
+                bind_as.walk(c, &format!("{}@PerSelectedCardsRemaining.bind_as", path), "BINDING_DEFINITION");
+                body.walk(c, &format!("{}@PerSelectedCardsRemaining.body", path), "UNCLASSIFIED_STRING");
+            }
 }
+    }
+}
+
+impl Walk for digimon_dsl::step::ReturnSelectedMaterialsArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::ReturnSelectedMaterialsArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::ReturnSelectedMaterialsArgs { target, cards, position } = self;
+        target.walk(c, &format!("{}.target", path), "EXISTING_INSTANCE_BINDING");
+        cards.walk(c, &format!("{}.cards", path), "EXISTING_INSTANCE_BINDING");
+        position.walk(c, &format!("{}.position", path), "UNCLASSIFIED_STRING");
+    }
+}
+impl Walk for digimon_dsl::step::PlaySelfFromHandArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::PlaySelfFromHandArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::PlaySelfFromHandArgs { cost_delta, bind_as } = self;
+        cost_delta.walk(c, &format!("{}.cost_delta", path), "UNCLASSIFIED_STRING");
+        bind_as.walk(c, &format!("{}.bind_as", path), "BINDING_DEFINITION");
+    }
+}
+impl Walk for digimon_dsl::step::CancelAllMatchingLeavesArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::CancelAllMatchingLeavesArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::CancelAllMatchingLeavesArgs { filter } = self;
+        filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
+    }
+}
+impl Walk for digimon_dsl::step::ReturnSelfFromTrashArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::ReturnSelfFromTrashArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::ReturnSelfFromTrashArgs { position } = self;
+        position.walk(c, &format!("{}.position", path), "UNCLASSIFIED_STRING");
+    }
+}
+impl Walk for digimon_dsl::step::TrashHandListArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::TrashHandListArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::TrashHandListArgs { of, cards } = self;
+        of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
+        cards.walk(c, &format!("{}.cards", path), "EXISTING_INSTANCE_BINDING");
+    }
+}
+impl Walk for digimon_dsl::step::ScheduleDeleteAllPlayedArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::ScheduleDeleteAllPlayedArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::ScheduleDeleteAllPlayedArgs { at } = self;
+        at.walk(c, &format!("{}.at", path), "UNCLASSIFIED_STRING");
+    }
+}
+impl Walk for digimon_dsl::step::GrantKeywordToAllPlayedArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::GrantKeywordToAllPlayedArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::GrantKeywordToAllPlayedArgs { keyword, value, expiry } = self;
+        keyword.walk(c, &format!("{}.keyword", path), "ENGINE_KEYWORD_NAME");
+        value.walk(c, &format!("{}.value", path), "UNCLASSIFIED_STRING");
+        expiry.walk(c, &format!("{}.expiry", path), "ENGINE_EXPIRY_NAME");
+    }
+}
+
+impl Walk for digimon_dsl::step::PlaySecurityCardArgs {
+    fn walk(&self, c: &mut Collector, path: &str, role: &str) {
+        c.node(path, "digimon_dsl::step::PlaySecurityCardArgs", "COMPOSITE", serde_json::Value::Null);
+        let digimon_dsl::step::PlaySecurityCardArgs { of, card, cost_delta, bind_as } = self;
+        of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
+        card.walk(c, &format!("{}.card", path), "EXISTING_INSTANCE_BINDING");
+        cost_delta.walk(c, &format!("{}.cost_delta", path), "UNCLASSIFIED_STRING");
+        bind_as.walk(c, &format!("{}.bind_as", path), "BINDING_DEFINITION");
     }
 }
 

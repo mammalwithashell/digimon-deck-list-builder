@@ -1,0 +1,98 @@
+# EX10-013 Lucemon — Digimon, Lv.3, Yellow, Cost 10, 10000 DP.
+# Traits: Angel. Form: Rookie. Attribute: Vaccine.
+#
+# Printed card text (data/cards.json + data/card_official.json):
+#   [Digivolve] [Cupimon]: Cost 5
+#   ＜Blocker＞ (This Digimon can block in the blocker timing.)
+#   [Breeding] [When Digivolving] This Digimon may move.
+#   [End of Your Turn] By returning 5 cards with [Lucemon] in their texts from
+#     your trash to the bottom of the deck, this Digimon may digivolve into
+#     [Lucemon: Chaos Mode] in the trash without paying the cost.
+#   Inherited: ＜Blocker＞ (This Digimon can block in the blocker timing.)
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Yellow/EX10_013.cs
+
+card: EX10-013
+name: Lucemon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 10
+dp: 10000
+traits: [Angel]
+form: Rookie
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { any_color: true, name_is: Cupimon }
+    cost: 5
+
+effects:
+  - text: "＜Blocker＞ (This Digimon can block in the blocker timing.)"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[Breeding] [When Digivolving] This Digimon may move."
+    when: when_digivolving
+    optional: true
+    active_when:
+      all_of:
+        - in_breeding: true
+        - can_move_from_breeding_by_effect: true
+    summary: "[Breeding][When Digivolving] This Digimon may move"
+    process:
+      - move_from_breeding: { of: you }
+
+  - text: "[End of Your Turn] By returning 5 cards with [Lucemon] in their texts from your trash to the bottom of the deck, this Digimon may digivolve into [Lucemon: Chaos Mode] in the trash without paying the cost."
+    when: end_of_your_turn
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          in_text_contains: Lucemon
+        n: 5
+    summary: "[End of Your Turn] By returning 5 [Lucemon]-text cards from your trash to the bottom of the deck, this Digimon may digivolve into [Lucemon: Chaos Mode] in your trash without paying the cost"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          min: 5
+          max: 5
+          optional_zero: false
+          filter: { in_text_contains: Lucemon }
+          bind_as: returned_lucemon
+          prompt: "Return 5 cards with [Lucemon] in their texts from your trash to the bottom of the deck"
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: returned_lucemon
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: chaos_card
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Lucemon: Chaos Mode"
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: free
+                  ignore_requirements: false
+          prompt: "This Digimon may digivolve into [Lucemon: Chaos Mode] in your trash without paying the cost"
+      - if:
+          condition: { binding_present: chaos_card }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                source: chaos_card
+                cost: free
+                ignore_requirements: false
+
+  - text: "＜Blocker＞ (This Digimon can block in the blocker timing.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "Inherited <Blocker>"

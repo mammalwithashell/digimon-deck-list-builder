@@ -1,0 +1,115 @@
+# EX8-027 Plesiomon — Digimon, Blue, Lv.6, cost 11, 11000 DP. Traits: Plesiosaur, DS.
+# Attribute: Data (form Mega).
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-027.md):
+#   [Digivolve] Blue Lv.5: Cost 3
+#   [Digivolve] Lv.5 w/[DS] trait: Cost 3
+#   [When Digivolving] You may play 1 level 4 or lower Digimon card from this
+#     Digimon's digivolution cards without paying the cost.
+#   [Your Turn] [Once Per Turn] When your Digimon are played or digivolve, if
+#     any of them have the [DS] trait, 2 of your Digimon may DNA digivolve into
+#     a Digimon card with the [DS] trait in the hand. Then, that DNA digivolved
+#     Digimon may attack.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Blue/EX8_027.cs
+# Mirrors EX8-060 Myotismon for the [Your Turn][OPT] DNA digivolve + attack clause.
+
+card: EX8-027
+name: Plesiomon
+kind: digimon
+level: 6
+color: [blue]
+cost: 11
+dp: 11000
+traits: [Plesiosaur, DS]
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - trait_has: DS
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] You may play 1 level 4 or lower Digimon card from this Digimon's digivolution cards without paying the cost."
+    when: when_digivolving
+    summary: "[When Digivolving] You may play 1 level 4 or lower Digimon card from this Digimon's digivolution cards without paying the cost"
+    process:
+      - select_material:
+          of_permanent: source
+          optional: true
+          bind_as: source_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 or lower Digimon card from this Digimon's digivolution cards without paying the cost"
+      - play_from_materials:
+          target: source
+          source_index: source_pick
+          cost_delta: free
+
+  - text: "[Your Turn] [Once Per Turn] When your Digimon are played or digivolve, if any of them have the [DS] trait, 2 of your Digimon may DNA digivolve into a Digimon card with the [DS] trait in the hand. Then, that DNA digivolved Digimon may attack."
+    when: [on_ally_played, on_digivolve]
+    once_per_turn: true
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: DS
+    summary: "[Your Turn][Once Per Turn] When your Digimon are played or digivolve, if any of them have the [DS] trait, 2 of your Digimon may DNA digivolve into a Digimon card with the [DS] trait in the hand. Then, that DNA digivolved Digimon may attack"
+    process:
+      - select_hand:
+          of: you
+          bind_as: dna_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: DS
+              - dna_field_pair: { role: result }
+          prompt: "2 of your Digimon may DNA digivolve into a Digimon card with the [DS] trait in the hand"
+      - if:
+          condition: { binding_present: dna_card }
+          then:
+            - select_dna_pair:
+                left_filter:
+                  all_of:
+                    - kind: digimon
+                    - of: you
+                    - dna_field_pair: { role: first, result: dna_card }
+                right_filter:
+                  all_of:
+                    - kind: digimon
+                    - of: you
+                    - dna_field_pair: { role: second, result: dna_card, first: dna_a }
+                bind_left_as: dna_a
+                bind_right_as: dna_b
+                prompt: "Select 2 of your Digimon to DNA digivolve"
+                optional: true
+            - if:
+                condition: { binding_present: dna_a }
+                then:
+                  - effect_initiated_dna_digivolve:
+                      target_a: dna_a
+                      target_b: dna_b
+                      from_hand: dna_card
+                      cost: printed
+                      bind_as: dna_result
+                  - if:
+                      condition: { binding_present: dna_result }
+                      then:
+                        - may_attack_now:
+                            attacker: dna_result
+                            targets: any
+                            optional: true
+                            prompt: "That DNA digivolved Digimon may attack"

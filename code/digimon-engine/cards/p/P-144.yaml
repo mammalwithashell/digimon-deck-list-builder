@@ -1,0 +1,95 @@
+# P-144 Gotsumon (X Antibody) — Digimon, Lv.3, Black, 4000 DP, play cost 4.
+# Traits: Rock, X Antibody. Rookie / Data.
+# Digivolve: Black Lv.2 / cost 0; [Digivolve] [Gotsumon]: Cost 0.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-144.md):
+#   <Blocker>
+#   [Your Turn] This Digimon can't attack without [Gotsumon] or [X Antibody]
+#   in its digivolution cards.
+#   [Opponent's Turn] [Once Per Turn] When attack targets change, 1 of your
+#   Digimon with <Blocker> may unsuspend.
+#   Inherited:
+#   [All Turns] All of your Digimon with <Blocker> get +1000 DP.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Black/P_144.cs
+#   - Alt digivolve: [Gotsumon] (exact name), cost 0.
+#   - <Blocker>.
+#   - [Your Turn] CannotAttack while neither [Gotsumon] (name) nor [X Antibody]
+#     (trait) is in digivolution cards.
+#   - [Opponent's Turn][OPT] OnAttackTargetChanged -> optional select 1 of your
+#     Digimon with <Blocker> to unsuspend (DCGO checks PermanentCondition:
+#     own Digimon && HasBlocker; selecting an unsuspended Blocker is legal in
+#     DCGO, optional so declining refunds/does not consume OPT if declined via
+#     optional clause).
+#   - Inherited [All Turns] Aura: all of your Digimon with <Blocker> get +1000 DP.
+
+card: P-144
+name: "Gotsumon (X Antibody)"
+kind: digimon
+level: 3
+color: [black]
+cost: 4
+dp: 4000
+traits: [Rock, X Antibody]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+  - kind: digivolve
+    from: { name_is: "Gotsumon" }
+    cost: 0
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+
+  - text: "[Your Turn] This Digimon can't attack without [Gotsumon] or [X Antibody] in its digivolution cards."
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - not:
+            any_of:
+              - self_digivolution_sources_contain_name: "Gotsumon"
+              - self_digivolution_sources_trait_has: "X Antibody"
+    target: {}
+    modifier: CannotAttack
+    summary: "[Your Turn] Can't attack without [Gotsumon] or [X Antibody] in digivolution cards"
+
+  - text: "[Opponent's Turn] [Once Per Turn] When attack targets change, 1 of your Digimon with ＜Blocker＞ may unsuspend."
+    when: on_attack_target_change
+    once_per_turn: true
+    optional: true
+    active_when: { opponents_turn: true }
+    summary: "[Opponent's Turn][OPT] When attack targets change, 1 of your Digimon with <Blocker> may unsuspend"
+    process:
+      - select_own_permanent:
+          bind_as: target
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - has_keyword: Blocker
+          prompt: "Select 1 of your Digimon with <Blocker> to unsuspend"
+      - if:
+          condition: { binding_present: target }
+          then:
+            - unsuspend: { target: target }
+          else:
+            - refund_opt: {}
+
+  - text: "[All Turns] All of your Digimon with ＜Blocker＞ get +1000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { all_turns: true }
+    target:
+      of: you
+      all_of:
+        - kind: digimon
+        - has_keyword: Blocker
+    dp_modifier: 1000
+    summary: "Inherited [All Turns] All of your Digimon with <Blocker> get +1000 DP"

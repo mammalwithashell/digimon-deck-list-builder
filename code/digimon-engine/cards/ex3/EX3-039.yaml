@@ -1,0 +1,53 @@
+# EX3-039 Coredramon — Digimon, Lv.4, Green, DP 6000, Cost 5.
+# Traits: Dragon. Form: Champion. Attribute: Virus.
+# Standard digivolve (official Bandai DB): Green Lv.3 / cost 3; Blue Lv.3 / cost 3.
+# Special digivolve: [Digivolve] 2 if name contains [Dracomon].
+#
+# Printed text (official Bandai DB — data/card_bundles/EX3-039.md):
+#   ＜Blocker＞
+#   Inherited Effect:
+#   [All Turns] While this Digimon has [Dramon] or [Examon] in its name, it
+#     gains ＜Blocker＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX3/Green/EX3_039.cs
+
+card: EX3-039
+name: Coredramon
+kind: digimon
+level: 4
+color: [green]
+cost: 5
+dp: 6000
+traits: [Dragon]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_contains: "Dracomon" }
+    cost: 2
+
+effects:
+  - text: "＜Blocker＞ (This Digimon can block in the blocker timing.)"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[All Turns] While this Digimon has [Dramon] or [Examon] in its name, it gains ＜Blocker＞."
+    kind: aura
+    scope: inherited
+    target: {}
+    active_when:
+      all_of:
+        - all_turns: true
+        - any_of:
+            - source_name_contains: "Dramon"
+            - source_name_contains: "Examon"
+    grant_keyword: { keyword: Blocker }
+    summary: "Inherited [All Turns] While this Digimon has [Dramon] or [Examon] in its name, it gains <Blocker>"

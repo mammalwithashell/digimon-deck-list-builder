@@ -1,0 +1,67 @@
+# BT7-105 Pride Memory Boost! — Option, Black, play cost 4.
+#
+# Printed text (official Bandai DB, data/card_bundles/BT7-105.md):
+#   [Main] Reveal the top 3 cards of your deck. You may play 1 black Digimon
+#   card with a play cost of 4 or less among them without paying the cost.
+#   Trash the rest. Then, place this card in the battle area.
+#   [Main] <Delay> ・ Gain 2 memory.
+#   [Security] Place this card in the battle area.
+#
+# Official Q&A: Whether or not you play a Digimon with this card's effect is
+# irrelevant — you still place this card in your battle area.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT7/Black/BT7_105.cs
+#   - Main: Reveal top 3; optionally play 1 black Digimon with cost <= 4 free;
+#     trash remaining revealed cards; place this Option in battle area as Delay.
+#   - Delay: [Main] trash self (after placing turn) -> gain 2 memory.
+#   - Security: place this card in battle area.
+
+card: BT7-105
+name: "Pride Memory Boost!"
+kind: option
+color: [black]
+cost: 4
+
+effects:
+  - text: "[Main] Reveal the top 3 cards of your deck. You may play 1 black Digimon card with a play cost of 4 or less among them without paying the cost. Trash the rest. Then, place this card in the battle area."
+    when: main_from_hand
+    optional: false
+    summary: "[Main] Reveal top 3; you may play 1 black Digimon cost <= 4 free; trash rest; place self in battle area"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: play_pick
+              min: 0
+              max: 1
+              filter:
+                all_of:
+                  - can_play_from_effect_without_cost: true
+                  - kind: digimon
+                  - color_is: black
+                  - play_cost_lte: 4
+          prompt: "You may play 1 black Digimon card with play cost 4 or less without paying the cost"
+      - play_from_revealed_free: { of: you, card: play_pick }
+      - per_selected:
+          selection: revealed
+          bind_as: rest
+          body:
+            - trash_from_reveal:
+                of: you
+                card: rest
+      - place_self_as_delay_option: {}
+
+  - text: "[Main] ＜Delay＞ ・ Gain 2 memory."
+    kind: delay
+    trigger: delayed
+    summary: "[Main]<Delay> Gain 2 memory"
+    process:
+      - gain_memory: 2
+
+  - text: "[Security] Place this card in the battle area."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Place this card in the battle area"
+    process:
+      - place_self_as_delay_option: {}

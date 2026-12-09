@@ -27,9 +27,19 @@ effects:
     optional: true
     summary: "If ≤1 Tamer, you may play Owen Dreadnought from hand free"
     condition:
-      count_lte:
-        filter: { of: you, zone: [battle_area], kind: tamer }
-        n: 1
+      all_of:
+        - count_lte:
+            filter: { of: you, zone: [battle_area], kind: tamer }
+            n: 1
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              all_of:
+                - kind: tamer
+                - name_is: "Owen Dreadnought"
+                - can_play_from_effect_without_cost: true
+            n: 1
     process:
       - select_hand:
           of: you

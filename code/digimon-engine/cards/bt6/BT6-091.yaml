@@ -1,0 +1,53 @@
+# BT6-091 Sora Takenouchi & Mimi Tachikawa — Tamer, Purple, Cost 4.
+#
+# Printed text (official Bandai DB data/card_bundles/BT6-091.md):
+#   [Start of Your Turn] If your opponent doesn't have a level 4 or lower
+#     Digimon in play, gain 2 memory.
+#   [Your Turn] When one of your purple Digimon attacks, you may suspend this
+#     Tamer to trigger <Draw 1>. Then, trash 1 card in your hand.
+#   Security Effect: [Security] Play this card without paying its memory cost.
+card: BT6-091
+name: "Sora Takenouchi & Mimi Tachikawa"
+kind: tamer
+color: [purple]
+cost: 4
+
+effects:
+  - text: "[Start of Your Turn] If your opponent doesn't have a level 4 or lower Digimon in play, gain 2 memory."
+    when: start_of_your_turn
+    condition:
+      no_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+        level_lte: 4
+    summary: "[Start of Your Turn] If opponent has no Lv.4 or lower Digimon, gain 2 memory"
+    process:
+      - gain_memory: 2
+
+  - text: "[Your Turn] When one of your purple Digimon attacks, you may suspend this Tamer to trigger ＜Draw 1＞. Then, trash 1 card in your hand."
+    when: on_ally_attack
+    active_when: { your_turn: true }
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_color_any_of: [purple]
+    summary: "[Your Turn] When your purple Digimon attacks, may suspend this Tamer to <Draw 1>, then trash 1 card in hand"
+    process:
+      - activation_cost: { suspend_self: true }
+      - draw: { of: you, count: 1 }
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: false
+          filter: {}
+          prompt: "Trash 1 card in your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+
+  - text: "[Security] Play this card without paying its memory cost."
+    when: on_security
+    summary: "[Security] Play this card without paying its memory cost"
+    process:
+      - play_from_security: {}

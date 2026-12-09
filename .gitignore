@@ -92,3 +92,9 @@ qa/qa-reports/meta-coverage/dashboard.html
 
 # Generated watch queues (code/tools/build_watch_queue.py) - built from local runs/
 code/frontend/public/watch/
+
+# Generated WASM engine bundle (built by scripts/build_wasm.sh)
+code/frontend/src/wasm/pkg/*.wasm
+code/frontend/src/wasm/pkg/*.js
+code/frontend/src/wasm/pkg/package.json
+

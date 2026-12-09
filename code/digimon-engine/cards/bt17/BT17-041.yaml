@@ -1,0 +1,131 @@
+# BT17-041 ShineGreymon: Burst Mode — Digimon, Lv.7, Yellow, DP 15000, Cost 8.
+# Traits: Light Dragon. Form: Mega. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-041.md):
+#   Standard circle: Yellow Lv.6 / Cost 5
+#   [Digivolve] [ShineGreymon]: Cost 4
+#   [Hand] [Counter] <Blast Digivolve>
+#   [On Play] [When Digivolving] You may play 1 Tamer card from your hand
+#     without paying the cost. Then, 1 of your opponent's Digimon gets -5000 DP
+#     for the turn for each of your Tamers.
+#   [When Attacking] By suspending up to 2 of your yellow Tamers, for each one,
+#     this Digimon gains <Security A. +1> for the turn.
+#   Special Rule: <Overflow (-5)>
+
+card: BT17-041
+name: "ShineGreymon: Burst Mode"
+kind: digimon
+level: 7
+color: [yellow]
+cost: 8
+dp: 15000
+form: Mega
+attribute: Vaccine
+traits: [Light Dragon]
+ace_overflow: -5
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: yellow }
+    cost: 5
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - kind: digimon
+        - name_is: ShineGreymon
+    cost: 4
+    ignore_requirements: true
+  - kind: burst_digivolve
+    marker: true
+    cost: 0
+
+effects:
+  - text: "[Hand] [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+    summary: "[Hand][Counter] <Blast Digivolve>"
+
+  - text: "[On Play] [When Digivolving] You may play 1 Tamer card from your hand without paying the cost. Then, 1 of your opponent's Digimon gets -5000 DP for the turn for each of your Tamers."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] May play 1 Tamer from hand free; then 1 opponent Digimon gets -5000 DP for the turn per own Tamer"
+    process:
+      - select_hand:
+          of: you
+          bind_as: played_tamer
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: played_tamer }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: tamer
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter: { kind: digimon }
+                prompt: "Choose 1 of your opponent's Digimon to get -5000 DP for each of your Tamers"
+            - add_dp_modifier:
+                target: victim
+                value:
+                  base: 0
+                  per:
+                    card_count_in_zone:
+                      of: you
+                      zone: battle_area
+                      filter: { kind: tamer }
+                  delta: -5000
+                expiry: end_of_turn
+
+  - text: "[When Attacking] By suspending up to 2 of your yellow Tamers, for each one, this Digimon gains ＜Security A. +1＞ for the turn."
+    when: when_attacking
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+        color_is: yellow
+        is_unsuspended: true
+        can_change_orientation: true
+    summary: "[When Attacking] By suspending up to 2 yellow Tamers, gain <Security A. +1> for the turn for each"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: battle_area
+          min: 0
+          max: 2
+          optional_zero: true
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: yellow
+              - is_unsuspended: true
+              - can_change_orientation: true
+          bind_as: suspended_tamers
+          prompt: "Suspend up to 2 of your yellow Tamers to gain <Security A. +1> for each"
+      - per_selected:
+          selection: suspended_tamers
+          bind_as: t
+          body:
+            - suspend: { target: t }
+      - if:
+          condition:
+            not:
+              binding_count_eq: { binding: suspended_tamers, n: 0 }
+          then:
+            - add_modifier:
+                target: source
+                modifier: SecurityAttackChange
+                value:
+                  base: 0
+                  per: effect_suspended_count
+                  delta: 1
+                expiry: end_of_turn

@@ -1,0 +1,71 @@
+# BT22-068 Agumon (X Antibody) — Digimon, Lv.3, Purple/Green, DP 2000, Cost 3.
+# Traits: Reptile, X Antibody. Form: Rookie. Attribute: Virus.
+# Evo: Purple Lv.2 / 1; Green Lv.2 / 1; [Digivolve] [Koromon]/[Agumon]: Cost 0.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-068.md;
+# DCGO BT22_068.cs cross-checked):
+#   [On Play] [When Digivolving] You may return 1 Digimon card with
+#   [Tyrannomon] in its name or the [Dinosaur] trait from your trash to the
+#   hand.
+#   Inherited Effect: [All Turns] [Once Per Turn] When this Digimon deletes
+#   your opponent's Digimon in battle, gain 1 memory.
+
+card: BT22-068
+name: "Agumon (X Antibody)"
+kind: digimon
+level: 3
+color: [purple, green]
+cost: 3
+dp: 2000
+traits: [Reptile, X Antibody]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: green }
+    cost: 1
+  - kind: digivolve
+    from: { any_color: true, name_is: Koromon }
+    cost: 0
+  - kind: digivolve
+    from: { any_color: true, name_is: Agumon }
+    cost: 0
+
+effects:
+  - text: "[On Play] [When Digivolving] You may return 1 Digimon card with [Tyrannomon] in its name or the [Dinosaur] trait from your trash to the hand."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may return 1 Digimon card with [Tyrannomon] in its name or the [Dinosaur] trait from your trash to the hand"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: picked
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_contains: Tyrannomon
+                  - trait_has: Dinosaur
+          prompt: "You may return 1 Digimon card with [Tyrannomon] in its name or the [Dinosaur] trait from your trash to the hand"
+      - if:
+          condition: { binding_present: picked }
+          then:
+            - add_to_hand_from_trash: { of: you, card: picked }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, gain 1 memory."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    trigger_if:
+      all_of:
+        - event_winner_is_source: true
+        - event_battle_deleter:
+            owner: you
+            kind: digimon
+    summary: "[Inherited][All Turns][Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, gain 1 memory"
+    process:
+      - gain_memory: 1

@@ -1,0 +1,99 @@
+# BT20-085 Shoto Kazama — Tamer, Green, Cost 3.
+# Traits: LIBERATOR.
+#
+# Printed text (data/cards.json; DCGO BT20_085.cs cross-checked):
+#   [Start of Your Main Phase] By returning this Tamer to the bottom of the
+#   deck, you may play 1 [Shoto Kazama] from your hand without paying the cost.
+#   Then, if you don't have a Digimon, you may play 1 level 3 Digimon card with
+#   [Avian] or [Bird] in any of its traits from your trash without paying the
+#   cost.
+#   [End of Your Turn] By suspending this Tamer, suspend 1 of your opponent's
+#   Digimon and, until the end of their turn, 1 of your Digimon with the
+#   [Vortex Warriors] trait gets +2000 DP.
+#   [Security] Play this card without paying the cost.
+
+card: BT20-085
+name: Shoto Kazama
+kind: tamer
+color: [green]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] By returning this Tamer to the bottom of the deck, you may play 1 [Shoto Kazama] from your hand without paying the cost. Then, if you don't have a Digimon, you may play 1 level 3 Digimon card with [Avian] or [Bird] in any of its traits from your trash without paying the cost."
+    when: start_of_your_main_phase
+    optional: true
+    summary: "[Start of Your Main Phase] By returning this Tamer to deck bottom, may play 1 [Shoto Kazama] from hand free; then if you have no Digimon, may play 1 Lv.3 [Avian]/[Bird] Digimon from trash free"
+    process:
+      - activation_cost: { return_self_to_deck_bottom: true }
+      - select_hand:
+          of: you
+          bind_as: shoto_pick
+          optional: true
+          filter:
+            all_of:
+              - name_is: "Shoto Kazama"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Shoto Kazama] from your hand without paying the cost"
+      - play_from_hand_free:
+          of: you
+          hand_index: shoto_pick
+      - if:
+          condition:
+            no_permanent:
+              of: you
+              kind: digimon
+          then:
+            - select_trash:
+                of: you
+                bind_as: bird_pick
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_eq: 3
+                    - any_of:
+                        - trait_contains: "Avian"
+                        - trait_contains: "Bird"
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 level 3 Digimon card with [Avian] or [Bird] in any of its traits from your trash without paying the cost"
+            - play_from_trash_free:
+                of: you
+                hand_index: bird_pick
+
+  - text: "[End of Your Turn] By suspending this Tamer, suspend 1 of your opponent's Digimon and, until the end of their turn, 1 of your Digimon with the [Vortex Warriors] trait gets +2000 DP."
+    when: end_of_your_turn
+    optional: true
+    summary: "[End of Your Turn] By suspending this Tamer, suspend 1 opponent Digimon and 1 of your [Vortex Warriors] Digimon gets +2000 DP until end of their turn"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: opp_target
+          filter: { kind: digimon }
+          prompt: "Suspend 1 of your opponent's Digimon"
+      - if:
+          condition: { binding_present: opp_target }
+          then:
+            - suspend: { target: opp_target }
+      - select_own_permanent:
+          optional: false
+          bind_as: own_target
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Vortex Warriors"
+          prompt: "1 of your Digimon with the [Vortex Warriors] trait gets +2000 DP until the end of your opponent's turn"
+      - if:
+          condition: { binding_present: own_target }
+          then:
+            - add_dp_modifier:
+                target: own_target
+                value: 2000
+                expiry: end_of_opponents_turn
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

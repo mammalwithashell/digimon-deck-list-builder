@@ -81,6 +81,9 @@ pub fn try_run(
             Some(run_for_each_remaining(&members, bind_as, body, ctx, bindings, runtime))
         }
         CompiledStep::ForEachRemaining { members,bind_as,body } => Some(run_for_each_remaining(members,bind_as,body,ctx,bindings,runtime)),
+        CompiledStep::PerSelectedCardsRemaining { cards, bind_as, body } => Some(
+            run_per_selected_cards_remaining(cards, bind_as, body, ctx, bindings, runtime),
+        ),
         CompiledStep::PerSelected {
             selection,
             bind_as,
@@ -95,17 +98,10 @@ pub fn try_run(
                     ));
                 }
                 Some(ResolvedBinding::CardList(v)) => {
-                    for c in v {
-                        let mut iter_bindings = bindings.clone();
-                        let cursor = iter_bindings.result_log_cursor();
-                        iter_bindings.insert_card(bind_as, c);
-                        let outcome =
-                            run_steps_with_runtime(body, ctx, &mut iter_bindings, runtime);
-                        bindings.merge_result_log_from_since(&iter_bindings, cursor);
-                        if matches!(outcome, RunOutcome::Parked) {
-                            return Some(RunOutcome::Parked);
-                        }
-                    }
+                    let ids: Vec<u16> = v.iter().map(|c| c.0).collect();
+                    return Some(run_per_selected_cards_remaining(
+                        &ids, bind_as, body, ctx, bindings, runtime,
+                    ));
                 }
                 Some(ResolvedBinding::SourceRefs(v)) => {
                     // `per_selected` over a `select_own_sources` binding — runs
@@ -175,6 +171,45 @@ fn capture_members(ctx: &mut EffectContext<'_>, targets: &[PermanentHandle]) -> 
 
 /// A parked body retains each later physical incarnation and its original lexical
 /// bindings. It remains one separate operation per member, never a group event.
+fn run_per_selected_cards_remaining(
+    cards: &[u16],
+    bind_as: &str,
+    body: &[CompiledStep],
+    ctx: &mut EffectContext<'_>,
+    bindings: &mut Bindings,
+    runtime: &StepRuntime,
+) -> RunOutcome {
+    for (index, &raw_id) in cards.iter().enumerate() {
+        let mut iter_bindings = bindings.clone();
+        let cursor = iter_bindings.result_log_cursor();
+        iter_bindings.insert_card(bind_as, crate::card_source::CardHandle(raw_id));
+        let outcome = run_steps_with_runtime(body, ctx, &mut iter_bindings, runtime);
+        bindings.merge_result_log_from_since(&iter_bindings, cursor);
+        if matches!(outcome, RunOutcome::Parked) {
+            if index + 1 < cards.len() {
+                let tail = vec![CompiledStep::PerSelectedCardsRemaining {
+                    cards: cards[index + 1..].to_vec(),
+                    bind_as: bind_as.into(),
+                    body: body.to_vec(),
+                }];
+                let trigger = ctx.game.current_trigger_context.clone();
+                super::wrap_pending_selection_with_tail(
+                    ctx.game,
+                    ctx.source_card,
+                    ctx.source_permanent,
+                    ctx.player,
+                    tail,
+                    bindings.clone(),
+                    runtime.clone(),
+                    trigger,
+                );
+            }
+            return RunOutcome::Parked;
+        }
+    }
+    RunOutcome::Synchronous
+}
+
 fn run_for_each_remaining(members:&[(u8,u64)],bind_as:&str,body:&[CompiledStep],ctx:&mut EffectContext<'_>,bindings:&mut Bindings,runtime:&StepRuntime)->RunOutcome {
     for (index,(player,id)) in members.iter().enumerate() {
         let Some(handle)=ctx.game.resolve_digivolve_host_identity(*player,*id)else{continue;};

@@ -1,0 +1,105 @@
+# BT15-058 Ginryumon — Digimon, Lv.4, Black/Green, 4000 DP, play cost 4.
+# Traits: Beast Dragon, X Antibody, DigiPolice. Champion / Vaccine.
+# Digivolve: Black Lv.3 / cost 3; Green Lv.3 / cost 3;
+#   [Digivolve] Lv.3 w/[X Antibody]/[DigiPolice] trait: Cost 2.
+#
+# Printed text (official Bandai DB, data/card_bundles/BT15-058.md):
+#   <Blocker>
+#   [On Play] [When Digivolving] Suspend 1 of your opponent's Digimon. If a
+#   Tamer card with the [DigiPolice] trait is in this Digimon's digivolution
+#   cards, that Digimon can't unsuspend until the end of their turn.
+#   Inherited:
+#   [All Turns] [Once Per Turn] When this Digimon becomes suspended, suspend 1
+#   of your opponent's Digimon or Tamers with a play cost less than or equal to
+#   this Digimon's play cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT15/Black/BT15_058.cs
+#   - Alt digivolve: Lv.3 with [X Antibody] or [DigiPolice] trait, cost 2.
+#   - <Blocker>.
+#   - OnPlay / WhenDigivolving: mandatory select 1 opponent Digimon, suspend it
+#     (can select already-suspended Digimon per DCGO CanSelectPermanentCondition
+#     only checking IsDigimon). Then if DigivolutionCards contains a Tamer with
+#     [DigiPolice] trait, grant CannotUnsuspend until end of opponent's turn
+#     (persists even if condition later stops holding, per Official Q&A).
+#   - Inherited: OnTappedAnyone OPT on self -> mandatory select 1 opponent
+#     Digimon or Tamer with play cost <= this Digimon's play cost, suspend it.
+
+card: BT15-058
+name: Ginryumon
+kind: digimon
+level: 4
+color: [black, green]
+cost: 4
+dp: 4000
+traits: [Beast Dragon, X Antibody, DigiPolice]
+form: Champion
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 3
+  - kind: digivolve
+    from:
+      all_of:
+        - level_eq: 3
+        - any_color: true
+        - any_of:
+            - trait_has: "X Antibody"
+            - trait_has: "DigiPolice"
+    cost: 2
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+
+  - text: "[On Play] [When Digivolving] Suspend 1 of your opponent's Digimon. If a Tamer card with the [DigiPolice] trait is in this Digimon's digivolution cards, that Digimon can't unsuspend until the end of their turn."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Suspend 1 opp Digimon; if [DigiPolice] Tamer in sources, it can't unsuspend until end of opp turn"
+    process:
+      - select_opponent_permanent:
+          bind_as: target
+          optional: false
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to suspend"
+      - suspend: { target: target }
+      - if:
+          condition:
+            self_source_count:
+              filter:
+                all_of:
+                  - kind: tamer
+                  - trait_has: "DigiPolice"
+              op: gte
+              value: 1
+          then:
+            - add_modifier:
+                target: target
+                modifier: CannotUnsuspend
+                value: 1
+                expiry: end_of_opponents_turn
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon becomes suspended, suspend 1 of your opponent's Digimon or Tamers with a play cost less than or equal to this Digimon's play cost."
+    scope: inherited
+    when: on_suspend
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      event_target_is_source: true
+    summary: "Inherited [All Turns][OPT] When this Digimon suspends, suspend 1 opp Digimon or Tamer with play cost <= this Digimon's play cost"
+    process:
+      - select_opponent_permanent:
+          bind_as: target
+          optional: false
+          filter:
+            all_of:
+              - any_of:
+                  - kind: digimon
+                  - kind: tamer
+              - play_cost_eq_binding: { binding: event_target, offset: 0, op: lte }
+          prompt: "Select 1 of your opponent's Digimon or Tamers with play cost <= this Digimon's play cost to suspend"
+      - suspend: { target: target }

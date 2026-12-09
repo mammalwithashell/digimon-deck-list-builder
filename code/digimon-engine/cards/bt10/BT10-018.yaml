@@ -1,0 +1,39 @@
+card: BT10-018
+name: Gaossmon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Reptile, Blue Flare]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+
+effects:
+  - text: "[On Deletion] You may play 1 level 4 Digimon card with [Blue Flare] in its traits from your hand suspended without paying its play cost."
+    when: on_deletion
+    summary: "[On Deletion] You may play 1 level 4 [Blue Flare] Digimon from your hand suspended without paying its play cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: played_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 4
+              - trait_has: "Blue Flare"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 Digimon card with [Blue Flare] in its traits from your hand suspended without paying its play cost"
+      - if:
+          condition: { binding_present: played_card }
+          then:
+            - play_from_hand_free:
+                of: you
+                hand_index: played_card
+                suspended: true

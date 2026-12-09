@@ -1,0 +1,68 @@
+# BT22-020 KausGammamon — Digimon, Lv.4, Blue, DP 5000, Cost 4.
+# Traits: Dragonkin. Form: Champion. Attribute: Data.
+# Evo: Blue Lv.3 / cost 2; [Digivolve] [Gammamon]: Cost 2.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-020.md;
+# DCGO BT22_020.cs cross-checked):
+#   [When Attacking] [Once Per Turn] By placing 1 Digimon card with [Gammamon]
+#   in its name from your hand as this Digimon's bottom digivolution card,
+#   <Draw 1>.
+#   Inherited Effect: <Jamming>
+
+card: BT22-020
+name: KausGammamon
+kind: digimon
+level: 4
+color: [blue]
+cost: 4
+dp: 5000
+traits: [Dragonkin]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, name_is: Gammamon }
+    cost: 2
+
+effects:
+  - text: "[When Attacking] [Once Per Turn] By placing 1 Digimon card with [Gammamon] in its name from your hand as this Digimon's bottom digivolution card, ＜Draw 1＞."
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          kind: digimon
+          name_contains: Gammamon
+        n: 1
+    summary: "[When Attacking][Once Per Turn] By placing 1 [Gammamon]-named Digimon card from hand as this Digimon's bottom digivolution card, <Draw 1>"
+    process:
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: tucked
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Gammamon
+          prompt: "Place 1 Digimon card with [Gammamon] in its name from your hand as this Digimon's bottom digivolution card"
+      - place_as_bottom_source:
+          source: tucked
+          target: source
+          bind_placed_as: placed_ok
+      - if:
+          condition: { binding_present: placed_ok }
+          then:
+            - draw: { of: you, count: 1 }
+
+  - text: "＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "Inherited <Jamming>"

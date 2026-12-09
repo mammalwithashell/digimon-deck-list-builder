@@ -50,7 +50,13 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                                 player: ctx.player,
                                 index: 0,
                             });
-                    crate::dsl_cards::formula_eval::evaluate(formula, ctx, target).max(0) as usize
+                    crate::dsl_cards::formula_eval::evaluate_with_bindings(
+                        formula,
+                        ctx,
+                        target,
+                        Some(bindings),
+                    )
+                    .max(0) as usize
                 }
             };
             ctx.trash_from_top(p, n.min(u8::MAX as usize) as u8);
@@ -112,14 +118,24 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
                 // so an already-short stack trashes nothing (never underflows /
                 // over-trashes). DCGO `Enemy.SecurityCards.Count - 1` with
                 // `fromTop: true` (BT21-098). G-DSL-TRASH-TOP-SECURITY-LEAVE.
-                let leave_n =
-                    crate::dsl_cards::formula_eval::evaluate(formula, ctx, target).max(0) as usize;
+                let leave_n = crate::dsl_cards::formula_eval::evaluate_with_bindings(
+                    formula,
+                    ctx,
+                    target,
+                    Some(bindings),
+                )
+                .max(0) as usize;
                 ctx.game.player(p).security.len().saturating_sub(leave_n)
             } else {
                 match count {
                     None => 1,
-                    Some(formula) => crate::dsl_cards::formula_eval::evaluate(formula, ctx, target)
-                        .max(0) as usize,
+                    Some(formula) => crate::dsl_cards::formula_eval::evaluate_with_bindings(
+                        formula,
+                        ctx,
+                        target,
+                        Some(bindings),
+                    )
+                    .max(0) as usize,
                 }
             };
             let before = ctx.game.player(p).security.len();

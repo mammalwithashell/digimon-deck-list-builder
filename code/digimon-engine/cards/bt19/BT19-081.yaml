@@ -1,0 +1,94 @@
+# BT19-081 Kiriha Aonuma — Tamer, Blue, Cost 3.
+# Traits: General, Blue Flare.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT19-081.md):
+#   [Start of Your Main Phase] By placing 1 Digimon card with the [Blue Flare]
+#   or [Xros Heart] trait from your hand under any of your Tamers, gain 1
+#   memory.
+#   [All Turns] When any of your [Blue Flare] trait Digimon cards with DigiXros
+#   requirements would be played, by suspending this Tamer, cards from under
+#   your Tamers can also be placed for their DigiXros.
+# Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Blue/BT19_081.cs
+
+card: BT19-081
+name: "Kiriha Aonuma"
+kind: tamer
+color: [blue]
+cost: 3
+traits: [General, Blue Flare]
+
+effects:
+  - text: "[Start of Your Main Phase] By placing 1 Digimon card with the [Blue Flare] or [Xros Heart] trait from your hand under any of your Tamers, gain 1 memory."
+    when: start_of_your_main_phase
+    optional: true
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              any_of:
+                - trait_has: "Blue Flare"
+                - trait_has: "Xros Heart"
+            n: 1
+    summary: "[Start of Your Main Phase] By placing 1 [Blue Flare]/[Xros Heart] Digimon from hand under any of your Tamers, gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: placed_card
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: "Blue Flare"
+                  - trait_has: "Xros Heart"
+          prompt: "Choose 1 [Blue Flare] or [Xros Heart] trait Digimon card from your hand to place under a Tamer"
+      - select_own_permanent:
+          bind_as: dest_tamer
+          optional: true
+          filter: { kind: tamer }
+          prompt: "Choose 1 of your Tamers to place the card under"
+      - if:
+          condition:
+            all_of:
+              - binding_present: placed_card
+              - binding_present: dest_tamer
+          then:
+            - place_selected_card_under_tamer:
+                card: placed_card
+                tamer: dest_tamer
+            - gain_memory: 1
+
+  - text: "[All Turns] When any of your [Blue Flare] trait Digimon cards with DigiXros requirements would be played, by suspending this Tamer, cards from under your Tamers can also be placed for their DigiXros."
+    kind: cost_reduction
+    active_when:
+      all_of:
+        - all_turns: true
+        - source_is_unsuspended: true
+    when_any_ally_played:
+      all_of:
+        - kind: digimon
+        - trait_has: "Blue Flare"
+        - has_alt_path: digixros
+    optional: true
+    amount: 0
+    summary: "[All Turns] Suspend this Tamer to allow placing cards from under your Tamers for a [Blue Flare] Digimon's DigiXros"
+    pay_cost:
+      - suspend: { target: source }
+      - allow_digixros_material_zone: { zone: material }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

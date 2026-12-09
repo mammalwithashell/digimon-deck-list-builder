@@ -1,0 +1,123 @@
+# EX6-074 Mirei Mikagura — Tamer, Purple/Yellow, Cost 4.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-074.md):
+#   [Your Turn] When one of your [Holy Beast], [Archangel] or [Fallen Angel]
+#     trait Digimon is played, by suspending this Tamer, gain 1 memory. Then,
+#     1 of your Digimon may digivolve into [Angewomon] or [LadyDevimon] in the
+#     trash with the digivolution cost reduced by 1.
+#   [End of Your Turn] [Once Per Turn] 2 of your Digimon may DNA digivolve
+#     into a Digimon card in the hand.
+#   [Security] Play this card without paying the cost.
+
+card: EX6-074
+name: "Mirei Mikagura"
+kind: tamer
+color: [purple, yellow]
+cost: 4
+traits: []
+
+effects:
+  - text: "[Your Turn] When one of your [Holy Beast], [Archangel] or [Fallen Angel] trait Digimon is played, by suspending this Tamer, gain 1 memory. Then, 1 of your Digimon may digivolve into [Angewomon] or [LadyDevimon] in the trash with the digivolution cost reduced by 1."
+    when: on_enter_field_anyone
+    active_when: { your_turn: true }
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: digimon
+        - any_of:
+            - event_card_trait_has: "Holy Beast"
+            - event_card_trait_has: Archangel
+            - event_card_trait_has: "Fallen Angel"
+    condition:
+      source_is_unsuspended: true
+    summary: "[Your Turn] When your [Holy Beast]/[Archangel]/[Fallen Angel] Digimon is played, suspend this Tamer to gain 1 memory; then 1 of your Digimon may digivolve into [Angewomon]/[LadyDevimon] in trash for -1 cost"
+    process:
+      - activation_cost: { suspend_self: true }
+      - gain_memory: 1
+      - select_own_permanent:
+          optional: true
+          continue_on_decline: true
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [trash]
+                  cost: { reduce: 1 }
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - any_of:
+                          - name_is: Angewomon
+                          - name_is: LadyDevimon
+          prompt: "Select 1 of your Digimon to digivolve into [Angewomon] or [LadyDevimon] in your trash"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - select_trash:
+                of: you
+                optional: true
+                bind_as: evo_card
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - name_is: Angewomon
+                        - name_is: LadyDevimon
+                    - can_digivolve_onto_with_cost:
+                        target: host
+                        cost: { reduce: 1 }
+                        ignore_requirements: false
+                prompt: "Choose [Angewomon] or [LadyDevimon] in your trash to digivolve into with cost reduced by 1"
+            - if:
+                condition: { binding_present: evo_card }
+                then:
+                  - effect_initiated_digivolve:
+                      target: host
+                      source: evo_card
+                      cost: { reduce: 1 }
+                      ignore_requirements: false
+
+  - text: "[End of Your Turn] [Once Per Turn] 2 of your Digimon may DNA digivolve into a Digimon card in the hand."
+    when: end_of_your_turn
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [battle_area]
+          kind: digimon
+        n: 2
+    summary: "[End of Your Turn][Once Per Turn] 2 of your Digimon may DNA digivolve into a Digimon card in your hand"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: dna_anchor
+          filter: { kind: digimon }
+          prompt: "Select the 1st Digimon to DNA digivolve into a Digimon card in your hand"
+      - if:
+          condition: { binding_present: dna_anchor }
+          then:
+            - may_dna_digivolve_now:
+                anchor: { binding: dna_anchor }
+                partner_filter:
+                  all_of:
+                    - of: you
+                    - kind: digimon
+                target_filter:
+                  all_of:
+                    - of: you
+                    - kind: digimon
+                cost: 0
+                ignore_requirements: false
+                optional: true
+                prompt: "DNA digivolve into a Digimon card in your hand"
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

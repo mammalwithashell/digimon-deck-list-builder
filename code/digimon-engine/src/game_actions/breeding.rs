@@ -668,7 +668,9 @@ impl Game {
         // is its own user-action choke point (no separate commit helper).
         self.n_digivolutions[player_id as usize] += 1;
 
-        // Breeding digivolve does NOT fire WhenDigivolving (Python parity).
+        // Ordinary battle-area WhenDigivolving does NOT fire in breeding, but
+        // explicit `[Breeding] [When Digivolving]` effects (e.g. EX10-013) do.
+        self.fire_breeding_when_digivolving(player_id);
         if burst_scope_open {
             self.close_burst_drain_scope();
         }

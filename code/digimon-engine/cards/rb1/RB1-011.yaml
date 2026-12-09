@@ -1,0 +1,57 @@
+# RB1-011 Jellymon — Digimon, Lv.3, Blue, DP 1000, Cost 3.
+# Traits: Mollusk. Attribute: Data. Form: Rookie.
+# Digivolve: Blue Lv.2 / cost 0 (printed evo_costs).
+#
+# Printed text (data/cards.json; DCGO RB1_011.cs cross-checked):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with [Jellymon]
+#   in its text and 1 [Kiyoshiro Higashimitarai] among them to your hand. Place
+#   the remaining cards at the bottom of your deck in any order.
+#   Inherited: [Your Turn] [Once Per Turn] When one of your effects trashes a
+#   card in your hand, gain 1 memory.
+
+card: RB1-011
+name: Jellymon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+form: Rookie
+attribute: Data
+traits: [Mollusk]
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with [Jellymon] in its text and 1 [Kiyoshiro Higashimitarai] among them to your hand. Place the remaining cards at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal 3; add 1 [Jellymon]-text card and 1 [Kiyoshiro Higashimitarai]; bottom the rest in any order"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: jellymon_text
+              filter: { in_text_contains: Jellymon }
+              min: 1
+              max: 1
+            - bind_as: kiyoshiro
+              filter: { name_is: "Kiyoshiro Higashimitarai" }
+              min: 1
+              max: 1
+          prompt: "Add 1 card with [Jellymon] in its text and 1 [Kiyoshiro Higashimitarai] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: jellymon_text }
+      - add_to_hand_from_reveal: { of: you, card: kiyoshiro }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] [Once Per Turn] When one of your effects trashes a card in your hand, gain 1 memory."
+    scope: inherited
+    when: on_discard_hand
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_discard_player: you
+        - event_caused_by_own_effect: true
+    summary: "[Inherited][Your Turn][Once Per Turn] When one of your effects trashes a card in your hand, gain 1 memory"
+    process:
+      - gain_memory: 1

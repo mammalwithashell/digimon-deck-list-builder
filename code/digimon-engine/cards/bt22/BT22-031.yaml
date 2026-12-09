@@ -1,0 +1,115 @@
+# BT22-031 GoldNumemon — Digimon, Lv.4, Yellow/Black, DP 2000, Cost 5.
+# Traits: Mutant, CS. Form: Champion. Attribute: Virus.
+# Evo: Yellow Lv.3 / 3; Black Lv.3 / 3;
+#      [Digivolve] Lv.4 w/[Numemon] in name or Lv.3 w/[CS] trait: Cost 2.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-031.md;
+# DCGO BT22_031.cs cross-checked):
+#   [On Play] [When Digivolving] Give 1 of your opponent's Digimon
+#   <Security A. -2> until their turn ends. Then, if this Digimon's stack has
+#   2 or more same-level cards, this Digimon may digivolve into
+#   [PlatinumNumemon] in the hand for a digivolution cost of 4, ignoring
+#   digivolution requirements.
+#   Inherited Effect: [Your Turn] [Once Per Turn] When this Digimon would
+#   digivolve into a Digimon card with the [CS] trait, reduce the digivolution
+#   cost by 1.
+
+card: BT22-031
+name: GoldNumemon
+kind: digimon
+level: 4
+color: [yellow, black]
+cost: 5
+dp: 2000
+traits: [Mutant, CS]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: Numemon }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, level_eq: 3, trait_has: CS }
+    cost: 2
+
+effects:
+  - text: "[On Play] [When Digivolving] Give 1 of your opponent's Digimon ＜Security A. -2＞ until their turn ends. Then, if this Digimon's stack has 2 or more same-level cards, this Digimon may digivolve into [PlatinumNumemon] in the hand for a digivolution cost of 4, ignoring digivolution requirements."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Give 1 opponent Digimon <Security A. -2> until their turn ends; then if stack has 2+ same-level cards, may digivolve into [PlatinumNumemon] in hand for cost 4, ignoring requirements"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: sec_target
+                filter: { kind: digimon }
+                prompt: "Give 1 of your opponent's Digimon <Security A. -2> until their turn ends"
+            - grant_keyword:
+                target: sec_target
+                keyword: SecurityAttackMinus
+                value: 2
+                expiry: end_of_opponents_turn
+      - if:
+          condition:
+            all_of:
+              - self_stack_same_level_count_gte: 2
+              - count_gte:
+                  filter:
+                    of: you
+                    zone: [hand]
+                    kind: digimon
+                    name_is: PlatinumNumemon
+                    can_digivolve_onto_with_cost:
+                      target: source
+                      cost: 4
+                      ignore_requirements: true
+                  n: 1
+          then:
+            - select_hand:
+                of: you
+                optional: true
+                bind_as: plat
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: PlatinumNumemon
+                    - can_digivolve_onto_with_cost:
+                        target: source
+                        cost: 4
+                        ignore_requirements: true
+                prompt: "This Digimon may digivolve into [PlatinumNumemon] in your hand for a digivolution cost of 4, ignoring digivolution requirements"
+            - if:
+                condition: { binding_present: plat }
+                then:
+                  - effect_initiated_digivolve:
+                      target: source
+                      from_hand: plat
+                      cost: 4
+                      ignore_requirements: true
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon would digivolve into a Digimon card with the [CS] trait, reduce the digivolution cost by 1."
+    scope: inherited
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    once_per_turn: true
+    active_when: { your_turn: true }
+    when_any_ally_digivolves_into:
+      all_of:
+        - kind: digimon
+        - trait_has: CS
+    condition:
+      source_is_cost_target_permanent: true
+    amount: 1
+    summary: "[Inherited][Your Turn][Once Per Turn] When this Digimon would digivolve into a [CS] trait Digimon card, reduce the digivolution cost by 1"

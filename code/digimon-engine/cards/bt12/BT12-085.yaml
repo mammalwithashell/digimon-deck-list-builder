@@ -1,0 +1,66 @@
+# BT12-085 Beelzemon (X Antibody) — Digimon, Lv.6, Purple, Cost 13, DP 12000.
+# Traits: Demon Lord, Seven Great Demon Lords, X Antibody. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB data/card_bundles/BT12-085.md):
+#   Digivolve: Purple Lv.5 / cost 4; [Digivolve] [Beelzemon]: Cost 1
+#   [When Digivolving] If [Beelzemon] or [X Antibody] is in this Digimon's
+#     digivolution cards, trash your opponent's top security card for every 10
+#     cards in your trash.
+#   [On Deletion] You may play 1 Digimon card with [Impmon] in its name from
+#     your trash without paying the cost.
+card: BT12-085
+name: "Beelzemon (X Antibody)"
+kind: digimon
+level: 6
+color: [purple]
+cost: 13
+dp: 12000
+traits: ["Demon Lord", "Seven Great Demon Lords", "X Antibody"]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { any_color: true, name_is: "Beelzemon" }
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] If [Beelzemon] or [X Antibody] is in this Digimon's digivolution cards, trash your opponent's top security card for every 10 cards in your trash."
+    when: when_digivolving
+    condition:
+      self_source_count:
+        filter:
+          any_of:
+            - name_is: "Beelzemon"
+            - name_is: "X Antibody"
+        op: gte
+        value: 1
+    summary: "[When Digivolving] If [Beelzemon] or [X Antibody] is in digivolution cards, trash top opponent security card per 10 cards in your trash"
+    process:
+      - trash_top_security:
+          of: opponent
+          count:
+            floor_div:
+              - base: 0
+                per:
+                  card_count_in_zone:
+                    zone: trash
+                    of: you
+                delta: 1
+              - 10
+
+  - text: "[On Deletion] You may play 1 Digimon card with [Impmon] in its name from your trash without paying the cost."
+    when: on_deletion
+    summary: "[On Deletion] You may play 1 Digimon card with [Impmon] in its name from your trash without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: impmon_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Impmon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Digimon card with [Impmon] in its name from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: impmon_pick }

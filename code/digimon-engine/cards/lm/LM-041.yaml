@@ -1,0 +1,87 @@
+# LM-041 Regalecusmon — Digimon, Blue/Black, Lv.6, cost 12, 12000 DP.
+# Traits: Aquatic, DS. Attribute: Virus (form Mega).
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-041.md):
+#   [Digivolve] Blue Lv.5 / Black Lv.5: Cost 4
+#   [Digivolve] Lv.5 w/[DS] trait: Cost 3
+#   [On Play] [When Digivolving] 1 of your Digimon with the [DS] trait unsuspends.
+#   [When Digivolving] [When Attacking] [Once Per Turn] If you have 1 or more
+#     memory, your opponent adds their top security card to the hand. Then, if
+#     you have 1 or less, until your opponent's turn ends, 1 of their Digimon or
+#     Tamers can't suspend.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Blue/LM_041.cs
+
+card: LM-041
+name: Regalecusmon
+kind: digimon
+level: 6
+color: [blue, black]
+cost: 12
+dp: 12000
+traits: [Aquatic, DS]
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - trait_has: DS
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] 1 of your Digimon with the [DS] trait unsuspends."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] 1 of your Digimon with the [DS] trait unsuspends"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: to_unsuspend
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: DS
+          prompt: "1 of your Digimon with the [DS] trait unsuspends"
+      - unsuspend: { target: to_unsuspend }
+
+  - text: "[When Digivolving] [When Attacking] [Once Per Turn] If you have 1 or more memory, your opponent adds their top security card to the hand. Then, if you have 1 or less, until your opponent's turn ends, 1 of their Digimon or Tamers can't suspend."
+    when: [when_digivolving, when_attacking]
+    once_per_turn: true
+    summary: "[When Digivolving][When Attacking][Once Per Turn] If you have 1+ memory, opponent adds top security to hand; then if you have 1 or less memory, 1 opp Digimon or Tamer can't suspend until their turn ends"
+    process:
+      - if:
+          condition: { own_memory_gte: 1 }
+          then:
+            - add_top_security_to_hand: { of: opponent }
+      - if:
+          condition:
+            all_of:
+              - own_memory_lte: 1
+              - any_permanent:
+                  of: opponent
+                  zone: [battle_area]
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: locked
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "Until your opponent's turn ends, 1 of their Digimon or Tamers can't suspend"
+            - add_modifier:
+                target: locked
+                modifier: CannotSuspend
+                value: 1
+                expiry: end_of_opponents_turn

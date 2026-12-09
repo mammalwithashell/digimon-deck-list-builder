@@ -1,0 +1,30 @@
+card: BT15-008
+name: Muchomon
+kind: digimon
+level: 3
+form: Rookie
+attribute: Data
+color: [red]
+cost: 3
+dp: 2000
+traits: [Avian]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 0
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When one of your red Digimon attacks a player, ＜Draw 1＞ (Draw 1 card from your deck.)"
+    when: on_ally_attack
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_color_any_of: [red]
+        - event_target_is_player: true
+    summary: "[Your Turn][OPT] When one of your red Digimon attacks a player, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

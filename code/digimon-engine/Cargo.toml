@@ -9,8 +9,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rand = "0.8"
 sha2 = "0.10"
-ort = { version = "2.0.0-rc.10", default-features = false, features = ["ndarray", "std", "download-binaries", "tls-rustls"] }
-ndarray = "0.17"
+ort = { version = "2.0.0-rc.10", default-features = false, features = ["ndarray", "std", "download-binaries", "tls-rustls"], optional = true }
+ndarray = { version = "0.17", optional = true }
 libm = { version = "=0.2.15", default-features = false, features = ["force-soft-floats"], optional = true }
 
 # DSL lives in a separate leaf crate so build.rs can depend on it.
@@ -18,8 +18,11 @@ digimon-dsl = { path = "../digimon-dsl", optional = true }
 serde_yml = { version = "0.0.12", optional = true }
 
 [features]
-default = ["dsl-yaml-loader", "test-helpers"]
+default = ["dsl-yaml-loader", "test-helpers", "native-inference"]
 dsl-yaml-loader = ["dep:digimon-dsl", "dep:serde_yml"]
+# Native ONNX Runtime inference + selfplay/playin tooling. Enabled by default
+# on native targets; disabled when compiling for `wasm32-unknown-unknown`.
+native-inference = ["dep:ort", "dep:ndarray"]
 # Test-only helpers (e.g. `DebugRunner::transfer_control`) gated behind this
 # flag. On by default so integration tests can use them without an explicit
 # `--features` flag; production callers who care can `default-features = false`.

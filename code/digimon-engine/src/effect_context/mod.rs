@@ -280,6 +280,12 @@ impl<'a> EffectReadContext<'a> {
         self.game
             .pending_digixros_transaction()
             .is_some_and(|transaction| transaction.is_digixros)
+            || self
+                .game
+                .current_trigger_context
+                .as_ref()
+                .and_then(|tc| tc.digixros_count)
+                .is_some()
     }
 
     pub fn digixros_count(&self) -> u8 {
@@ -287,6 +293,12 @@ impl<'a> EffectReadContext<'a> {
             .pending_digixros_transaction()
             .filter(|transaction| transaction.is_digixros)
             .map(|transaction| transaction.digixros_count)
+            .or_else(|| {
+                self.game
+                    .current_trigger_context
+                    .as_ref()
+                    .and_then(|tc| tc.digixros_count)
+            })
             .unwrap_or(0)
     }
 
@@ -863,6 +875,20 @@ fn find_digixros_material_origin(game: &Game, card: CardHandle) -> Option<DigiXr
                 card,
             });
         }
+        if let Some(index) = player_state
+            .security
+            .iter()
+            .position(|candidate| {
+                candidate.handle() == card
+                    && player_state.face_up_security.contains(&candidate.card_index)
+            })
+        {
+            return Some(DigiXrosMaterialOrigin::Security {
+                player: player_id,
+                index,
+                card,
+            });
+        }
         for (permanent_index, permanent) in player_state.battle_area.iter().enumerate() {
             let permanent_handle = PermanentHandle {
                 player: player_id,
@@ -1070,6 +1096,12 @@ impl<'a> EffectContext<'a> {
         self.game
             .pending_digixros_transaction()
             .is_some_and(|transaction| transaction.is_digixros)
+            || self
+                .game
+                .current_trigger_context
+                .as_ref()
+                .and_then(|tc| tc.digixros_count)
+                .is_some()
     }
 
     pub fn digixros_count(&self) -> u8 {
@@ -1077,6 +1109,12 @@ impl<'a> EffectContext<'a> {
             .pending_digixros_transaction()
             .filter(|transaction| transaction.is_digixros)
             .map(|transaction| transaction.digixros_count)
+            .or_else(|| {
+                self.game
+                    .current_trigger_context
+                    .as_ref()
+                    .and_then(|tc| tc.digixros_count)
+            })
             .unwrap_or(0)
     }
 

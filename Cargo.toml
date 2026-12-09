@@ -5,6 +5,8 @@ members = [
     "code/digimon-engine-cli",
     "code/digimon-engine-mcp",
     "code/digimon-engine-py",
+    "code/digimon-engine-wasm",
+    "code/digimon-infer-server",
     "code/src-tauri",
     "code/tools/dsl-schema-export",
     "code/tools/dsl-lint",

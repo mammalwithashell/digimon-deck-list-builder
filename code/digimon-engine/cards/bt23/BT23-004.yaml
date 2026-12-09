@@ -1,0 +1,40 @@
+# BT23-004 DemiMeramon — Digi-Egg, Lv.2, Purple.
+# Traits: Flame, LIBERATOR. Form: In-Training.
+#
+# Printed inherited text (data/cards.json / data/card_bundles/BT23-004.md):
+#   [On Deletion] 1 of your Digimon with the [Ghost] trait gains <Blocker> and
+#   <Retaliation> until your opponent's turn ends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Purple/BT23_004.cs
+
+card: BT23-004
+name: DemiMeramon
+kind: digi_egg
+level: 2
+color: [purple]
+cost: 0
+traits: [Flame, LIBERATOR]
+form: In-Training
+
+effects:
+  - text: "[On Deletion] 1 of your Digimon with the [Ghost] trait gains ＜Blocker＞ and ＜Retaliation＞ until your opponent's turn ends."
+    scope: inherited
+    when: on_deletion
+    summary: "[Inherited][On Deletion] 1 of your [Ghost] trait Digimon gains <Blocker> and <Retaliation> until your opponent's turn ends"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: ghost_target
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Ghost
+          prompt: "Choose 1 of your [Ghost] trait Digimon to gain <Blocker> and <Retaliation>"
+      - grant_keyword:
+          target: ghost_target
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: ghost_target
+          keyword: Retaliation
+          expiry: end_of_opponents_turn

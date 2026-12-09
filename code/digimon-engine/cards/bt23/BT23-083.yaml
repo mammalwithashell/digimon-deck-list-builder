@@ -1,0 +1,63 @@
+# BT23-083 Fei — Tamer, Green/Black, Cost 4.
+# Traits: Zaxon, CS.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-083.md):
+#   [Start of Your Main Phase] If you have a Digimon with the [Royal Base] or
+#   [CS] trait, gain 1 memory.
+#   [All Turns] When cards are placed face up in your security stack, if any of
+#   them have the [Zaxon] or [Royal Base] trait, by suspending this Tamer, gain
+#   1 memory. Then, if you have 7 or fewer cards in your hand, <Draw 1>.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Green/BT23_083.cs
+
+card: BT23-083
+name: Fei
+kind: tamer
+color: [green, black]
+cost: 4
+traits: [Zaxon, CS]
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a Digimon with the [Royal Base] or [CS] trait, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        any_of:
+          - trait_has: Royal Base
+          - trait_has: CS
+    summary: "[Start of Your Main Phase] If you have a [Royal Base] or [CS] trait Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[All Turns] When cards are placed face up in your security stack, if any of them have the [Zaxon] or [Royal Base] trait, by suspending this Tamer, gain 1 memory. Then, if you have 7 or fewer cards in your hand, ＜Draw 1＞."
+    when: on_added_to_security
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_card_face_up_in_security: true
+        - any_of:
+            - event_card_trait_has: Zaxon
+            - event_card_trait_has: Royal Base
+    condition: { source_is_unsuspended: true }
+    summary: "[All Turns] When face-up [Zaxon]/[Royal Base] cards are placed in your security stack, by suspending this Tamer, gain 1 memory; then if 7 or fewer cards in hand, <Draw 1>"
+    process:
+      - activation_cost: { suspend_self: true }
+      - gain_memory: 1
+      - if:
+          condition:
+            count_lte:
+              filter: { of: you, zone: [hand] }
+              n: 7
+          then:
+            - draw: { of: you, count: 1 }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,125 @@
+# BT13-028 Thetismon — Digimon, Lv.5, Blue, Cost 7, DP 7000.
+# Traits: Aquabeast. Form: Ultimate. Attribute: Data.
+# Digivolve: Blue Lv.4 / Cost 3.
+#
+# Printed text (data/card_bundles/BT13-028.md — official Bandai DB):
+#   [Hand][Main] If you have [Kiyoshiro Higashimitarai], by placing 1
+#   [TeslaJellymon] from your hand as 1 of your [Jellymon]'s bottom digivolution
+#   card, that Digimon digivolves into this card for a digivolution cost of 3,
+#   ignoring digivolution requirements.
+#   Inherited Effect:
+#   [End of Attack][Once Per Turn] By returning 3 cards with [Jellymon] in their
+#   text from your trash at the bottom of the deck in any order, unsuspend this
+#   Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT13/Blue/BT13_028.cs
+
+card: BT13-028
+name: Thetismon
+kind: digimon
+level: 5
+color: [blue]
+cost: 7
+dp: 7000
+form: Ultimate
+attribute: Data
+traits: [Aquabeast]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 3
+
+effects:
+  - text: "[Hand][Main] If you have [Kiyoshiro Higashimitarai], by placing 1 [TeslaJellymon] from your hand as 1 of your [Jellymon]'s bottom digivolution card, that Digimon digivolves into this card for a digivolution cost of 3, ignoring digivolution requirements."
+    when: main_from_hand
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            name_is: "Kiyoshiro Higashimitarai"
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            name_is: Jellymon
+            none_of:
+              - kind: token
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              name_is: TeslaJellymon
+            n: 1
+    summary: "[Hand][Main] With [Kiyoshiro Higashimitarai], place [TeslaJellymon] from hand under [Jellymon] to digivolve it into this card for cost 3 ignoring requirements"
+    process:
+      - select_hand:
+          of: you
+          bind_as: material
+          optional: true
+          cost: true
+          filter: { name_is: TeslaJellymon }
+          prompt: "Choose 1 [TeslaJellymon] from your hand to place as a bottom digivolution card"
+      - select_own_permanent:
+          optional: true
+          bind_as: base
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: Jellymon
+              - none_of:
+                  - kind: token
+          prompt: "Choose 1 of your [Jellymon] to place [TeslaJellymon] under and digivolve"
+      - if:
+          condition:
+            all_of:
+              - binding_present: material
+              - binding_present: base
+          then:
+            - place_as_bottom_source:
+                source: material
+                target: base
+                bind_placed_as: placed_material
+            - if:
+                condition: { binding_present: placed_material }
+                then:
+                  - effect_initiated_digivolve:
+                      target: base
+                      from_hand: self
+                      cost: 3
+                      ignore_requirements: true
+
+  - text: "[End of Attack][Once Per Turn] By returning 3 cards with [Jellymon] in their text from your trash at the bottom of the deck in any order, unsuspend this Digimon."
+    scope: inherited
+    when: end_of_attack
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          in_text_contains: Jellymon
+        n: 3
+    summary: "[Inherited][End of Attack][OPT] By returning 3 cards with [Jellymon] in their text from your trash to the bottom of the deck, unsuspend this Digimon"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          min: 3
+          max: 3
+          filter: { in_text_contains: Jellymon }
+          bind_as: returned_cards
+          optional_zero: false
+          prompt: "Return 3 cards with [Jellymon] in their text from your trash to the bottom of your deck in any order"
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: returned_cards
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_cards
+              n: 3
+          then:
+            - unsuspend: { target: source }

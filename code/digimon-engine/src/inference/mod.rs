@@ -1,23 +1,35 @@
+#[cfg(feature = "native-inference")]
 use std::path::Path;
 
+#[cfg(feature = "native-inference")]
 use ort::session::Session;
 
 pub mod contract;
+#[cfg(feature = "native-inference")]
 pub mod evaluator;
+#[cfg(feature = "native-inference")]
 pub mod inspector;
+#[cfg(feature = "native-inference")]
 pub mod lstm;
+#[cfg(feature = "native-inference")]
 pub mod lstm_evaluator;
+#[cfg(feature = "native-inference")]
 pub mod mlp;
 pub mod remote_evaluator;
 
+#[cfg(feature = "native-inference")]
 pub use evaluator::{masked_softmax, BatchedPolicyValueEvaluator, EvalResult};
+#[cfg(feature = "native-inference")]
 pub use inspector::{
     inspect_position_from_path, inspect_position_with_evaluator, load_inspector_evaluator,
     match_refutation_trigger, score_line_with_evaluator, InspectPositionParams, LoadedModelInfo,
     RefutationTrigger, ScoreLineParams, ScoreLineResult, ScoreLineStep,
 };
+#[cfg(feature = "native-inference")]
 pub use lstm::OnnxLstmPolicy;
+#[cfg(feature = "native-inference")]
 pub use lstm_evaluator::{is_lstm_onnx, BatchedLstmPolicyValueEvaluator};
+#[cfg(feature = "native-inference")]
 pub use mlp::OnnxMlpPolicy;
 pub use remote_evaluator::RemoteLstmPolicyValueEvaluator;
 
@@ -50,6 +62,7 @@ pub trait OnnxPolicy: Send {
     fn reset(&mut self);
 }
 
+#[cfg(feature = "native-inference")]
 pub fn load_policy(path: &Path) -> Result<Box<dyn OnnxPolicy>, InferenceError> {
     let session = Session::builder()
         .map_err(|e| InferenceError::LoadFailed(e.to_string()))?
@@ -78,7 +91,7 @@ pub fn load_policy(path: &Path) -> Result<Box<dyn OnnxPolicy>, InferenceError> {
 /// Identical semantics to Python's `_masked_argmax` in `onnx_policy.py` so
 /// Rust-side inference and the Python training stack agree on action choice
 /// for the same (logits, mask).
-pub(crate) fn masked_argmax(logits: &[f32], mask: &[f32]) -> usize {
+pub fn masked_argmax(logits: &[f32], mask: &[f32]) -> usize {
     assert_eq!(
         logits.len(),
         mask.len(),

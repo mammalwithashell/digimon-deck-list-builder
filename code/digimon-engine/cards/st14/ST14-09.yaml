@@ -1,0 +1,94 @@
+# ST14-09 BeelStarmon — Digimon, Lv.6, Purple, DP 11000, Cost 13.
+# Traits: Wizard, Three Musketeers. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB): Purple Lv.5 / cost 3.
+#
+# Printed card text (data/cards.json & data/card_official.json):
+#   When you would play this card from your hand, reduce the play cost by 4
+#     for every 10 cards in your trash.
+#   [All Turns] [Once Per Turn] When a card is trashed from your deck, you may
+#     play 1 [Impmon] from your trash without paying the cost. The Digimon
+#     played by this effect gains ＜Rush＞ for the turn. (This Digimon can
+#     attack the turn it comes into play.)
+#   [Opponent's Turn] When an opponent's Digimon attacks, trash the top card of
+#     your deck.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST14/Purple/ST14_09.cs
+
+card: ST14-09
+name: BeelStarmon
+kind: digimon
+level: 6
+color: [purple]
+cost: 13
+dp: 11000
+traits: ["Wizard", "Three Musketeers"]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "When you would play this card from your hand, reduce the play cost by 4 for every 10 cards in your trash."
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    when_playing_this: true
+    condition:
+      cost_target_from_hand: true
+    amount:
+      multiply:
+        - floor_div:
+            - base: 0
+              per:
+                card_count_in_zone:
+                  of: you
+                  zone: trash
+              delta: 1
+            - 10
+        - 4
+    summary: "Reduce play cost from hand by 4 for every 10 cards in your trash"
+
+  - text: "[All Turns] [Once Per Turn] When a card is trashed from your deck, you may play 1 [Impmon] from your trash without paying the cost. The Digimon played by this effect gains ＜Rush＞ for the turn. (This Digimon can attack the turn it comes into play.)"
+    when: on_discard_deck
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - kind: digimon
+            - name_is: "Impmon"
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[All Turns][OPT] When a card is trashed from your deck, you may play 1 [Impmon] from your trash free; it gains <Rush> for the turn"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [trash]
+          optional: true
+          bind_as: impmon_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Impmon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Impmon] from your trash without paying the cost"
+      - play_union_bound_free:
+          binding: impmon_pick
+          bind_as: played_impmon
+      - grant_keyword:
+          target: played_impmon
+          keyword: Rush
+          expiry: end_of_turn
+
+  - text: "[Opponent's Turn] When an opponent's Digimon attacks, trash the top card of your deck."
+    when: on_opponent_attack
+    active_when: { opponents_turn: true }
+    summary: "[Opponent's Turn] When an opponent's Digimon attacks, trash the top card of your deck"
+    process:
+      - trash_from_top: { of: you, count: 1 }

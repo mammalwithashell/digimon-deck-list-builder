@@ -1,0 +1,88 @@
+# EX10-051 Mummymon — Digimon, Lv.5, Purple/Black, DP 6000, Cost 6.
+# Traits: Undead. Form: Ultimate. Attribute: Virus.
+# Standard digivolve: Purple Lv.4 / Cost 4, Black Lv.4 / Cost 4.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-051.md):
+#   [On Play] By trashing 1 card in your hand, ＜De-Digivolve 1＞ 1 of your
+#     opponent's Digimon.
+#   [On Deletion] You may play 1 Tamer card with [Myotismon] in its text from
+#     your trash without paying the cost. This effect can't play cards with the
+#     same name as any of your Tamers.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_051.cs
+
+card: EX10-051
+name: Mummymon
+kind: digimon
+level: 5
+color: [purple, black]
+cost: 6
+dp: 6000
+traits: [Undead]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+
+effects:
+  - text: "[On Play] By trashing 1 card in your hand, ＜De-Digivolve 1＞ 1 of your opponent's Digimon."
+    when: on_play
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[On Play] By trashing 1 card in your hand, <De-Digivolve 1> 1 opponent Digimon"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1 card in your hand to <De-Digivolve 1> 1 opponent Digimon"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "<De-Digivolve 1> 1 of your opponent's Digimon"
+      - de_digivolve:
+          target: target
+          amount: 1
+          stop_at_level: 3
+
+  - text: "[On Deletion] You may play 1 Tamer card with [Myotismon] in its text from your trash without paying the cost. This effect can't play cards with the same name as any of your Tamers."
+    when: on_deletion
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - kind: tamer
+            - in_text_contains: Myotismon
+            - name_not_shared_by_field_tamer: you
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[On Deletion] You may play 1 Tamer card with [Myotismon] in its text from your trash free (not sharing a name with your Tamers)"
+    process:
+      - select_trash:
+          of: you
+          bind_as: tamer_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - in_text_contains: Myotismon
+              - name_not_shared_by_field_tamer: you
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card with [Myotismon] in its text from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: tamer_pick }

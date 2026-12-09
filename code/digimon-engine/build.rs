@@ -26,6 +26,7 @@ fn main() {
 fn real_main() {
     println!("cargo:rerun-if-changed=cards");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../digimon-dsl/src");
 
     let manifest_path =
         PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR set by cargo")).join("windows-test-as-invoker.manifest");
@@ -83,7 +84,14 @@ fn real_main() {
 
     if !all_parse_errors.is_empty() {
         for e in &all_parse_errors {
-            println!("cargo:warning=dsl parse error: {e}");
+            match e {
+                digimon_dsl::DslError::Validation(errs) => {
+                    for ve in errs {
+                        println!("cargo:warning=dsl validation error: {ve}");
+                    }
+                }
+                other => println!("cargo:warning=dsl parse error: {other}"),
+            }
         }
         panic!("dsl parse errors in cards/ — see warnings above");
     }

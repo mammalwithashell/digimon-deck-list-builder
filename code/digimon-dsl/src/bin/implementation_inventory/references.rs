@@ -1404,6 +1404,7 @@ impl Walk for digimon_dsl::clause::Timing {
             ),
                     digimon_dsl::clause::Timing::OnTopCardTrashed => c.node(path, "digimon_dsl::clause::Timing", "ENUM_SCALAR", serde_json::json!("OnTopCardTrashed")),
             digimon_dsl::clause::Timing::StartOfOpponentsMainPhase => c.node(path, "digimon_dsl::clause::Timing", "ENUM_SCALAR", serde_json::json!("StartOfOpponentsMainPhase")),
+            digimon_dsl::clause::Timing::OnFaceUpSecurityIncreased => c.node(path, "digimon_dsl::clause::Timing", "ENUM_SCALAR", serde_json::json!("OnFaceUpSecurityIncreased")),
 }
     }
 }
@@ -1888,10 +1889,14 @@ impl Walk for digimon_dsl::clause::CostReductionBody {
             optional,
             once_per_turn,
             amount,
+            bonus_condition,
+            bonus_amount,
             pay_cost,
             unlocks,
             set_cost,
         } = self;
+        bonus_condition.walk(c, &format!("{}.bonus_condition", path), "UNCLASSIFIED_STRING");
+        bonus_amount.walk(c, &format!("{}.bonus_amount", path), "UNCLASSIFIED_STRING");
         reduction_timing.walk(
             c,
             &format!("{}.reduction_timing", path),
@@ -2174,10 +2179,12 @@ impl Walk for digimon_dsl::clause::DelayBody {
             trigger,
             active_when,
             process,
+            main_places_in_battle_area,
         } = self;
         trigger.walk(c, &format!("{}.trigger", path), "ENGINE_TIMING_NAME");
         active_when.walk(c, &format!("{}.active_when", path), "UNCLASSIFIED_STRING");
         process.walk(c, &format!("{}.process", path), "UNCLASSIFIED_STRING");
+        main_places_in_battle_area.walk(c, &format!("{}.main_places_in_battle_area", path), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::clause::LinkRequirementBody {
@@ -2221,8 +2228,9 @@ impl Walk for digimon_dsl::clause::SuccessionBody {
             "COMPOSITE",
             serde_json::Value::Null,
         );
-        let digimon_dsl::clause::SuccessionBody { filter } = self;
+        let digimon_dsl::clause::SuccessionBody { filter, all_matching } = self;
         filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
+        all_matching.walk(c, &format!("{}.all_matching", path), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::clause::UseCostIncreaseBody {
@@ -3441,13 +3449,14 @@ impl Walk for digimon_dsl::compiled::CompiledDigivolveCandidate {
             "COMPOSITE",
             serde_json::Value::Null,
         );
-        let digimon_dsl::compiled::CompiledDigivolveCandidate { of, zones, filter, cost, ignore_level, ignore_requirements } = self;
+        let digimon_dsl::compiled::CompiledDigivolveCandidate { of, zones, filter, cost, ignore_level, ignore_requirements, source_treated_as } = self;
         of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
         zones.walk(c, &format!("{}.zones", path), "UNCLASSIFIED_STRING");
         filter.walk(c, &format!("{}.filter", path), "UNCLASSIFIED_STRING");
         cost.walk(c, &format!("{}.cost", path), "UNCLASSIFIED_STRING");
         ignore_level.walk(c, &format!("{}.ignore_level", path), "UNCLASSIFIED_STRING");
         ignore_requirements.walk(c, &format!("{}.ignore_requirements", path), "UNCLASSIFIED_STRING");
+        source_treated_as.walk(c, &format!("{}.source_treated_as", path), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::compiled::CompiledFaceUpSecurityNamed {
@@ -3994,12 +4003,16 @@ impl Walk for digimon_dsl::compiled::CompiledDeclarativeClause {
                 optional,
                 once_per_turn,
                 amount,
+                bonus_condition,
+                bonus_amount,
                 amount_fn,
                 pay_cost,
                 summary,
                 summary_key,
             set_cost,
         } => {
+                bonus_condition.walk(c, &format!("{}@CostReduction.bonus_condition", path), "UNCLASSIFIED_STRING");
+                bonus_amount.walk(c, &format!("{}@CostReduction.bonus_amount", path), "UNCLASSIFIED_STRING");
                 c.node(
                     path,
                     "digimon_dsl::compiled::CompiledDeclarativeClause",
@@ -4287,9 +4300,11 @@ impl Walk for digimon_dsl::compiled::CompiledDeclarativeClause {
                 active_when,
                 trigger,
                 process,
+                main_places_in_battle_area,
                 summary,
                 summary_key,
             } => {
+                main_places_in_battle_area.walk(c, &format!("{}@Delay.main_places_in_battle_area", path), "UNCLASSIFIED_STRING");
                 c.node(
                     path,
                     "digimon_dsl::compiled::CompiledDeclarativeClause",
@@ -4442,9 +4457,11 @@ impl Walk for digimon_dsl::compiled::CompiledDeclarativeClause {
                 scope,
                 active_when,
                 filter,
+                all_matching,
                 summary,
                 summary_key,
             } => {
+                all_matching.walk(c, &format!("{}@Succession.all_matching", path), "UNCLASSIFIED_STRING");
                 c.node(
                     path,
                     "digimon_dsl::compiled::CompiledDeclarativeClause",
@@ -5077,6 +5094,7 @@ impl Walk for digimon_dsl::compiled::CompiledTiming {
             ),
                     digimon_dsl::compiled::CompiledTiming::OnTopCardTrashed => c.node(path, "digimon_dsl::compiled::CompiledTiming", "ENUM_SCALAR", serde_json::json!("OnTopCardTrashed")),
             digimon_dsl::compiled::CompiledTiming::StartOfOpponentsMainPhase => c.node(path, "digimon_dsl::compiled::CompiledTiming", "ENUM_SCALAR", serde_json::json!("StartOfOpponentsMainPhase")),
+            digimon_dsl::compiled::CompiledTiming::OnFaceUpSecurityIncreased => c.node(path, "digimon_dsl::compiled::CompiledTiming", "ENUM_SCALAR", serde_json::json!("OnFaceUpSecurityIncreased")),
 }
     }
 }

@@ -1,0 +1,92 @@
+# BT16-063 Shakkoumon — Digimon, Lv.5, Black/Yellow, Cost 8, DP 8000.
+# Traits: Mutant, Angel (per "(Rule) Trait: Has [Angel] type").
+# Form: Ultimate. Attribute: Free.
+# Digivolve: Black Lv.4 / Cost 4, Yellow Lv.4 / Cost 4.
+# DNA Digivolution: Black Lv.4 + Yellow Lv.4 / Cost 0 (unsuspended).
+#
+# Printed text (data/card_bundles/BT16-063.md — official Bandai DB):
+#   <Partition (black Lv.4 & yellow Lv.4)>
+#   [When Digivolving] Until the end of your opponent's turn, this Digimon isn't
+#   affected by the effects of their Digimon. Then, if DNA digivolving, place 1
+#   of your opponent's Digimon with as high or lower a level as the number of
+#   cards in your or their security stack at the bottom of their security stack.
+#   (Rule) Trait: Has [Angel] type.
+#   Inherited Effect:
+#   <Partition (black Lv.4 & yellow Lv.4)>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Black/BT16_063.cs
+
+card: BT16-063
+name: Shakkoumon
+kind: digimon
+level: 5
+color: [black, yellow]
+cost: 8
+dp: 8000
+form: Ultimate
+attribute: Free
+traits: [Mutant, Angel]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+  - kind: dna_digivolve
+    materials:
+      - { level_eq: 4, color_is: black }
+      - { level_eq: 4, color_is: yellow }
+    cost: 0
+    stacks_unsuspended: true
+
+effects:
+  - kind: partition
+    summary: "<Partition (Black Lv.4 & Yellow Lv.4)>"
+    sources:
+      - { level_eq: 4, color_is: black }
+      - { level_eq: 4, color_is: yellow }
+    exclude_cause: [own_effect, battle]
+
+  - kind: partition
+    scope: inherited
+    summary: "Inherited: <Partition (Black Lv.4 & Yellow Lv.4)>"
+    sources:
+      - { level_eq: 4, color_is: black }
+      - { level_eq: 4, color_is: yellow }
+    exclude_cause: [own_effect, battle]
+
+  - text: "[When Digivolving] Until the end of your opponent's turn, this Digimon isn't affected by the effects of their Digimon. Then, if DNA digivolving, place 1 of your opponent's Digimon with as high or lower a level as the number of cards in your or their security stack at the bottom of their security stack."
+    when: when_digivolving
+    summary: "[When Digivolving] Unaffected by opponent's Digimon effects until end of opponent's turn; then if DNA digivolving, bottom-security 1 opponent Digimon with level <= max(own security, opp security)"
+    process:
+      - grant_effect_immunity:
+          target: self
+          source_kind: digimon
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+      - if:
+          condition: { dna_origin: true }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte:
+                        formula:
+                          max:
+                            - base: 0
+                              per: { card_count_in_zone: { zone: security, of: you } }
+                              delta: 1
+                            - base: 0
+                              per: { card_count_in_zone: { zone: security, of: opponent } }
+                              delta: 1
+                prompt: "Place 1 of your opponent's Digimon with level <= your or their security count at the bottom of their security stack"
+            - place_on_security:
+                source: { permanent: victim }
+                of: opponent
+                position: bottom
+                face_up: false

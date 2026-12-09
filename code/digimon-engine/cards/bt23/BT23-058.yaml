@@ -73,7 +73,7 @@ effects:
       event_permanent_is_source: true
     summary: "[All Turns][Once Per Turn] When this Digimon suspends, delete all opponent Digimon with the lowest play cost"
     process:
-      - for_each:
+      - delete_all_permanents:
           over:
             of: opponent
             zone: [battle_area]
@@ -82,6 +82,3 @@ effects:
               aggregate:
                 selector: lowest_play_cost
                 scope: opponent
-          bind_as: victim
-          body:
-            - delete_permanent: { target: victim }

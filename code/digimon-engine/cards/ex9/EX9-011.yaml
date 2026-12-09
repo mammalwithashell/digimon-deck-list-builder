@@ -1,0 +1,80 @@
+card: EX9-011
+name: MetalGreymon
+kind: digimon
+level: 5
+attribute: Virus
+color: [red, black]
+cost: 7
+dp: 7000
+traits: [Cyborg, DM, "Ver.1"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: "Greymon" }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: DM }
+    cost: 3
+
+effects:
+  - text: "When this card would be played, by trashing 1 [Cyborg] or [Ver.1] trait card from your hand, reduce the play cost by 2."
+    kind: cost_reduction
+    when_playing_this: true
+    amount: 2
+    optional: true
+    pay_cost:
+      - select_hand:
+          of: you
+          bind_as: cost_discard
+          optional: false
+          filter:
+            any_of:
+              - trait_has: Cyborg
+              - trait_has: "Ver.1"
+          prompt: "By trashing 1 [Cyborg] or [Ver.1] trait card from your hand, reduce the play cost by 2"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_discard }
+    summary: "When played, by trashing 1 [Cyborg]/[Ver.1] card from hand, reduce play cost by 2"
+
+  - text: "[On Play] [When Digivolving] By placing 1 Digimon card from your trash face down as this Digimon's bottom digivolution card, delete up to 5000 DP total worth of your opponent's Digimon. For each of this Digimon's face-down digivolution cards, add 2000 to this effect's DP maximum."
+    when: [on_play, when_digivolving]
+    summary: "[OP][WD] By placing 1 Digimon from trash face down as bottom digivolution card, delete up to 5000 + 2000 per face-down source DP total of opponent's Digimon"
+    process:
+      - select_trash:
+          of: you
+          bind_as: fd_pick
+          optional: true
+          filter: { kind: digimon }
+          prompt: "By placing 1 Digimon card from your trash face down as this Digimon's bottom digivolution card, delete opponent's Digimon by total DP"
+      - if:
+          condition: { binding_present: fd_pick }
+          then:
+            - place_as_bottom_source:
+                source: fd_pick
+                target: source
+                face_down: true
+            - select_opponent_dp_budget:
+                dp_budget:
+                  base: 5000
+                  per:
+                    source_stack_count:
+                      filter: { is_face_down: true }
+                  delta: 2000
+                min_picks: 1
+                filter: { kind: digimon }
+                bind_as: victims
+                prompt: "Delete up to 5000 DP (+2000 per face-down digivolution card) total worth of your opponent's Digimon"
+                then:
+                  - delete_bound_permanents: { binding: victims }
+
+  - text: "＜Security A. +1＞ (This Digimon checks 1 additional security card.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "<Security A. +1>"

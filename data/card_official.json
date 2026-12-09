@@ -72502,6 +72502,10 @@
         {
           "label": "Effect",
           "text": "{Hand} [Main] If you don't have any Digimon other than Digimon with [Dark Masters] in their texts, you may play this card with the play cost reduced by 5. At turn end, delete the Digimon this effect played. [On Play] [When Attacking] 1 of your opponent's Digimon and 1 of their Tamers can't suspend until their turn ends. [All Turns] This Digimon can only digivolve into [Apocalymon]. [On Deletion] If you have no blue face-up security cards, place this Digimon face up as the bottom security card."
+        },
+        {
+          "label": "Security Effect",
+          "text": "[Security] If this card was face-up, you may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost."
         }
       ]
     },
@@ -72804,6 +72808,10 @@
         {
           "label": "Effect",
           "text": "{Hand} [Main] If you don't have any Digimon other than Digimon with [Dark Masters] in their texts, you may play this card with the play cost reduced by 5. At turn end, delete the Digimon this effect played. [On Play] [When Attacking] Return 1 of your opponent's suspended Digimon to the bottom of the deck. [All Turns] This Digimon can only digivolve into [Apocalymon]. [On Deletion] If you have no green face-up security cards, place this Digimon face up as the bottom security card."
+        },
+        {
+          "label": "Security Effect",
+          "text": "[Security] If this card was face-up, you may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost."
         }
       ]
     },
@@ -73320,6 +73328,10 @@
         {
           "label": "Effect",
           "text": "{Hand} [Main] If you don't have any Digimon other than Digimon with [Dark Masters] in their texts, you may play this card with the play cost reduced by 5. At turn end, delete the Digimon this effect played. [On Play] [When Attacking] ＜De-Digivolve 2＞ 2 of your opponent's Digimon. [All Turns] This Digimon can only digivolve into [Apocalymon]. [On Deletion] If you have no black face-up security cards, place this Digimon face up as the bottom security card."
+        },
+        {
+          "label": "Security Effect",
+          "text": "[Security] If this card was face-up, you may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost."
         }
       ]
     },
@@ -74032,6 +74044,10 @@
         {
           "label": "Effect",
           "text": "{Hand} [Main] If you don't have any Digimon other than Digimon with [Dark Masters] in their texts, you may play this card with the play cost reduced by 5. At turn end, delete the Digimon this effect played. [On Play] [When Attacking] Delete 1 of your opponent's unsuspended Digimon. [All Turns] This Digimon can only digivolve into [Apocalymon]. [On Deletion] If you have no purple face-up security cards, place this Digimon face up as the bottom security card."
+        },
+        {
+          "label": "Security Effect",
+          "text": "[Security] If this card was face-up, you may play 1 level 5 or lower card with [Dark Masters] in its text from your hand or trash without paying the cost."
         }
       ]
     },

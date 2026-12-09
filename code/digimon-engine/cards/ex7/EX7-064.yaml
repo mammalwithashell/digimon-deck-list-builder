@@ -1,0 +1,61 @@
+card: EX7-064
+name: "Shoto Kazama"
+kind: tamer
+color: [green]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[End of Your Turn] By suspending this Tamer, 1 of your Digimon gains ＜Piercing＞ and ＜Blocker＞ until the end of your opponent's turn. If it has the [Vortex Warriors] trait, it unsuspends."
+    when: end_of_your_turn
+    optional: true
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+    summary: "[End of Your Turn] Suspend this Tamer: 1 of your Digimon gains <Piercing> and <Blocker> until end of opponent's turn; if [Vortex Warriors], unsuspend it"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: buffed
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gains <Piercing> and <Blocker> until the end of your opponent's turn"
+      - grant_keyword:
+          target: buffed
+          keyword: Piercing
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: buffed
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              of_permanent: buffed
+              trait_has: "Vortex Warriors"
+          then:
+            - unsuspend: { target: buffed }
+
+  - text: "[Security] Play this card without paying the cost."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,50 @@
+card: EX7-068
+name: "Wonder Stomp"
+kind: option
+color: [yellow]
+cost: 2
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Main] ＜Draw 1＞. Then, you may play 1 level 3 Digimon card with the [Puppet] trait from your hand without paying the cost."
+    when: main_from_hand
+    summary: "[Main] Draw 1; then may play 1 level 3 [Puppet] Digimon from your hand without paying the cost"
+    process:
+      - draw: { of: you, count: 1 }
+      - select_hand:
+          of: you
+          bind_as: puppet_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - trait_has: Puppet
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 3 Digimon card with the [Puppet] trait from your hand without paying the cost"
+      - if:
+          condition: { binding_present: puppet_card }
+          then:
+            - play_from_hand_free: { of: you, hand_index: puppet_card }
+
+  - text: "[Security] Activate this card's [Main] effects."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effects"
+    process:
+      - draw: { of: you, count: 1 }
+      - select_hand:
+          of: you
+          bind_as: sec_puppet_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - trait_has: Puppet
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 3 Digimon card with the [Puppet] trait from your hand without paying the cost"
+      - if:
+          condition: { binding_present: sec_puppet_card }
+          then:
+            - play_from_hand_free: { of: you, hand_index: sec_puppet_card }

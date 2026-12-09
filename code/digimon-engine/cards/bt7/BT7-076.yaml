@@ -1,0 +1,59 @@
+# BT7-076 Orochimon — Digimon, Lv.5, Purple, DP 8000, Cost 8.
+# Traits: Dark Dragon. Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-076.md):
+#   Standard circle: Purple Lv.4 / Cost 3
+#   When you trash this card in your hand using one of your effects, <Draw 1>.
+#   Inherited: [When Attacking][Once Per Turn] You may trash 1 card in your
+#     hand to gain 1 memory.
+
+card: BT7-076
+name: Orochimon
+kind: digimon
+level: 5
+color: [purple]
+cost: 8
+dp: 8000
+form: Ultimate
+attribute: Virus
+traits: [Dark Dragon]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "When you trash this card in your hand using one of your effects, ＜Draw 1＞."
+    scope: trash
+    when: on_discard_hand
+    trigger_if:
+      event_caused_by_own_effect: true
+    summary: "When you trash this card in your hand using one of your effects, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }
+
+  - text: "[When Attacking][Once Per Turn] You may trash 1 card in your hand to gain 1 memory."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[Inherited][When Attacking][OPT] You may trash 1 card in your hand to gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discarded
+          optional: true
+          filter: {}
+          prompt: "You may trash 1 card in your hand to gain 1 memory"
+      - if:
+          condition: { binding_present: discarded }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: discarded }
+            - gain_memory: 1
+          else:
+            - refund_opt: {}

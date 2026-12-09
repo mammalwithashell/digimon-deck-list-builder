@@ -1,0 +1,68 @@
+# EX4-007 GeoGreymon — Digimon, Lv.4, Red/Yellow, DP 5000, Cost 5.
+# Traits: Dinosaur. Form: Champion. Attribute: Vaccine.
+# Standard digivolve: Red Lv.3 / Cost 3, Yellow Lv.3 / Cost 3.
+# Special digivolve: [Digivolve] Lv.3 w/[Agumon] in name and [Dinosaur] trait: Cost 2.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX4-007.md):
+#   [Start of Your Main Phase] If you have a red or yellow Tamer in play, gain
+#   1 memory.
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When one of your red or yellow Tamers becomes
+#   suspended, ＜Draw 1＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX4/Red/EX4_007.cs
+
+card: EX4-007
+name: GeoGreymon
+kind: digimon
+level: 4
+color: [red, yellow]
+cost: 5
+dp: 5000
+traits: [Dinosaur]
+form: Champion
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      level_eq: 3
+      name_contains: Agumon
+      trait_has: Dinosaur
+    cost: 2
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a red or yellow Tamer in play, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+        any_of:
+          - color_is: red
+          - color_is: yellow
+    summary: "[Start of Your Main Phase] If you have a red or yellow Tamer in play, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Your Turn] [Once Per Turn] When one of your red or yellow Tamers becomes suspended, ＜Draw 1＞."
+    scope: inherited
+    when: on_suspend
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: tamer
+        - event_target_color_any_of: [red, yellow]
+    summary: "[Inherited][Your Turn][OPT] When one of your red or yellow Tamers suspends, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

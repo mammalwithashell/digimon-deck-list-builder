@@ -1,0 +1,139 @@
+# EX10-064 Yuu Amano & Nene Amano — Tamer, Purple/Black, Cost 4.
+# Traits: General, Bagra Army, Twilight.
+# (Rule) Name: Also treated as [Yuu Amano]/[Nene Amano].
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-064.md):
+#   [Start of Your Main Phase] By placing 1 [Bagra Army] or [Twilight] trait
+#     Digimon card from your hand or trash under this Tamer, ＜Draw 1＞.
+#   [All Turns] When any of your [Bagra Army] or [Twilight] trait Digimon
+#     cards with DigiXros requirements would be played, by suspending this
+#     Tamer, 1 card from under your Tamers and 1 card in your trash can also
+#     be placed for their DigiXros.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_064.cs
+
+card: EX10-064
+name: "Yuu Amano & Nene Amano"
+kind: tamer
+color: [purple, black]
+cost: 4
+traits: [General, Bagra Army, Twilight]
+also_treated_as: ["Yuu Amano", "Nene Amano"]
+
+effects:
+  - text: "[Start of Your Main Phase] By placing 1 [Bagra Army] or [Twilight] trait Digimon card from your hand or trash under this Tamer, ＜Draw 1＞."
+    when: start_of_your_main_phase
+    optional: true
+    outer_prompt: true
+    condition:
+      any_of:
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              all_of:
+                - kind: digimon
+                - any_of:
+                    - trait_has: "Bagra Army"
+                    - trait_has: Twilight
+            n: 1
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              all_of:
+                - kind: digimon
+                - any_of:
+                    - trait_has: "Bagra Army"
+                    - trait_has: Twilight
+            n: 1
+    summary: "[Start of Your Main Phase] By placing 1 [Bagra Army] or [Twilight] Digimon card from hand or trash under this Tamer, <Draw 1>"
+    process:
+      - select_effect_choice:
+          labels: ["From hand", "From trash"]
+          legal_when:
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Bagra Army"
+                        - trait_has: Twilight
+                n: 1
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [trash]
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Bagra Army"
+                        - trait_has: Twilight
+                n: 1
+          bind_as: zone_choice
+          prompt: "From which area do you place a [Bagra Army] or [Twilight] Digimon under this Tamer?"
+      - if:
+          condition: { equals: [zone_choice, 0] }
+          then:
+            - select_hand:
+                of: you
+                bind_as: hand_pick
+                optional: true
+                cost: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Bagra Army"
+                        - trait_has: Twilight
+                prompt: "Place 1 [Bagra Army] or [Twilight] Digimon from your hand under this Tamer"
+            - place_selected_card_under_tamer:
+                card: hand_pick
+                tamer: source
+            - draw: { of: you, count: 1 }
+      - if:
+          condition: { equals: [zone_choice, 1] }
+          then:
+            - select_trash:
+                of: you
+                bind_as: trash_pick
+                optional: true
+                cost: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Bagra Army"
+                        - trait_has: Twilight
+                prompt: "Place 1 [Bagra Army] or [Twilight] Digimon from your trash under this Tamer"
+            - place_as_bottom_source:
+                source: trash_pick
+                target: source
+            - draw: { of: you, count: 1 }
+
+  - text: "[All Turns] When any of your [Bagra Army] or [Twilight] trait Digimon cards with DigiXros requirements would be played, by suspending this Tamer, 1 card from under your Tamers and 1 card in your trash can also be placed for their DigiXros."
+    kind: cost_reduction
+    active_when: { all_turns: true, source_is_unsuspended: true }
+    when_any_ally_played:
+      all_of:
+        - kind: digimon
+        - has_alt_path: digixros
+        - any_of:
+            - trait_has: "Bagra Army"
+            - trait_has: Twilight
+    optional: true
+    amount: 0
+    summary: "[All Turns] Suspend this Tamer to allow 1 card from under your Tamers and 1 card from your trash for a [Bagra Army]/[Twilight] Digimon's DigiXros"
+    pay_cost:
+      - suspend: { target: source }
+      - allow_digixros_material_zone: { zone: material, max_count: 1 }
+      - allow_digixros_material_zone: { zone: trash, max_count: 1 }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

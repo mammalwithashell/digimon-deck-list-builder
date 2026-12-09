@@ -361,6 +361,9 @@ pub fn try_run(
             ctx.game.pending_digi_burst_source_trash = prev_digi_burst;
             ctx.game.end_source_move_event(event);
             ctx.cost_unpayable = paid.len() < required;
+            if !paid.is_empty() {
+                bindings.record_trashed_sources(paid.len());
+            }
             // Publish actual removals for per-card effects, formulas, and
             // outer continuations. The binding never claims a refused trash.
             bindings.insert_source_refs(source_refs, paid);
@@ -372,6 +375,7 @@ pub fn try_run(
                 // The selected cards are trashed at the same time: one event
                 // (§15-5-2).
                 let event = ctx.game.begin_source_move_event();
+                let mut trashed = 0usize;
                 for source_ref in source_refs {
                     // Soft-fail bool discarded per
                     // `fix-trash-card-source-stale-handle`: any pick that
@@ -381,7 +385,12 @@ pub fn try_run(
                     // `SelectTrashDigivolutionCards` per-permanent
                     // interleave + `ITrashDigivolutionCards` filter-then-
                     // trash-survivors shape.
-                    let _ = ctx.trash_card_source(source_ref.permanent, source_ref.card);
+                    if ctx.trash_card_source(source_ref.permanent, source_ref.card) {
+                        trashed += 1;
+                    }
+                }
+                if trashed > 0 {
+                    bindings.record_trashed_sources(trashed);
                 }
                 ctx.game.end_source_move_event(event);
             }
@@ -403,8 +412,14 @@ pub fn try_run(
             };
             // One effect step: one event (§15-5-2).
             let event = ctx.game.begin_source_move_event();
+            let mut trashed = 0usize;
             for card in resolved_cards(resolved) {
-                let _ = ctx.trash_card_source(carrier, card);
+                if ctx.trash_card_source(carrier, card) {
+                    trashed += 1;
+                }
+            }
+            if trashed > 0 {
+                bindings.record_trashed_sources(trashed);
             }
             ctx.game.end_source_move_event(event);
             true
@@ -542,6 +557,30 @@ pub fn try_run(
         // `ReturnSelectedSourcesToHand`: return each selected digivolution
         // source card to its OWNER's deck (top or bottom). A return, not a
         // trash: fires no `OnDigivolutionCardTrashed`.
+        CompiledStep::ReturnSelectedMaterialsToDeck {
+            target,
+            cards,
+            position,
+        } => {
+            let Some(ResolvedBinding::Permanent(carrier)) =
+                resolve_binding_ref(target, ctx, bindings)
+            else {
+                return true;
+            };
+            let Some(resolved) = resolve_binding_ref(cards, ctx, bindings) else {
+                return true;
+            };
+            let to_bottom =
+                super::map_stack_position(*position) == crate::enums::StackPosition::Bottom;
+            let event = ctx.game.begin_source_move_event();
+            for card in resolved_cards(resolved) {
+                if ctx.return_card_source_to_deck(carrier, card, to_bottom) {
+                    bindings.record_returned_to_deck(card);
+                }
+            }
+            ctx.game.end_source_move_event(event);
+            true
+        }
         CompiledStep::ReturnSelectedSourcesToDeck {
             source_refs,
             position,
@@ -677,6 +716,56 @@ pub fn try_run(
             true
         }
 
+        CompiledStep::TrashHandList { of, cards } => {
+            let Some(ResolvedBinding::CardList(handles)) = resolve_binding_ref(cards, ctx, bindings)
+            else {
+                return true;
+            };
+            let p = resolve_player(ctx, *of);
+            for handle in handles {
+                if let Some(idx) = ctx
+                    .game
+                    .player(p)
+                    .hand
+                    .iter()
+                    .position(|c| c.handle() == handle)
+                {
+                    if let Some(trashed) = ctx.trash_from_hand_by_index(p, idx) {
+                        bindings.record_trashed_from_hand(trashed);
+                    }
+                }
+            }
+            true
+        }
+
+        CompiledStep::ReturnSelfFromTrashToDeck { position } => {
+            let card = ctx.source_card;
+            let owner = ctx
+                .game
+                .players
+                .iter()
+                .enumerate()
+                .find_map(|(pid, p)| {
+                    p.trash
+                        .iter()
+                        .any(|c| c.handle() == card)
+                        .then_some(pid as crate::enums::PlayerId)
+                });
+            if let Some(owner) = owner {
+                let to_bottom =
+                    super::map_stack_position(*position) == crate::enums::StackPosition::Bottom;
+                let moved = if to_bottom {
+                    ctx.return_trash_cards_to_deck_bottom(owner, &[card])
+                } else {
+                    ctx.return_trash_cards_to_deck_top(owner, &[card])
+                };
+                for h in moved {
+                    bindings.record_returned_to_deck(h);
+                }
+            }
+            true
+        }
+
         CompiledStep::TrashUnionBound { binding } => {
             if let Some((card, origin, owner)) = bindings.get_union_card(binding) {
                 match origin {
@@ -698,7 +787,9 @@ pub fn try_run(
                         // above. Single-card union bindings (EX11-038) trash
                         // the picked card if still present; silently no-op
                         // if an intervening effect already removed it.
-                        let _ = ctx.trash_card_source(carrier, card);
+                        if ctx.trash_card_source(carrier, card) {
+                            bindings.record_trashed_sources(1);
+                        }
                     }
                     UnionZoneOrigin::Trash => {
                         // Already in trash; a trash-origin union binding is a
@@ -769,7 +860,16 @@ pub fn try_run(
         }
         CompiledStep::FlipSecurityFaceUp { of } => {
             let p = resolve_player(ctx, *of);
-            let _ = ctx.flip_security_face_up(p);
+            if ctx.flip_security_face_up(p) {
+                bindings.record_flipped_security(1);
+            }
+            true
+        }
+        CompiledStep::FlipTopFaceUpSecurityFaceDown { of } => {
+            let p = resolve_player(ctx, *of);
+            if ctx.flip_top_face_up_security_face_down(p) {
+                bindings.record_flipped_security(1);
+            }
             true
         }
         CompiledStep::PlacePermanentOnSecurityObserved {
@@ -785,9 +885,11 @@ pub fn try_run(
             {
                 let position = super::map_stack_position(*position);
                 if *include_sources {
-                    let _ = ctx.game.place_permanent_on_security_observed(
-                        player, handle, position, *face_up, ctx.player,
-                    );
+                    if ctx.can_affect_permanent(handle) {
+                        let _ = ctx.game.place_permanent_on_security_observed(
+                            player, handle, position, *face_up, ctx.player,
+                        );
+                    }
                 } else {
                     let _ = ctx.place_permanent_on_security(player, handle, position, *face_up);
                 }
@@ -968,7 +1070,10 @@ pub fn try_run(
         CompiledStep::TrashTopNDigivolutionCardsOfEach { of, n } => {
             let player = resolve_player(ctx, *of);
             let n = formula_to_u8(n, ctx, bindings);
-            let _ = ctx.trash_top_n_digivolution_cards_of_each(player, n);
+            let trashed = ctx.trash_top_n_digivolution_cards_of_each(player, n);
+            if trashed > 0 {
+                bindings.record_trashed_sources(trashed);
+            }
             true
         }
         CompiledStep::TrashTopStackedSources {
@@ -980,7 +1085,10 @@ pub fn try_run(
                 resolve_binding_ref(target, ctx, bindings)
             {
                 let count = formula_to_u8(count, ctx, bindings);
-                let _ = ctx.trash_top_n_stacked_sources(target, count, *include_top_card);
+                let trashed = ctx.trash_top_n_stacked_sources(target, count, *include_top_card);
+                if trashed > 0 {
+                    bindings.record_trashed_sources(trashed);
+                }
             }
             true
         }

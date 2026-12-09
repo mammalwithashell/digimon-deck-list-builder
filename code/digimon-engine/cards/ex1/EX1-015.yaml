@@ -1,0 +1,51 @@
+# EX1-015 Garurumon — Digimon, Lv.4, Blue, DP 5000, Cost 5.
+# Traits: Beast. Attribute: Vaccine.
+# Digivolve: Blue Lv.3 / cost 2 (printed evo_costs).
+#
+# Printed text (data/cards.json; DCGO EX1_015.cs cross-checked):
+#   Inherited: [When Attacking] [Once Per Turn] You may play 1 [Matt Ishida]
+#   with a play cost of 3 or less from your hand without paying its memory cost.
+
+card: EX1-015
+name: Garurumon
+kind: digimon
+level: 4
+color: [blue]
+cost: 5
+dp: 5000
+attribute: Vaccine
+traits: [Beast]
+
+effects:
+  - text: "[When Attacking] [Once Per Turn] You may play 1 [Matt Ishida] with a play cost of 3 or less from your hand without paying its memory cost."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          name_is: "Matt Ishida"
+          play_cost_lte: 3
+          can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[Inherited][When Attacking][Once Per Turn] You may play 1 [Matt Ishida] with play cost 3 or less from hand without paying its memory cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: matt
+          optional: true
+          filter:
+            all_of:
+              - name_is: "Matt Ishida"
+              - play_cost_lte: 3
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Matt Ishida] with a play cost of 3 or less from your hand without paying its memory cost"
+      - if:
+          condition: { binding_present: matt }
+          then:
+            - play_from_hand_free: { of: you, hand_index: matt }
+          else:
+            - refund_opt: {}

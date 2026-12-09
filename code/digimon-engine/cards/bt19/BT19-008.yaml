@@ -62,6 +62,24 @@ effects:
       - order_remainder:
           of: you
           destinations: [deck_bottom]
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: tamer
+          then:
+            - select_own_permanent:
+                bind_as: save_tamer
+                optional: true
+                filter: { kind: tamer }
+                prompt: "<Save>: you may place this card under one of your Tamers"
+            - if:
+                condition: { binding_present: save_tamer }
+                then:
+                  - place_as_bottom_source:
+                      source: event_card
+                      target: save_tamer
 
   - text: "[Your Turn] This Digimon with the [Xros Heart] trait gains ＜Rush＞."
     scope: inherited

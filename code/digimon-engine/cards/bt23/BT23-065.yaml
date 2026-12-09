@@ -1,0 +1,126 @@
+# BT23-065 Phantomon — Digimon, Lv.5, Purple, DP 7000, Cost 7.
+# Traits: Ghost, LIBERATOR. Form: Ultimate. Attribute: Virus.
+# Evo costs: Purple Lv.4 / cost 3.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-065.md):
+#   [Hand] [Main] If you have [Violet Inboots], by placing 1 [Bakemon] from your
+#   trash as any of your [Ghostmon]'s bottom digivolution card, it digivolves
+#   into this card for a digivolution cost of 3, ignoring digivolution
+#   requirements.
+#   [On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost]
+#   trait from your trash without paying the cost.
+#
+# Inherited effect:
+#   [On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost]
+#   trait from your trash without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Purple/BT23_065.cs
+
+card: BT23-065
+name: Phantomon
+kind: digimon
+level: 5
+color: [purple]
+cost: 7
+dp: 7000
+traits: [Ghost, LIBERATOR]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "[Hand] [Main] If you have [Violet Inboots], by placing 1 [Bakemon] from your trash as any of your [Ghostmon]'s bottom digivolution card, it digivolves into this card for a digivolution cost of 3, ignoring digivolution requirements."
+    when: main_from_hand
+    summary: "[Hand][Main] If you have [Violet Inboots]: place 1 [Bakemon] from trash under your [Ghostmon], then digivolve it into this card for cost 3 ignoring requirements"
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+            name_is: "Violet Inboots"
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            name_is: "Ghostmon"
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              kind: digimon
+              name_is: "Bakemon"
+            n: 1
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: ghostmon_target
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Ghostmon"
+          prompt: "Choose a [Ghostmon] to digivolve into Phantomon"
+      - select_trash:
+          optional: false
+          of: you
+          bind_as: bakemon_card
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Bakemon"
+          prompt: "Place 1 [Bakemon] from your trash as the [Ghostmon]'s bottom digivolution card"
+      - if:
+          condition:
+            all_of:
+              - binding_present: ghostmon_target
+              - binding_present: bakemon_card
+          then:
+            - place_as_bottom_source:
+                source: bakemon_card
+                target: ghostmon_target
+            - effect_initiated_digivolve:
+                target: ghostmon_target
+                from_hand: self
+                cost: 3
+                ignore_requirements: true
+
+  - text: "[On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    when: on_deletion
+    optional: true
+    summary: "[On Deletion] You may free-play 1 level 4 or lower [Ghost] trait Digimon card from your trash"
+    process:
+      - select_trash:
+          of: you
+          bind_as: ghost_revive
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 or lower [Ghost] trait Digimon card from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: ghost_revive }
+
+  - text: "[On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    summary: "[Inherited][On Deletion] You may free-play 1 level 4 or lower [Ghost] trait Digimon card from your trash"
+    process:
+      - select_trash:
+          of: you
+          bind_as: ghost_revive_inh
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 or lower [Ghost] trait Digimon card from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: ghost_revive_inh }

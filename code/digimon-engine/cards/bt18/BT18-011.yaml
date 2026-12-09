@@ -1,0 +1,87 @@
+# BT18-011 Agunimon — Digimon, Lv.4, Red/Purple, DP 5000, Cost 5.
+# Form: Hybrid. Attribute: Variable. Traits: Wizard.
+# Digivolve circles (official bundle + DCGO BT18_011.cs):
+#   Red/Purple Lv.3: cost 3; Red/Purple Tamer: cost 3;
+#   [Takuya Kanbara]: cost 2; [BurningGreymon]: cost 0.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-011.md):
+#   [When Digivolving] You may return 1 card with the [Hybrid] or [Ten Warriors]
+#     trait or 1 Tamer card with inherited effects from your trash to the hand.
+# Inherited Effect:
+#   [Your Turn] This Digimon gets +2000 DP.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Red/BT18_011.cs
+
+card: BT18-011
+name: Agunimon
+kind: digimon
+level: 4
+color: [red, purple]
+cost: 5
+dp: 5000
+form: Hybrid
+attribute: Variable
+traits: [Wizard]
+
+alt_paths:
+  - kind: digivolve
+    from:
+      all_of:
+        - kind: digimon
+        - level_eq: 3
+        - any_of: [{ color_is: red }, { color_is: purple }]
+    cost: 3
+  - kind: digivolve
+    from:
+      kind: tamer
+      any_of: [{ color_is: red }, { color_is: purple }]
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: "Takuya Kanbara" }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, name_is: "BurningGreymon" }
+    cost: 0
+
+effects:
+  - text: "[When Digivolving] You may return 1 card with the [Hybrid] or [Ten Warriors] trait or 1 Tamer card with inherited effects from your trash to the hand."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          any_of:
+            - trait_has: "Hybrid"
+            - trait_has: "Ten Warriors"
+            - all_of:
+                - kind: tamer
+                - has_inherited: {}
+        n: 1
+    summary: "[When Digivolving] You may return 1 [Hybrid]/[Ten Warriors] card or 1 Tamer card with inherited effects from trash to hand"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: recover
+          filter:
+            any_of:
+              - trait_has: "Hybrid"
+              - trait_has: "Ten Warriors"
+              - all_of:
+                  - kind: tamer
+                  - has_inherited: {}
+          prompt: "You may return 1 [Hybrid]/[Ten Warriors] card or 1 Tamer with inherited effects from your trash to your hand"
+      - if:
+          condition: { binding_present: recover }
+          then:
+            - add_to_hand_from_trash: { of: you, card: recover }
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "Inherited [Your Turn] This Digimon gets +2000 DP"

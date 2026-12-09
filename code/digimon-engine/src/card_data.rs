@@ -716,15 +716,21 @@ pub fn parse_printed_keywords(
             }
 
             // Innate iff the left context — after trimming trailing whitespace —
-            // is empty (field start) or ends with `]` (a `[Timing/Location]`
+            // is empty (field start), ends with `]` (a `[Timing/Location]`
             // label), `)` (a prior keyword's reminder), or `＞` (a chained
-            // keyword). Anything else is prose (a grant verb, a `with`/`has`
-            // filter, or a `, `/`and` DP-and-keyword clause) → not innate.
-            let left = field[..open].trim_end();
+            // keyword), or starts a fresh line immediately after a completed
+            // sentence (`...\r\n＜Blocker＞`, e.g. ST15-08 / P-171 / EX10-029).
+            // Anything else is prose (a grant verb, a `with`/`has` filter, or
+            // a `, `/`and` DP-and-keyword clause) → not innate.
+            let left_raw = &field[..open];
+            let left = left_raw.trim_end();
+            let starts_new_line_after_sentence =
+                left_raw[left.len()..].contains('\n') && left.ends_with('.');
             let innate = left.is_empty()
                 || left.ends_with(']')
                 || left.ends_with(')')
-                || left.ends_with('＞');
+                || left.ends_with('＞')
+                || starts_new_line_after_sentence;
             if !innate {
                 continue;
             }

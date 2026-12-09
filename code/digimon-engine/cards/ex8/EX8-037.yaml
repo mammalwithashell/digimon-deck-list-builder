@@ -1,0 +1,116 @@
+# EX8-037 Sakuyamon (X Antibody) — Digimon, Lv.6, Yellow, DP 12000, Cost 12.
+# Traits: Shaman, X Antibody. Form: Mega. Attribute: Data.
+# Standard digivolve (authoritative Bandai DB bundle data/card_bundles/EX8-037.md):
+#   Yellow Lv.5 / cost 4.
+# Special digivolution condition:
+#   [Digivolve] Lv.6 w/[Sakuyamon] in name w/o [X Antibody] trait: Cost 1.
+#
+# Printed text (official Bandai DB):
+#   [When Digivolving] If [Sakuyamon] or [X Antibody] is in this Digimon's
+#     digivolution cards, play 1 [Uka no Mitama] Token.
+#     (Digimon/Yellow/9000 DP/＜Rush＞)
+#   [Your Turn] [Once Per Turn] When one of your Digimon attacks, you may use 1
+#     single-color Option card with a use cost of 5 or less from your hand
+#     without paying the cost. If this effect used, 1 of your Digimon
+#     unsuspends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Yellow/EX8_037.cs
+
+card: EX8-037
+name: "Sakuyamon (X Antibody)"
+kind: digimon
+level: 6
+color: [yellow]
+cost: 12
+dp: 12000
+traits: [Shaman, X Antibody]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 6
+        - name_contains: Sakuyamon
+        - none_of:
+            - trait_has: "X Antibody"
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] If [Sakuyamon] or [X Antibody] is in this Digimon's digivolution cards, play 1 [Uka no Mitama] Token. (Digimon/Yellow/9000 DP/＜Rush＞)"
+    when: when_digivolving
+    condition:
+      any_of:
+        - self_digivolution_sources_contain_name: "Sakuyamon"
+        - self_digivolution_sources_contain_name: "X Antibody"
+    summary: "[When Digivolving] If [Sakuyamon] or [X Antibody] is in this Digimon's digivolution cards, play 1 [Uka no Mitama] Token"
+    process:
+      - play_token:
+          controller: you
+          token_name: uka_no_mitama
+
+  - text: "[Your Turn] [Once Per Turn] When one of your Digimon attacks, you may use 1 single-color Option card with a use cost of 5 or less from your hand without paying the cost. If this effect used, 1 of your Digimon unsuspends."
+    when: on_ally_attack
+    once_per_turn: true
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - kind: option
+            - self_color_count_gte: 1
+            - self_color_count_lte: 1
+            - play_or_use_cost_lte: 5
+            - can_play_or_use_from_effect: true
+        n: 1
+    summary: "[Your Turn][Once Per Turn] When one of your Digimon attacks, you may use 1 single-color Option card (use cost <=5) from hand free; if used, 1 of your Digimon unsuspends"
+    process:
+      - select_hand:
+          of: you
+          bind_as: opt_card
+          optional: true
+          filter:
+            all_of:
+              - kind: option
+              - self_color_count_gte: 1
+              - self_color_count_lte: 1
+              - play_or_use_cost_lte: 5
+              - can_play_or_use_from_effect: true
+          prompt: "You may use 1 single-color Option card with a use cost of 5 or less from your hand without paying the cost"
+      - if:
+          condition: { binding_present: opt_card }
+          then:
+            - use_option_bound:
+                binding: opt_card
+                cost: free
+            - if:
+                condition:
+                  any_permanent:
+                    of: you
+                    zone: [battle_area]
+                    kind: digimon
+                    is_suspended: true
+                then:
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: refreshed
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - is_suspended: true
+                      prompt: "1 of your Digimon unsuspends"
+                  - unsuspend: { target: refreshed }
+          else:
+            - refund_opt: {}

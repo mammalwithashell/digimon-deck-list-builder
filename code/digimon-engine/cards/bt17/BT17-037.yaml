@@ -1,0 +1,103 @@
+# BT17-037 RizeGreymon — Digimon, Lv.5, Yellow, DP 7000, Cost 7.
+# Traits: Cyborg. Form: Ultimate. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-037.md):
+#   Standard circle: Yellow Lv.4 / Cost 3
+#   [Your Turn] While you have a suspended Tamer, this Digimon gets +3000 DP
+#     and gains <Piercing>.
+#   [When Digivolving] [When Attacking] By suspending 1 of your yellow Tamers,
+#     1 of your opponent's Digimon gets -3000 DP for the turn.
+#   Inherited: [All Turns] [Once Per Turn] When one of your yellow or red Tamers
+#     is deleted, place 1 [Marcus Damon] from your trash on top of your security
+#     stack.
+
+card: BT17-037
+name: RizeGreymon
+kind: digimon
+level: 5
+color: [yellow]
+cost: 7
+dp: 7000
+form: Ultimate
+attribute: Vaccine
+traits: [Cyborg]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 3
+
+effects:
+  - text: "[Your Turn] While you have a suspended Tamer, this Digimon gets +3000 DP and gains ＜Piercing＞."
+    kind: aura
+    target: {}
+    active_when:
+      all_of:
+        - your_turn: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+            is_suspended: true
+    dp_modifier: 3000
+    grant_keyword:
+      keyword: Piercing
+    summary: "[Your Turn] While you have a suspended Tamer, +3000 DP and <Piercing>"
+
+  - text: "[When Digivolving] [When Attacking] By suspending 1 of your yellow Tamers, 1 of your opponent's Digimon gets -3000 DP for the turn."
+    when: [when_digivolving, when_attacking]
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+        color_is: yellow
+        is_unsuspended: true
+        can_change_orientation: true
+    summary: "[When Digivolving][When Attacking] By suspending 1 of your yellow Tamers, 1 opponent Digimon gets -3000 DP for the turn"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: yellow_tamer
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: yellow
+              - is_unsuspended: true
+              - can_change_orientation: true
+          prompt: "Suspend 1 of your yellow Tamers to give 1 of your opponent's Digimon -3000 DP"
+      - suspend: { target: yellow_tamer }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to get -3000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -3000
+          expiry: end_of_turn
+
+  - text: "[All Turns] [Once Per Turn] When one of your yellow or red Tamers is deleted, place 1 [Marcus Damon] from your trash on top of your security stack."
+    scope: inherited
+    when: on_any_deletion
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: tamer
+        - event_target_color_any_of: [yellow, red]
+    summary: "[Inherited][All Turns][OPT] When your yellow or red Tamer is deleted, place 1 [Marcus Damon] from trash on top of your security stack"
+    process:
+      - select_trash:
+          of: you
+          bind_as: marcus
+          optional: false
+          filter: { name_is: Marcus Damon }
+          prompt: "Place 1 [Marcus Damon] from your trash on top of your security stack"
+      - place_on_security:
+          of: you
+          source: { card: { binding: marcus, zone: trash } }
+          position: top
+          face_up: false

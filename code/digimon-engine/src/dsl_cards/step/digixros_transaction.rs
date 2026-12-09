@@ -64,6 +64,7 @@ fn map_material_zone(zone: CompiledZone) -> Option<DigiXrosMaterialZone> {
         CompiledZone::BattleArea => Some(DigiXrosMaterialZone::BattleArea),
         CompiledZone::Trash => Some(DigiXrosMaterialZone::Trash),
         CompiledZone::Material => Some(DigiXrosMaterialZone::UnderTamer),
+        CompiledZone::Security => Some(DigiXrosMaterialZone::Security),
         _ => None,
     }
 }

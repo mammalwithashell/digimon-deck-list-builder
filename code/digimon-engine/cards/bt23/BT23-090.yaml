@@ -1,0 +1,79 @@
+# BT23-090 Keisuke Amasawa — Tamer, White, Cost 4.
+# Traits: Hudie, CS.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-090.md):
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [End of Your Turn] By suspending this Tamer and returning 1 of your Digimon
+#   with the [Hudie] trait to the hand, you may play 1 Tamer card with the [CS]
+#   trait from your hand without paying the cost.
+#   [All Turns] All of your [Hudie] Digimon get +1000 DP.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/White/BT23_090.cs
+
+card: BT23-090
+name: Keisuke Amasawa
+kind: tamer
+color: [white]
+cost: 4
+traits: [Hudie, CS]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { own_memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[End of Your Turn] By suspending this Tamer and returning 1 of your Digimon with the [Hudie] trait to the hand, you may play 1 Tamer card with the [CS] trait from your hand without paying the cost."
+    when: end_of_your_turn
+    optional: true
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            trait_has: Hudie
+    summary: "[End of Your Turn] By suspending this Tamer and returning 1 [Hudie] Digimon to hand, you may free-play 1 [CS] trait Tamer card from your hand"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: hudie_bounce
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hudie
+          prompt: "Return 1 of your [Hudie] trait Digimon to the hand"
+      - return_to_hand: { target: hudie_bounce }
+      - select_hand:
+          of: you
+          bind_as: tamer_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - trait_has: CS
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card with the [CS] trait from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: tamer_pick }
+
+  - text: "[All Turns] All of your [Hudie] Digimon get +1000 DP."
+    kind: aura
+    active_when: { all_turns: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: Hudie
+    dp_modifier: 1000
+    summary: "[All Turns] All of your [Hudie] Digimon get +1000 DP"
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

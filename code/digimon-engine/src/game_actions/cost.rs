@@ -105,12 +105,22 @@ impl Game {
     ) -> PlayFromHandCostResult {
         let effect_controller = self.effect_source_player;
         loop {
-            let candidates = self.collect_before_pay_cost_reducers(
+            let mut candidates = self.collect_before_pay_cost_reducers(
                 player_id,
                 Some(target),
                 &processed,
                 CostReductionKind::Play,
             );
+            // CR 4.3 / DCGO `PlayCardClass.PayCost`: when playing a card
+            // without paying the cost (`CostDelta::Free`), costless cost
+            // reducers/setters (e.g. BT13-007 King Drasil_7D6) cannot activate
+            // because no play cost is being paid (`has_pay_cost == false`).
+            // Reducers with an explicit "by <action>" cost (`has_pay_cost ==
+            // true`, e.g. BT22-094 Yuugo Kamishiro / EX10-064) remain offered
+            // (matching DCGO `BT22_094.cs` and CR 4.3 §15-7-5).
+            if matches!(cost_delta, crate::enums::CostDelta::Free) {
+                candidates.retain(|c| c.has_pay_cost);
+            }
             let preferred = self
                 .preferred_play_cost_effect
                 .take()
@@ -123,7 +133,11 @@ impl Game {
                     })
                     .is_some()
             });
-            if candidates.len() > 1 && any_assignment && preferred.is_none() {
+            let interactive_count = candidates.iter().filter(|c| c.has_pay_cost).count();
+            if candidates.len() > 1
+                && (any_assignment || interactive_count > 1)
+                && preferred.is_none()
+            {
                 let key = candidates[0].key.clone();
                 self.install_play_cost_order(PlayFromHandCostReductionPromptState {
                     order: Some(play_cost_assignment::PlayCostOrder {
@@ -1396,6 +1410,23 @@ impl Game {
                 continue;
             }
             total += c.amount;
+            if kind == CostReductionKind::Play {
+                if let Some(effects) = self.effects_for_card(&c.key.card_id, c.key.source_card) {
+                    if let Some(effect) = effects.get(c.key.effect_slot as usize) {
+                        if let Some(credit_fn) = &effect.dynamic_play_credit_fn {
+                            let ctx = EffectReadContext::new_with_cost_target(
+                                self,
+                                c.key.source_card,
+                                c.key.source_permanent,
+                                c.key.controller,
+                                target.card,
+                                target.from_hand,
+                            );
+                            total += credit_fn(&ctx).max(0);
+                        }
+                    }
+                }
+            }
         }
         total
     }

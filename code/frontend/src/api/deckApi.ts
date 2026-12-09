@@ -1,17 +1,20 @@
 import client from './client';
-import { isInTauriRuntime } from './engineRuntime';
+import { isInTauriRuntime, isWasmRuntime } from './engineRuntime';
+import { callWasmWorker } from '@/wasm/wasmEngineClient';
 import type { DigimonCardData } from '@/types/cards';
 import type { CardLegality, DeckFolder, DeckFormat, DeckResponse, DeckSummary } from '@/types/deck';
 
 // Mirrors `gameApi.ts` — when running inside Tauri, dispatch parse /
 // validate / tested-cards through `invoke()` into the embedded
-// `digimon-engine` deck_tools module. Outside Tauri (browser-dev,
-// hosted-web) hit the FastAPI endpoints under `/decks/...`. Detection
-// is RUNTIME (not build-time) so the same desktop bundle works in a
-// plain browser for testing — the build-time `VITE_BUILD_TARGET`
-// gate would still route through Tauri and 404 here.
+// `digimon-engine` deck_tools module. In WASM web mode, run the exact same
+// Rust `deck_tools` module inside the browser Web Worker. Otherwise hit
+// the FastAPI endpoints under `/decks/...`.
 function useTauriBackend(): boolean {
   return isInTauriRuntime();
+}
+
+function useWasmBackend(): boolean {
+  return isWasmRuntime();
 }
 
 type TauriInvoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -118,6 +121,9 @@ export async function validateDeck(deckId: string): Promise<DeckResponse> {
 }
 
 export async function parseDeck(deckString: string): Promise<ParseDeckResponse> {
+  if (useWasmBackend()) {
+    return callWasmWorker<ParseDeckResponse>('deck_parse', { deck: deckString });
+  }
   if (useTauriBackend()) {
     return invokeTauri<ParseDeckResponse>('rust_parse_deck', { deck: deckString });
   }
@@ -131,6 +137,10 @@ interface TestedCardsResponse {
 }
 
 export async function listTestedCards(): Promise<string[]> {
+  if (useWasmBackend()) {
+    const resp = await callWasmWorker<TestedCardsResponse>('deck_tested_cards');
+    return resp.card_ids;
+  }
   if (useTauriBackend()) {
     const resp = await invokeTauri<TestedCardsResponse>('rust_list_tested_cards');
     return resp.card_ids;
@@ -139,8 +149,8 @@ export async function listTestedCards(): Promise<string[]> {
   return data.card_ids;
 }
 
-/** Shape served by `rust_card_database` (Tauri) and `/decks/card-database`
- *  (hosted API) — `digimon_engine::deck_tools::CardMeta`. */
+/** Shape served by `rust_card_database` (Tauri), `deck_card_database` (WASM),
+ *  and `/decks/card-database` (hosted API) — `digimon_engine::deck_tools::CardMeta`. */
 interface CardMetaDto {
   card_id: string;
   name: string;
@@ -194,18 +204,26 @@ function cardMetaToCardData(meta: CardMetaDto): DigimonCardData {
 }
 
 /** Full metadata for every implemented (allowlisted) card. Local data —
- *  embedded cards.json on desktop, the hosted API's copy in browser —
+ *  embedded cards.json on desktop/WASM, the hosted API's copy in hosted-web —
  *  so the deck builder can browse the whole implemented pool offline. */
 export async function listCardDatabase(): Promise<DigimonCardData[]> {
-  const dtos = useTauriBackend()
-    ? await invokeTauri<CardMetaDto[]>('rust_card_database')
-    : (await client.get<CardMetaDto[]>('/decks/card-database')).data;
+  let dtos: CardMetaDto[];
+  if (useWasmBackend()) {
+    dtos = await callWasmWorker<CardMetaDto[]>('deck_card_database');
+  } else if (useTauriBackend()) {
+    dtos = await invokeTauri<CardMetaDto[]>('rust_card_database');
+  } else {
+    dtos = (await client.get<CardMetaDto[]>('/decks/card-database')).data;
+  }
   return dtos.map(cardMetaToCardData);
 }
 
 /** All deck formats from the engine registry. Drives the deck-builder format
  *  selector and the play/format catalog — never hardcode the list. */
 export async function listFormats(): Promise<DeckFormat[]> {
+  if (useWasmBackend()) {
+    return callWasmWorker<DeckFormat[]>('deck_formats');
+  }
   if (useTauriBackend()) {
     return invokeTauri<DeckFormat[]>('rust_list_formats');
   }
@@ -216,6 +234,12 @@ export async function listFormats(): Promise<DeckFormat[]> {
 /** Per-card legality under a format — powers the pool legality filter and
  *  per-card ban/limit/anomaly badges. */
 export async function cardLegality(cardId: string, gameMode = 'standard'): Promise<CardLegality> {
+  if (useWasmBackend()) {
+    return callWasmWorker<CardLegality>('deck_card_legality', {
+      card_id: cardId,
+      game_mode: gameMode,
+    });
+  }
   if (useTauriBackend()) {
     return invokeTauri<CardLegality>('rust_card_legality', { cardId, gameMode });
   }
@@ -231,6 +255,11 @@ export async function cardLegality(cardId: string, gameMode = 'standard'): Promi
 export async function cardLegalityBulk(
   gameMode = 'standard',
 ): Promise<Record<string, CardLegality>> {
+  if (useWasmBackend()) {
+    return callWasmWorker<Record<string, CardLegality>>('deck_card_legality_bulk', {
+      game_mode: gameMode,
+    });
+  }
   if (useTauriBackend()) {
     return invokeTauri<Record<string, CardLegality>>('rust_card_legality_bulk', { gameMode });
   }
@@ -246,19 +275,28 @@ export async function validateDeckRaw(
   eggDeck: string[],
   gameMode?: string,
 ): Promise<ValidateDeckResponse> {
-  const data: BackendValidateDeckResponse = useTauriBackend()
-    ? await invokeTauri<BackendValidateDeckResponse>('rust_validate_deck_raw', {
-        mainDeck,
-        eggDeck,
-        gameMode: gameMode ?? 'standard',
+  let data: BackendValidateDeckResponse;
+  if (useWasmBackend()) {
+    data = await callWasmWorker<BackendValidateDeckResponse>('deck_validate', {
+      main_deck: mainDeck,
+      egg_deck: eggDeck,
+      game_mode: gameMode ?? 'standard',
+    });
+  } else if (useTauriBackend()) {
+    data = await invokeTauri<BackendValidateDeckResponse>('rust_validate_deck_raw', {
+      mainDeck,
+      eggDeck,
+      gameMode: gameMode ?? 'standard',
+    });
+  } else {
+    data = (
+      await client.post<BackendValidateDeckResponse>('/decks/validate', {
+        main_deck: mainDeck,
+        egg_deck: eggDeck,
+        game_mode: gameMode ?? 'standard',
       })
-    : (
-        await client.post<BackendValidateDeckResponse>('/decks/validate', {
-          main_deck: mainDeck,
-          egg_deck: eggDeck,
-          game_mode: gameMode ?? 'standard',
-        })
-      ).data;
+    ).data;
+  }
 
   return {
     valid: data.is_valid,

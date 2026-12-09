@@ -59,7 +59,7 @@ fn ex11_053_has_printed_metadata_and_on_play_clause() {
     assert_eq!(card.level, Some(4));
     assert_eq!(card.cost, Some(5));
     assert_eq!(card.dp, Some(5000));
-    assert_eq!(card.color, vec![CompiledColor::Black]);
+    assert_eq!(card.color, vec![CompiledColor::White]);
     assert!(card.traits.iter().any(|name| name == "Puppet"));
     assert!(card.effects.iter().any(|clause| match clause {
         CompiledClause::Triggered(triggered) => {

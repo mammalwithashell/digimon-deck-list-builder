@@ -1430,17 +1430,27 @@ effects:
             .unwrap();
         let top_idx = g.card_data.iter().position(|c| c.card_id == "TOP").unwrap();
         let under = CardSource::new(under_idx, 0, g.next_card_index());
+        let under_handle = under.handle();
         let top = CardSource::new(top_idx, 0, g.next_card_index());
+        let top_handle = top.handle();
         let mut permanent = Permanent::new(under, turn);
         permanent.card_sources.push(top);
         g.players[0].battle_area.push(permanent);
-        PermanentHandle {
-            player: 0,
-            index: (g.players[0].battle_area.len() - 1) as u8,
-        }
+        (
+            PermanentHandle {
+                player: 0,
+                index: (g.players[0].battle_area.len() - 1) as u8,
+            },
+            under_handle,
+            top_handle,
+        )
     };
 
-    assert!(runner.game_mut().return_to_hand(host).is_some());
+    let (host, under_handle, top_handle) = host;
+    {
+        let mut ctx = EffectContext::new(runner.game_mut(), top_handle, Some(host), 0);
+        assert!(ctx.trash_card_source(host, under_handle));
+    }
 
     assert_eq!(runner.memory(), 3);
 }
