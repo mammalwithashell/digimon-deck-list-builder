@@ -102,16 +102,14 @@ fn ex8_051_inherited_source_trash_dedigivolves_after_host_return_to_deck() {
         "returning host to deck should trash EX8-051 from its sources"
     );
 
-    assert_eq!(runner.pending_kind(), Some(SelectionKind::OppField));
-    runner
-        .auto_resolve()
-        .expect("EX8-051 target selection resolves after return-to-deck source trash");
-
+    // CR 4.3 §4-7-8: digivolution cards trashed by rules when their host leaves
+    // the battle area do NOT trigger "When effects trash this card" effects.
+    assert_eq!(runner.pending_kind(), None);
     assert_eq!(
         runner.game.player(1).battle_area[opponent.index as usize]
             .card_sources
             .len(),
-        1,
-        "EX8-051 inherited effect must see source trash from return-to-deck source disposition"
+        2,
+        "EX8-051 inherited effect must NOT fire on rule-trashed sources from return-to-deck"
     );
 }

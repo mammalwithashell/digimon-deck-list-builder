@@ -420,6 +420,18 @@ pub struct Effect {
     pub cost_reduction_fn: Option<CostReductionFn>,
     /// Receipt-backed credit visible to play declaration but not booked until payment.
     pub(crate) known_payment_reduction: i32,
+    /// Dynamic upper-bound play-cost credit for `pay_cost` steps whose reduction
+    /// depends on board state at declaration time (e.g. `BT10-093` Yuu Amano's
+    /// `preattach_digixros_material`, `BT13-103` Kurata's variable-cost
+    /// `delete_for_cost_reduction`). Read-only affordability credit ONLY — never
+    /// booked directly by `apply_cost_reduction_candidate`.
+    /// `G-ENGINE-AFFORDABILITY-VARIABLE-REDUCER-CREDIT`.
+    pub(crate) dynamic_play_credit_fn: Option<CostReductionFn>,
+    /// Extra DigiXros material zones unlocked by `allow_digixros_material_zone`
+    /// in this reducer's `pay_cost` (e.g. `EX10-064`, `EX4-062`, `BT10-087/088`),
+    /// consulted by `digixros_play_reduction_for_hand_card` during action-mask
+    /// affordability checks.
+    pub(crate) digixros_extra_zones: Vec<crate::digixros::DigiXrosZoneAllowance>,
     /// Custom cost-payment logic — invoked in place of the default memory
     /// deduction when this effect fires. Returns `true` if the cost was
     /// successfully paid, `false` to abort the action. Takes a mutable context
@@ -509,6 +521,10 @@ pub struct Effect {
     pub explicit_self_placement: bool,
     /// Delay trigger for a Delay Option's body. Set by `.delay(trigger)`.
     pub delay_trigger: Option<DelayTrigger>,
+    /// Whether using this Option via `[Main]` places it in the battle area as a
+    /// Delay permanent. Defaults to `true`. Set to `false` when the Option only
+    /// enters the battle area via another clause (e.g. ST14-12 `[Security]`).
+    pub delay_main_places_in_battle_area: bool,
     /// The Delay body pays its own trash cost before processing (DSL lowering).
     /// Native legacy Delay bodies otherwise retain lifecycle-owned cleanup.
     pub delay_cost_in_body: bool,
@@ -524,6 +540,10 @@ pub struct Effect {
     /// TOPMOST digivolution card this filter matches — see
     /// `Game::succession_source_indices`.
     pub succession_filter: Option<SuccessionFilterFn>,
+    /// When `true`, this succession clause adopts ALL matching below-top
+    /// digivolution cards instead of stopping at the topmost match
+    /// (e.g. BT10-011 Jesmon (X Antibody), RB1-030 Siriusmon).
+    pub succession_all_matching: bool,
     /// Self use-cost increase (see [`UseCostFn`]); summed by
     /// `Game::option_use_cost`.
     pub use_cost_increase_fn: Option<UseCostFn>,
@@ -1056,6 +1076,8 @@ impl EffectBuilder {
                 process: None,
                 cost_reduction_fn: None,
                 known_payment_reduction: 0,
+                dynamic_play_credit_fn: None,
+                digixros_extra_zones: Vec::new(),
                 pay_cost_fn: None,
                 activation_cost_fn: None,
                 activation_cost_kind: None,
@@ -1075,10 +1097,12 @@ impl EffectBuilder {
                 option_color_requirement_bypass: None,
                 explicit_self_placement: false,
                 delay_trigger: None,
+                delay_main_places_in_battle_area: true,
                 delay_cost_in_body: false,
                 link_cost: None,
                 link_filter: None,
                 succession_filter: None,
+                succession_all_matching: false,
                 use_cost_increase_fn: None,
                 alt_path_registration: None,
                 training: false,
@@ -1657,6 +1681,14 @@ impl EffectBuilder {
         self
     }
 
+    /// Control whether a `[Main]` use of this Delay Option places it in the
+    /// battle area (`true`, default) or leaves it as a standard Option whose
+    /// battle-area placement comes from another clause (e.g. ST14-12).
+    pub fn delay_main_places_in_battle_area(mut self, places: bool) -> Self {
+        self.inner.delay_main_places_in_battle_area = places;
+        self
+    }
+
     /// Record a link cost + host filter on this effect WITHOUT changing its
     /// timing. Used by a Shape-B Digimon's `link_condition` static effect
     /// (`Effect::link_condition(card).link_host(cost, filter)`), where the
@@ -1672,6 +1704,13 @@ impl EffectBuilder {
             + 'static,
     {
         self.inner.succession_filter = Some(Box::new(filter));
+        self
+    }
+
+    /// Mark a succession effect as adopting ALL matching below-top sources
+    /// rather than only the topmost match.
+    pub fn succession_all_matching(mut self) -> Self {
+        self.inner.succession_all_matching = true;
         self
     }
 

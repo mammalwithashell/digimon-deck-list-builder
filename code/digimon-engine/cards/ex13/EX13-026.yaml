@@ -78,7 +78,7 @@ effects:
                 prompt: "Add 1 [Holy Beast]/[Royal Knight]/[DATA SQUAD] card to hand and place 1 face down under a [DATA SQUAD] Tamer"
             - add_to_hand_from_reveal: { of: you, card: add_pick }
             - if:
-                condition: { binding_present: place_pick }
+                condition: { binding_count_eq: { binding: place_pick, n: 1 } }
                 then:
                   - select_own_permanent:
                       optional: false

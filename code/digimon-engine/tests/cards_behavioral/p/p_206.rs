@@ -1769,3 +1769,75 @@ fn p_206_delay_tamer_offered_when_only_p206_filled_the_area() {
     });
     assert_eq!(n, 1);
 }
+
+/// Regression guard (CR 4.3 "field" = battle area + breeding area; DCGO P_206.cs:112
+/// `GetFieldPermanents`): a Digimon (including hatched Digi-Egg) in the breeding area
+/// satisfies P-206's "same color as any of your Digimon on the field", whereas a
+/// wrong-colored Digimon in breeding does not.
+#[test]
+fn p_206_delay_tamer_matches_breeding_digimon_color() {
+    let mut blu_mon = make_test_card("BLU-3", "Gabumon");
+    blu_mon.card_kind = CardKind::Digimon;
+    blu_mon.level = Some(3);
+    blu_mon.colors = vec![CardColor::Blue];
+    blu_mon.dp = Some(2000);
+    blu_mon.play_cost = 3;
+
+    let mut red_mon = make_test_card("RED-3", "Agumon");
+    red_mon.card_kind = CardKind::Digimon;
+    red_mon.level = Some(3);
+    red_mon.colors = vec![CardColor::Red];
+    red_mon.dp = Some(2000);
+    red_mon.play_cost = 3;
+
+    let mut blu_tamer = make_test_card("BLU-TAMER", "Matt");
+    blu_tamer.card_kind = CardKind::Tamer;
+    blu_tamer.colors = vec![CardColor::Blue];
+    blu_tamer.play_cost = 4;
+
+    // Case 1: Lv.3 Blue Digimon in breeding, empty battle area (except P-206 Delay) -> offered!
+    let mut r = DebugRunner::builder()
+        .dsl_card("P-206")
+        .expect("P-206 loads")
+        .add_card(blu_mon.clone())
+        .add_card(red_mon.clone())
+        .add_card(blu_tamer.clone())
+        .add_card(make_test_card("FILLER", "Filler"))
+        .deck(0, &["FILLER"; 10])
+        .deck(1, &["FILLER"; 10])
+        .hand(0, &["BLU-TAMER"])
+        .memory(3)
+        .start();
+    r.skip_mulligan();
+    r.set_first_player(0);
+    r.place_in_breeding(0, "BLU-3");
+    place_p206_as_mature_delay(&mut r, 0);
+    r.end_turn();
+    assert!(
+        r.pending_selection_view().is_some(),
+        "P-206 Delay must offer Blue Tamer when Blue Lv.3 Digimon is in breeding area"
+    );
+
+    // Case 2: Only Red Digimon in breeding -> wrong color -> no selection offered!
+    let mut r2 = DebugRunner::builder()
+        .dsl_card("P-206")
+        .expect("P-206 loads")
+        .add_card(blu_mon)
+        .add_card(red_mon)
+        .add_card(blu_tamer)
+        .add_card(make_test_card("FILLER", "Filler"))
+        .deck(0, &["FILLER"; 10])
+        .deck(1, &["FILLER"; 10])
+        .hand(0, &["BLU-TAMER"])
+        .memory(3)
+        .start();
+    r2.skip_mulligan();
+    r2.set_first_player(0);
+    r2.place_in_breeding(0, "RED-3");
+    place_p206_as_mature_delay(&mut r2, 0);
+    r2.end_turn();
+    assert!(
+        r2.pending_selection_view().is_none(),
+        "Red Digimon in breeding must not match Blue Tamer for P-206 Delay"
+    );
+}

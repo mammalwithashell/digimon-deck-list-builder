@@ -52,6 +52,7 @@ effects:
 
   - text: "[On Deletion] You may place this card as the bottom digivolution card of your [King Drasil_7D6] in the breeding area."
     when: on_deletion
+    optional: true
     summary: "[On Deletion] You may place this card under your breeding King Drasil_7D6"
     process:
       - select_own_breeding_permanent:

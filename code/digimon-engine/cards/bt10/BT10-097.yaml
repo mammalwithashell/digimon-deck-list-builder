@@ -1,0 +1,51 @@
+card: BT10-097
+name: "Blazing Memory Boost!"
+kind: option
+color: [blue]
+cost: 5
+traits: [Blue Flare]
+
+effects:
+  - text: "[Main] Reveal the top 6 cards of your deck. You may add 2 cards with [Blue Flare] in their traits among them to your hand, and play 1 [Kiriha Aonuma] among them without paying its memory cost. Place the rest at the bottom of your deck in any order. Then, place this card in your Battle Area."
+    when: main_from_hand
+    summary: "[Main] Reveal top 6, may add 2 [Blue Flare] cards to hand and play 1 [Kiriha Aonuma] free, rest to bottom, then place this card in your Battle Area"
+    process:
+      - reveal_top_deck: { of: you, count: 6, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: bf_adds
+              min: 0
+              max: 2
+              filter: { trait_has: "Blue Flare" }
+            - bind_as: kiriha_play
+              min: 0
+              max: 1
+              filter:
+                all_of:
+                  - name_is: "Kiriha Aonuma"
+                  - can_play_from_effect_without_cost: true
+          prompt: "You may add 2 cards with [Blue Flare] in their traits to your hand, and play 1 [Kiriha Aonuma] without paying its memory cost"
+      - per_selected:
+          selection: bf_adds
+          bind_as: bf_card
+          body:
+            - add_to_hand_from_reveal: { of: you, card: bf_card }
+      - play_from_revealed_free: { of: you, card: kiriha_play }
+      - place_remainder_on_deck: { of: you, position: bottom }
+      - place_self_as_delay_option: {}
+
+  - text: "[Main] ＜Delay＞ (By trashing this card in your battle area, activate the effect below. You can't activate this effect the turn this card enters play.) ・Gain 2 memory."
+    kind: delay
+    trigger: delayed
+    summary: "[Main] <Delay> Gain 2 memory"
+    process:
+      - gain_memory: 2
+
+  - text: "[Security] Place this card in its owner's battle area."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Place this card in its owner's battle area"
+    process:
+      - place_self_as_delay_option: {}

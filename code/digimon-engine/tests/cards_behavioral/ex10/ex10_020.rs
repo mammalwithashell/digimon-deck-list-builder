@@ -18,11 +18,10 @@
 //! DCGO/Assets/Scripts/CardEffect/EX10/Green/EX10_020.cs
 //!
 //! # Verdict
-//! PARTIAL — the [Hand][Main] reduced self-play
-//! (G-DSL-HAND-MAIN-SELF-PLAY-REDUCED) and the [Security] was-face-up gate
-//! (G-DSL-SECURITY-WAS-FACE-UP-GATE) are OMITTED pending DSL vocabulary; see
-//! the YAML header and qa/dsl-vocab-gaps.md. The judge-quiz Q3 clauses
-//! ([All Turns] restriction + the rest) are implemented and pinned here.
+//! IMPLEMENTED — all 5 clauses ([Hand][Main] reduced self-play + EoT delete,
+//! [On Play][When Attacking], [All Turns] Apocalymon-only digivolve,
+//! [On Deletion] face-up bottom security, and [Security] face-up play) are
+//! implemented and pinned here.
 
 #![allow(dead_code, unused_imports)]
 
@@ -30,6 +29,8 @@
 mod dsl_card_data;
 
 use digimon_dsl::compiled::{CompiledClause, CompiledScope};
+use digimon_engine::action::build_action_mask;
+use digimon_engine::action::space::HAND_EFFECT_START;
 use digimon_engine::card_data::{CardData, EvoCost};
 use digimon_engine::debug_runner::{make_test_card, DebugRunner};
 use digimon_engine::enums::{CardColor, CardKind, EffectTiming, GamePhase, PlaySource};
@@ -337,4 +338,114 @@ fn ex10_020_on_deletion_skipped_when_green_face_up_security_present() {
         "a GREEN face-up security card means the placement does NOT happen"
     );
     assert_eq!(r.trash_size(0), 1, "Puppetmon stays in the trash");
+}
+
+// ─── SECTION 5 — [Hand][Main] reduced-cost self-play + EoT delete ───────────
+
+#[test]
+fn ex10_020_hand_main_plays_for_cost_6_and_deletes_at_turn_end() {
+    let mut r = DebugRunner::builder()
+        .dsl_card("EX10-020")
+        .expect("EX10-020 in pack")
+        .add_card(make_test_card("FILLER", "Filler"))
+        .deck(0, &["FILLER"; 5])
+        .deck(1, &["FILLER"; 5])
+        .security(0, &["FILLER"])
+        .hand(0, &["EX10-020"])
+        .memory(10)
+        .start();
+    r.skip_mulligan();
+    r.set_first_player(0);
+    r.set_phase(GamePhase::Main);
+
+    assert_eq!(
+        build_action_mask(&r.game, 0)[HAND_EFFECT_START as usize],
+        1.0,
+        "[Hand][Main] must be legal on empty board"
+    );
+    r.game.decode_action(HAND_EFFECT_START, 0);
+    let _ = r.auto_resolve();
+
+    assert_eq!(r.battle_area_size(0), 1);
+    assert_eq!(r.memory(), 4, "cost reduced by 5 (11 - 5 = 6 paid)");
+
+    r.end_turn();
+    let _ = r.auto_resolve();
+    assert_eq!(r.battle_area_size(0), 0, "deleted at turn end");
+    assert_eq!(
+        r.game.players[0].security[0].card_id(&r.game.card_data),
+        "EX10-020",
+        "deleted Puppetmon placed face-up as bottom security"
+    );
+}
+
+// ─── SECTION 6 — [Security] If face-up, play Lv≤5 [Dark Masters]-text free ──
+
+#[test]
+fn ex10_020_security_plays_lv5_dm_only_when_checked_face_up() {
+    let mut dm_lv5 = make_test_card("DM-LV5", "Cherrymon");
+    dm_lv5.card_kind = CardKind::Digimon;
+    dm_lv5.level = Some(5);
+    dm_lv5.dp = Some(7000);
+    dm_lv5.colors = vec![CardColor::Green];
+    dm_lv5.effect_text = "Mentions [Dark Masters] in text.".to_string();
+
+    let mut opp_atk = make_test_card("OPP-ATK", "OppAtk");
+    opp_atk.card_kind = CardKind::Digimon;
+    opp_atk.level = Some(6);
+    opp_atk.dp = Some(15000);
+
+    let mut r = DebugRunner::builder()
+        .dsl_card("EX10-020")
+        .expect("EX10-020 in pack")
+        .add_card(dm_lv5.clone())
+        .add_card(opp_atk.clone())
+        .deck(0, &["DM-LV5"; 5])
+        .deck(1, &["OPP-ATK"; 5])
+        .security(0, &["EX10-020"])
+        .memory(5)
+        .start();
+    r.skip_mulligan();
+    r.set_first_player(0);
+    r.set_phase(GamePhase::Main);
+    r.set_turn(3);
+
+    let key = r.game.players[0].security[0].card_index;
+    r.game.players[0].face_up_security.insert(key);
+    r.inject_trash(0, "DM-LV5");
+    let atk = r.place_on_field(1, "OPP-ATK", Some(0));
+
+    r.end_turn();
+    r.attack_player(atk, 0, false);
+
+    let v = r
+        .pending_selection_view()
+        .expect("face-up EX10-020 security must prompt play from hand/trash");
+    r.execute_action(v.selecting_player, v.valid_action_ids[0])
+        .expect("play DM-LV5");
+    let _ = r.auto_resolve();
+    assert_eq!(r.battle_area_size(0), 1);
+
+    // Face-down must not trigger.
+    let mut r2 = DebugRunner::builder()
+        .dsl_card("EX10-020")
+        .expect("EX10-020 in pack")
+        .add_card(dm_lv5)
+        .add_card(opp_atk)
+        .deck(0, &["DM-LV5"; 5])
+        .deck(1, &["OPP-ATK"; 5])
+        .security(0, &["EX10-020"])
+        .memory(5)
+        .start();
+    r2.skip_mulligan();
+    r2.set_first_player(0);
+    r2.set_phase(GamePhase::Main);
+    r2.set_turn(3);
+    r2.inject_trash(0, "DM-LV5");
+    let atk2 = r2.place_on_field(1, "OPP-ATK", Some(0));
+
+    r2.end_turn();
+    r2.attack_player(atk2, 0, false);
+    assert!(r2.pending_selection().is_none());
+    assert_eq!(r2.battle_area_size(0), 0);
 }

@@ -1,0 +1,126 @@
+# EX6-010 Durandamon — Digimon, Lv.6, Red, Cost 12, 12000 DP.
+# Traits: Holy Sword, Legend-Arms. Form: Mega. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-010.md):
+#   Digivolve: Red Lv.5 / cost 4; [Digivolve] Lv.5 w/[Legend-Arms] trait: Cost 4.
+#   {Hand} [Main] By paying 3 cost and placing this card as 1 of your
+#     [Legend-Arms] trait or 1 of your level 6 Digimon's bottom digivolution
+#     card, delete 1 of your opponent's Digimon with as much or less DP as
+#     that Digimon.
+#   <Raid>
+#   <Piercing>
+#   [When Digivolving] 1 of your Digimon may attack.
+#   Inherited:
+#   <Piercing>
+#   [Your Turn] While this Digimon is [RagnaLoardmon], it doesn't activate
+#     [Security] effects on cards it checks.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX6/Red/EX6_010.cs
+
+card: EX6-010
+name: Durandamon
+kind: digimon
+level: 6
+color: [red]
+cost: 12
+dp: 12000
+traits: [Holy Sword, Legend-Arms]
+form: Mega
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: "Legend-Arms" }
+    cost: 4
+
+effects:
+  - text: "{Hand} [Main] By paying 3 cost and placing this card as 1 of your [Legend-Arms] trait or 1 of your level 6 Digimon's bottom digivolution card, delete 1 of your opponent's Digimon with as much or less DP as that Digimon."
+    when: main_from_hand
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - level_eq: 6
+              - trait_has: "Legend-Arms"
+    summary: "[Hand][Main] Pay 3 and place this card under a Lv.6 or [Legend-Arms] Digimon to delete 1 opponent Digimon with DP <= that Digimon"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - level_eq: 6
+                  - trait_has: "Legend-Arms"
+          prompt: "Select 1 of your level 6 or [Legend-Arms] trait Digimon to place this card under"
+      - lose_memory: 3
+      - place_as_bottom_source:
+          source: self
+          target: host
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: { formula: { binding_dp: host } }
+          prompt: "Delete 1 of your opponent's Digimon with as much or less DP as that Digimon"
+      - delete_permanent: { target: victim }
+
+  - text: "＜Raid＞"
+    kind: grant_keyword
+    keyword: Raid
+    summary: "<Raid>"
+
+  - text: "＜Piercing＞"
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - text: "[When Digivolving] 1 of your Digimon may attack."
+    when: when_digivolving
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        can_attack: { targets: any }
+    summary: "[When Digivolving] 1 of your Digimon may attack"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: attacker
+          filter:
+            kind: digimon
+            can_attack: { targets: any }
+          prompt: "Select 1 of your Digimon that may attack"
+      - may_attack_now:
+          attacker: attacker
+          targets: any
+          optional: true
+          prompt: "Attack with the selected Digimon?"
+
+  - text: "＜Piercing＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "Inherited <Piercing>"
+
+  - text: "[Your Turn] While this Digimon is [RagnaLoardmon], it doesn't activate [Security] effects on cards it checks."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_name_is: "RagnaLoardmon"
+    target: {}
+    modifier: DoesNotActivateSecurityEffects
+    summary: "Inherited [Your Turn] While this Digimon is [RagnaLoardmon], it doesn't activate [Security] effects on cards it checks"

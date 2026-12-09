@@ -189,8 +189,8 @@ fn lm_029_has_main_delay_and_security_clauses_without_raw_rust() {
         .expect("Security clause must exist");
     assert_eq!(security.scope, CompiledScope::Inherited);
     assert!(
-        security.optional,
-        "printed Security text says 'you may' — the clause is optional"
+        !security.optional,
+        "Security effects are mandatory at clause level (CR §16 / DCGO LM_029.cs:250); only the inner select_trash is optional"
     );
 }
 

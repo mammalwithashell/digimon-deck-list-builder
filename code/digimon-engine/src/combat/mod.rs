@@ -4166,6 +4166,15 @@ impl Game {
                 crate::selection::TriggerSource::PlayerBattleArea(pid as PlayerId),
             );
         }
+        // §16-38-4: the `<Execute>` deletion at the end of that attack is
+        // attack-bound pending processing, so it joins the EndOfAttack pool
+        // even if the attacking Digimon digivolved mid-attack and no longer
+        // has `<Execute>`.
+        if self.end_of_turn_attack_keyword == Some(crate::enums::Keyword::Execute) {
+            if let Some(attacker) = self.live_attack_attacker() {
+                self.enqueue_execute_self_delete(attacker);
+            }
+        }
         // §18-1-2: pending processing due at the end of the attack joins the
         // printed `EndOfAttack` effects in one simultaneous pool (ordered by
         // the turn player), before modifier expiry / the `pending_attack`
@@ -4389,6 +4398,9 @@ impl Game {
                 shift(&mut ctx.target_permanent);
                 shift(&mut ctx.event_permanent);
                 shift(&mut ctx.event_host_permanent);
+            } else {
+                shift(&mut ctx.target_permanent);
+                shift(&mut ctx.event_host_permanent);
             }
         }
         self.invalidate_pending_field_effects(&[PermanentHandle { player, index: removed_index }]);
@@ -4405,6 +4417,9 @@ impl Game {
                     }
                     shift(&mut ctx.target_permanent);
                     shift(&mut ctx.event_permanent);
+                    shift(&mut ctx.event_host_permanent);
+                } else {
+                    shift(&mut ctx.target_permanent);
                     shift(&mut ctx.event_host_permanent);
                 }
             }

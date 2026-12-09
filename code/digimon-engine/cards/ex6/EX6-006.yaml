@@ -1,0 +1,95 @@
+# EX6-006 Gate of Deadly Sins — Digi-Egg, Purple, Cost 0.
+#
+# Printed card text (data/cards.json + data/card_official.json):
+#   [Breeding] [Start of Your Main Phase] Place the top card of your Digi-Egg
+#     deck as this Digimon's bottom digivolution card and delete all of your
+#     Digimon. If this effect deleted, place 1 card with the [Seven Great Demon
+#     Lords] trait from your trash as this Digimon's bottom digivolution card.
+#   [Breeding] [End of Opponent's Turn] By deleting this Digimon with 7 or more
+#     cards with different names in its digivolution cards, you may play 1
+#     [Ogudomon] from your trash without paying the cost.
+#   Inherited: [Breeding] [Your Turn] [Once Per Turn] When one of your Digimon
+#     with the [Seven Great Demon Lords] trait would be played, you may reduce
+#     the play cost by 3. If this Digimon has 5 or more cards with different
+#     names in its digivolution cards, you may reduce the play cost by 4
+#     instead.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX6/Purple/EX6_006.cs
+
+card: EX6-006
+name: "Gate of Deadly Sins"
+kind: digi_egg
+color: [purple]
+cost: 0
+
+effects:
+  - text: "[Breeding] [Start of Your Main Phase] Place the top card of your Digi-Egg deck as this Digimon's bottom digivolution card and delete all of your Digimon. If this effect deleted, place 1 card with the [Seven Great Demon Lords] trait from your trash as this Digimon's bottom digivolution card."
+    when: start_of_your_main_phase
+    scope: face_up
+    active_when: { in_breeding: true }
+    summary: "[Breeding][Start of Your Main Phase] Place top card of Digi-Egg deck as bottom digivolution card and delete all of your Digimon; if deleted, place 1 [Seven Great Demon Lords] card from trash as bottom digivolution card"
+    process:
+      - reveal_top_deck: { of: you, count: 1, zone: digi_egg_deck, bind_as: top_egg }
+      - place_as_bottom_source:
+          source: top_egg
+          target: source
+      - delete_all_permanents:
+          over:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+      - if:
+          condition: { effect_deleted_any_own_digimon: true }
+          then:
+            - select_trash:
+                of: you
+                optional: false
+                bind_as: sgdl_card
+                filter: { trait_has: "Seven Great Demon Lords" }
+                prompt: "Place 1 card with the [Seven Great Demon Lords] trait from your trash as this Digimon's bottom digivolution card"
+            - place_as_bottom_source:
+                source: sgdl_card
+                target: source
+
+  - text: "[Breeding] [End of Opponent's Turn] By deleting this Digimon with 7 or more cards with different names in its digivolution cards, you may play 1 [Ogudomon] from your trash without paying the cost."
+    when: end_of_opponents_turn
+    scope: face_up
+    optional: true
+    active_when:
+      all_of:
+        - in_breeding: true
+        - self_source_distinct_names_gte: 7
+    summary: "[Breeding][End of Opponent's Turn] By deleting this Digimon with 7+ differently named digivolution cards, you may play 1 [Ogudomon] from your trash without paying the cost"
+    process:
+      - pay_breeding_deletion: { target: source }
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: ogudomon
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: Ogudomon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Ogudomon] from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: ogudomon }
+
+  - text: "[Breeding] [Your Turn] [Once Per Turn] When one of your Digimon with the [Seven Great Demon Lords] trait would be played, you may reduce the play cost by 3. If this Digimon has 5 or more cards with different names in its digivolution cards, you may reduce the play cost by 4 instead."
+    kind: cost_reduction
+    scope: inherited
+    reduction_timing: before_pay_cost
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - in_breeding: true
+        - your_turn: true
+    when_any_ally_played:
+      all_of:
+        - kind: digimon
+        - trait_has: "Seven Great Demon Lords"
+    amount: 3
+    bonus_condition:
+      self_source_distinct_names_gte: 5
+    bonus_amount: 4
+    summary: "[Breeding][Inherited][Your Turn][OPT] When one of your [Seven Great Demon Lords] Digimon would be played, reduce play cost by 3 (or 4 if 5+ differently named digivolution cards)"

@@ -1,0 +1,37 @@
+# EX3-001 Bebydomon — Digi-Egg, Lv.2, Blue.
+# Traits: Baby Dragon. Form: In-Training.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX3-001.md):
+#   Inherited Effect:
+#   [All Turns][Once Per Turn] When this Digimon with [Dramon] or [Examon] in
+#     its name becomes unsuspended, this Digimon gets +1000 DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX3/Blue/EX3_001.cs
+
+card: EX3-001
+name: Bebydomon
+kind: digi_egg
+level: 2
+color: [blue]
+cost: 0
+traits: [Baby Dragon]
+form: In-Training
+
+effects:
+  - text: "[All Turns][Once Per Turn] When this Digimon with [Dramon] or [Examon] in its name becomes unsuspended, this Digimon gets +1000 DP for the turn."
+    scope: inherited
+    when: on_unsuspend
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_permanent_is_source: true
+        - any_of:
+            - source_name_contains: "Dramon"
+            - source_name_contains: "Examon"
+    summary: "Inherited [All Turns][OPT] When this [Dramon]/[Examon] Digimon becomes unsuspended, it gets +1000 DP for the turn"
+    process:
+      - add_dp_modifier:
+          target: source
+          value: 1000
+          expiry: end_of_turn

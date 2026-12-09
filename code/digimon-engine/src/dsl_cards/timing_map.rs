@@ -88,6 +88,7 @@ pub fn compiled_timing_to_engine(t: CompiledTiming) -> Option<EffectTiming> {
         CompiledTiming::OnUseOption => EffectTiming::OnUseOption,
         CompiledTiming::OnPlaceSecurity => EffectTiming::OnPlaceSecurity,
         CompiledTiming::OnAddedToSecurity => EffectTiming::OnPlaceSecurity,
+        CompiledTiming::OnFaceUpSecurityIncreased => EffectTiming::OnFaceUpSecurityIncreased,
         CompiledTiming::Main => EffectTiming::OptionMain,
         // DigiLink Shape-B: `when: when_linked` rides the `OnLink` dispatch;
         // lower_triggered forces `.linked()` and a self-filter so it fires

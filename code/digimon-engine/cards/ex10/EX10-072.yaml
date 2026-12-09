@@ -1,0 +1,95 @@
+# EX10-072 Spiral Mountain — Option, White, Cost 3.
+# Traits: Dark Masters.
+#
+# Printed card text (data/card_bundles/EX10-072.md + data/cards.json):
+#   While you don't have [Spiral Mountain] in the battle area, you can ignore
+#     this card's color requirements.
+#   [Main] <Draw 2>. Then, place this card in the battle area.
+#   [End of Opponent's Turn] <Delay> (By trashing this card after the placing
+#     turn, activate the effect below.)
+#     ・You may play 1 face-up Digimon card with the [Dark Masters] trait from
+#       your security stack without paying the cost. At the end of your turn,
+#       delete the Digimon this effect played.
+#   [Security] You may play 1 Digimon card with the [Dark Masters] trait from
+#     your hand or trash without paying the cost. Then, add this card to the
+#     hand. At turn end, delete the Digimon this effect played.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/White/EX10_072.cs
+
+card: EX10-072
+name: "Spiral Mountain"
+kind: option
+color: [white]
+cost: 3
+traits: [Dark Masters]
+
+use_requirement:
+  none_of:
+    - any_permanent:
+        of: you
+        zone: [battle_area]
+        name_is: "Spiral Mountain"
+
+effects:
+  # ─── [Main] <Draw 2>. Then, place this card in the battle area. ───────────
+  - text: "[Main] ＜Draw 2＞. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] <Draw 2>. Then, place this card in the battle area"
+    process:
+      - draw: { of: you, count: 2 }
+      - place_self_as_delay_option: {}
+
+  # ─── [End of Opponent's Turn] <Delay> play face-up [Dark Masters] from sec ─
+  - text: "[End of Opponent's Turn] ＜Delay＞ ・You may play 1 face-up Digimon card with the [Dark Masters] trait from your security stack without paying the cost. At the end of your turn, delete the Digimon this effect played."
+    kind: delay
+    trigger: end_of_opponents_turn
+    summary: "[End of Opponent's Turn] <Delay> You may play 1 face-up [Dark Masters] Digimon from your security stack free; delete it at the end of your turn"
+    process:
+      - select_security:
+          of: you
+          optional: true
+          bind_as: sec_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Dark Masters"
+              - is_face_up_security: true
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 face-up [Dark Masters] Digimon from your security stack without paying the cost"
+      - if:
+          condition: { binding_present: sec_pick }
+          then:
+            - play_security_card:
+                of: you
+                card: sec_pick
+                bind_as: played_dm
+            - schedule_delete_played_at_turn_end:
+                binding: played_dm
+                at: controller_turn
+
+  # ─── [Security] play [Dark Masters] from hand/trash free; add self; EoT del ─
+  - text: "[Security] You may play 1 Digimon card with the [Dark Masters] trait from your hand or trash without paying the cost. Then, add this card to the hand. At turn end, delete the Digimon this effect played."
+    scope: inherited
+    when: on_security
+    summary: "[Security] You may play 1 [Dark Masters] Digimon from your hand or trash free, then add this card to hand; delete the played Digimon at turn end"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: sec_dm_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Dark Masters"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Dark Masters] Digimon from your hand or trash without paying the cost"
+      - if:
+          condition: { binding_present: sec_dm_pick }
+          then:
+            - play_union_bound_free:
+                binding: sec_dm_pick
+                bind_as: sec_played_dm
+            - schedule_delete_played_at_turn_end:
+                binding: sec_played_dm
+      - add_this_option_to_hand: {}

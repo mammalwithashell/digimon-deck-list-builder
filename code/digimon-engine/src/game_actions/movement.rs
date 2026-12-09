@@ -98,6 +98,21 @@ impl Game {
         let cause = self.infer_effect_cause(handle.player);
         let subject = ReplacementSubject::Permanent(handle);
 
+        // Passive prohibition ("can't be returned to the hand", CR 4.3) stops the
+        // bounce before the permanent ever "would leave the battle area", so
+        // `WhenWouldLeaveBattleArea` triggers/replacements (e.g. BT20-091 Cool Boy)
+        // must NOT fire on a blocked return-to-hand.
+        self.tick_declarative_effects();
+        if crate::replacement::passive_cancel_applies(
+            self,
+            EffectTiming::WhenWouldBeReturnedToHand,
+            subject,
+            cause,
+            self.effect_source_player,
+        ) {
+            return None;
+        }
+
         // Super-timing first, then route-specific would.
         let leave_outcome = self.try_replace(
             EffectTiming::WhenWouldLeaveBattleArea,
@@ -190,7 +205,9 @@ impl Game {
                     traits_just_before: identity.traits.clone(),
                     source_count_just_before: source_count,
                     digisources_just_before: digisources,
+                    keywords_just_before: Vec::new(),
                     is_token,
+                    battle_opponent_identity: None,
                 })
             });
 
@@ -394,6 +411,21 @@ impl Game {
         let cause = self.infer_effect_cause(player_id);
         let subject = ReplacementSubject::Permanent(handle);
 
+        // Passive prohibition ("can't be returned to the deck", CR 4.3) stops the
+        // bounce before the permanent ever "would leave the battle area", so
+        // `WhenWouldLeaveBattleArea` triggers/replacements (e.g. BT20-091 Cool Boy)
+        // must NOT fire on a blocked return-to-deck (`Nov19#g5`).
+        self.tick_declarative_effects();
+        if crate::replacement::passive_cancel_applies(
+            self,
+            EffectTiming::WhenWouldBeReturnedToDeck,
+            subject,
+            cause,
+            self.effect_source_player,
+        ) {
+            return false;
+        }
+
         let leave_outcome = self.try_replace(
             EffectTiming::WhenWouldLeaveBattleArea,
             subject,
@@ -487,7 +519,9 @@ impl Game {
                     traits_just_before: identity.traits.clone(),
                     source_count_just_before: source_count,
                     digisources_just_before: digisources,
+                    keywords_just_before: Vec::new(),
                     is_token,
+                    battle_opponent_identity: None,
                 })
             });
 

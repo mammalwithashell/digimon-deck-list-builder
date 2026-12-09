@@ -1,0 +1,81 @@
+# ST22-10 Amethyst Mandala — Option, Yellow, Cost 6, Traits: [Onmyōjutsu].
+#
+# Printed text (official Bandai DB — data/card_official.json & data/cards.json):
+#   When effects trash this card from the security stack, activate its
+#     [Security] effects.
+#   {Security} [All Turns] When any of your Digimon with [Renamon], [Kyubimon],
+#     [Taomon] or [Sakuyamon] in their names would leave the battle area other
+#     than in battle, by trashing this card, 1 of those Digimon doesn't leave.
+#   [Main] ＜Draw 1＞. Then, place this card face up as the bottom security card.
+# Security Effect:
+#   [Security] 1 of your opponent's Digimon gets -9000 DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Yellow/ST22_10.cs
+
+card: ST22-10
+name: "Amethyst Mandala"
+kind: option
+color: [yellow]
+cost: 6
+traits: ["Onmyōjutsu"]
+
+effects:
+  - text: "When effects trash this card from the security stack, activate its [Security] effects."
+    when: on_discard_security
+    scope: security
+    summary: "When effects trash this card from security, give 1 opponent Digimon -9000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Give 1 of your opponent's Digimon -9000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -9000
+          expiry: end_of_turn
+
+  - text: "{Security} [All Turns] When any of your Digimon with [Renamon], [Kyubimon], [Taomon] or [Sakuyamon] in their names would leave the battle area other than in battle, by trashing this card, 1 of those Digimon doesn't leave."
+    kind: replacement
+    scope: security
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - all_turns: true
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - any_of:
+            - name_contains: "Renamon"
+            - name_contains: "Kyubimon"
+            - name_contains: "Taomon"
+            - name_contains: "Sakuyamon"
+        - none_of:
+            - replacement_cause: battle
+    summary: "{Security} [All Turns] When any of your [Renamon]/[Kyubimon]/[Taomon]/[Sakuyamon] Digimon would leave other than in battle, by trashing this card, 1 of them doesn't leave"
+    process:
+      - trash_self_from_security_and_cancel_replacement: {}
+
+  - text: "[Main] ＜Draw 1＞. Then, place this card face up as the bottom security card."
+    when: main_from_hand
+    summary: "[Main] Draw 1, then place this card face up as the bottom security card"
+    process:
+      - draw: { of: you, count: 1 }
+      - place_on_security:
+          source: self_option
+          position: bottom
+          face_up: true
+
+  - text: "[Security] 1 of your opponent's Digimon gets -9000 DP for the turn."
+    when: on_security
+    summary: "[Security] 1 of your opponent's Digimon gets -9000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Give 1 of your opponent's Digimon -9000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -9000
+          expiry: end_of_turn

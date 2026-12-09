@@ -1,0 +1,59 @@
+# P-162 Coelamon — Digimon, Lv.4, Black, DP 4000, Cost 4.
+# Traits: Ancient Fish, DS. Form: Champion. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-162.md):
+#   Standard digivolve: Black Lv.3 / cost 2
+#   [Digivolve] Lv.3 w/[DS] trait: Cost 2
+#   [On Play] [When Digivolving] Until your opponent's turn ends, their effects
+#     can't reduce the DP of 1 of your [DS] trait Digimon or affect it with
+#     <De-Digivolve> effects.
+#   Inherited Effect:
+#   <Blocker>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Black/P_162.cs
+
+card: P-162
+name: Coelamon
+kind: digimon
+level: 4
+color: [black]
+cost: 4
+dp: 4000
+traits: [Ancient Fish, DS]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 2
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 3
+        - trait_has: DS
+    cost: 2
+
+effects:
+  - text: "[On Play] [When Digivolving] 1 of your [DS] trait Digimon can't have its DP reduced or be affected by your opponent's ＜De-Digivolve＞ effects until the end of their turn."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Until opponent's turn ends, opponent's effects can't reduce DP of 1 of your [DS] Digimon or affect it with <De-Digivolve>"
+    process:
+      - select_own_permanent:
+          bind_as: ds_target
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: DS
+          prompt: "Select 1 of your [DS] trait Digimon to protect from opponent's DP reduction and <De-Digivolve> effects"
+      - grant_narrow_opponent_effect_protection:
+          target: ds_target
+          expiry: end_of_opponents_turn
+
+  - text: "＜Blocker＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "[Inherited] <Blocker>"

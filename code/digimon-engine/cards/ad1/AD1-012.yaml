@@ -107,12 +107,14 @@ effects:
     when: [on_play, when_digivolving, when_attacking]
     once_per_turn: true
     optional: true
+    outer_prompt: true
     summary: "Return opp lowest-level Digimon to hand; then may unsuspend self + 1 Greymon"
     process:
       # Step 1 — optional bounce of opp's lowest-level Digimon.
       - select_opponent_permanent:
           bind_as: bounce_target
           optional: true
+          continue_on_decline: true
           filter:
             all_of:
               - kind: digimon

@@ -1,0 +1,39 @@
+# EX6-005 Kakkinmon — Digi-Egg, Lv.2, Black, Cost 0, no DP.
+# Traits: Armor. Form: In-Training.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-005.md):
+#   Inherited Effect: [Start of Your Main Phase] By returning 1 card with the
+#   [Legend-Arms] trait from this Digimon's digivolution cards to the hand,
+#   gain 1 memory.
+
+card: EX6-005
+name: Kakkinmon
+kind: digi_egg
+level: 2
+color: [black]
+cost: 0
+traits: [Armor]
+form: In-Training
+
+effects:
+  - text: "[Start of Your Main Phase] By returning 1 card with the [Legend-Arms] trait from this Digimon's digivolution cards to the hand, gain 1 memory."
+    scope: inherited
+    when: start_of_your_main_phase
+    optional: true
+    condition:
+      self_source_count:
+        filter: { trait_has: "Legend-Arms" }
+        op: gte
+        value: 1
+    summary: "[Start of Your Main Phase] Return 1 [Legend-Arms] digivolution card to hand to gain 1 memory"
+    process:
+      - select_own_sources:
+          from: source
+          filter: { trait_has: "Legend-Arms" }
+          min: 1
+          max: 1
+          bind_as: returned_src
+          prompt: "Return 1 card with the [Legend-Arms] trait from this Digimon's digivolution cards to your hand"
+          then:
+            - return_selected_sources_to_hand: { source_refs: returned_src }
+            - gain_memory: 1

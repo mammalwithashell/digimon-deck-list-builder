@@ -1520,6 +1520,31 @@ impl Game {
                     .position(|candidate| candidate.handle() == card)?;
                 Some(self.player_mut(player).trash.remove(idx))
             }
+            DigiXrosMaterialOrigin::Security { player, card, .. } => {
+                let idx = self
+                    .player(player)
+                    .security
+                    .iter()
+                    .position(|candidate| candidate.handle() == card)?;
+                let from_top = self.player(player).security.len() - 1 - idx;
+                self.remember_belief_security_departure(player, card.0, from_top);
+                let p = self.player_mut(player);
+                let removed = p.security.remove(idx);
+                p.face_up_security.remove(&removed.card_index);
+                for obs in 0..self.players.len() {
+                    self.enqueue_triggered(
+                        EffectTiming::OnLoseSecurity,
+                        crate::selection::TriggerSource::SecurityRemoved {
+                            affected_player: player,
+                            observer_player: obs as PlayerId,
+                            source_player: player,
+                            card: removed.handle(),
+                            cause: crate::trigger_context::EventCause::OwnEffect,
+                        },
+                    );
+                }
+                Some(removed)
+            }
             DigiXrosMaterialOrigin::UnderTamer {
                 tamer,
                 source_index,

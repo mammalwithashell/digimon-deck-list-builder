@@ -20,6 +20,14 @@ effects:
     scope: trash
     optional: true
     active_when: { all_turns: true }
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - name_is: "Sistermon Ciel"
+          - this_card_can_digivolve_onto: { cost: free }
     summary: "[Trash] When any of your Digimon are played, may digivolve 1 Sistermon Ciel into this card for free"
     trigger_if:
       event_target_kind: digimon

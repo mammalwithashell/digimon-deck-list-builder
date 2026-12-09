@@ -1,0 +1,87 @@
+# P-221 Chaosmon — Lv.7 Yellow/Purple Digimon (Unique, Vaccine)
+# Official Bandai DB (data/card_bundles/P-221.md) & DCGO P/Yellow/P_221.cs:
+#   Standard digivolve: Yellow Lv.6 / cost 5; Purple Lv.6 / cost 5
+#   [DNA Digivolve] Yellow Lv.6 + purple/black Lv.6: Cost 0
+#   <Security A.+1>
+#   <Partition (yellow Lv.6 & purple/black Lv.6)>
+#   [When Digivolving] If DNA digivolving, until your opponent's turn ends,
+#     their effects don't affect this Digimon.
+#   [When Digivolving] [When Attacking] 1 of your opponent's Digimon gets
+#     -10000 DP until their turn ends.
+card: P-221
+name: Chaosmon
+kind: digimon
+level: 7
+color: [yellow, purple]
+cost: 15
+dp: 15000
+traits: [Unique]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: yellow }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 6, color_is: purple }
+    cost: 5
+  - kind: dna_digivolve
+    materials:
+      - { level_eq: 6, color_is: yellow }
+      - { level_eq: 6, any_of: [{ color_is: purple }, { color_is: black }] }
+    cost: 0
+
+effects:
+  # ─── Clause 0: <Security A. +1> ────────────────────────────────────────────
+  - kind: aura
+    target: {}
+    summary: "<Security A. +1>"
+    security_attack: 1
+
+  # ─── Clause 1: <Partition (yellow Lv.6 & purple/black Lv.6)> ───────────────
+  - kind: partition
+    summary: "<Partition (Yellow Lv.6 & Purple/Black Lv.6)>"
+    sources:
+      - { level_eq: 6, color_is: yellow }
+      - { level_eq: 6, any_of: [{ color_is: purple }, { color_is: black }] }
+    exclude_cause: [own_effect, battle]
+
+  # ─── Clause 2: [When Digivolving] DNA immunity until opponent's turn ends ──
+  # DCGO P_221.cs: separate ActivateClass with IsJogress(hashtable) in
+  # CanUseCondition, granting CanNotAffectedClass against opponent's effects
+  # until opponent's turn ends.
+  - when: when_digivolving
+    summary: "[WD] If DNA digivolving, unaffected by opponent's effects until their turn ends"
+    condition:
+      dna_origin: true
+    process:
+      - grant_effect_immunity:
+          target: self
+          source_kind: digimon
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+      - grant_effect_immunity:
+          target: self
+          source_kind: tamer
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+      - grant_effect_immunity:
+          target: self
+          source_kind: option
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+
+  # ─── Clause 3: [When Digivolving][When Attacking] -10000 DP until opp turn end
+  # DCGO P_221.cs: mandatory single-target SelectPermanentEffect
+  # (canNoSelect: false) on opponent's Digimon, -10000 DP until opp turn end.
+  - when: [when_digivolving, when_attacking]
+    summary: "[WD][WA] 1 opponent's Digimon gets -10000 DP until their turn ends"
+    process:
+      - select_opponent_permanent:
+          bind_as: dp_target
+          filter: { kind: digimon }
+          optional: false
+          prompt: "1 of your opponent's Digimon gets -10000 DP until their turn ends"
+      - add_dp_modifier:
+          target: dp_target
+          value: -10000
+          expiry: end_of_opponents_turn

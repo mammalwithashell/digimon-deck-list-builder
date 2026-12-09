@@ -1,0 +1,48 @@
+# Official Bandai DB (data/card_bundles/BT21-038.md) + DCGO BT21/Blue/BT21_038.cs.
+card: BT21-038
+name: Deramon
+kind: digimon
+level: 5
+color: [blue]
+cost: 6
+dp: 7000
+traits: [Avian, WG]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: WG }
+    cost: 3
+
+effects:
+  - text: "＜Evade＞"
+    kind: grant_keyword
+    keyword: Evade
+    summary: "<Evade>"
+
+  - text: "[On Play] [When Digivolving] 1 of your Digimon with the [WG] trait may unsuspend."
+    when: [on_play, when_digivolving]
+    optional: true
+    summary: "[On Play][When Digivolving] 1 of your [WG] trait Digimon may unsuspend"
+    process:
+      - select_own_permanent:
+          bind_as: target
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: WG
+          prompt: "1 of your Digimon with the [WG] trait may unsuspend"
+      - unsuspend: { target: target }
+
+  - text: "[Your Turn] This Digimon's attack target can't change."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    modifier: CannotSwitchAttackTarget
+    summary: "[Inherited][Your Turn] This Digimon's attack target can't change"

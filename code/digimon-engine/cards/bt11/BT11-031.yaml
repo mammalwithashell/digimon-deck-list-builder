@@ -1,0 +1,173 @@
+# BT11-031 ZeigGreymon — Digimon, Lv.6, Blue, DP 11000, Cost 11.
+# Traits: Cyborg, Blue Flare. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-031.md):
+#   Blue Lv.5 / cost 3; Red Lv.5 / cost 3.
+# Special digivolution condition: [Digivolve] 2 from [MetalGreymon].
+#
+# Printed text (official):
+#   [When Digivolving] Unsuspend this Digimon. Then, if a card with [Blue Flare]
+#     or [Xros Heart] in its traits is in this Digimon's digivolution cards and
+#     your opponent has 2 or more Digimon in play, gain 2 memory.
+#   [On Deletion] ＜Save＞. Then, place 1 blue [Greymon] and 1 blue [MailBirdramon]
+#     from your trash under 1 of your Tamers with [General] in its traits.
+# Inherited Effect:
+#   [Opponent's Turn] While this Digimon has [Blue Flare] in its traits, it gains ＜Blocker＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Blue/BT11_031.cs
+
+card: BT11-031
+name: ZeigGreymon
+kind: digimon
+level: 6
+color: [blue]
+cost: 11
+dp: 11000
+traits: [Cyborg, Blue Flare]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: "MetalGreymon" }
+    cost: 2
+
+effects:
+  - text: "[When Digivolving] Unsuspend this Digimon. Then, if a card with [Blue Flare] or [Xros Heart] in its traits is in this Digimon's digivolution cards and your opponent has 2 or more Digimon in play, gain 2 memory."
+    when: when_digivolving
+    summary: "[When Digivolving] Unsuspend this Digimon; then if Blue Flare/Xros Heart in sources and opponent has 2+ Digimon, gain 2 memory"
+    process:
+      - unsuspend: { target: source }
+      - if:
+          condition:
+            all_of:
+              - self_source_count:
+                  filter:
+                    any_of:
+                      - trait_has: "Blue Flare"
+                      - trait_has: "Xros Heart"
+                  op: gte
+                  value: 1
+              - count_gte:
+                  filter:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: digimon
+                  n: 2
+          then:
+            - gain_memory: 2
+
+  - text: "[On Deletion] ＜Save＞. (You may place this card under one of your Tamers.) Then, place 1 blue [Greymon] and 1 blue [MailBirdramon] from your trash under 1 of your Tamers with [General] in its traits."
+    when: on_deletion
+    summary: "[On Deletion] <Save>. Then place 1 blue [Greymon] and 1 blue [MailBirdramon] from trash under 1 of your [General] Tamers"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: tamer
+          then:
+            - select_own_permanent:
+                bind_as: save_tamer
+                optional: true
+                continue_on_decline: true
+                filter: { kind: tamer }
+                prompt: "<Save>: you may place this card under one of your Tamers"
+            - if:
+                condition: { binding_present: save_tamer }
+                then:
+                  - place_as_bottom_source:
+                      source: event_card
+                      target: save_tamer
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              all_of:
+                - kind: tamer
+                - trait_has: "General"
+          then:
+            - if:
+                condition:
+                  count_gte:
+                    filter:
+                      of: you
+                      zone: [trash]
+                      all_of:
+                        - color_is: blue
+                        - name_is: "Greymon"
+                    n: 1
+                then:
+                  - select_trash:
+                      of: you
+                      optional: false
+                      bind_as: blue_greymon
+                      filter:
+                        all_of:
+                          - color_is: blue
+                          - name_is: "Greymon"
+                      prompt: "Select 1 blue [Greymon] from your trash"
+            - if:
+                condition:
+                  count_gte:
+                    filter:
+                      of: you
+                      zone: [trash]
+                      all_of:
+                        - color_is: blue
+                        - name_is: "MailBirdramon"
+                    n: 1
+                then:
+                  - select_trash:
+                      of: you
+                      optional: false
+                      bind_as: blue_mailbirdramon
+                      filter:
+                        all_of:
+                          - color_is: blue
+                          - name_is: "MailBirdramon"
+                      prompt: "Select 1 blue [MailBirdramon] from your trash"
+            - if:
+                condition:
+                  any_of:
+                    - binding_present: blue_greymon
+                    - binding_present: blue_mailbirdramon
+                then:
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: general_tamer
+                      filter:
+                        all_of:
+                          - kind: tamer
+                          - trait_has: "General"
+                      prompt: "Choose 1 of your Tamers with [General] in its traits"
+                  - if:
+                      condition: { binding_present: blue_greymon }
+                      then:
+                        - place_as_bottom_source:
+                            source: blue_greymon
+                            target: general_tamer
+                  - if:
+                      condition: { binding_present: blue_mailbirdramon }
+                      then:
+                        - place_as_bottom_source:
+                            source: blue_mailbirdramon
+                            target: general_tamer
+
+  - text: "[Opponent's Turn] While this Digimon has [Blue Flare] in its traits, it gains ＜Blocker＞."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - opponents_turn: true
+        - source_permanent_trait_has: "Blue Flare"
+    target: {}
+    grant_keyword: { keyword: Blocker }
+    summary: "Inherited [Opponent's Turn] While this Digimon has [Blue Flare] trait, gains <Blocker>"

@@ -702,6 +702,18 @@ fn write_effect_queue(hasher: &mut Sha256, queue: &std::collections::VecDeque<Qu
                     entry.controller,
                 );
             }
+            Some(crate::scheduled_effects::PendingProcessing::ExecuteSelfDelete {
+                player,
+                battle_identity,
+            }) => {
+                token(hasher, "queued.execute_self_delete");
+                field(hasher, "queued.execute_self_delete.player", *player);
+                field(
+                    hasher,
+                    "queued.execute_self_delete.battle_identity",
+                    *battle_identity,
+                );
+            }
         }
     }
 }

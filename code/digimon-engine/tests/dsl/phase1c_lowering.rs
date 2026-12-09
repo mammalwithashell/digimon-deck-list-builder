@@ -280,6 +280,8 @@ fn fixture_cost_reduction(amount: i32, condition: Option<CompiledPredicate>) -> 
                 once_per_turn: false,
                 amount: Some(amount),
                 amount_fn: None,
+                bonus_condition: None,
+                bonus_amount: None,
                 pay_cost: vec![],
                 summary: None,
                 summary_key: None,

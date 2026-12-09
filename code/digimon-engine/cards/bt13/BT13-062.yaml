@@ -1,0 +1,91 @@
+# BT13-062 Chuumon — Digimon, Lv.3, Black, Cost 3, DP 1000.
+# Traits: Beast. Form: Rookie. Attribute: Virus.
+# Digivolve: Black Lv.2 / Cost 0.
+#
+# Printed text (data/card_bundles/BT13-062.md — official Bandai DB):
+#   [On Play] By trashing 1 card with [Sukamon] or [Etemon] in its name in
+#   your hand, return 1 card with [Sukamon] in its name from your trash to the
+#   hand.
+#   Inherited Effect:
+#   [On Deletion] If this Digimon had [Sukamon] or [Etemon] in its name, you
+#   may play 1 [Chuumon] from your trash suspended without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT13/Black/BT13_062.cs
+
+card: BT13-062
+name: Chuumon
+kind: digimon
+level: 3
+color: [black]
+cost: 3
+dp: 1000
+form: Rookie
+attribute: Virus
+traits: [Beast]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+
+effects:
+  - text: "[On Play] By trashing 1 card with [Sukamon] or [Etemon] in its name in your hand, return 1 card with [Sukamon] in its name from your trash to the hand."
+    when: on_play
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          any_of:
+            - name_contains: Sukamon
+            - name_contains: Etemon
+        n: 1
+    summary: "[On Play] By trashing 1 [Sukamon]/[Etemon]-named card in hand, return 1 [Sukamon]-named card from trash to hand"
+    process:
+      - select_hand:
+          of: you
+          bind_as: cost_card
+          optional: true
+          cost: true
+          filter:
+            any_of:
+              - name_contains: Sukamon
+              - name_contains: Etemon
+          prompt: "Trash 1 card with [Sukamon] or [Etemon] in its name in your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_card }
+      - if:
+          condition: { binding_present: cost_card }
+          then:
+            - select_trash:
+                of: you
+                bind_as: recovered
+                optional: false
+                filter: { name_contains: Sukamon }
+                prompt: "Return 1 card with [Sukamon] in its name from your trash to your hand"
+            - add_to_hand_from_trash: { of: you, card: recovered }
+
+  - text: "[On Deletion] If this Digimon had [Sukamon] or [Etemon] in its name, you may play 1 [Chuumon] from your trash suspended without paying the cost."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    trigger_if:
+      any_of:
+        - event_target_name_contains: Sukamon
+        - event_target_name_contains: Etemon
+    summary: "[Inherited][On Deletion] If this Digimon had [Sukamon] or [Etemon] in its name, may play 1 [Chuumon] from trash suspended free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: chuumon_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: Chuumon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Chuumon] from your trash suspended without paying the cost"
+      - if:
+          condition: { binding_present: chuumon_pick }
+          then:
+            - play_from_trash_free: { of: you, hand_index: chuumon_pick, suspended: true }

@@ -1,0 +1,181 @@
+# EX12-033 Amphimon — DUAL card (Digimon + Option).
+# Digimon face: Lv.6 Blue/Yellow, DP 12000, Cyborg / DS, Mega, Data.
+# Option face: Blue, Use Cost 5, <Use Req. ([DS] trait)>, <Arts Digivolve>.
+#
+# Printed card text (data/cards.json + data/card_official.json):
+#   DIGIMON FACE
+#   Digivolve: Blue Lv.5 / cost 4; Yellow Lv.5 / cost 4.
+#   [Digivolve] Lv.5 w/[Jellymon] in text or w/[DS] trait: Cost 3
+#   [When Digivolving] [When Attacking] [Counter] You may trash up to 3 cards
+#     in your hand. Then, to 1 of your opponent's Digimon, give -4000 DP until
+#     your turn ends for each card this effect trashed.
+#   [All Turns] [Once Per Turn] When any of your Digimon with [Jellymon] in
+#     their texts or the [DS] trait would leave the battle area, by returning 3
+#     cards from your trash to the bottom of the deck, they don't leave.
+#   OPTION FACE
+#   ＜Use Req. ([DS] trait)＞ (Specified cards let you ignore color requirements.)
+#   [Main] Trash any 4 cards under your opponent's Digimon or Tamers. Then, you
+#     may return 1 of your opponent's Digimon or Tamers without cards under it
+#     to the hand.
+#   ＜Arts Digivolve＞
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX12/Blue/EX12_033.cs
+
+card: EX12-033
+name: Amphimon
+kind: dual
+
+level: 6
+color: [blue, yellow]
+cost: 5
+dp: 12000
+traits: [Cyborg, DS]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - in_text_contains: Jellymon
+            - trait_has: DS
+    cost: 3
+
+dual:
+  digimon:
+    level: 6
+    dp: 12000
+    colors: [blue, yellow]
+    traits: [Cyborg, DS]
+    effect_text: |
+      [When Digivolving] [When Attacking] [Counter] You may trash up to 3 cards in your hand. Then, to 1 of your opponent's Digimon, give -4000 DP until your turn ends for each card this effect trashed.
+      [All Turns] [Once Per Turn] When any of your Digimon with [Jellymon] in their texts or the [DS] trait would leave the battle area, by returning 3 cards from your trash to the bottom of the deck, they don't leave.
+    inherited_text: ""
+    effects:
+      - text: "[When Digivolving] [When Attacking] [Counter] You may trash up to 3 cards in your hand. Then, to 1 of your opponent's Digimon, give -4000 DP until your turn ends for each card this effect trashed."
+        when: [when_digivolving, when_attacking, counter]
+        summary: "[When Digivolving][When Attacking][Counter] May trash up to 3 hand cards; then 1 opponent Digimon gets -4000 DP per trashed card until your turn ends"
+        process:
+          - select_count_capped_multi:
+              of: you
+              zone: hand
+              min: 0
+              max: 3
+              optional_zero: true
+              filter: {}
+              bind_as: trashed_hand
+              prompt: "You may trash up to 3 cards in your hand"
+          - trash_hand_list:
+              of: you
+              cards: trashed_hand
+          - if:
+              condition: { effect_trashed_any_hand_card: true }
+              then:
+                - select_opponent_permanent:
+                    optional: false
+                    bind_as: dp_target
+                    filter: { kind: digimon }
+                    prompt: "Give 1 of your opponent's Digimon -4000 DP until your turn ends for each card this effect trashed"
+                - add_dp_modifier:
+                    target: dp_target
+                    value:
+                      formula:
+                        base: 0
+                        per: effect_trashed_hand_count
+                        delta: -4000
+                    expiry: end_of_your_turn
+
+      - text: "[All Turns] [Once Per Turn] When any of your Digimon with [Jellymon] in their texts or the [DS] trait would leave the battle area, by returning 3 cards from your trash to the bottom of the deck, they don't leave."
+        kind: replacement
+        trigger: when_would_leave_battle_area
+        optional: true
+        once_per_turn: true
+        active_when:
+          all_of:
+            - replacement_subject_is_mine: true
+            - kind: digimon
+            - any_of:
+                - in_text_contains: Jellymon
+                - trait_has: DS
+            - count_gte:
+                filter: { of: you, zone: [trash] }
+                n: 3
+        summary: "[All Turns][Once Per Turn] When any of your [Jellymon]-text or [DS] Digimon would leave the battle area, by returning 3 cards from your trash to the bottom of the deck, they don't leave"
+        process:
+          - select_count_capped_multi:
+              of: you
+              zone: trash
+              min: 3
+              max: 3
+              optional_zero: false
+              filter: {}
+              bind_as: returned_trash
+              prompt: "Return 3 cards from your trash to the bottom of the deck so they don't leave"
+          - return_trash_list_to_deck_bottom:
+              of: you
+              cards: returned_trash
+          - cancel_all_matching_leaves:
+              filter:
+                all_of:
+                  - replacement_subject_is_mine: true
+                  - kind: digimon
+                  - any_of:
+                      - in_text_contains: Jellymon
+                      - trait_has: DS
+
+  option:
+    use_cost: 5
+    colors: [blue]
+    use_requirement:
+      any_field_permanent:
+        of: you
+        any_of:
+          - kind: digimon
+          - kind: tamer
+        trait_has: DS
+    effect_text: |
+      Use Requirement: DS trait
+      [Main] Trash any 4 cards under your opponent's Digimon or Tamers. Then, you may return 1 of your opponent's Digimon or Tamers without cards under it to the hand.
+    security_text: ""
+    arts_digivolve: true
+    effects:
+      - text: "[Main] Trash any 4 cards under your opponent's Digimon or Tamers. Then, you may return 1 of your opponent's Digimon or Tamers without cards under it to the hand."
+        when: main
+        summary: "[Main] Trash any 4 cards under opponent's Digimon or Tamers; then may return 1 opponent Digimon or Tamer without cards under it to the hand"
+        process:
+          - select_opponent_sources:
+              min: 4
+              max: 4
+              clamp_to_available: true
+              include_tamers: true
+              filter:
+                any_of:
+                  - host_kind_is: digimon
+                  - host_kind_is: tamer
+              bind_as: trashed_sources
+              prompt: "Trash any 4 cards under your opponent's Digimon or Tamers"
+              then:
+                - trash_selected_sources: { source_refs: trashed_sources }
+          - select_opponent_permanent:
+              optional: true
+              bind_as: bounce_target
+              filter:
+                all_of:
+                  - any_of:
+                      - kind: digimon
+                      - kind: tamer
+                  - materials_count_lte: 0
+              prompt: "You may return 1 of your opponent's Digimon or Tamers without cards under it to the hand"
+          - if:
+              condition: { binding_present: bounce_target }
+              then:
+                - return_to_hand: { target: bounce_target }

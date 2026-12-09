@@ -1,0 +1,88 @@
+# EX11-063 Winr — Tamer, Green/Black, Cost 5. Trait: LIBERATOR.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-063.md;
+# DCGO EX11_063.cs cross-checked):
+#
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [On Play] Add your top face-down security card to the hand. Then, you may
+#   place 1 [Royal Base] trait Digimon card from your hand face up as the
+#   bottom security card.
+#   [End of Your Turn] By suspending this Tamer, 1 of your [Royal Base] trait
+#   Digimon gains <Collision> and <Piercing> for the turn, and attacks.
+#   [Security] Play this card without paying the cost.
+
+card: EX11-063
+name: Winr
+kind: tamer
+color: [green, black]
+cost: 5
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[On Play] Add your top face-down security card to the hand. Then, you may place 1 [Royal Base] trait Digimon card from your hand face up as the bottom security card."
+    when: on_play
+    summary: "[On Play] Add your top face-down security card to hand; may place 1 [Royal Base] Digimon from hand face up as bottom security"
+    process:
+      - add_top_face_down_security_to_hand: { of: you }
+      - if:
+          condition: { controller_can_add_security: true }
+          then:
+            - select_hand:
+                of: you
+                bind_as: royal_base_pick
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: Royal Base
+                prompt: "You may place 1 [Royal Base] trait Digimon card from your hand face up as the bottom security card"
+            - if:
+                condition: { binding_present: royal_base_pick }
+                then:
+                  - place_on_security:
+                      of: you
+                      source: { card: { binding: royal_base_pick, zone: hand } }
+                      position: bottom
+                      face_up: true
+
+  - text: "[End of Your Turn] By suspending this Tamer, 1 of your [Royal Base] trait Digimon gains ＜Collision＞ and ＜Piercing＞ for the turn, and attacks."
+    when: end_of_your_turn
+    optional: true
+    condition: { source_is_unsuspended: true }
+    summary: "[End of Your Turn] By suspending this Tamer, 1 of your [Royal Base] Digimon gains <Collision> and <Piercing> for the turn, and attacks"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: attacker
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Royal Base
+          prompt: "Choose 1 of your [Royal Base] trait Digimon to gain <Collision> and <Piercing> and attack"
+      - grant_keyword:
+          target: attacker
+          keyword: Collision
+          expiry: end_of_turn
+      - grant_keyword:
+          target: attacker
+          keyword: Piercing
+          expiry: end_of_turn
+      - force_attack:
+          attacker: attacker
+          affects_player: true
+          targets: any
+          prompt: "Attack with your [Royal Base] trait Digimon"
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,37 @@
+# BT13-071 Giromon — Lv.5 Black Digimon (Mine, Vaccine)
+# Official Bandai DB (data/card_bundles/BT13-071.md) & DCGO BT13/Black/BT13_071.cs:
+#   Standard digivolve: Black Lv.4 / cost 3
+#   <Blocker>
+#   Inherited: [Opponent's Turn][Once Per Turn] When one of your Digimon becomes
+#     suspended, trash the top card of your opponent's security stack.
+card: BT13-071
+name: Giromon
+kind: digimon
+level: 5
+color: [black]
+cost: 8
+dp: 8000
+traits: [Mine]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+
+  - text: "[Opponent's Turn] [Once Per Turn] When one of your Digimon becomes suspended, trash the top card of your opponent's security stack."
+    scope: inherited
+    when: on_suspend
+    active_when: { opponents_turn: true }
+    once_per_turn: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+    summary: "[Opponent's Turn][OPT] When one of your Digimon becomes suspended, trash opponent's top security"
+    process:
+      - trash_top_security: { of: opponent }

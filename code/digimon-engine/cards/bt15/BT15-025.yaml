@@ -1,0 +1,26 @@
+card: BT15-025
+name: Seadramon
+kind: digimon
+level: 4
+attribute: Data
+color: [blue]
+cost: 5
+dp: 5000
+traits: [Aquatic]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+
+effects:
+  - text: "＜Rush＞ (This Digimon can attack the turn it comes into play.)"
+    kind: grant_keyword
+    keyword: Rush
+    summary: "<Rush>"
+
+  - text: "＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "<Jamming>"

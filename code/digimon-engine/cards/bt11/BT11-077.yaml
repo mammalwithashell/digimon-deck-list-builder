@@ -1,0 +1,73 @@
+# BT11-077 Chikurimon — Digimon, Lv.3, Purple, DP 1000, Cost 4.
+# Traits: Mine, Bagra Army. Form: Rookie. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-077.md):
+#   Purple Lv.2 / cost 0.
+#
+# Printed text (official):
+#   [On Play] By deleting this Digimon, reveal the top 5 cards of your deck.
+#     Add 1 card with [Bagra Army] in its traits among them to your hand. Place
+#     the rest at the bottom of your deck in any order.
+#   [On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)
+# Inherited Effect:
+#   [Opponent's Turn] When an effect trashes this card from digivolution cards,
+#     gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Purple/BT11_077.cs
+
+card: BT11-077
+name: Chikurimon
+kind: digimon
+level: 3
+color: [purple]
+cost: 4
+dp: 1000
+traits: [Mine, Bagra Army]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "[On Play] By deleting this Digimon, reveal the top 5 cards of your deck. Add 1 card with [Bagra Army] in its traits among them to your hand. Place the rest at the bottom of your deck in any order."
+    when: on_play
+    optional: true
+    summary: "[On Play] By deleting this Digimon, reveal top 5, add 1 [Bagra Army] card to hand, rest to deck bottom"
+    process:
+      - delete_permanent: { target: source }
+      - if:
+          condition: { effect_deleted_any_own_digimon: true }
+          then:
+            - reveal_top_deck: { of: you, count: 5, bind_as: revealed }
+            - select_reveal_buckets:
+                from: revealed
+                buckets:
+                  - bind_as: bagra
+                    min: 1
+                    max: 1
+                    filter: { trait_has: "Bagra Army" }
+                prompt: "Add 1 card with [Bagra Army] in its traits to your hand"
+            - add_to_hand_from_reveal: { of: you, card: bagra }
+            - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "[Opponent's Turn] When an effect trashes this card from digivolution cards, gain 1 memory."
+    scope: inherited
+    when: on_digivolution_card_trashed
+    active_when: { opponents_turn: true }
+    trigger_if:
+      any_of:
+        - event_cause: own_effect
+        - event_cause: opponent_effect
+        - event_cause: cost
+    condition:
+      trashed_source_card_id_is: BT11-077
+    summary: "Inherited [Opponent's Turn] When an effect trashes this card from digivolution cards, gain 1 memory"
+    process:
+      - gain_memory: 1

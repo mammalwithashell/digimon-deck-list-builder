@@ -1,0 +1,62 @@
+# Official Bandai DB (data/card_bundles/BT21-036.md) + DCGO BT21/Blue/BT21_036.cs.
+card: BT21-036
+name: Magnamon
+kind: digimon
+level: 4
+color: [blue, yellow]
+cost: 7
+dp: 7000
+traits: [Holy Warrior, Royal Knight, Hero]
+form: Armor Form
+attribute: Free
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      any_of:
+        - name_is: Veemon
+        - all_of:
+            - level_eq: 3
+            - trait_has: Hero
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "＜Armor Purge＞"
+    kind: grant_keyword
+    keyword: ArmorPurge
+    summary: "<Armor Purge>"
+
+  - text: "[When Digivolving] This Digimon unsuspends. Then, to 1 of your opponent's Digimon, give -2000 DP for the turn for each card with the [Armor Form] trait in your trash."
+    when: when_digivolving
+    summary: "[When Digivolving] Unsuspend this Digimon; then give 1 opponent Digimon -2000 DP per [Armor Form] card in your trash for the turn"
+    process:
+      - unsuspend: { target: source }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: dp_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to get -2000 DP for each [Armor Form] card in your trash"
+      - add_dp_modifier:
+          target: dp_target
+          value:
+            formula:
+              base: 0
+              per:
+                card_count_in_zone:
+                  of: you
+                  zone: trash
+                  filter: { trait_has: "Armor Form" }
+              delta: -2000
+          expiry: end_of_turn

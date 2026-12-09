@@ -101,7 +101,7 @@ fn run(known:bool) {
 #[test] fn public_position_cost_choice_samples_identity_and_resolves_cloned_routes(){run(false)}
 #[test] fn known_identity_cost_choice_preserves_ordinary_routes(){run(true)}
 fn snapshot(event:CardHandle,seat:u8)->DeletedObjectSnapshot {
-    DeletedObjectSnapshot{former_controller:seat,top_card:event,card_kind:CardKind::Digimon,retained_kind:None,traits:vec![],level:Some(4),dp:Some(4000),cause:EventCause::OwnEffect,dp_just_before:Some(4000),level_just_before:Some(4),cost_just_before:Some(4),names_just_before:vec!["private cached name".into()],traits_just_before:vec![],source_count_just_before:0,digisources_just_before:vec![],is_token:false}
+    DeletedObjectSnapshot{former_controller:seat,top_card:event,card_kind:CardKind::Digimon,retained_kind:None,traits:vec![],level:Some(4),dp:Some(4000),cause:EventCause::OwnEffect,dp_just_before:Some(4000),level_just_before:Some(4),cost_just_before:Some(4),names_just_before:vec!["private cached name".into()],traits_just_before:vec![],source_count_just_before:0,digisources_just_before:vec![],keywords_just_before:vec![],is_token:false,battle_opponent_identity:None}
 }
 #[test] fn cost_choice_keeps_identity_snapshots_and_untracked_references_strict() {
     for seat in [0,1] { for variant in 0..11 {

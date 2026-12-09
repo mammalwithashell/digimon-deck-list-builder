@@ -1088,3 +1088,56 @@ fn bt25_052_main_offer_ignores_the_link_cost_and_the_declared_use_stays_spent() 
     assert_eq!(linked_count(&r, logi), 0, "4 can't be paid from -8: nothing linked");
     assert_eq!(uses(&r, logi), 1, "the declared use stays spent");
 }
+
+/// Paid effect-driven links (`BT25-052` [Main] with `cost: { reduce: 1 }`) must
+/// open the `WhenWouldLink` replacement window so host-side reducers such as
+/// inherited `BT25-004` ("When a [Social]/[Tool]/[Game] trait card would link
+/// to this Digimon, you may reduce the cost by 1") can further reduce the link
+/// cost (cost 2 - 1 from BT25-052 - 1 from BT25-004 = 0).
+#[test]
+fn bt25_052_main_link_triggers_inherited_when_would_link_cost_reducer() {
+    use digimon_engine::action::space::REPLACEMENT_ACCEPT;
+
+    let mut r = DebugRunner::builder()
+        .dsl_card(CARD_ID)
+        .expect("BT25-052")
+        .dsl_card("BT25-004")
+        .expect("BT25-004")
+        .dsl_card("BT25-036")
+        .expect("BT25-036")
+        .add_card(make_test_card("DECK-PAD", "Filler"))
+        .hand(0, &["BT25-036"])
+        .deck(0, &["DECK-PAD"; 10])
+        .deck(1, &["DECK-PAD"; 10])
+        .memory(2)
+        .start();
+    let logi = r.place_stack(0, &["BT25-004", CARD_ID]);
+    advance_to_main(&mut r);
+
+    assert!(r.game.activate_field_main(0, logi.index as usize));
+    let pick = *r
+        .pending_selection_view()
+        .expect("hand link pick for BT25-036")
+        .valid_action_ids
+        .iter()
+        .find(|&&a| a != PASS)
+        .expect("BT25-036 candidate");
+    r.execute_action(0, pick).expect("pick BT25-036");
+
+    let repl = r
+        .pending_selection_view()
+        .expect("BT25-004 inherited WhenWouldLink cost reducer must prompt");
+    assert!(
+        repl.valid_action_ids.contains(&REPLACEMENT_ACCEPT),
+        "expected replacement accept in {:?}",
+        repl.valid_action_ids
+    );
+    r.execute_action(0, REPLACEMENT_ACCEPT)
+        .expect("accept BT25-004 -1 link cost reduction");
+
+    assert_eq!(linked_count(&r, logi), 1, "BT25-036 should be linked");
+    assert_eq!(
+        r.game.memory, 2,
+        "link cost 2 - 1 (BT25-052) - 1 (BT25-004) = 0 memory paid"
+    );
+}

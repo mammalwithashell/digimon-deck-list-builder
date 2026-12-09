@@ -1,0 +1,106 @@
+# BT11-107 Hades Force — Option, Red/Black, Cost 7.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT11-107.md):
+#   When you would use this card, if you have a Digimon with [X Antibody] in its
+#     digivolution cards in play, reduce the cost by 2.
+#   [Main] Choose any number of your opponent's Digimon and/or Tamers whose
+#     combined play costs are less than or equal to the play cost of 1 of your
+#     Digimon with [Greymon] in its name, and delete all of the chosen cards.
+#     Then, 1 of your Digimon with [Greymon] in its name may attack a player.
+# Security Effect:
+#   [Security] Delete 1 of your opponent's Digimon with the highest play cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Black/BT11_107.cs
+
+card: BT11-107
+name: "Hades Force"
+kind: option
+color: [black, red]
+cost: 7
+
+effects:
+  - text: "When you would use this card, if you have a Digimon with [X Antibody] in its digivolution cards in play, reduce the cost by 2."
+    kind: cost_reduction
+    when_playing_this: true
+    active_when:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - source_count:
+              filter: { name_is: "X Antibody" }
+              at_least: 1
+    amount: 2
+    summary: "When using this card with a Digimon having [X Antibody] in its digivolution cards, reduce use cost by 2"
+
+  - text: "[Main] Choose any number of your opponent's Digimon and/or Tamers whose combined play costs are less than or equal to the play cost of 1 of your Digimon with [Greymon] in its name, and delete all of the chosen cards. Then, 1 of your Digimon with [Greymon] in its name may attack a player."
+    when: main_from_hand
+    summary: "[Main] Delete opponent Digimon/Tamers with combined play cost <= 1 own [Greymon]-named Digimon's play cost; then 1 own [Greymon]-named Digimon may attack a player"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              all_of:
+                - kind: digimon
+                - name_contains: "Greymon"
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: greymon_ref
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_contains: "Greymon"
+                prompt: "Choose 1 of your Digimon with [Greymon] in its name to set the play cost limit"
+            - select_opponent_play_cost_budget:
+                play_cost_budget: { binding_play_cost: greymon_ref }
+                min_picks: 1
+                filter:
+                  any_of:
+                    - all_of:
+                        - kind: digimon
+                        - none_of: [{ kind: token }]
+                    - kind: tamer
+                bind_as: victims
+                prompt: "Choose any number of opponent's Digimon and/or Tamers whose combined play costs are <= the chosen Greymon's play cost"
+                then:
+                  - delete_bound_permanents: { binding: victims }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              all_of:
+                - kind: digimon
+                - name_contains: "Greymon"
+                - can_attack: { targets: player }
+          then:
+            - select_own_permanent:
+                optional: true
+                bind_as: attacker
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_contains: "Greymon"
+                    - can_attack: { targets: player }
+                prompt: "Choose 1 of your Digimon with [Greymon] in its name that may attack a player"
+            - may_attack_now:
+                attacker: attacker
+                targets: player
+                optional: true
+                prompt: "Have the selected Digimon attack a player?"
+
+  - text: "[Security] Delete 1 of your opponent's Digimon with the highest play cost."
+    when: on_security
+    summary: "[Security] Delete 1 of your opponent's Digimon with the highest play cost"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          selector: highest_play_cost
+          filter: { kind: digimon }
+          prompt: "Delete 1 of your opponent's Digimon with the highest play cost"
+      - delete_permanent: { target: victim }

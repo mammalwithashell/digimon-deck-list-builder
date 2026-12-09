@@ -1,0 +1,160 @@
+# BT17-026 Beowolfmon — Digimon, Lv.5, Blue/Yellow, DP 8000, Cost 8.
+# Form: Hybrid. Attribute: Variable. Traits: Warrior.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-026.md):
+#   Standard circles: Blue Lv.4 / Cost 4, Yellow Lv.4 / Cost 4
+#   [Hand] [Main] By placing 1 [Lobomon] and 1 [KendoGarurumon] from your trash
+#     under 1 of your [Koji Minamoto]s, digivolve it into this card as if that
+#     card is a level 4 blue Digimon for a digivolution cost of 3.
+#   [When Digivolving] By returning 1 card with the [Hybrid] trait from this
+#     Digimon's digivolution cards to the hand, 1 of your opponent's Digimon or
+#     Tamers can't suspend until the end of their turn.
+#   Inherited: [When Attacking] [Once Per Turn] If this Digimon has the [Hybrid]
+#     or [Ten Warriors] trait, return 1 of your opponent's level 4 or lower
+#     Digimon to the hand.
+#   Official Q&A: If digivolution is performed using the [Main] effect, you must
+#     digivolve for a digivolution cost of 3.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT17/Blue/BT17_026.cs
+
+card: BT17-026
+name: Beowolfmon
+kind: digimon
+level: 5
+color: [blue, yellow]
+cost: 8
+dp: 8000
+form: Hybrid
+attribute: Variable
+traits: [Warrior]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+
+effects:
+  # Clause 1: [Hand] [Main]
+  # Place 1 [Lobomon] and 1 [KendoGarurumon] from trash under 1 of your
+  # [Koji Minamoto]s, then digivolve it into this card as if that card is a
+  # level 4 blue Digimon for a digivolution cost of 3.
+  - text: "[Hand] [Main] By placing 1 [Lobomon] and 1 [KendoGarurumon] from your trash under 1 of your [Koji Minamoto]s, digivolve it into this card as if that card is a level 4 blue Digimon for a digivolution cost of 3."
+    when: main_from_hand
+    condition:
+      all_of:
+        - count_gte:
+            filter: { of: you, zone: [trash], name_is: Lobomon }
+            n: 1
+        - count_gte:
+            filter: { of: you, zone: [trash], name_is: KendoGarurumon }
+            n: 1
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            name_is: "Koji Minamoto"
+            this_card_can_digivolve_onto:
+              cost: 3
+              source_treated_as: level_4_blue_digimon
+    summary: "[Hand][Main] Place 1 [Lobomon] and 1 [KendoGarurumon] from trash under 1 of your [Koji Minamoto]s to digivolve it into this card as a Lv.4 blue Digimon for cost 3"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - name_is: "Koji Minamoto"
+              - this_card_can_digivolve_onto:
+                  cost: 3
+                  source_treated_as: level_4_blue_digimon
+          prompt: "Choose 1 of your [Koji Minamoto]"
+      - select_zone_cards:
+          of: you
+          zones: [trash]
+          filter:
+            any_of:
+              - name_is: Lobomon
+              - name_is: KendoGarurumon
+          min: 2
+          max: 2
+          distinct_by: name
+          bind_as: spirits
+          prompt: "Place 1 [Lobomon] and 1 [KendoGarurumon] from your trash under that [Koji Minamoto] (first pick on top)"
+      - if:
+          condition: { binding_present: spirits }
+          then:
+            - place_cards_as_bottom_sources: { cards: spirits, target: host }
+            - effect_initiated_digivolve:
+                target: host
+                from_hand: self
+                cost: 3
+                source_treated_as: level_4_blue_digimon
+
+  # Clause 2: [When Digivolving]
+  # Optional cost: return 1 [Hybrid] trait card from this Digimon's digivolution
+  # cards to hand -> 1 opponent Digimon or Tamer can't suspend until end of
+  # their turn.
+  - text: "[When Digivolving] By returning 1 card with the [Hybrid] trait from this Digimon's digivolution cards to the hand, 1 of your opponent's Digimon or Tamers can't suspend until the end of their turn."
+    when: when_digivolving
+    optional: true
+    condition:
+      self_source_count:
+        filter: { trait_has: Hybrid }
+        op: gte
+        value: 1
+    summary: "[When Digivolving] May return 1 [Hybrid] digivolution card to hand so 1 opponent Digimon or Tamer can't suspend until end of their turn"
+    process:
+      - select_own_sources:
+          from: source
+          min: 0
+          max: 1
+          filter: { trait_has: Hybrid }
+          bind_as: hybrid_source
+          prompt: "Return 1 card with the [Hybrid] trait from this Digimon's digivolution cards to your hand"
+          then:
+            - if:
+                condition:
+                  binding_count_eq: { binding: hybrid_source, n: 1 }
+                then:
+                  - return_selected_sources_to_hand: { source_refs: hybrid_source }
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: lock_target
+                      filter:
+                        any_of:
+                          - kind: digimon
+                          - kind: tamer
+                      prompt: "Choose 1 of your opponent's Digimon or Tamers — it can't suspend until the end of their turn"
+                  - add_modifier:
+                      target: lock_target
+                      modifier: CannotSuspend
+                      value: 1
+                      expiry: end_of_opponents_turn
+
+  # Clause 3: Inherited [When Attacking] [Once Per Turn]
+  - text: "[When Attacking] [Once Per Turn] If this Digimon has the [Hybrid] or [Ten Warriors] trait, return 1 of your opponent's level 4 or lower Digimon to the hand."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        is_source: true
+        kind: digimon
+        any_of:
+          - trait_has: Hybrid
+          - trait_has: Ten Warriors
+    summary: "[Inherited][When Attacking][OPT] If this Digimon has [Hybrid] or [Ten Warriors], bounce 1 opponent Lv.4 or lower Digimon to hand"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+          prompt: "Return 1 of your opponent's level 4 or lower Digimon to the hand"
+      - return_to_hand: { target: victim }

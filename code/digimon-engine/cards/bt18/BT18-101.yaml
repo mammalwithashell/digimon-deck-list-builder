@@ -1,0 +1,119 @@
+# BT18-101 Lucemon: Satan Mode — Digimon, Lv.7, Purple, DP 16000, Cost 16.
+# Traits: Demon God. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT18-101.md):
+#   Purple Lv.6 / cost 6.
+# Special digivolution condition: [Digivolve] [Lucemon: Chaos Mode]: Cost 6.
+#
+# Printed text (official):
+#   [When Digivolving] By playing 1 [Lucemon: Larva] from your trash to your
+#     empty breeding area without paying the cost, delete 1 of your opponent's
+#     Digimon or Tamers.
+#   [End of All Turns] [Once Per Turn] Trash your opponent's top security card.
+#     If this effect didn't trash, delete 1 of your opponent's Digimon and 1 of
+#     their Tamers.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Purple/BT18_101.cs
+
+card: BT18-101
+name: "Lucemon: Satan Mode"
+kind: digimon
+level: 7
+color: [purple]
+cost: 16
+dp: 16000
+traits: [Demon God]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: purple }
+    cost: 6
+  - kind: digivolve
+    from: { any_color: true, name_is: "Lucemon: Chaos Mode" }
+    cost: 6
+
+effects:
+  - text: "[When Digivolving] By playing 1 [Lucemon: Larva] from your trash to your empty breeding area without paying the cost, delete 1 of your opponent's Digimon or Tamers."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - kind: digimon
+            - name_is: "Lucemon: Larva"
+            - can_play_to_breeding_from_trash: true
+        n: 1
+    summary: "[When Digivolving] By playing 1 [Lucemon: Larva] from trash to empty breeding area free, delete 1 opponent Digimon or Tamer"
+    process:
+      - select_trash:
+          of: you
+          bind_as: larva
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Lucemon: Larva"
+              - can_play_to_breeding_from_trash: true
+          prompt: "Play 1 [Lucemon: Larva] from your trash to your empty breeding area without paying the cost"
+      - play_to_breeding_from_trash:
+          of: you
+          trash_index: larva
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              any_of:
+                - kind: digimon
+                - kind: tamer
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "Delete 1 of your opponent's Digimon or Tamers"
+            - delete_permanent: { target: victim }
+
+  - text: "[End of All Turns] [Once Per Turn] Trash your opponent's top security card. If this effect didn't trash, delete 1 of your opponent's Digimon and 1 of their Tamers."
+    when: end_of_all_turns
+    once_per_turn: true
+    summary: "[End of All Turns][Once Per Turn] Trash opponent's top security; if not trashed, delete 1 opponent Digimon and 1 opponent Tamer"
+    process:
+      - trash_top_security: { of: opponent, count: 1, bind_count_as: opp_trashed }
+      - if:
+          condition: { equals: [opp_trashed, 0] }
+          then:
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: digimon
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: del_digimon
+                      filter: { kind: digimon }
+                      prompt: "Delete 1 of your opponent's Digimon"
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: tamer
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: del_tamer
+                      filter: { kind: tamer }
+                      prompt: "Delete 1 of your opponent's Tamers"
+            - delete_permanents:
+                targets: [del_digimon, del_tamer]

@@ -1,0 +1,58 @@
+# BT20-090 Yuuki — Tamer, Purple, Cost 4.
+# Traits: LIBERATOR.
+#
+# Printed text (data/cards.json; DCGO BT20_090.cs cross-checked):
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [End of Your Turn] If you have 4 or fewer cards in your hand, by suspending
+#   this Tamer, 1 of your Digimon with the [Dark Dragon] or [Evil Dragon] trait
+#   attacks a player.
+#   [Security] Play this card without paying the cost.
+
+card: BT20-090
+name: Yuuki
+kind: tamer
+color: [purple]
+cost: 4
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[End of Your Turn] If you have 4 or fewer cards in your hand, by suspending this Tamer, 1 of your Digimon with the [Dark Dragon] or [Evil Dragon] trait attacks a player."
+    when: end_of_your_turn
+    optional: true
+    condition:
+      count_lte:
+        filter: { of: you, zone: [hand] }
+        n: 4
+    summary: "[End of Your Turn] If you have 4 or fewer cards in hand, by suspending this Tamer, 1 of your [Dark Dragon]/[Evil Dragon] Digimon attacks a player"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: attacker
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: "Dark Dragon"
+                  - trait_has: "Evil Dragon"
+              - can_attack: { targets: player }
+          prompt: "Choose 1 of your [Dark Dragon] or [Evil Dragon] trait Digimon to attack a player"
+      - if:
+          condition: { binding_present: attacker }
+          then:
+            - force_attack:
+                attacker: attacker
+                targets: player
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

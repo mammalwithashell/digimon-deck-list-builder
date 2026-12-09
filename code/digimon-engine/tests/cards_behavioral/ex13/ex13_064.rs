@@ -506,13 +506,21 @@ fn ex13_064_own_play_does_not_trigger_itself() {
 fn ex13_064_played_trigger_is_once_per_turn() {
     let mut runner = builder()
         .hand(0, &["OTHER-TAMER", "PLAIN"])
+        .security(1, &["PLAIN", "PLAIN"])
         .memory(10)
         .start();
     runner.skip_mulligan();
     runner.place_on_field(0, CARD_ID, Some(0));
+    runner.place_on_field(0, "KNIGHT", Some(0));
     let slot = hand_index(&runner, 0, "OTHER-TAMER");
     runner.play(0, slot).expect("tamer plays");
-    runner.execute_action(0, PASS).expect("decline");
+    let action = runner
+        .pending_selection()
+        .expect("first trigger installs")
+        .valid_action_ids[0];
+    // Accept the first optional trigger to spend OPT (CR 4.3 §15-14-1-5-2:
+    // declining an optional OPT preserves its activation).
+    runner.execute_action(0, action).expect("accept first");
     let _ = runner.auto_resolve();
     let slot = hand_index(&runner, 0, "PLAIN");
     runner.play(0, slot).expect("plain plays");

@@ -1,0 +1,96 @@
+# BT23-071 Dullahamon — Digimon, Lv.7, Purple, DP 14000, Cost 14.
+# Traits: Ghost, LIBERATOR. Form: Mega. Attribute: Data.
+# Evo costs: Purple Lv.6 / cost 4; While you have [Violet Inboots], [Phantomon] / cost 6.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-071.md):
+#   <Piercing>
+#   <Security A. +1>
+#   <Execute>
+#   [When Digivolving] Delete 1 of your opponent's Digimon with the highest
+#   level. If this effect didn't delete, this Digimon gets +5000 DP for the turn.
+#   [On Deletion] You may play 1 level 6 or lower Digimon card with the [Ghost]
+#   trait from your trash without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Purple/BT23_071.cs
+
+card: BT23-071
+name: Dullahamon
+kind: digimon
+level: 7
+color: [purple]
+cost: 14
+dp: 14000
+traits: [Ghost, LIBERATOR]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "Phantomon" }
+    cost: 6
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        name_is: "Violet Inboots"
+
+effects:
+  - text: "＜Piercing＞"
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - text: "＜Security A. +1＞"
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "<Security A. +1>"
+
+  - text: "＜Execute＞"
+    kind: grant_keyword
+    keyword: Execute
+    summary: "<Execute>"
+
+  - text: "[When Digivolving] Delete 1 of your opponent's Digimon with the highest level. If this effect didn't delete, this Digimon gets +5000 DP for the turn."
+    when: when_digivolving
+    summary: "[When Digivolving] Delete 1 opponent highest-level Digimon; if none deleted, this Digimon gets +5000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate:
+                  selector: highest_level
+                  of: opponent
+          prompt: "Delete 1 of your opponent's Digimon with the highest level"
+      - delete_permanent: { target: victim }
+      - if:
+          condition: { effect_deleted_any_opponent_digimon: false }
+          then:
+            - add_dp_modifier:
+                target: source
+                value: 5000
+                expiry: end_of_turn
+
+  - text: "[On Deletion] You may play 1 level 6 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    when: on_deletion
+    optional: true
+    summary: "[On Deletion] You may free-play 1 level 6 or lower [Ghost] trait Digimon card from your trash"
+    process:
+      - select_trash:
+          of: you
+          bind_as: ghost_revive
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 6
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 6 or lower [Ghost] trait Digimon card from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: ghost_revive }

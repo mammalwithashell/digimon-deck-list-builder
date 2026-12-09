@@ -122,12 +122,18 @@ effects:
     when: [on_play, when_digivolving]
     summary: "[On Play][When Digivolving] If Omnimon/X Antibody in digivolution cards → choose 1 to protect per player, delete rest; then return 1 opp Digimon to bottom of deck"
     process:
-      # Steps 1-3: conditional on [Omnimon] or [X Antibody] in digivolution cards.
+      # Steps 1-3: conditional on [Omnimon] or [X Antibody] (exact card name,
+      # not substring — e.g. [MetalGarurumon (X Antibody)] does NOT qualify)
+      # in digivolution cards.
       - if:
           condition:
-            any_of:
-              - self_digivolution_sources_contain_name: "Omnimon"
-              - self_digivolution_sources_contain_name: "X Antibody"
+            self_source_count:
+              filter:
+                any_of:
+                  - name_is: "Omnimon"
+                  - name_is: "X Antibody"
+              op: gte
+              value: 1
           then:
             # Step 1: choose 1 of the opponent's Digimon to protect.
             - select_opponent_permanent:

@@ -254,11 +254,24 @@ fn ex13_003_declining_leaves_the_carrier_unchanged() {
 #[test]
 fn ex13_003_once_per_turn_blocks_second_trigger_and_clears_next_turn() {
     let mut r = runner();
+    let mut hb5 = digimon("HB-TARGET-5", "HolyBeastLv5", 5, &["Holy Beast"]);
+    hb5.evo_costs = vec![EvoCost {
+        card_color: 2, // Yellow
+        level: 4,
+        memory_cost: 3,
+    }];
+    r.game.card_data.push(hb5);
     carrier_over_egg(&mut r);
     r.add_to_hand(0, "HB-TARGET");
+    r.add_to_hand(0, "HB-TARGET-5");
     trash_p0_security(&mut r, 0);
-    assert!(r.pending_selection().is_some(), "first removal fires");
-    r.execute_action(0, PASS).expect("decline first");
+    let action = r
+        .pending_selection()
+        .expect("first removal fires")
+        .valid_action_ids[0];
+    // Accept the first optional trigger to spend OPT (CR 4.3 §15-14-1-5-2:
+    // declining an optional OPT preserves its activation).
+    r.execute_action(0, action).expect("accept first");
     r.auto_resolve().expect("drain");
 
     trash_p0_security(&mut r, 0);

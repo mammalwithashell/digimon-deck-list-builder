@@ -39,7 +39,7 @@ use crate::enums::{EffectSourceKind, EffectTiming, PlayerId};
 use crate::game::Game;
 use crate::permanent::PermanentHandle;
 use crate::selection::QueuedEffect;
-use crate::trigger_context::{EventSubject, ProvenanceToken};
+use crate::trigger_context::ProvenanceToken;
 
 /// A one-shot delayed effect waiting on a future timing boundary.
 #[derive(Debug, Clone)]
@@ -114,6 +114,13 @@ pub enum PendingProcessing {
     /// (`EffectContext::schedule_delete_at_end_of_turn` /
     /// `…_of_opponents_turn`).
     ProvenanceDeletion(ScheduledProvenanceDeletion),
+    /// §16-38-4 `<Execute>` attack-bound pending self-deletion at the end of
+    /// that attack, keyed by permanent battle identity so it still fires if
+    /// the attacking Digimon digivolved mid-attack.
+    ExecuteSelfDelete {
+        player: PlayerId,
+        battle_identity: u64,
+    },
 }
 
 impl PendingProcessing {
@@ -131,6 +138,7 @@ impl PendingProcessing {
                     .unwrap_or_default();
                 format!("pending processing: delete {target}")
             }
+            PendingProcessing::ExecuteSelfDelete { .. } => "<Execute> self-delete".to_string(),
         }
     }
 
@@ -142,7 +150,8 @@ impl PendingProcessing {
             PendingProcessing::Scheduled(effect) => {
                 add_step_categories(&mut metadata.categories, &effect.body);
             }
-            PendingProcessing::ProvenanceDeletion(_) => {
+            PendingProcessing::ProvenanceDeletion(_)
+            | PendingProcessing::ExecuteSelfDelete { .. } => {
                 metadata.categories.delete = true;
             }
         }
@@ -229,8 +238,15 @@ impl Game {
     /// end of the turn ("At turn end, delete the Digimon this effect
     /// played", EX11-022 / EX11-061) into the `EndOfYourTurn` pool. Every
     /// queued entry is due (the queue holds only this turn's deletions).
-    pub(crate) fn enqueue_provenance_deletions_at_turn_end(&mut self) -> usize {
-        let due = std::mem::take(&mut self.scheduled_provenance_deletions);
+    pub(crate) fn enqueue_provenance_deletions_at_turn_end(
+        &mut self,
+        ending_player: PlayerId,
+    ) -> usize {
+        let queued = std::mem::take(&mut self.scheduled_provenance_deletions);
+        let (due, not_due): (Vec<_>, Vec<_>) = queued
+            .into_iter()
+            .partition(|entry| !entry.at_controller_turn || entry.controller == ending_player);
+        self.scheduled_provenance_deletions = not_due;
         let count = due.len();
         for entry in due {
             self.enqueue_provenance_deletion(EffectTiming::EndOfYourTurn, entry);
@@ -258,6 +274,30 @@ impl Game {
             self.enqueue_provenance_deletion(EffectTiming::EndOfOpponentsTurn, entry);
         }
         count
+    }
+
+    pub(crate) fn enqueue_execute_self_delete(&mut self, attacker: PermanentHandle) {
+        let Some(source_card) = self
+            .players
+            .get(attacker.player as usize)
+            .and_then(|p| p.battle_area.get(attacker.index as usize))
+            .map(|perm| perm.top_card().handle())
+        else {
+            return;
+        };
+        let battle_identity = self.capture_digivolve_host_identity(attacker);
+        let source_kind = self.effect_source_kind_for_handle(source_card);
+        self.enqueue_pending_processing(
+            EffectTiming::EndOfAttack,
+            source_card,
+            Some(attacker),
+            source_kind,
+            attacker.player,
+            PendingProcessing::ExecuteSelfDelete {
+                player: attacker.player,
+                battle_identity,
+            },
+        );
     }
 
     fn enqueue_provenance_deletion(&mut self, t: EffectTiming, entry: ScheduledProvenanceDeletion) {
@@ -328,6 +368,27 @@ pub(crate) fn run_pending_processing(
             run_scheduled_body(game, *effect, source_permanent)
         }
         PendingProcessing::ProvenanceDeletion(entry) => run_provenance_deletion(game, entry),
+        PendingProcessing::ExecuteSelfDelete {
+            player,
+            battle_identity,
+        } => {
+            use crate::replacement::ReplacementCause;
+            let handle = game
+                .players
+                .get(player as usize)
+                .and_then(|p| {
+                    p.battle_area
+                        .iter()
+                        .position(|perm| perm.battle_identity == Some(battle_identity))
+                })
+                .map(|index| PermanentHandle {
+                    player,
+                    index: index as u8,
+                });
+            if let Some(me) = handle {
+                game.delete_permanent_with_cause(me, ReplacementCause::OwnEffect);
+            }
+        }
     }
 }
 
@@ -370,7 +431,24 @@ fn run_scheduled_body(
 /// parked window resumes through the ordinary selection path.
 fn run_provenance_deletion(game: &mut Game, entry: ScheduledProvenanceDeletion) {
     use crate::replacement::ReplacementCause;
-    let Some(EventSubject::Permanent(handle)) = game.resolve_provenance_token(entry.token) else {
+    // CR §4-3: once a permanent leaves the battle area, any pending effect
+    // targeting it stops tracking it even if the same card re-enters the
+    // battle area later in the turn. Resolve by `(target_player, battle_identity)`
+    // — preserved across digivolve/de-digivolve and battle-area index shifts,
+    // but fresh on any re-play from trash/hand.
+    let handle = game
+        .players
+        .get(entry.target_player as usize)
+        .and_then(|p| {
+            p.battle_area
+                .iter()
+                .position(|perm| perm.battle_identity == Some(entry.battle_identity))
+        })
+        .map(|index| PermanentHandle {
+            player: entry.target_player,
+            index: index as u8,
+        });
+    let Some(handle) = handle else {
         return;
     };
     game.delete_permanent_with_cause(handle, ReplacementCause::OwnEffect);
@@ -393,8 +471,14 @@ fn run_provenance_deletion(game: &mut Game, entry: ScheduledProvenanceDeletion) 
 /// `…_at_opponents_turn_end`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ScheduledProvenanceDeletion {
-    /// Stable identity of the played card to delete.
+    /// Stable identity of the played card (used to label `TriggerOrder` branches).
     pub token: ProvenanceToken,
+    /// Owner/controller of the target permanent in the battle area.
+    pub target_player: PlayerId,
+    /// Monotonic battle-area identity of the played permanent (preserved across
+    /// digivolve/de-digivolve and slot shifts, cleared if the card leaves and
+    /// later re-enters the battle area per CR §4-3).
+    pub battle_identity: u64,
     /// The player whose effect played the card (the deletion is that
     /// player's own effect — cause [`crate::replacement::ReplacementCause::OwnEffect`]).
     pub controller: PlayerId,
@@ -403,4 +487,8 @@ pub struct ScheduledProvenanceDeletion {
     pub source_card: CardHandle,
     /// Rules-facing source classification of that effect.
     pub source_kind: EffectSourceKind,
+    /// When `true`, wait until `controller`'s own turn ends (e.g. "At the end
+    /// of your turn, delete..." scheduled during an opponent's turn — P-216,
+    /// EX10-072). When `false`, fire at the end of the current turn ("At turn end").
+    pub at_controller_turn: bool,
 }

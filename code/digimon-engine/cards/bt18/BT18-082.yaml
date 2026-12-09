@@ -1,0 +1,80 @@
+# BT18-082 Lucemon: Chaos Mode — Digimon, Lv.5, Purple/Yellow, DP 13000, Cost 13.
+# Traits: Demon Lord, Seven Great Demon Lords.
+# Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-082.md;
+# DCGO BT18_082.cs cross-checked):
+#
+#   Standard digivolve: Purple Lv.4 / Cost 8 OR Yellow Lv.4 / Cost 8.
+#   Alt digivolve: [Digivolve] [Lucemon]: Cost 6.
+#
+#   [On Play] [When Digivolving] Your opponent may delete 1 of their Digimon or
+#   Tamers. If this effect didn't delete, <Recovery +1 <<Deck>>> and trash your
+#   opponent's top security card.
+#
+#   [All Turns] [Once Per Turn] When this Digimon would leave the battle area,
+#   by trashing your bottom security card, it doesn't leave.
+
+card: BT18-082
+name: "Lucemon: Chaos Mode"
+kind: digimon
+level: 5
+color: [purple, yellow]
+cost: 13
+dp: 13000
+traits: [Demon Lord, Seven Great Demon Lords]
+attribute: Virus
+form: Ultimate
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 8
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 8
+  - kind: digivolve
+    from: { any_color: true, name_is: Lucemon }
+    cost: 6
+
+effects:
+  - text: "[On Play] [When Digivolving] Your opponent may delete 1 of their Digimon or Tamers. If this effect didn't delete, ＜Recovery +1 ≪Deck≫＞ and trash your opponent's top security card."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Opponent may delete 1 of their Digimon or Tamers; if this effect didn't delete, <Recovery +1> and trash opponent's top security card"
+    process:
+      - as_selecting_player:
+          of: opponent
+          body:
+            - select_opponent_permanent:
+                optional: true
+                continue_on_decline: true
+                bind_as: opp_victim
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "You may delete 1 of your Digimon or Tamers"
+            - if:
+                condition: { binding_present: opp_victim }
+                then:
+                  - delete_permanent: { target: opp_victim }
+      - if:
+          condition: { effect_deleted_any_opponent_permanent: false }
+          then:
+            - recover: { of: you, count: 1 }
+            - trash_top_security: { of: opponent, count: 1 }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area, by trashing your bottom security card, it doesn't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - is_source: true
+        - kind: digimon
+        - security_count_gte: 1
+    summary: "[All Turns][Once Per Turn] When this Digimon would leave the battle area, by trashing your bottom security card, it doesn't leave"
+    process:
+      - trash_bottom_security: { of: you }
+      - cancel_replacement: {}

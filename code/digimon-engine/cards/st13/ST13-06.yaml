@@ -1,0 +1,67 @@
+card: ST13-06
+name: RagnaLoardmon
+kind: digimon
+level: 7
+form: Mega
+attribute: Virus
+color: [red, black]
+cost: 15
+dp: 15000
+traits: [Unique, "Legend-Arms"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: red }
+    cost: 6
+  - kind: digivolve
+    from: { level_eq: 6, color_is: black }
+    cost: 6
+  - kind: dna_digivolve
+    materials:
+      - { level_eq: 6, color_is: red }
+      - { level_eq: 6, color_is: black }
+    cost: 0
+    stacks_unsuspended: true
+
+effects:
+  - text: "[When Digivolving] ＜Blitz＞ (If your opponent has 1 or more memory, this Digimon may attack.) When DNA digivolving, for every 4 cards in this Digimon's digivolution cards, delete 1 of your opponent's Digimon with a play cost of 20 or less and trash the top card of your opponent's security stack."
+    when: when_digivolving
+    summary: "[When Digivolving] <Blitz>; when DNA digivolving, for every 4 digivolution cards delete 1 opponent Digimon with play cost <= 20 and trash opponent's top security"
+    process:
+      - grant_keyword:
+          target: source
+          keyword: Blitz
+          expiry: end_of_turn
+      - if:
+          condition: { dna_origin: true }
+          then:
+            - select_count_capped_multi:
+                of: opponent
+                zone: battle_area
+                max:
+                  formula:
+                    floor_div:
+                      - { source_material_count: {} }
+                      - 4
+                clamp_to_available: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - play_cost_lte: 20
+                bind_as: victims
+                prompt: "For every 4 cards in this Digimon's digivolution cards, delete 1 of your opponent's Digimon with a play cost of 20 or less"
+            - delete_bound_permanents: { binding: victims }
+            - trash_top_security:
+                of: opponent
+                count:
+                  floor_div:
+                    - { source_material_count: {} }
+                    - 4
+
+  - text: "[All Turns] [Once Per Turn] When a card is removed from a player's security stack, unsuspend this Digimon."
+    when: [on_own_security_removed, on_opponent_security_removed]
+    once_per_turn: true
+    active_when: { all_turns: true }
+    summary: "[All Turns][OPT] When a card is removed from a player's security stack, unsuspend this Digimon"
+    process:
+      - unsuspend: { target: source }

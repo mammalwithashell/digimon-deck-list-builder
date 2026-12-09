@@ -1,0 +1,92 @@
+# EX8-024 MegaSeadramon — Digimon, Blue, Lv.5, cost 7, 7000 DP. Traits: Aquatic, DS.
+# Attribute: Data (form Ultimate).
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-024.md):
+#   [Digivolve] Blue Lv.4: Cost 3
+#   [Digivolve] Lv.4 w/[DS] trait: Cost 3
+#   [On Play] [When Digivolving] 1 of your Digimon unsuspends.
+#   [When Attacking] [Once Per Turn] If you have 1 or more memory, 1 of your
+#     opponent's Digimon can't suspend until the end of their turn.
+#   Inherited Effect
+#   [When Attacking] [Once Per Turn] By placing 1 of your other Digimon as this
+#     Digimon's bottom digivolution card, this Digimon unsuspends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Blue/EX8_024.cs
+
+card: EX8-024
+name: MegaSeadramon
+kind: digimon
+level: 5
+color: [blue]
+cost: 7
+dp: 7000
+traits: [Aquatic, DS]
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - trait_has: DS
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] 1 of your Digimon unsuspends."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] 1 of your Digimon unsuspends"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: to_unsuspend
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon unsuspends"
+      - unsuspend: { target: to_unsuspend }
+
+  - text: "[When Attacking] [Once Per Turn] If you have 1 or more memory, 1 of your opponent's Digimon can't suspend until the end of their turn."
+    when: when_attacking
+    once_per_turn: true
+    condition: { own_memory_gte: 1 }
+    summary: "[When Attacking][Once Per Turn] If you have 1 or more memory, 1 of your opponent's Digimon can't suspend until the end of their turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: locked
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon can't suspend until the end of their turn"
+      - add_modifier:
+          target: locked
+          modifier: CannotSuspend
+          value: 1
+          expiry: end_of_opponents_turn
+
+  - text: "[When Attacking] [Once Per Turn] By placing 1 of your other Digimon as this Digimon's bottom digivolution card, this Digimon unsuspends."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][Once Per Turn] By placing 1 of your other Digimon as this Digimon's bottom digivolution card, this Digimon unsuspends"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: tuck_target
+          filter:
+            all_of:
+              - kind: digimon
+              - other: true
+          prompt: "By placing 1 of your other Digimon as this Digimon's bottom digivolution card, this Digimon unsuspends"
+      - place_as_bottom_source:
+          source: tuck_target
+          target: source
+          bind_placed_as: tucked_card
+      - if:
+          condition: { binding_present: tucked_card }
+          then:
+            - unsuspend: { target: source }
+      - if:
+          condition: { binding_absent: tuck_target }
+          then:
+            - refund_opt: {}

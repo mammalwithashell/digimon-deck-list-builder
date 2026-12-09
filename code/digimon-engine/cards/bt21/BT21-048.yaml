@@ -1,0 +1,38 @@
+# Official Bandai DB (data/card_bundles/BT21-048.md) + DCGO BT21/Green/BT21_048.cs.
+card: BT21-048
+name: Mushroomon
+kind: digimon
+level: 3
+color: [green]
+cost: 3
+dp: 1000
+traits: [Vegetation, WG]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: green }
+    cost: 0
+  - kind: digivolve
+    from: { any_color: true, level_eq: 2, trait_has: WG }
+    cost: 0
+
+effects:
+  - text: "[On Play] You may suspend 1 Digimon."
+    when: on_play
+    optional: true
+    summary: "[On Play] You may suspend 1 Digimon"
+    process:
+      - select_any_permanent:
+          bind_as: target
+          optional: true
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+      - suspend: { target: target }
+
+  - text: "＜Piercing＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"

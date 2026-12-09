@@ -1,0 +1,97 @@
+# BT20-098 Apparition Legion — Option, Purple, Cost 8.
+# Traits: LIBERATOR.
+#
+# Printed text (data/card_official.json; data/cards.json; DCGO BT20_098.cs cross-checked):
+#   [Main] By returning 9 levels' total worth of Digimon cards from your
+#   opponent's trash to the bottom of the deck, you may play 1 [Ghost] trait
+#   Digimon card of each returned card's level from your trash without paying
+#   the costs. Then, the Digimon this effect played gain <Rush> and <Blocker>
+#   until the end of your opponent's turn.
+#   [Security] You may play 1 level 5 or lower Digimon card with the [Ghost]
+#   trait from your trash without paying the cost.
+#
+# Official Q&A (data/card_official.json):
+#   A "by doing X" condition can't be met if only some of the required actions
+#   are performed — you must return Digimon cards from opponent's trash whose
+#   levels sum to exactly 9 (or decline with 0 picks).
+
+card: BT20-098
+name: Apparition Legion
+kind: option
+color: [purple]
+cost: 8
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Main] By returning 9 levels' total worth of Digimon cards from your opponent's trash to the bottom of the deck, you may play 1 [Ghost] trait Digimon card of each returned card's level from your trash without paying the costs. Then, the Digimon this effect played gain ＜Rush＞ and ＜Blocker＞ until the end of your opponent's turn."
+    when: main_from_hand
+    summary: "[Main] By returning 9 levels' total worth of opponent's trash Digimon to deck bottom, play 1 [Ghost] Digimon of each returned card's level from trash free; played Digimon gain <Rush> and <Blocker> until end of opponent's turn"
+    process:
+      - select_zone_cards:
+          of: opponent
+          zones: [trash]
+          filter: { kind: digimon }
+          min: 1
+          optional_zero: true
+          exact_level_sum: 9
+          bind_as: returned_cards
+          prompt: "Return 9 levels' total worth of Digimon cards from your opponent's trash to the bottom of the deck"
+      - return_trash_list_to_deck_bottom:
+          of: opponent
+          cards: returned_cards
+      - if:
+          condition: { effect_returned_any_card: true }
+          then:
+            - per_selected:
+                selection: returned_cards
+                bind_as: returned_card
+                body:
+                  - bind_permanent_property:
+                      from: returned_card
+                      property: level
+                      bind_as: target_level
+                  - select_trash:
+                      of: you
+                      bind_as: play_pick
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - trait_has: Ghost
+                          - level_eq_binding: target_level
+                          - can_play_from_effect_without_cost: true
+                      prompt: "You may play 1 [Ghost] trait Digimon card of the returned card's level from your trash without paying the cost"
+                  - if:
+                      condition: { binding_present: play_pick }
+                      then:
+                        - play_from_trash_free:
+                            of: you
+                            hand_index: play_pick
+            - grant_keyword_to_all_played:
+                keyword: Rush
+                expiry: end_of_opponents_turn
+            - grant_keyword_to_all_played:
+                keyword: Blocker
+                expiry: end_of_opponents_turn
+
+  - text: "[Security] You may play 1 level 5 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    when: on_security
+    summary: "[Security] You may play 1 level 5 or lower [Ghost] Digimon card from your trash without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: sec_play_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 5
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 5 or lower Digimon card with the [Ghost] trait from your trash without paying the cost"
+      - if:
+          condition: { binding_present: sec_play_pick }
+          then:
+            - play_from_trash_free:
+                of: you
+                hand_index: sec_play_pick

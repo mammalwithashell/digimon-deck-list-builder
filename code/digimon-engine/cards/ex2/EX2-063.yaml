@@ -1,0 +1,65 @@
+# EX2-063 Kazu Shioda — Tamer, Black, Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX2-063.md):
+#   [Start of Your Main Phase] If you have a Digimon with [Cyborg] or [Machine]
+#   in its traits in play, gain 1 memory.
+#   [All Turns] When one of your Digimon with [Cyborg] or [Machine] in its
+#   traits becomes suspended, you may suspend this Tamer to <Draw 1>. Then,
+#   trash 1 card in your hand.
+#   [Security] Play this card without paying its memory cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX2/Black/EX2_063.cs
+
+card: EX2-063
+name: "Kazu Shioda"
+kind: tamer
+color: [black]
+cost: 3
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a Digimon with the [Cyborg] or [Machine] trait in play, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        any_of:
+          - trait_has: Cyborg
+          - trait_has: Machine
+    summary: "[Start of Your Main Phase] If you have a [Cyborg] or [Machine] Digimon in play, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[All Turns] When one of your Digimon with the [Cyborg] or [Machine] trait becomes suspended, you may suspend this Tamer to ＜Draw 1＞. Then, trash 1 card from your hand."
+    when: on_suspend
+    optional: true
+    active_when: { all_turns: true }
+    condition:
+      source_is_unsuspended: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - any_of:
+            - event_target_trait_has: Cyborg
+            - event_target_trait_has: Machine
+    summary: "[All Turns] When your [Cyborg]/[Machine] Digimon suspends, suspend this Tamer to <Draw 1>, then trash 1 card from your hand"
+    process:
+      - activation_cost: { suspend_self: true }
+      - draw: { of: you, count: 1 }
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: discard
+          filter: {}
+          prompt: "Trash 1 card from your hand"
+      - trash_from_hand_by_index:
+          of: you
+          hand_index: discard
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

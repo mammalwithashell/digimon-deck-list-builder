@@ -1,0 +1,91 @@
+# BT22-063 Alphamon — Digimon, Lv.6, Black/Yellow, DP 12000, Cost 12.
+# Traits: Holy Warrior, X Antibody, Royal Knight, CS.
+# Form: Mega. Attribute: Vaccine.
+# Evo: Black Lv.5 / 4; Yellow Lv.5 / 4;
+#      [Digivolve] Lv.5 w/[CS] trait: Cost 3 /
+#                  While you have 3 or fewer security cards, [Kyoko Kuremi]: Cost 5.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-063.md;
+# DCGO BT22_063.cs cross-checked):
+#   <Reboot> <Blocker>
+#   [On Play] [When Digivolving] [When Attacking] 1 of your opponent's Digimon
+#   gets -5000 DP for the turn.
+#   [All Turns] [Once Per Turn] When this Digimon suspends, if [Kyoko Kuremi]
+#   is in this Digimon's digivolution cards or if this Digimon's stack has 2 or
+#   more same-level cards, it gets +3000 DP until your opponent's turn ends.
+#   Then, this Digimon unsuspends.
+
+card: BT22-063
+name: Alphamon
+kind: digimon
+level: 6
+color: [black, yellow]
+cost: 12
+dp: 12000
+traits: [Holy Warrior, X Antibody, Royal Knight, CS]
+form: Mega
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: CS }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, kind: tamer, name_is: "Kyoko Kuremi" }
+    source_treated_as: tamer
+    condition: { security_count_lte: 3 }
+    cost: 5
+
+effects:
+  - text: "＜Reboot＞"
+    kind: grant_keyword
+    keyword: Reboot
+    summary: "<Reboot>"
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] [When Digivolving] [When Attacking] 1 of your opponent's Digimon gets -5000 DP for the turn."
+    when: [on_play, when_digivolving, when_attacking]
+    summary: "[On Play][When Digivolving][When Attacking] 1 of your opponent's Digimon gets -5000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -5000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -5000
+          expiry: end_of_turn
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon suspends, if [Kyoko Kuremi] is in this Digimon's digivolution cards or if this Digimon's stack has 2 or more same-level cards, it gets +3000 DP until your opponent's turn ends. Then, this Digimon unsuspends."
+    when: on_suspend
+    active_when: { all_turns: true }
+    once_per_turn: true
+    trigger_if:
+      event_permanent_is_source: true
+    summary: "[All Turns][Once Per Turn] When this Digimon suspends, if [Kyoko Kuremi] is in its digivolution cards or its stack has 2+ same-level cards, +3000 DP until opponent's turn ends; then unsuspend this Digimon"
+    process:
+      - if:
+          condition:
+            any_of:
+              - self_source_count:
+                  filter: { name_is: "Kyoko Kuremi" }
+                  op: gte
+                  value: 1
+              - self_stack_same_level_count_gte: 2
+          then:
+            - add_dp_modifier:
+                target: source
+                value: 3000
+                expiry: end_of_opponents_turn
+      - unsuspend: { target: source }

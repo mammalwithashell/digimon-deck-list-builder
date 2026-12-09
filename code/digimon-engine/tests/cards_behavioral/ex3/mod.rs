@@ -9,3 +9,7 @@ mod ex3_024;
 mod ex3_020;
 mod ex3_041;
 mod ex3_065;
+mod ex3_001;
+mod ex3_013;
+mod ex3_039;
+mod ex3_070;

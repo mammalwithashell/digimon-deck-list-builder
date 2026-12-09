@@ -88,15 +88,24 @@ effects:
     once_per_turn: true
     summary: "[OP][WD][WA][OPT] Delete 1 opp L5- Digimon, then lock floor(tamer-colors/2) opp Digimon/Tamers"
     process:
-      - select_opponent_permanent:
-          optional: false
-          bind_as: del_target
-          filter:
-            all_of:
-              - kind: digimon
-              - level_lte: 5
-          prompt: "Delete 1 of your opponent's level 5 or lower Digimon"
-      - delete_permanent: { target: del_target }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              all_of:
+                - kind: digimon
+                - level_lte: 5
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: del_target
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 5
+                prompt: "Delete 1 of your opponent's level 5 or lower Digimon"
+            - delete_permanent: { target: del_target }
       # Lock branch — floor(distinct tamer colors / 2) opp Digimon/Tamers
       # can't suspend until their turn ends.
       - select_count_capped_multi:

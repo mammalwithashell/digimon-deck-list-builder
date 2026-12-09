@@ -29,3 +29,15 @@ mod ex7_070;
 mod ex7_002;
 
 mod ex7_026;
+mod ex7_004;
+mod ex7_017;
+mod ex7_031;
+mod ex7_032;
+mod ex7_036;
+mod ex7_055;
+mod ex7_061;
+mod ex7_062;
+mod ex7_064;
+mod ex7_065;
+mod ex7_068;
+mod ex7_067;

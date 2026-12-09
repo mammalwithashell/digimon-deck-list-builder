@@ -1,0 +1,68 @@
+# BT7-111 Lucemon: Chaos Mode — Digimon, Lv.5, Purple, DP 12000, Cost 14.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-111.md):
+#   Standard circles: none.
+#   Your [Lucemon] can digivolve into this card in your hand for a memory cost
+#     of 7, ignoring this card's digivolution requirements.
+#   For every 10 cards in your trash, reduce the memory cost when playing this
+#     card from your hand by 3.
+#   [On Play][When Digivolving] Delete 1 of your opponent's Tamers or level 6
+#     or lower Digimon.
+
+card: BT7-111
+name: "Lucemon: Chaos Mode"
+kind: digimon
+level: 5
+color: [purple]
+cost: 14
+dp: 12000
+form: Ultimate
+attribute: Virus
+traits: [Demon Lord, Seven Great Demon Lords]
+
+alt_paths:
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - kind: digimon
+        - name_is: Lucemon
+    cost: 7
+    ignore_requirements: true
+
+effects:
+  - text: "For every 10 cards in your trash, reduce the memory cost when playing this card from your hand by 3."
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    when_playing_this: true
+    condition:
+      cost_target_from_hand: true
+    amount:
+      multiply:
+        - floor_div:
+            - base: 0
+              per:
+                card_count_in_zone:
+                  of: you
+                  zone: trash
+              delta: 1
+            - 10
+        - 3
+    summary: "Reduce play cost from hand by 3 for every 10 cards in your trash"
+
+  - text: "[On Play][When Digivolving] Delete 1 of your opponent's Tamers or level 6 or lower Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Delete 1 of your opponent's Tamers or level 6 or lower Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            any_of:
+              - kind: tamer
+              - all_of:
+                  - kind: digimon
+                  - level_lte: 6
+          prompt: "Delete 1 of your opponent's Tamers or level 6 or lower Digimon"
+      - delete_permanent: { target: victim }

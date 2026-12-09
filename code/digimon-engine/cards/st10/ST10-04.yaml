@@ -1,0 +1,98 @@
+# ST10-04 Gatomon — Digimon, Lv.4, Yellow/Purple, DP 4000, Cost 5.
+# Traits: Holy Beast. Form: Champion. Attribute: Vaccine.
+# Standard digivolve (data/cards.json / ST10-04.json): Yellow Lv.3 / cost 3; Purple Lv.3 / cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST10-04.md):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 yellow Digimon card
+#     and 1 purple Digimon card among them to your hand. Place the remaining
+#     cards at the bottom of your deck in any order.
+#   [Your Turn] When this Digimon would digivolve into a card with [Archangel]
+#     or [Fallen Angel] in its traits, reduce the memory cost of the
+#     digivolution by 2.
+#   Inherited Effect:
+#   [End of Your Turn] You may DNA digivolve this Digimon and one of your other
+#     Digimon in play into a Digimon card in your hand by paying its DNA
+#     digivolve cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST10/Yellow/ST10_04.cs
+
+card: ST10-04
+name: Gatomon
+kind: digimon
+level: 4
+color: [yellow, purple]
+cost: 5
+dp: 4000
+traits: [Holy Beast]
+form: Champion
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 yellow Digimon card and 1 purple Digimon card among them to your hand. Place the remaining cards at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal top 3 cards; add 1 yellow Digimon and 1 purple Digimon to hand; place remainder at bottom of deck"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: yellow_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - color_is: yellow
+            - bind_as: purple_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - color_is: purple
+          no_duplicate_cards: true
+          prompt: "Select 1 yellow Digimon card and 1 purple Digimon card to add to your hand"
+      - add_to_hand_from_reveal: { of: you, card: yellow_pick }
+      - add_to_hand_from_reveal: { of: you, card: purple_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] When this Digimon would digivolve into a card with [Archangel] or [Fallen Angel] in its traits, reduce the memory cost of the digivolution by 2."
+    kind: cost_reduction
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+    when_any_ally_digivolves_into:
+      any_of:
+        - trait_has: "Archangel"
+        - trait_has: "Fallen Angel"
+    amount: 2
+    summary: "[Your Turn] When this Digimon would digivolve into an [Archangel] or [Fallen Angel] card, reduce the digivolution cost by 2"
+
+  - text: "[End of Your Turn] You may DNA digivolve this Digimon and one of your other Digimon in play into a Digimon card in your hand by paying its DNA digivolve cost."
+    scope: inherited
+    when: end_of_your_turn
+    optional: true
+    summary: "Inherited [End of Your Turn] This Digimon and any of your other Digimon may DNA digivolve into a Digimon card in your hand"
+    process:
+      - may_dna_digivolve_now:
+          partner_filter:
+            all_of:
+              - of: you
+              - kind: digimon
+          target_filter:
+            all_of:
+              - of: you
+              - kind: digimon
+          cost: 0
+          ignore_requirements: false
+          optional: true
+          prompt: "DNA digivolve at end of turn?"

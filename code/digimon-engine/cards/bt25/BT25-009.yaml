@@ -31,8 +31,10 @@
 #   isHand: true). HasBeastTraits = engine [Beast]/[Animal]/[Sovereign]
 #   (non-[Sea Animal]) family; we model printed text directly.
 #   → when: start_of_your_main_phase, active_when: your_turn + memory_lte: 4,
-#     optional: true, select_hand → effect_initiated_digivolve { target: source,
-#     from_hand: evo, cost: 0, ignore_requirements: true } (BT25-062 idiom).
+#     condition: has_digivolve_candidate (hand, free), optional: true,
+#     outer_prompt: true, select_hand (optional: true, can_digivolve_onto_with_cost)
+#     → effect_initiated_digivolve { target: source, from_hand: evo, cost: 0,
+#     ignore_requirements: false }.
 #
 # Clause "All Turns - Inherited Effect" — ChangeSelfDPStaticEffect(1000,
 #   isInheritedEffect: true). → kind: aura, scope: inherited, target: {},
@@ -58,14 +60,38 @@ effects:
   - text: "[Start of Your Main Phase] If you have 4 or less memory, this Digimon may digivolve into a Digimon card with [Beast], [Animal] or [Sovereign], other than [Sea Animal], in any of its traits or the [TS] trait in the hand without paying the cost."
     when: start_of_your_main_phase
     optional: true
+    outer_prompt: true
     active_when:
       all_of:
         - your_turn: true
         - memory_lte: 4
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - is_source: true
+          - has_digivolve_candidate:
+              of: you
+              zone: [hand]
+              cost: free
+              filter:
+                all_of:
+                  - kind: digimon
+                  - any_of:
+                      - all_of:
+                          - any_of:
+                              - trait_contains: Beast
+                              - trait_contains: Sovereign
+                              - all_of:
+                                  - trait_contains: Animal
+                                  - none_of:
+                                      - trait_contains: Sea Animal
+                      - trait_has: TS
     summary: "[SOMP] If <=4 memory, this Digimon may free-digivolve into a [Beast]/[Animal]/[Sovereign] (not [Sea Animal])/[TS] Digimon from hand"
     process:
       - select_hand:
-          optional: false
+          optional: true
           of: you
           bind_as: evo
           filter:
@@ -81,12 +107,13 @@ effects:
                               - none_of:
                                   - trait_contains: Sea Animal
                   - trait_has: TS
+              - can_digivolve_onto_with_cost: { target: source, cost: free }
           prompt: "Digivolve into a [Beast], [Animal] or [Sovereign] (not [Sea Animal]) or [TS] Digimon from your hand without paying the cost"
       - effect_initiated_digivolve:
           target: source
           from_hand: evo
           cost: 0
-          ignore_requirements: true
+          ignore_requirements: false
 
   # ─── Clause 1: Inherited [All Turns] +1000 DP ───────────────────────────────
   - text: "[All Turns] This Digimon gets +1000 DP."

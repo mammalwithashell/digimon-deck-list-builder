@@ -96,6 +96,8 @@ fn fire_effect_add_to_hand(r: &mut DebugRunner, player: PlayerId) {
         TriggerSource::HandGained {
             player,
             effect_initiated: true,
+            cause_is_digimon: false,
+            cause_effect: None,
         },
     );
     r.game.drain_effect_queue();

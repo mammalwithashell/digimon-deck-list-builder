@@ -1,0 +1,85 @@
+# LM-016 Gammamon — Digimon, Purple, Lv.3, cost 3, 1000 DP. Traits: Ceratopsian.
+# Form: Rookie. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-016.md):
+#   [Digivolve] Purple Lv.2: Cost 0
+#   [Digivolve] [Gurimon]: Cost 0
+#   [All Turns] [Once Per Turn] When effects delete any of your other Digimon,
+#     this Digimon may digivolve into a Digimon card with [Gammamon] in its text
+#     in the trash without paying the cost.
+#   Inherited Effect
+#   [On Deletion] You may play 1 [Hiro Amanokawa] from your hand without paying
+#     the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Purple/LM_016.cs
+
+card: LM-016
+name: Gammamon
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 1000
+traits: [Ceratopsian]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+  - kind: digivolve
+    from: { any_color: true, name_is: "Gurimon" }
+    cost: 0
+
+effects:
+  - text: "[All Turns] [Once Per Turn] When effects delete any of your other Digimon, this Digimon may digivolve into a Digimon card with [Gammamon] in its text in the trash without paying the cost."
+    when: on_any_deletion
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_target_kind: digimon
+            - event_target_kind: token
+        - event_permanent_is_source: false
+        - any_of:
+            - event_cause: own_effect
+            - event_cause: opponent_effect
+            - event_cause: cost
+    summary: "[All Turns][Once Per Turn] When effects delete any of your other Digimon, this Digimon may digivolve into a Digimon card with [Gammamon] in its text in the trash without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: evo_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - in_text_contains: "Gammamon"
+              - can_digivolve_onto_with_cost: { target: source, cost: free }
+          prompt: "This Digimon may digivolve into a Digimon card with [Gammamon] in its text in the trash without paying the cost"
+      - effect_initiated_digivolve:
+          target: source
+          source: evo_card
+          cost: free
+          ignore_requirements: false
+
+  - text: "[On Deletion] You may play 1 [Hiro Amanokawa] from your hand without paying the cost."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    summary: "[Inherited][On Deletion] You may play 1 [Hiro Amanokawa] from your hand without paying the cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: hiro
+          optional: true
+          filter:
+            all_of:
+              - name_is: "Hiro Amanokawa"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Hiro Amanokawa] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: hiro }

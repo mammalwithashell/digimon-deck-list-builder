@@ -1,0 +1,188 @@
+# BT22-028 Ariemon — Digimon, Lv.7, Blue, DP 14000, Cost 14.
+# Traits: Aquatic, LIBERATOR. Form: Mega. Attribute: Data.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT22-028.md):
+#   Blue Lv.6 / cost 4.
+# Special digivolution condition:
+#   [Digivolve] While you have [Yao Qinglan], [MarineBullmon]: Cost 6.
+#
+# Printed text (verified against BT22-028 card image & data/cards.json):
+#   <Decode (Lv.6 or lower w/[Aqua]/[Sea Animal] in any trait)>
+#   [When Digivolving] You may play 1 each of level 3, level 4 and level 5
+#   Digimon cards with [Aqua] or [Sea Animal] in any of their traits from this
+#   Digimon's digivolution cards without paying the costs.
+#   [When Digivolving] [When Attacking] [Once Per Turn] By placing 1 of your
+#   other Digimon as this Digimon's bottom digivolution card, return 1 of your
+#   opponent's Digimon to the bottom of the deck and this Digimon unsuspends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT22/Blue/BT22_028.cs
+
+card: BT22-028
+name: Ariemon
+kind: digimon
+level: 7
+color: [blue]
+cost: 14
+dp: 14000
+traits: [Aquatic, LIBERATOR]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "MarineBullmon" }
+    cost: 6
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        name_is: "Yao Qinglan"
+
+effects:
+  - text: "＜Decode (Lv.6 or lower w/[Aqua]/[Sea Animal] in any trait)＞"
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      none_of:
+        - replacement_cause: battle
+    summary: "<Decode (Lv.6 or lower w/[Aqua]/[Sea Animal] in any trait)> play 1 matching Lv.6 or lower source when this Digimon would leave outside battle"
+    process:
+      - select_material:
+          optional: false
+          of_permanent: replacement_subject
+          bind_as: decode_source
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 6
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+              - can_play_from_effect_without_cost: true
+          prompt: "Choose a level 6 or lower Digimon card with [Aqua] or [Sea Animal] in any of its traits from this Digimon's digivolution cards to play"
+      - play_from_materials:
+          target: replacement_subject
+          source_index: decode_source
+          cost_delta: free
+
+  - text: "[When Digivolving] You may play 1 each of level 3, level 4 and level 5 Digimon cards with [Aqua] or [Sea Animal] in any of their traits from this Digimon's digivolution cards without paying the costs."
+    when: when_digivolving
+    optional: true
+    condition:
+      self_source_count:
+        filter:
+          all_of:
+            - kind: digimon
+            - level_gte: 3
+            - level_lte: 5
+            - any_of:
+                - trait_contains: Aqua
+                - trait_contains: "Sea Animal"
+            - can_play_from_effect_without_cost: true
+        op: gte
+        value: 1
+    summary: "[When Digivolving] You may play 1 each of Lv.3, Lv.4 and Lv.5 [Aqua]/[Sea Animal] Digimon from this Digimon's digivolution cards without paying the costs"
+    process:
+      - select_material:
+          optional: false
+          of_permanent: source
+          bind_as: lv3_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+              - can_play_from_effect_without_cost: true
+          prompt: "Select 1 level 3 Digimon card with [Aqua] or [Sea Animal] in any of its traits from this Digimon's digivolution cards to play"
+      - select_material:
+          optional: false
+          of_permanent: source
+          bind_as: lv4_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 4
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+              - can_play_from_effect_without_cost: true
+          prompt: "Select 1 level 4 Digimon card with [Aqua] or [Sea Animal] in any of its traits from this Digimon's digivolution cards to play"
+      - select_material:
+          optional: false
+          of_permanent: source
+          bind_as: lv5_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 5
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+              - can_play_from_effect_without_cost: true
+          prompt: "Select 1 level 5 Digimon card with [Aqua] or [Sea Animal] in any of its traits from this Digimon's digivolution cards to play"
+      - if:
+          condition: { binding_present: lv3_pick }
+          then:
+            - play_from_materials:
+                target: source
+                source_index: lv3_pick
+                cost_delta: free
+      - if:
+          condition: { binding_present: lv4_pick }
+          then:
+            - play_from_materials:
+                target: source
+                source_index: lv4_pick
+                cost_delta: free
+      - if:
+          condition: { binding_present: lv5_pick }
+          then:
+            - play_from_materials:
+                target: source
+                source_index: lv5_pick
+                cost_delta: free
+
+  - text: "[When Digivolving] [When Attacking] [Once Per Turn] By placing 1 of your other Digimon as this Digimon's bottom digivolution card, return 1 of your opponent's Digimon to the bottom of the deck and this Digimon unsuspends."
+    when: [when_digivolving, when_attacking]
+    optional: true
+    once_per_turn: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        other: true
+    summary: "[When Digivolving][When Attacking][OPT] Place 1 of your other Digimon as this Digimon's bottom digivolution card to bottom-deck 1 opponent's Digimon and unsuspend this Digimon"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: sacrifice
+          filter:
+            all_of:
+              - kind: digimon
+              - other: true
+          prompt: "Choose 1 of your other Digimon to place as this Digimon's bottom digivolution card"
+      - place_as_bottom_source:
+          source: { permanent: sacrifice }
+          target: source
+          bind_placed_as: placed_ok
+      - if:
+          condition: { binding_present: placed_ok }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounce_target
+                filter: { kind: digimon }
+                prompt: "Return 1 of your opponent's Digimon to the bottom of the deck"
+            - if:
+                condition: { binding_present: bounce_target }
+                then:
+                  - return_to_deck:
+                      target: bounce_target
+                      position: bottom
+            - unsuspend: { target: source }

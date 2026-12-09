@@ -1,0 +1,86 @@
+# RB1-032 Hiro Amanokawa — Tamer, Red, Cost 3.
+#
+# Printed text (data/cards.json; DCGO RB1_032.cs cross-checked):
+#   [Start of Your Main Phase] By placing 1 Digimon card with [Gammamon] in its
+#   name from your hand as 1 of your Digimon's bottom digivolution card, gain 1
+#   memory and <Draw 1> (Draw 1 card from your deck.)
+#   [Your Turn] When one of your Digimon digivolves into a Digimon with
+#   [Gammamon] in its text, by suspending this Tamer, that Digimon gets +2000 DP
+#   for the turn.
+#   Security Effect [Security] Play this card without paying the cost.
+
+card: RB1-032
+name: Hiro Amanokawa
+kind: tamer
+color: [red]
+cost: 3
+
+effects:
+  - text: "[Start of Your Main Phase] By placing 1 Digimon card with [Gammamon] in its name from your hand as 1 of your Digimon's bottom digivolution card, gain 1 memory and ＜Draw 1＞ (Draw 1 card from your deck.)"
+    when: start_of_your_main_phase
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            all_of:
+              - kind: digimon
+              - not: { kind: token }
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              name_contains: Gammamon
+            n: 1
+    summary: "[Start of Your Main Phase] By placing 1 [Gammamon]-named Digimon from hand as 1 of your Digimon's bottom source, gain 1 memory and <Draw 1>"
+    process:
+      - select_hand:
+          of: you
+          bind_as: placed
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Gammamon
+          prompt: "Place 1 Digimon card with [Gammamon] in its name from your hand as 1 of your Digimon's bottom digivolution card"
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: host
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - not: { kind: token }
+                prompt: "Choose 1 of your Digimon to place the card as its bottom digivolution card"
+            - place_as_bottom_source:
+                source: placed
+                target: host
+            - gain_memory: 1
+            - draw: { of: you, count: 1 }
+
+  - text: "[Your Turn] When one of your Digimon digivolves into a Digimon with [Gammamon] in its text, by suspending this Tamer, that Digimon gets +2000 DP for the turn."
+    when: on_digivolve
+    active_when: { your_turn: true }
+    optional: true
+    condition:
+      source_is_unsuspended: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_in_text_contains: Gammamon
+    summary: "[Your Turn] When one of your Digimon digivolves into a [Gammamon]-text Digimon, by suspending this Tamer, that Digimon gets +2000 DP for the turn"
+    process:
+      - activation_cost: { suspend_self: true }
+      - add_dp_modifier:
+          target: event_target
+          value: 2000
+          expiry: end_of_turn
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

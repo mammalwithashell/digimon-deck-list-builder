@@ -1,0 +1,77 @@
+# BT14-038 Etemon — Digimon, Lv.5, Yellow, Cost 7, DP 7000.
+# Traits: Puppet. Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB data/card_bundles/BT14-038.md):
+#   Digivolve: Yellow Lv.4 / cost 4; [Digivolve] Lv.4 w/[Sukamon] in name: Cost 3
+#   [Security] If you have 3 or more cards with [Sukamon] in their names in
+#     your trash, you may play 1 level 6 Digimon card with [Etemon] in its name
+#     from your hand without paying the cost.
+#   [On Deletion] Place this card at the bottom of your security stack.
+#   Inherited Effect: [On Deletion] Place 1 [Etemon] from your trash at the
+#     bottom of your security stack.
+card: BT14-038
+name: Etemon
+kind: digimon
+level: 5
+color: [yellow]
+cost: 7
+dp: 7000
+traits: [Puppet]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: Sukamon }
+    cost: 3
+
+effects:
+  - text: "[Security] If you have 3 or more cards with [Sukamon] in their names in your trash, you may play 1 level 6 Digimon card with [Etemon] in its name from your hand without paying the cost."
+    when: on_security
+    condition:
+      count_gte:
+        filter: { of: you, zone: [trash], name_contains: Sukamon }
+        n: 3
+    summary: "[Security] If 3+ [Sukamon]-name cards in trash, may play 1 Lv.6 [Etemon]-name Digimon from hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: etemon_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 6
+              - name_contains: Etemon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 6 Digimon card with [Etemon] in its name from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: etemon_pick }
+
+  - text: "[On Deletion] Place this card at the bottom of your security stack."
+    when: on_deletion
+    condition: { controller_can_add_security: true }
+    summary: "[On Deletion] Place this card at the bottom of your security stack"
+    process:
+      - place_on_security:
+          of: you
+          source: { card: event_card }
+          position: bottom
+          face_up: false
+
+  - text: "[On Deletion] Place 1 [Etemon] from your trash at the bottom of your security stack."
+    scope: inherited
+    when: on_deletion
+    condition: { controller_can_add_security: true }
+    summary: "Inherited [On Deletion] Place 1 [Etemon] from your trash at the bottom of your security stack"
+    process:
+      - select_trash:
+          of: you
+          bind_as: trash_etemon
+          optional: false
+          filter: { name_is: Etemon }
+          prompt: "Place 1 [Etemon] from your trash at the bottom of your security stack"
+      - place_on_security:
+          of: you
+          source: { card: { binding: trash_etemon, zone: trash } }
+          position: bottom
+          face_up: false

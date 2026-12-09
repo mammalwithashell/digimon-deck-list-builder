@@ -36,6 +36,13 @@ pub enum FormulaSpec {
     SourceDp {
         source_dp: SourceDpSpec,
     },
+    /// Pre-removal effective DP of the most recent permanent deleted by THIS
+    /// effect (reading `Bindings.result_log.deleted`). Evaluates to 0 if none.
+    /// Drives RB1-029 GulusGammamon ("By deleting this Digimon, delete 1 opp
+    /// Digimon with DP <= the deleted Digimon's DP").
+    LastDeletedDp {
+        last_deleted_dp: SourceDpSpec,
+    },
     /// Number of digivolution *cards* (materials beneath the top card) on
     /// the effect's `source_permanent`. YAML form: `{ source_material_count:
     /// {} }`. Sibling of `source_dp`. Used by AD1-025's [On Play][When
@@ -308,6 +315,19 @@ pub enum PerSelector {
     /// batch (reading `TriggerContext::simultaneous_play_members`, or 1 for a
     /// single Digimon deletion). Drives BT3-092 MaloMyotismon.
     EventDeletedDigimonCount,
+    /// Opponent-only sibling of `event_deleted_digimon_count` (EX5-063 Leviamon).
+    EventDeletedOpponentDigimonCount,
+    /// Number of face-up cards in `of`'s security stack (`EX11-031`, `EX11-034`,
+    /// `EX11-064`, `BT19-096`, `BT18-052`).
+    FaceUpSecurityCount {
+        of: PlayerRef,
+    },
+    /// Number of permanents deleted by THIS effect (`result_log.deleted.len()`,
+    /// `EX6-073` Ogudomon).
+    EffectDeletedCount,
+    /// Number of hand cards trashed by THIS effect (`result_log.trashed_from_hand.len()`,
+    /// `EX12-033` Amphimon).
+    EffectTrashedHandCount,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -405,6 +425,22 @@ impl Serialize for PerSelector {
             Self::SourceLinkCardCount => serializer.serialize_str("source_link_card_count"),
             Self::SourceRulesColorCount => serializer.serialize_str("source_rules_color_count"),
             Self::EventDeletedDigimonCount => serializer.serialize_str("event_deleted_digimon_count"),
+            Self::EventDeletedOpponentDigimonCount => {
+                serializer.serialize_str("event_deleted_opponent_digimon_count")
+            }
+            Self::FaceUpSecurityCount { of } => {
+                let mut outer = serializer.serialize_map(Some(1))?;
+                #[derive(Serialize)]
+                struct FaceUpSecPayload {
+                    of: PlayerRef,
+                }
+                outer.serialize_entry("face_up_security_count", &FaceUpSecPayload { of: *of })?;
+                outer.end()
+            }
+            Self::EffectDeletedCount => serializer.serialize_str("effect_deleted_count"),
+            Self::EffectTrashedHandCount => {
+                serializer.serialize_str("effect_trashed_hand_count")
+            }
         }
     }
 }

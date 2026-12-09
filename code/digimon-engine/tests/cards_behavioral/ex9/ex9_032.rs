@@ -33,9 +33,9 @@ use digimon_dsl::compiled::{
     CompiledAltPathKind, CompiledClause, CompiledColor, CompiledCost, CompiledTiming,
 };
 use digimon_engine::action::space::{encode_attack, PASS};
-use digimon_engine::card_data::CardData;
+use digimon_engine::card_data::{CardData, EvoCost};
 use digimon_engine::debug_runner::{make_test_card, DebugRunner};
-use digimon_engine::enums::{CardKind, EffectTiming};
+use digimon_engine::enums::{CardColor, CardKind, EffectTiming};
 use digimon_engine::replacement::ReplacementCause;
 use digimon_engine::selection::{SelectionKind, TriggerSource};
 
@@ -377,6 +377,14 @@ fn encode_permanent(handle: digimon_engine::permanent::PermanentHandle) -> u16 {
 fn make_puppet_digimon(id: &str, level: u8) -> CardData {
     let mut card = make_plain_digimon(id, level);
     card.traits = vec!["Puppet".to_string()];
+    card.colors = vec![CardColor::Yellow];
+    if level > 3 {
+        card.evo_costs.push(EvoCost {
+            card_color: CardColor::Yellow as u8,
+            level: level - 1,
+            memory_cost: 3,
+        });
+    }
     card
 }
 

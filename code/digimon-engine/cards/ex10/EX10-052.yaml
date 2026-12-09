@@ -1,0 +1,108 @@
+# EX10-052 Lucemon: Chaos Mode — Digimon, Lv.5, Purple/Yellow, Cost 13, 13000 DP.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX10-052.md):
+#   Digivolve: Purple Lv.4 / cost 7; Yellow Lv.4 / cost 7;
+#     [Digivolve] [Lucemon]: Cost 5.
+#   [When Digivolving] [When Attacking] By trashing 1 card in your hand, your
+#     opponent may delete 1 of their Digimon or Tamers. If this effect didn't
+#     delete, <Recovery +1 (Deck)>.
+#   [All Turns] [Once Per Turn] When this Digimon would leave the battle area,
+#     your opponent may delete 1 of their Digimon or Tamers. If this effect
+#     didn't delete, it doesn't leave.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_052.cs
+
+card: EX10-052
+name: "Lucemon: Chaos Mode"
+kind: digimon
+level: 5
+color: [purple, yellow]
+cost: 13
+dp: 13000
+traits: [Demon Lord, Seven Great Demon Lords]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 7
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 7
+  - kind: digivolve
+    from: { any_color: true, name_is: "Lucemon" }
+    cost: 5
+
+effects:
+  - text: "[When Digivolving] [When Attacking] By trashing 1 card in your hand, your opponent may delete 1 of their Digimon or Tamers. If this effect didn't delete, ＜Recovery +1 ≪Deck≫＞."
+    when: [when_digivolving, when_attacking]
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[When Digivolving][When Attacking] By trashing 1 hand card, opponent may delete 1 of their Digimon or Tamers; if this effect didn't delete, <Recovery +1 (Deck)>"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard_cost
+          optional: true
+          filter: {}
+          prompt: "Trash 1 card in your hand so your opponent may delete 1 of their Digimon or Tamers (otherwise <Recovery +1>)"
+      - if:
+          condition: { binding_present: discard_cost }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: discard_cost }
+            - as_selecting_player:
+                of: opponent
+                body:
+                  - select_opponent_permanent:
+                      optional: true
+                      continue_on_decline: true
+                      bind_as: opp_victim
+                      filter:
+                        any_of:
+                          - kind: digimon
+                          - kind: tamer
+                      prompt: "You may delete 1 of your Digimon or Tamers (otherwise your opponent triggers <Recovery +1>)"
+                  - if:
+                      condition: { binding_present: opp_victim }
+                      then:
+                        - delete_permanent: { target: opp_victim }
+                  - if:
+                      condition: { effect_deleted_any_opponent_permanent: false }
+                      then:
+                        - recover: { of: you, count: 1 }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area, your opponent may delete 1 of their Digimon or Tamers. If this effect didn't delete, it doesn't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    once_per_turn: true
+    optional: false
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+    summary: "[All Turns][Once Per Turn] When this Digimon would leave the battle area, opponent may delete 1 of their Digimon or Tamers; if this effect didn't delete, it doesn't leave"
+    process:
+      - as_selecting_player:
+          of: opponent
+          body:
+            - select_opponent_permanent:
+                optional: true
+                continue_on_decline: true
+                bind_as: opp_victim
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "You may delete 1 of your Digimon or Tamers (otherwise this Digimon doesn't leave)"
+            - if:
+                condition: { binding_present: opp_victim }
+                then:
+                  - delete_permanent: { target: opp_victim }
+            - if:
+                condition: { effect_deleted_any_opponent_permanent: false }
+                then:
+                  - cancel_replacement: {}

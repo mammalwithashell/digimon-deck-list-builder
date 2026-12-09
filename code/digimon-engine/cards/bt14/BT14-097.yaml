@@ -1,0 +1,84 @@
+# BT14-097 Suka's Curse — Option, Black/Yellow, Cost 3.
+#
+# Printed text (official Bandai DB data/card_bundles/BT14-097.md):
+#   [Main] 1 of your non-white Digimon may digivolve into a Digimon card with
+#     [Sukamon] in its name in your hand without paying the cost, ignoring its
+#     digivolution requirements.
+#   (Rule) Name: Also treated as having [Sukamon].
+#   Security Effect: [Security] Until the end of your turn, change 1 of your
+#     opponent's Digimon into being white and having 3000 DP and an original
+#     name of [Sukamon].
+card: BT14-097
+name: "Suka's Curse"
+kind: option
+color: [black, yellow]
+cost: 3
+also_treated_as: ["Suka's Curse Sukamon"]
+
+effects:
+  - text: "[Main] 1 of your non-white Digimon may digivolve into a Digimon card with [Sukamon] in its name in your hand without paying the cost, ignoring its digivolution requirements."
+    when: main_from_hand
+    summary: "[Main] 1 of your non-white Digimon may digivolve into a [Sukamon]-name Digimon in hand free, ignoring requirements"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter: { of: you, zone: [hand], kind: digimon, name_contains: Sukamon }
+              n: 1
+          then:
+            - select_own_permanent:
+                bind_as: base
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - not: { color_is: white }
+                prompt: "1 of your non-white Digimon may digivolve into a Digimon card with [Sukamon] in its name in your hand without paying the cost"
+            - if:
+                condition: { binding_present: base }
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: evo
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_contains: Sukamon
+                      prompt: "Choose a Digimon card with [Sukamon] in its name in your hand to digivolve into"
+                  - if:
+                      condition: { binding_present: evo }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: base
+                            from_hand: evo
+                            cost: free
+                            ignore_requirements: true
+
+  - text: "[Security] Until the end of your turn, change 1 of your opponent's Digimon into being white and having 3000 DP and an original name of [Sukamon]."
+    when: on_security
+    summary: "[Security] Until end of your turn, change 1 opponent Digimon into white, 3000 DP, original name [Sukamon]"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Change 1 of your opponent's Digimon into being white and having 3000 DP and an original name of [Sukamon]"
+      - add_modifier:
+          target: victim
+          modifier: ChangeBaseCardName
+          value: 0
+          payload: { name: Sukamon }
+          expiry: end_of_your_turn
+      - add_modifier:
+          target: victim
+          modifier: ChangeBaseCardColor
+          value: 0
+          payload: { colors: [white] }
+          expiry: end_of_your_turn
+      - add_modifier:
+          target: victim
+          modifier: ChangeOriginDP
+          value: 0
+          payload: { dp: 3000 }
+          expiry: end_of_your_turn

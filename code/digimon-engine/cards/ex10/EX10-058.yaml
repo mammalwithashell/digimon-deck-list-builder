@@ -1,0 +1,105 @@
+# EX10-058 Lilithmon — Digimon, Lv.6, Purple, DP 11000, Cost 11.
+# Traits: Demon Lord, Bagra Army. Form: Mega. Attribute: Virus.
+# Standard digivolve: Purple Lv.5 / Cost 3.
+# DigiXros -2: 2 Digimon cards w/[Bagra Army] trait.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-058.md):
+#   [On Play] [When Digivolving] Until your opponent's turn ends, give 1 of
+#     their Digimon or Tamers "[End of Your Turn] Delete 1 of your Digimon."
+#   [All Turns] [Once Per Turn] When any of your opponent's Digimon are played
+#     or deleted, by trashing any 2 of this Digimon's digivolution cards, you
+#     may play 1 level 4 or lower purple Digimon card from your trash without
+#     paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_058.cs
+
+card: EX10-058
+name: Lilithmon
+kind: digimon
+level: 6
+color: [purple]
+cost: 11
+dp: 11000
+traits: [Demon Lord, Bagra Army]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+  - kind: digixros
+    materials:
+      - filter: { kind: digimon, trait_has: "Bagra Army" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, trait_has: "Bagra Army" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 11
+
+effects:
+  - text: '[On Play] [When Digivolving] Until your opponent''s turn ends, give 1 of their Digimon or Tamers "[End of Your Turn] Delete 1 of your Digimon."'
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Until opponent's turn ends, give 1 of their Digimon or Tamers '[End of Your Turn] Delete 1 of your Digimon.'"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: cursed
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          prompt: "Give 1 of your opponent's Digimon or Tamers '[End of Your Turn] Delete 1 of your Digimon.'"
+      - grant_triggered_effect:
+          target: cursed
+          timing: end_of_your_turn
+          expiry: end_of_opponents_turn
+          body:
+            - select_own_permanent:
+                optional: false
+                bind_as: sac
+                filter: { kind: digimon }
+                prompt: "Delete 1 of your Digimon"
+            - delete_permanent: { target: sac }
+
+  - text: "[All Turns] [Once Per Turn] When any of your opponent's Digimon are played or deleted, by trashing any 2 of this Digimon's digivolution cards, you may play 1 level 4 or lower purple Digimon card from your trash without paying the cost."
+    when: [on_any_digimon_played, on_any_deletion]
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        is_source: true
+        materials_count_gte: 2
+    summary: "[All Turns][OPT] When an opponent's Digimon is played or deleted, by trashing any 2 of this Digimon's digivolution cards, you may play 1 level 4 or lower purple Digimon from trash free"
+    process:
+      - select_own_sources:
+          from: source
+          filter: {}
+          min: 2
+          max: 2
+          bind_as: cost_sources
+          prompt: "Trash any 2 of this Digimon's digivolution cards"
+          then:
+            - trash_selected_sources_as_cost: { source_refs: cost_sources }
+            - select_trash:
+                of: you
+                bind_as: revived
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - color_is: purple
+                    - level_lte: 4
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 level 4 or lower purple Digimon card from your trash without paying the cost"
+            - play_from_trash_free: { of: you, hand_index: revived }

@@ -1,0 +1,61 @@
+# BT19-097 Bonds of True Love — Option, Purple, Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT19-097.md):
+#   When this card is trashed from the deck, you may place it in the battle area.
+#   [Main] Trash the top 2 cards of your deck. Then, place this card in the
+#   battle area.
+#   [Start of Your Turn] If you don't have a Digimon, <Delay>.
+#   ・You may play 1 [Impmon] from your trash without paying the cost.
+# Security Effect:
+#   [Security] Place this card in the battle area.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Purple/BT19_097.cs
+
+card: BT19-097
+name: "Bonds of True Love"
+kind: option
+color: [purple]
+cost: 3
+
+effects:
+  - text: "When this card is trashed from the deck, you may place it in the battle area."
+    when: on_discard_deck
+    scope: trash
+    optional: true
+    summary: "When trashed from the deck, you may place this card in the battle area"
+    process:
+      - place_self_as_delay_option: {}
+
+  - text: "[Main] Trash the top 2 cards of your deck. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] Trash the top 2 cards of your deck; then place this card in the battle area"
+    process:
+      - trash_from_top: { of: you, count: 2 }
+
+  - text: "[Start of Your Turn] If you don't have a Digimon, ＜Delay＞. ・You may play 1 [Impmon] from your trash without paying the cost."
+    kind: delay
+    trigger: start_of_your_turn
+    active_when:
+      no_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Turn]<Delay> If you don't have a Digimon, you may play 1 [Impmon] from your trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: impmon_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Impmon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Impmon] from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: impmon_pick }
+
+  - text: "[Security] Place this card in the battle area."
+    when: on_security
+    summary: "[Security] Place this card in the battle area"
+    process:
+      - place_self_as_delay_option: {}

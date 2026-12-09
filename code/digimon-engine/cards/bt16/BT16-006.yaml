@@ -1,0 +1,41 @@
+# BT16-006 Cupimon — Digi-Egg, Lv.2, Purple.
+# Traits: Mini Angel. Form: In-Training.
+#
+# Printed text (data/card_bundles/BT16-006.md — official Bandai DB):
+#   Inherited Effect:
+#   [On Deletion] By trashing 1 card in your hand, gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Purple/BT16_006.cs
+
+card: BT16-006
+name: Cupimon
+kind: digi_egg
+level: 2
+color: [purple]
+cost: 0
+form: In-Training
+traits: [Mini Angel]
+
+effects:
+  - text: "[On Deletion] By trashing 1 card in your hand, gain 1 memory."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[Inherited][On Deletion] By trashing 1 card in your hand, gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: cost_card
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1 card in your hand to gain 1 memory"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_card }
+      - if:
+          condition: { binding_present: cost_card }
+          then:
+            - gain_memory: 1

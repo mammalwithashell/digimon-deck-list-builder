@@ -1,0 +1,56 @@
+# Official Bandai DB (data/card_bundles/BT21-012.md) + DCGO BT21/Red/BT21_012.cs.
+card: BT21-012
+name: Flamemon
+kind: digimon
+level: 3
+color: [red]
+cost: 3
+dp: 1000
+traits: [Wizard]
+form: Hybrid
+attribute: Variable
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 0
+
+effects:
+  - text: "[Main] By suspending this Digimon, you may play 1 red Tamer card with inherited effects from your hand without paying the cost. If you did, place this Digimon under the played Tamer."
+    when: main_on_field
+    condition: { source_is_unsuspended: true }
+    summary: "[Main] By suspending this Digimon, may play 1 red Tamer with inherited effects from hand free; if you did, place this Digimon under the played Tamer"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_hand:
+          of: you
+          bind_as: tamer_card
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: red
+              - has_inherited: {}
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 red Tamer card with inherited effects from your hand without paying the cost"
+      - if:
+          condition: { binding_present: tamer_card }
+          then:
+            - play_from_hand_free:
+                of: you
+                hand_index: tamer_card
+                bind_as: played_tamer
+            - if:
+                condition: { binding_present: played_tamer }
+                then:
+                  - place_as_bottom_source:
+                      source: source
+                      target: played_tamer
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Your Turn] This Digimon gets +2000 DP"

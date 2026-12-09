@@ -8,6 +8,26 @@ dp: 12000
 traits: [Composite, Xros Heart, Blue Flare]
 attribute: Data
 
+alt_paths:
+  - kind: digixros
+    materials:
+      - filter: { kind: digimon, name_is: "OmniShoutmon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, name_is: "ZeigGreymon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, name_is: "AtlurBallistamon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, name_is: "JaegerDorulumon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, name_is: "RaptorSparrowmon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 11
+
 effects:
   - text: "＜Alliance＞"
     kind: grant_keyword
@@ -35,6 +55,7 @@ effects:
             zone: [battle_area]
             kind: digimon
           modifier: ChangeDp
+          continuous: true
           value:
             formula:
               base: 0

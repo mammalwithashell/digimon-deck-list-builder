@@ -530,6 +530,9 @@ impl<'a> EffectContext<'a> {
         let cap = hand_len.min(HAND_MAIN_LIMIT);
         let mut valid_action_ids: Vec<u16> = Vec::with_capacity(cap);
         for i in 0..cap {
+            if self.cost_target_card == Some(self.game.player(of_player).hand[i].handle()) {
+                continue;
+            }
             let matches = if let Some(compiled) = &compiled_filter {
                 compiled.matches(self, of_player, i)
             } else {
@@ -838,6 +841,7 @@ impl<'a> EffectContext<'a> {
         target: Option<PermanentHandle>,
         target_resolution_failed: bool,
         trash_cost: bool,
+        include_tamers: bool,
         callback: C,
     ) where
         C: FnOnce(&mut EffectContext<'_>, Vec<SourceSelectionRef>) + Send + Sync + 'static,
@@ -852,7 +856,7 @@ impl<'a> EffectContext<'a> {
         let source_kind = self.source_kind;
         let previous_phase = self.game.current_phase;
         let data = CompiledSourceFilter { predicate, bindings, target, target_resolution_failed,
-            trash_cost, source_card, source_permanent, source_kind, controller };
+            trash_cost, include_tamers, source_card, source_permanent, source_kind, controller };
         install_source_multi_selection(
             self.game, of_player, selecting_player, override_pin, prompt.to_string(),
             min, max, Vec::new(),
@@ -2260,7 +2264,10 @@ impl<'a> EffectContext<'a> {
             pending.played = true;
         }
 
-        self.game.fire_on_play(defender, field_index);
+        // Fire the full play-event trigger bundle (`OnPlay` + `OnEnterFieldAnyone`
+        // + `OnAllyPlayed`) so board/delay observers like BT21-091 see Tamers
+        // and Digimon played from Security (CR §11-4-3, effect-initiated play).
+        self.game.fire_play_event_triggers(defender, field_index, true, false);
     }
 
     /// Shared implementation for the field-selection prompts. Encodes each
@@ -2933,6 +2940,7 @@ struct CompiledSourceFilter {
     target: Option<PermanentHandle>,
     target_resolution_failed: bool,
     trash_cost: bool,
+    include_tamers: bool,
     source_card: CardHandle,
     source_permanent: Option<PermanentHandle>,
     source_kind: EffectSourceKind,
@@ -2951,6 +2959,16 @@ fn matches_source_filter(
     crate::determinize::context_guard::check_compiled(game, "compiled_source_filter");
     if data.target_resolution_failed
         || data.target.is_some_and(|host| source.permanent != host)
+    {
+        return false;
+    }
+    // Cross-permanent `select_opponent_sources` (no explicit `target:` host)
+    // targets digivolution cards of opponent Digimon, never cards tucked under
+    // opponent Tamers (CR 4.3 §14-2) unless `include_tamers` is set (EX12-033).
+    if data.target.is_none()
+        && source.permanent.player != data.controller
+        && !data.include_tamers
+        && !game.permanent_is_digimon_for_rules(source.permanent)
     {
         return false;
     }

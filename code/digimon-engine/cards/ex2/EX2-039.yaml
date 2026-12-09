@@ -1,0 +1,104 @@
+# EX2-039 Impmon — Digimon, Lv.3, Purple, DP 1000, Cost 3.
+# Traits: Evil. Attribute: Virus. Form: Rookie.
+# Digivolve: Purple Lv.2 / cost 0 (official Bandai DB circle).
+#
+# Printed text (official Bandai DB — data/card_bundles/EX2-039.md):
+#   When this card is trashed from your deck, except by [EX2-039 Impmon]'s
+#   effect, you may trash up to 3 cards from the top of your deck.
+#   [On Play] Reveal the top 4 cards of your deck. Add 1 Digimon card with
+#   [Beelzemon] in its name and 1 [Ai & Mako] among them to your hand. Place
+#   the rest at the bottom of your deck in any order.
+#   Inherited:
+#   [Your Turn] While this Digimon has [Beelzemon] in its name, it gets +3000 DP.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX2/Purple/EX2_039.cs
+
+card: EX2-039
+name: Impmon
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 1000
+traits: [Evil]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "When this card is trashed from your deck, except by [EX2-039 Impmon]'s effect, you may trash up to 3 cards from the top of your deck."
+    scope: trash
+    when: on_discard_deck
+    optional: true
+    trigger_if:
+      not:
+        event_cause_card_number_is: "EX2-039"
+    condition:
+      count_gte:
+        filter: { of: you, zone: [deck] }
+        n: 1
+    summary: "When trashed from your deck except by [EX2-039 Impmon]'s effect, you may trash up to 3 cards from the top of your deck"
+    process:
+      - select_effect_choice:
+          bind_as: mill_choice
+          labels:
+            - "Trash 1 card"
+            - "Trash 2 cards"
+            - "Trash 3 cards"
+          legal_when:
+            - count_gte: { filter: { of: you, zone: [deck] }, n: 1 }
+            - count_gte: { filter: { of: you, zone: [deck] }, n: 2 }
+            - count_gte: { filter: { of: you, zone: [deck] }, n: 3 }
+          prompt: "How many cards will you trash from the top of your deck?"
+      - if:
+          condition: { equals: [mill_choice, 0] }
+          then:
+            - trash_from_top: { of: you, count: 1 }
+      - if:
+          condition: { equals: [mill_choice, 1] }
+          then:
+            - trash_from_top: { of: you, count: 2 }
+      - if:
+          condition: { equals: [mill_choice, 2] }
+          then:
+            - trash_from_top: { of: you, count: 3 }
+
+  - text: "[On Play] Reveal the top 4 cards of your deck. Add 1 Digimon card with [Beelzemon] in its name and 1 [Ai & Mako] among them to your hand. Place the rest at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal 4; add 1 [Beelzemon]-named Digimon card and 1 [Ai & Mako] to hand; bottom the rest in any order"
+    process:
+      - reveal_top_deck: { of: you, count: 4, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: beelzemon_card
+              filter:
+                all_of:
+                  - kind: digimon
+                  - name_contains: Beelzemon
+              min: 1
+              max: 1
+            - bind_as: ai_mako_card
+              filter: { name_is: "Ai & Mako" }
+              min: 1
+              max: 1
+          prompt: "Add 1 Digimon card with [Beelzemon] in its name and 1 [Ai & Mako] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: beelzemon_card }
+      - add_to_hand_from_reveal: { of: you, card: ai_mako_card }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] While this Digimon has [Beelzemon] in its name, it gets +3000 DP."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - name_contains: Beelzemon
+    target: {}
+    dp_modifier: 3000
+    summary: "[Inherited][Your Turn] While this Digimon has [Beelzemon] in its name, it gets +3000 DP"

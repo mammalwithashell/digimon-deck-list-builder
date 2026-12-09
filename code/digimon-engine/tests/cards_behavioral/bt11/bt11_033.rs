@@ -93,6 +93,8 @@ fn fire_effect_add_to_hand(r: &mut DebugRunner, player: PlayerId) {
         TriggerSource::HandGained {
             player,
             effect_initiated: true,
+            cause_is_digimon: false,
+            cause_effect: None,
         },
     );
     r.game.drain_effect_queue();
@@ -567,6 +569,8 @@ fn bt11_033_counts_hand_at_resolution_and_zero_gain_consumes_opt() {
         TriggerSource::HandGained {
             player: 1,
             effect_initiated: true,
+            cause_is_digimon: false,
+            cause_effect: None,
         },
     );
     set_hand_size(&mut r, 1, 8);

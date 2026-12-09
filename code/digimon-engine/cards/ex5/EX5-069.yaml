@@ -1,0 +1,113 @@
+# EX5-069 Biting Crush — Option, Purple, Cost 8.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX5-069.md):
+#   [Main] By trashing 1 card in your hand, delete 1 of your opponent's level 6
+#     or lower Digimon. If this effect trashed a card with the [Seven Great
+#     Demon Lords] trait, place this card in the battle area.
+#   [All Turns] When an effect plays an opponent's Digimon, ＜Delay＞.
+#     ・You may play 1 [Leviamon] from your trash without paying the cost.
+#   [Security] Activate this card's [Main] effect.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX5/Purple/EX5_069.cs
+
+card: EX5-069
+name: "Biting Crush"
+kind: option
+color: [purple]
+cost: 8
+
+effects:
+  - text: "[Main] By trashing 1 card in your hand, delete 1 of your opponent's level 6 or lower Digimon. If this effect trashed a card with the [Seven Great Demon Lords] trait, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] By trashing 1 hand card, delete 1 opponent Lv.6 or lower Digimon; if a [Seven Great Demon Lords] card was trashed, place this card in the battle area"
+    process:
+      - select_hand:
+          of: you
+          optional: true
+          cost: true
+          bind_as: discarded
+          filter: {}
+          prompt: "Trash 1 card in your hand to delete 1 of your opponent's level 6 or lower Digimon"
+      - trash_from_hand_by_index: { of: you, hand_index: discarded }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+              level_lte: 6
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 6
+                prompt: "Delete 1 of your opponent's level 6 or lower Digimon"
+            - delete_permanent: { target: victim }
+      - if:
+          condition:
+            trashed_hand_card_matching:
+              trait_has: "Seven Great Demon Lords"
+          then:
+            - place_self_as_delay_option: {}
+
+  - text: "[All Turns] When an effect plays an opponent's Digimon, ＜Delay＞. ・You may play 1 [Leviamon] from your trash without paying the cost."
+    kind: delay
+    trigger: on_any_digimon_played
+    active_when:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+        - event_is_effect_initiated: true
+    summary: "[All Turns]<Delay> When an effect plays an opponent's Digimon, you may play 1 [Leviamon] from your trash without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: levi_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Leviamon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Leviamon] from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: levi_pick }
+
+  - text: "[Security] Activate this card's [Main] effect."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effect"
+    process:
+      - select_hand:
+          of: you
+          optional: true
+          cost: true
+          bind_as: discarded
+          filter: {}
+          prompt: "Trash 1 card in your hand to delete 1 of your opponent's level 6 or lower Digimon"
+      - trash_from_hand_by_index: { of: you, hand_index: discarded }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+              level_lte: 6
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 6
+                prompt: "Delete 1 of your opponent's level 6 or lower Digimon"
+            - delete_permanent: { target: victim }
+      - if:
+          condition:
+            trashed_hand_card_matching:
+              trait_has: "Seven Great Demon Lords"
+          then:
+            - place_self_as_delay_option: {}

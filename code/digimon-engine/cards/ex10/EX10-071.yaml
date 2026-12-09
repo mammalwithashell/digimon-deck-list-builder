@@ -1,0 +1,108 @@
+# EX10-071 Paradise Lost — Option, Purple/Yellow, Cost 2.
+# Traits: Seven Great Demon Lords.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-071.md):
+#   While you have a Digimon with [Lucemon] in its name on the field, you can
+#     ignore this card's color requirements.
+#   [Trash] [End of Your Turn] If you have a Digimon with [Lucemon] in its
+#     name, by returning this card to the bottom of the deck, trash your top
+#     security card and 1 of your Digimon attacks without suspending.
+#   [Main] Until your opponent's turn ends, 1 of your Digimon with [Lucemon]
+#     in its name gains ＜Raid＞, ＜Piercing＞, ＜Blocker＞ and +3000 DP.
+#   [Security] You may play 1 [Lucemon] from your trash without paying the
+#     cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_071.cs
+
+card: EX10-071
+name: "Paradise Lost"
+kind: option
+color: [purple, yellow]
+cost: 2
+traits: [Seven Great Demon Lords]
+
+use_requirement:
+  any_field_permanent:
+    of: you
+    kind: digimon
+    name_contains: Lucemon
+
+effects:
+  - text: "[Trash] [End of Your Turn] If you have a Digimon with [Lucemon] in its name, by returning this card to the bottom of the deck, trash your top security card and 1 of your Digimon attacks without suspending."
+    scope: trash
+    when: end_of_your_turn
+    optional: true
+    outer_prompt: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        name_contains: Lucemon
+    summary: "[Trash][End of Your Turn] If you have a [Lucemon]-name Digimon, by returning this card to deck bottom, trash your top security and 1 of your Digimon attacks without suspending"
+    process:
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: self
+      - trash_top_security: { of: you }
+      - select_own_permanent:
+          optional: false
+          bind_as: attacker
+          filter:
+            all_of:
+              - kind: digimon
+              - can_attack: { targets: any, without_suspending: true }
+          prompt: "Choose 1 of your Digimon to attack without suspending"
+      - if:
+          condition: { binding_present: attacker }
+          then:
+            - force_attack:
+                attacker: attacker
+                targets: any
+                without_suspending: true
+                prompt: "Attack without suspending"
+
+  - text: "[Main] Until your opponent's turn ends, 1 of your Digimon with [Lucemon] in its name gains ＜Raid＞, ＜Piercing＞, ＜Blocker＞ and +3000 DP."
+    when: main_from_hand
+    summary: "[Main] Until opponent's turn ends, 1 of your [Lucemon]-name Digimon gains <Raid>, <Piercing>, <Blocker>, and +3000 DP"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: target
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Lucemon
+          prompt: "Choose 1 of your Digimon with [Lucemon] in its name to gain <Raid>, <Piercing>, <Blocker>, and +3000 DP"
+      - grant_keyword:
+          target: target
+          keyword: Raid
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: target
+          keyword: Piercing
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: target
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+      - add_dp_modifier:
+          target: target
+          value: 3000
+          expiry: end_of_opponents_turn
+
+  - text: "[Security] You may play 1 [Lucemon] from your trash without paying the cost."
+    when: on_security
+    optional: true
+    summary: "[Security] You may play 1 [Lucemon] from your trash without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: lucemon_pick
+          optional: true
+          filter:
+            all_of:
+              - name_is: Lucemon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Lucemon] from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: lucemon_pick }

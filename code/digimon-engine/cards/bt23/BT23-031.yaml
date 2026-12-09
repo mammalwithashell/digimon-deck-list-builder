@@ -1,0 +1,72 @@
+# BT23-031 Angewomon — Digimon, Lv.5, Yellow, DP 6000, Cost 7.
+# Traits: Archangel, CS. Form: Ultimate. Attribute: Vaccine.
+# Evo costs: Yellow Lv.4 / cost 3; Purple Lv.4 / cost 3; Lv.4 w/[CS] trait / cost 3.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-031.md):
+#   When this card would be played from the hand, if you have [LadyDevimon] or
+#   [Mirei Mikagura], reduce the play cost by 3.
+#   [On Play] [When Digivolving] Add your top security card to the hand. Then,
+#   if you have 3 or fewer security cards, <Recovery +1 (Deck)>.
+#
+# Inherited effect:
+#   <Alliance>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Yellow/BT23_031.cs
+
+card: BT23-031
+name: Angewomon
+kind: digimon
+level: 5
+color: [yellow]
+cost: 7
+dp: 6000
+traits: [Archangel, CS]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "When this card would be played from the hand, if you have [LadyDevimon] or [Mirei Mikagura], reduce the play cost by 3."
+    kind: cost_reduction
+    when_playing_this: true
+    active_when:
+      all_of:
+        - cost_target_from_hand: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            any_of:
+              - name_is: "LadyDevimon"
+              - name_is: "Mirei Mikagura"
+    amount: 3
+    summary: "When played from hand, if you have [LadyDevimon] or [Mirei Mikagura], reduce play cost by 3"
+
+  - text: "[On Play] [When Digivolving] Add your top security card to the hand. Then, if you have 3 or fewer security cards, ＜Recovery +1 (Deck)＞."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Add top security card to hand; then if 3 or fewer security, <Recovery +1 (Deck)>"
+    process:
+      - add_top_security_to_hand: { of: you }
+      - if:
+          condition: { security_count_lte: 3 }
+          then:
+            - recover: { of: you, count: 1 }
+
+  - text: "＜Alliance＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Alliance
+    summary: "[Inherited] <Alliance>"

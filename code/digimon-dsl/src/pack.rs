@@ -79,7 +79,17 @@ use std::collections::BTreeSet;
 // 0.43.0 adds `event_target_materials_count_lte`, `CompiledAttackTargetSpec::DigimonFewerSources`,
 // and `can_attack_unsuspended` on `MayAttackNow`/`ForceAttack`. Rebuild packs;
 // bincode layouts differ.
-pub const PACK_FORMAT_VERSION: &str = "0.47.0";
+// 0.50.0 adds Batch-2B-1 replay-parity steps/predicates/declarative fields
+// (Succession.all_matching, Delay.main_places_in_battle_area, CostReduction
+// bonus_condition/bonus_amount, SelectOpponentSources.include_tamers,
+// ReturnSelfFromTrashToDeck, TrashSelfFromSecurityAndCancelReplacement,
+// TrashBreedingSelfAndCancelReplacement, TrashHandList, EffectTrashedHandCount,
+// self_source_distinct_names_gte, event_cause_is_digimon).
+// 0.51.0 adds Batch-2B-2 replay-parity primitives: ZoneCardZone::SelfMaterials,
+// SelectZoneCards.exact_level_sum, MoveBreedingSelfAndCancelAllMatchingLeaves,
+// ScheduleDeleteAllPlayedAtTurnEnd, GrantKeywordToAllPlayed, PerSelectedCardsRemaining,
+// is_cost_target_permanent, source_in_breeding.
+pub const PACK_FORMAT_VERSION: &str = "0.51.0";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CardPack {
@@ -112,6 +122,7 @@ pub struct CardPackEnrichment {
     pub digixros_aliases: Vec<String>,
     pub also_treated_as: Vec<String>,
     pub alt_paths: Vec<CompiledAltPath>,
+    pub arts_dna_digivolve: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -218,10 +229,17 @@ impl CardPack {
                 has_raw_declarative: card_has_raw_declarative(card),
                 max_copies_override: card.deck_rule.as_ref().map(|r| r.max_copies),
             });
+            let arts_dna_digivolve = card.dual.as_ref().is_some_and(|dual| {
+                dual.option
+                    .keywords
+                    .iter()
+                    .any(|kw| kw == "ArtsDnaDigivolve")
+            });
             if card.ace_overflow.is_some()
                 || !card.digixros_aliases.is_empty()
                 || !card.also_treated_as.is_empty()
                 || !card.alt_paths.is_empty()
+                || arts_dna_digivolve
             {
                 enrichments.push(CardPackEnrichment {
                     card_id: card.card.clone(),
@@ -229,6 +247,7 @@ impl CardPack {
                     digixros_aliases: card.digixros_aliases.clone(),
                     also_treated_as: card.also_treated_as.clone(),
                     alt_paths: card.alt_paths.clone(),
+                    arts_dna_digivolve,
                 });
             }
         }
@@ -548,7 +567,8 @@ fn collect_step_raw_rust_fns(step: &CompiledStep, names: &mut BTreeSet<String>) 
         CompiledStep::DeleteAllPermanents { over, .. } | CompiledStep::ReturnAllToHand {over,..} | CompiledStep::ReturnAllToDeck {over,..} => {
             collect_predicate_raw_rust_fns(over, names);
         }
-        CompiledStep::ForEachRemaining {body,..}
+        CompiledStep::ForEachRemaining { body, .. }
+        | CompiledStep::PerSelectedCardsRemaining { body, .. }
         | CompiledStep::PerSelected { body, .. }
         | CompiledStep::ScheduleDelayed { body, .. }
         | CompiledStep::AsSelectingPlayer { body, .. } => {
@@ -612,6 +632,8 @@ fn collect_predicate_raw_rust_fns(predicate: &CompiledPredicate, names: &mut BTr
         &predicate.total_security_count_eq,
         &predicate.face_up_security_count_lte,
         &predicate.face_up_security_count_gte,
+        &predicate.opponent_face_up_security_count_lte,
+        &predicate.opponent_face_up_security_count_gte,
         &predicate.effect_deleted_opponent_digimon_dp_gte,
     ]
     .into_iter()
@@ -682,6 +704,9 @@ fn collect_predicate_raw_rust_fns(predicate: &CompiledPredicate, names: &mut BTr
     if let Some(not) = &predicate.not {
         collect_predicate_raw_rust_fns(not, names);
     }
+    if let Some(inner) = &predicate.event_target_had_source_matching {
+        collect_predicate_raw_rust_fns(inner, names);
+    }
 }
 
 fn collect_formula_raw_rust_fns(formula: &CompiledFormula, names: &mut BTreeSet<String>) {
@@ -716,7 +741,8 @@ fn collect_formula_raw_rust_fns(formula: &CompiledFormula, names: &mut BTreeSet<
         | CompiledFormula::AggregateScoped { .. }
         | CompiledFormula::BindingDp(_)
         | CompiledFormula::BindingPlayCost(_)
-        | CompiledFormula::BindingValue(_) => {}
+        | CompiledFormula::BindingValue(_)
+        | CompiledFormula::LastDeletedDp => {}
     }
 }
 
@@ -891,6 +917,8 @@ mod tests {
                     optional: false,
                     once_per_turn: false,
                     amount: None,
+                    bonus_condition: None,
+                    bonus_amount: None,
                     amount_fn: Some(CompiledFormula::Max(vec![
                         CompiledFormula::RawRust("formula_fn".into()),
                         CompiledFormula::BasePerDelta {

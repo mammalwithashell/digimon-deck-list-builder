@@ -13,7 +13,7 @@ fn steps(kind:u8,seat:u8)->Vec<CompiledStep>{
   5=>CompiledStep::PaidDeletionPreventionFinalize{receipt:7,payer:(seat,7,7)},
   6=>CompiledStep::PaidDeletionBatchPreventionFinalize{receipt:7,payer:(seat,7,7),members:vec![],
    filter:CompiledPredicate::default(),protect_all:false,cause:CompiledReplacementCause::Cost,cause_player:Some(seat)},
-  7=>CompiledStep::SecurityPlayFinalize{receipt:7,player:seat,card:7},
+  7=>CompiledStep::SecurityPlayFinalize{receipt:7,player:seat,card:7,bind_as:None},
   _=>CompiledStep::SourcePlayFinalize{receipt:7,card:7,bind_as:None},
  };
  vec![step,CompiledStep::GainMemory(9)]

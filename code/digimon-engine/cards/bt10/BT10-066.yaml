@@ -1,0 +1,151 @@
+# BT10-066 DarkKnightmon — Digimon, Lv.5, Black, DP 7000, Cost 8.
+# Traits: Dark Knight, Twilight. Form: Ultimate. Attribute: Virus.
+# Standard digivolve (authoritative Bandai DB bundle data/card_bundles/BT10-066.md):
+#   Black Lv.4 / cost 4; Black Lv.5 / cost 4.
+# Special Play Condition:
+#   DigiXros -2: [SkullKnightmon] × [DeadlyAxemon]
+#
+# Printed text (official Bandai DB):
+#   [On Play] ＜De-Digivolve 1＞ 1 of your opponent's Digimon. Then, if
+#     DigiXrosing with 2 cards, delete 1 of your opponent's Digimon with a play
+#     cost of 5 or less.
+#   [All Turns] When this Digimon would be deleted, by returning 1 level 4 or
+#     lower black Digimon card from this Digimon's digivolution cards to its
+#     owner's hand, you may play 1 [SkullKnightmon] or [DeadlyAxemon] from this
+#     Digimon's digivolution cards without paying its play cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT10/Black/BT10_066.cs
+
+card: BT10-066
+name: DarkKnightmon
+kind: digimon
+level: 5
+color: [black]
+cost: 8
+dp: 7000
+traits: [Dark Knight, Twilight]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digixros
+    materials:
+      - filter: { kind: digimon, name_is: SkullKnightmon }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, name_is: DeadlyAxemon }
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 8
+
+effects:
+  - text: "[On Play] ＜De-Digivolve 1＞ 1 of your opponent's Digimon. Then, if DigiXrosing with 2 cards, delete 1 of your opponent's Digimon with a play cost of 5 or less."
+    when: on_play
+    summary: "[On Play] <De-Digivolve 1> 1 opponent Digimon; then if DigiXrosing with 2 cards, delete 1 opponent Digimon with play cost 5 or less"
+    process:
+      # Evaluate `digixros_count_gte: 2` before `<De-Digivolve 1>`'s selection
+      # can park (so the pending DigiXros transaction is still live on the call
+      # stack), then run `<De-Digivolve 1>` first in both branches and follow
+      # with the cost <= 5 deletion only in the DigiXros-2 branch.
+      - if:
+          condition: { digixros_count_gte: 2 }
+          then:
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: digimon
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: dedigi_target
+                      filter: { kind: digimon }
+                      prompt: "<De-Digivolve 1> 1 of your opponent's Digimon"
+                  - de_digivolve:
+                      target: dedigi_target
+                      amount: 1
+                      stop_at_level: 3
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: digimon
+                    play_cost_lte: 5
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: victim
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - play_cost_lte: 5
+                      prompt: "Delete 1 of your opponent's Digimon with a play cost of 5 or less"
+                  - delete_permanent: { target: victim }
+          else:
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: digimon
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: dedigi_target
+                      filter: { kind: digimon }
+                      prompt: "<De-Digivolve 1> 1 of your opponent's Digimon"
+                  - de_digivolve:
+                      target: dedigi_target
+                      amount: 1
+                      stop_at_level: 3
+
+  - text: "[All Turns] When this Digimon would be deleted, by returning 1 level 4 or lower black Digimon card from this Digimon's digivolution cards to its owner's hand, you may play 1 [SkullKnightmon] or [DeadlyAxemon] from this Digimon's digivolution cards without paying its play cost."
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+    summary: "[All Turns] When this Digimon would be deleted, by returning 1 black Lv.4 or lower Digimon digivolution card to hand, you may play 1 [SkullKnightmon] or [DeadlyAxemon] from its digivolution cards without paying its play cost"
+    process:
+      - select_own_sources:
+          target: source
+          min: 1
+          max: 1
+          bind_as: returned_card
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: black
+              - level_lte: 4
+          prompt: "Return 1 level 4 or lower black Digimon card from this Digimon's digivolution cards to its owner's hand"
+      - return_selected_sources_to_hand: { source_refs: returned_card }
+      - select_own_sources:
+          target: source
+          min: 0
+          max: 1
+          bind_as: played_card
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_is: SkullKnightmon
+                  - name_is: DeadlyAxemon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [SkullKnightmon] or [DeadlyAxemon] from this Digimon's digivolution cards without paying its play cost"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: played_card
+              n: 1
+          then:
+            - play_selected_sources_free: { source_refs: played_card }

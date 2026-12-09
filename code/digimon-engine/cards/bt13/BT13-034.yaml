@@ -1,0 +1,78 @@
+# BT13-034 Kudamon — Digimon, Lv.3, Yellow, Cost 3, DP 1000.
+# Traits: Holy Beast. Form: Rookie. Attribute: Vaccine.
+# Digivolve: Yellow Lv.2 / Cost 0.
+#
+# Printed text (data/card_bundles/BT13-034.md — official Bandai DB):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 yellow Digimon card
+#   with the [Vaccine] trait and 1 yellow Tamer card among them to the hand.
+#   Place the rest at the bottom of the deck in any order.
+#   Inherited Effect:
+#   [When Attacking][Once Per Turn] If there're 6 or fewer total cards in both
+#   players' security stacks, 1 of your opponent's Digimon gets -2000 DP for
+#   the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT13/Yellow/BT13_034.cs
+
+card: BT13-034
+name: Kudamon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+form: Rookie
+attribute: Vaccine
+traits: [Holy Beast]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 yellow Digimon card with the [Vaccine] trait and 1 yellow Tamer card among them to the hand. Place the rest at the bottom of the deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 yellow [Vaccine] Digimon and 1 yellow Tamer to hand; bottom the rest in any order"
+    process:
+      - reveal_top_deck:
+          of: you
+          count: 3
+      - choose_from_reveal:
+          optional: false
+          of: you
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: yellow
+              - trait_has: Vaccine
+          destination: hand
+          prompt: "Add 1 yellow Digimon card with the [Vaccine] trait to your hand"
+      - choose_from_reveal:
+          optional: false
+          of: you
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: yellow
+          destination: hand
+          prompt: "Add 1 yellow Tamer card to your hand"
+      - order_remainder:
+          of: you
+          destinations: [deck_bottom]
+
+  - text: "[When Attacking][Once Per Turn] If there're 6 or fewer total cards in both players' security stacks, 1 of your opponent's Digimon gets -2000 DP for the turn."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition: { total_security_count_lte: 6 }
+    summary: "[Inherited][When Attacking][OPT] If total security <= 6, 1 opponent Digimon gets -2000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -2000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -2000
+          expiry: end_of_turn

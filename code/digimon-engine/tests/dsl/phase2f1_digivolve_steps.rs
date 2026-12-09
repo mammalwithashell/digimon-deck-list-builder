@@ -103,6 +103,7 @@ fn effect_initiated_digivolve_step_grows_target_stack_with_hand_card() {
         cost: CompiledCostDelta::Literal(0),
         ignore_requirements: true,
         ignore_level: false,
+        source_treated_as: None,
     };
 
     {

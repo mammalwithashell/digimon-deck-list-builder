@@ -576,7 +576,9 @@ impl Game {
                     traits_just_before: Vec::new(),
                     source_count_just_before: 0,
                     digisources_just_before: Vec::new(),
+                    keywords_just_before: Vec::new(),
                     is_token: false,
+                    battle_opponent_identity: None,
                 });
             }
         }
@@ -627,6 +629,52 @@ impl Game {
         // name, so "when a Digimon with [Sukamon] in its name is deleted"
         // observers see it. Without modifiers this is the top card's own names.
         let identity = perm.synth_identity(&self.card_data, &self.modifiers, handle);
+        let keywords_just_before: Vec<crate::enums::Keyword> = [
+            crate::enums::Keyword::Blocker,
+            crate::enums::Keyword::Rush,
+            crate::enums::Keyword::Jamming,
+            crate::enums::Keyword::Piercing,
+            crate::enums::Keyword::Reboot,
+            crate::enums::Keyword::Blitz,
+            crate::enums::Keyword::Raid,
+            crate::enums::Keyword::Alliance,
+            crate::enums::Keyword::Save,
+            crate::enums::Keyword::Fortitude,
+            crate::enums::Keyword::Overclock,
+            crate::enums::Keyword::Barrier,
+            crate::enums::Keyword::Partition,
+            crate::enums::Keyword::Vortex,
+            crate::enums::Keyword::Collision,
+            crate::enums::Keyword::Evade,
+            crate::enums::Keyword::Decode,
+            crate::enums::Keyword::ArmorPurge,
+            crate::enums::Keyword::Progress,
+            crate::enums::Keyword::Retaliation,
+            crate::enums::Keyword::Scapegoat,
+            crate::enums::Keyword::Execute,
+            crate::enums::Keyword::Iceclad,
+            crate::enums::Keyword::Guard,
+        ]
+        .into_iter()
+        .filter(|&kw| self.has_keyword(handle, kw))
+        .collect();
+        let cause = self
+            .observed_deletion_event_cause_for_controller(handle.player)
+            .unwrap_or(crate::trigger_context::EventCause::Rule);
+        let battle_opponent_identity = if cause == crate::trigger_context::EventCause::BattleDeletion
+        {
+            self.pending_battle_resolutions.last().and_then(|state| {
+                if state.defender.top_card == top_handle {
+                    Some((state.attacker.controller, state.attacker.battle_identity))
+                } else if state.attacker.top_card == top_handle {
+                    Some((state.defender.controller, state.defender.battle_identity))
+                } else {
+                    None
+                }
+            })
+        } else {
+            None
+        };
         Some(crate::trigger_context::DeletedObjectSnapshot {
             former_controller: handle.player,
             top_card: top_handle,
@@ -635,9 +683,7 @@ impl Game {
             traits: identity.traits.clone(),
             level: identity.level,
             dp: dp_now,
-            cause: self
-                .observed_deletion_event_cause_for_controller(handle.player)
-                .unwrap_or(crate::trigger_context::EventCause::Rule),
+            cause,
             dp_just_before: dp_now,
             level_just_before: identity.level,
             cost_just_before: Some(data.play_cost),
@@ -645,7 +691,9 @@ impl Game {
             traits_just_before: identity.traits.clone(),
             source_count_just_before: source_count,
             digisources_just_before: digisources,
+            keywords_just_before,
             is_token,
+            battle_opponent_identity,
         })
     }
 

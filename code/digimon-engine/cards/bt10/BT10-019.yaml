@@ -1,0 +1,90 @@
+card: BT10-019
+name: Greymon
+kind: digimon
+level: 4
+color: [blue]
+cost: 4
+dp: 4000
+traits: [Dinosaur, Blue Flare]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+
+effects:
+  - text: "[On Play] Reveal the top 4 cards of your deck. Add 2 cards with [Blue Flare] in their traits among them to your hand. Place the rest at the bottom of your deck in any order. If you have a [Kiriha Aonuma] in play, you may return 1 [MetalGreymon] from your trash to your hand instead."
+    when: on_play
+    summary: "[On Play] Reveal top 4, add 2 [Blue Flare] cards to hand, rest to bottom; if you have [Kiriha Aonuma], may return 1 [MetalGreymon] from trash to hand instead"
+    process:
+      - select_effect_choice:
+          bind_as: mode
+          labels:
+            - "Reveal the top 4 cards of your deck"
+            - "Return 1 [MetalGreymon] from your trash to your hand instead"
+          legal_when:
+            - count_gte:
+                filter: { of: you, zone: [deck] }
+                n: 1
+            - all_of:
+                - any_permanent:
+                    of: you
+                    zone: [battle_area]
+                    name_is: "Kiriha Aonuma"
+                - count_gte:
+                    filter:
+                      of: you
+                      zone: [trash]
+                      name_is: "MetalGreymon"
+                    n: 1
+          prompt: "Reveal the top 4 cards of your deck, or return 1 [MetalGreymon] from your trash to your hand instead?"
+      - if:
+          condition: { equals: [mode, 0] }
+          then:
+            - reveal_search:
+                of: you
+                count: 4
+                buckets:
+                  - filter: { trait_has: "Blue Flare" }
+                    to: hand
+                    max: 2
+                    optional: false
+                    prompt: "Add 2 cards with [Blue Flare] in their traits to your hand"
+                remainder: bottom
+      - if:
+          condition: { equals: [mode, 1] }
+          then:
+            - select_trash:
+                of: you
+                bind_as: mg_card
+                optional: false
+                filter: { name_is: "MetalGreymon" }
+                prompt: "Return 1 [MetalGreymon] from your trash to your hand"
+            - if:
+                condition: { binding_present: mg_card }
+                then:
+                  - add_to_hand_from_trash: { of: you, card: mg_card }
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "[When Attacking][Once Per Turn] If this Digimon has [Blue Flare] in its traits and your opponent has 2 or more Digimon in play, unsuspend this Digimon."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition:
+      all_of:
+        - source_permanent_trait_has: "Blue Flare"
+        - count_gte:
+            filter:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+            n: 2
+    summary: "Inherited [When Attacking][Once Per Turn] If this Digimon has [Blue Flare] and opponent has 2+ Digimon, unsuspend this Digimon"
+    process:
+      - unsuspend: { target: source }

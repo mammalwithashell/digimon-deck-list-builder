@@ -26,7 +26,11 @@ impl<'a> EffectReadContext<'a> {
     /// host-side `condition` / DSL `active_when` predicate inspect the linking
     /// card's traits ("when a [Social]/[Tool]/[Game] card would link...").
     pub fn would_link_subject_card(&self) -> Option<CardHandle> {
-        self.game.pending_digimon_link.as_ref().map(|p| p.card)
+        self.game
+            .pending_digimon_link
+            .as_ref()
+            .map(|p| p.card)
+            .or_else(|| self.game.pending_effect_link_would.as_ref().map(|p| p.resume.card))
     }
 }
 
@@ -38,7 +42,11 @@ impl<'a> EffectContext<'a> {
 
     /// See [`EffectReadContext::would_link_subject_card`].
     pub fn would_link_subject_card(&self) -> Option<CardHandle> {
-        self.game.pending_digimon_link.as_ref().map(|p| p.card)
+        self.game
+            .pending_digimon_link
+            .as_ref()
+            .map(|p| p.card)
+            .or_else(|| self.game.pending_effect_link_would.as_ref().map(|p| p.resume.card))
     }
 
     /// Reduce the cost of the link about to resolve in the active
@@ -52,6 +60,9 @@ impl<'a> EffectContext<'a> {
     /// any other link this turn. Returns `true` if a pending link was present.
     pub fn reduce_pending_link_cost(&mut self, n: u16) -> bool {
         if let Some(p) = self.game.pending_digimon_link.as_mut() {
+            p.cost = p.cost.saturating_sub(n);
+            true
+        } else if let Some(p) = self.game.pending_effect_link_would.as_mut() {
             p.cost = p.cost.saturating_sub(n);
             true
         } else {

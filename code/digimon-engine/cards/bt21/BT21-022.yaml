@@ -1,0 +1,86 @@
+# Official Bandai DB (data/card_bundles/BT21-022.md) + DCGO BT21/Red/BT21_022.cs.
+card: BT21-022
+name: Canoweissmon
+kind: digimon
+level: 5
+color: [red]
+cost: 7
+dp: 7000
+traits: [Sky Dragon]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, in_text_contains: Gammamon }
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] By placing 1 Digimon card with [Gammamon] in its text from your hand as this Digimon's bottom digivolution card, delete 1 of your opponent's Digimon with 7000 DP or less."
+    when: [on_play, when_digivolving]
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          kind: digimon
+          in_text_contains: Gammamon
+        n: 1
+    summary: "[On Play][When Digivolving] By placing 1 [Gammamon]-text Digimon from hand as bottom source, delete 1 opponent Digimon with 7000 DP or less"
+    process:
+      - select_hand:
+          of: you
+          bind_as: placed_card
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - in_text_contains: Gammamon
+          prompt: "Place 1 Digimon card with [Gammamon] in its text from your hand as this Digimon's bottom digivolution card"
+      - place_as_bottom_source:
+          source: placed_card
+          target: source
+      - select_opponent_permanent:
+          optional: false
+          bind_as: delete_target
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: 7000
+          prompt: "Delete 1 of your opponent's Digimon with 7000 DP or less"
+      - delete_permanent: { target: delete_target }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon with [Gammamon] in its text would leave the battle area by your opponent's effects, by trashing 3 Digimon cards from its digivolution cards, it doesn't leave."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - replacement_source_is_opponent: true
+        - none_of:
+            - replacement_cause: battle
+        - in_text_contains: Gammamon
+        - self_source_count:
+            filter: { kind: digimon }
+            op: gte
+            value: 3
+    summary: "[Inherited][All Turns][OPT] When this [Gammamon]-text Digimon would leave by opponent's effects, trash 3 Digimon digivolution cards to prevent leaving"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: trashed_sources
+          min: 3
+          max: 3
+          filter: { kind: digimon }
+          prompt: "Trash 3 Digimon cards from this Digimon's digivolution cards to prevent it from leaving"
+      - trash_selected_sources:
+          source_refs: trashed_sources
+      - cancel_replacement: {}

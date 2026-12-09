@@ -1,0 +1,49 @@
+# Official Bandai DB (data/card_bundles/BT21-019.md) + DCGO BT21/Red/BT21_019.cs.
+card: BT21-019
+name: BetelGammamon
+kind: digimon
+level: 4
+color: [red]
+cost: 5
+dp: 6000
+traits: [Dragonkin]
+form: Champion
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, name_is: Gammamon }
+    cost: 2
+
+effects:
+  - text: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Hiro Amanokawa] from your hand without paying the cost."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_lte:
+        filter: { of: you, zone: [battle_area], kind: tamer }
+        n: 1
+    summary: "[When Digivolving] If you have 1 or fewer Tamers, may play 1 [Hiro Amanokawa] from hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: pick
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - name_is: "Hiro Amanokawa"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Hiro Amanokawa] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: pick }
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Your Turn] This Digimon gets +2000 DP"

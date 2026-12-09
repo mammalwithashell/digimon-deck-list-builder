@@ -1,0 +1,99 @@
+# BT23-048 Gotsumon — Digimon, Lv.3, Black/Red, DP 1000, Cost 3.
+# Traits: Rock, Hudie, CS. Form: Rookie. Attribute: Data.
+# Evo costs: Black Lv.2 / cost 1; Red Lv.2 / cost 1; Lv.2 w/[CS] trait / cost 0.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-048.md):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with the [Hudie]
+#   trait and 1 Tamer card or Option card with the [CS] trait among them to the
+#   hand. Return the rest to the bottom of the deck.
+#
+# Inherited effect:
+#   [When Attacking] [Once Per Turn] You may play 1 play cost 5 or lower Digimon
+#   card with the [Hudie] trait from your hand without paying the cost. The
+#   Digimon this effect played can't digivolve and is deleted at the end of your
+#   opponent's turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Black/BT23_048.cs
+
+card: BT23-048
+name: Gotsumon
+kind: digimon
+level: 3
+color: [black, red]
+cost: 3
+dp: 1000
+traits: [Rock, Hudie, CS]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 1
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 2
+        - trait_has: CS
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with the [Hudie] trait and 1 Tamer card or Option card with the [CS] trait among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 [Hudie] trait card and 1 [CS] trait Tamer or Option card to hand; rest to bottom"
+    process:
+      - reveal_search:
+          of: you
+          count: 3
+          buckets:
+            - optional: false
+              filter: { trait_has: Hudie }
+              to: hand
+              max: 1
+              prompt: "Add 1 card with the [Hudie] trait to the hand"
+            - optional: false
+              filter:
+                all_of:
+                  - trait_has: CS
+                  - any_of:
+                      - kind: tamer
+                      - kind: option
+              to: hand
+              max: 1
+              prompt: "Add 1 Tamer card or Option card with the [CS] trait to the hand"
+          remainder: bottom
+
+  - text: "[When Attacking] [Once Per Turn] You may play 1 play cost 5 or lower Digimon card with the [Hudie] trait from your hand without paying the cost. The Digimon this effect played can't digivolve and is deleted at the end of your opponent's turn."
+    scope: inherited
+    when: when_attacking
+    optional: true
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][OPT] You may free-play a play cost 5 or lower [Hudie] Digimon from hand; it can't digivolve and is deleted at end of opponent's turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: hudie_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hudie
+              - play_cost_lte: 5
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 play cost 5 or lower [Hudie] Digimon from your hand without paying the cost"
+      - play_from_hand_free:
+          of: you
+          hand_index: hudie_pick
+          bind_as: hudie_played
+      - add_modifier:
+          target: hudie_played
+          modifier: CannotDigivolve
+          value: 0
+          expiry: end_of_opponents_turn
+      - schedule_delete_played_at_turn_end:
+          binding: hudie_played
+          at: opponents_turn

@@ -632,6 +632,8 @@ pub enum TriggerSource {
     HandGained {
         player: PlayerId,
         effect_initiated: bool,
+        cause_is_digimon: bool,
+        cause_effect: Option<crate::trigger_context::EffectAttribution>,
     },
     /// Observer timing fired after a persistent Option is placed. Delay and
     /// Training Options have a standalone permanent; Link Options instead

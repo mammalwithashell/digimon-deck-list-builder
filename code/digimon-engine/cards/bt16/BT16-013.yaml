@@ -1,0 +1,93 @@
+# BT16-013 Valkyrimon — Digimon, Lv.6, Red/Yellow, Cost 7, DP 12000.
+# Traits: Warrior. Form: Mega. Attribute: Free.
+# Digivolve: Red Lv.5 / Cost 4, Yellow Lv.5 / Cost 4.
+# Special digivolve: [Digivolve] [Silphymon]: Cost 3.
+# Ace Overflow <-4>.
+#
+# Printed text (data/card_bundles/BT16-013.md — official Bandai DB):
+#   {Hand} [Counter] <Blast Digivolve>
+#   [On Play][When Digivolving] All of your opponent's Digimon get -5000 DP for
+#   the turn.
+#   [All Turns][Once Per Turn] When a card is removed from a security stack,
+#   delete 1 of your opponent's 8000 DP or lower Digimon. If this effect didn't
+#   delete, this Digimon gains <Security A. +1> until the end of your turn.
+#   Special Rule: <Overflow (-4)>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Red/BT16_013.cs
+
+card: BT16-013
+name: Valkyrimon
+kind: digimon
+level: 6
+color: [red, yellow]
+cost: 7
+dp: 12000
+form: Mega
+attribute: Free
+traits: [Warrior]
+ace_overflow: -4
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { name_is: Silphymon }
+    cost: 3
+  - kind: burst_digivolve
+    marker: true
+    cost: 0
+
+effects:
+  - text: "{Hand} [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+
+  - text: "[On Play] [When Digivolving] All of your opponent's Digimon get -5000 DP for the turn."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] All opponent Digimon get -5000 DP for the turn"
+    process:
+      - add_modifier:
+          continuous: true
+          target: { of: opponent, kind: digimon }
+          modifier: ChangeDp
+          value: -5000
+          expiry: end_of_turn
+
+  - text: "[All Turns] [Once Per Turn] When a card is removed from a security stack, delete 1 of your opponent's 8000 DP or lower Digimon. If this effect didn't delete, this Digimon gains ＜Security A. +1＞ until the end of your turn."
+    when: [on_own_security_removed, on_opponent_security_removed]
+    once_per_turn: true
+    active_when: { all_turns: true }
+    summary: "[All Turns][OPT] When security is removed, delete 1 opponent Digimon <=8000 DP; if none deleted, gain <Security A. +1> until end of your turn"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+              dp_lte: 8000
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - dp_lte: 8000
+                prompt: "Delete 1 of your opponent's 8000 DP or lower Digimon"
+            - if:
+                condition: { binding_present: victim }
+                then:
+                  - delete_permanent: { target: victim }
+      - if:
+          condition: { effect_deleted_any_opponent_digimon: false }
+          then:
+            - grant_keyword:
+                target: source
+                keyword: SecurityAttackPlus
+                value: 1
+                expiry: end_of_your_turn

@@ -1,0 +1,72 @@
+# BT18-049 Zephyrmon — Digimon, Lv.4, Green/Red, DP 7000, Cost 6.
+# Form: Hybrid. Attribute: Variable. Traits: Birdkin.
+# Digivolve circles (official bundle + DCGO BT18_049.cs):
+#   Green/Red Lv.3: cost 4; Green/Red Tamer: cost 4;
+#   [Zoe Orimoto]: cost 3; [Kazemon]: cost 1.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-049.md):
+#   ＜Piercing＞
+#   [On Play] [When Digivolving] 1 of your Digimon gets +3000 DP until the end
+#     of your opponent's turn.
+# Inherited Effect:
+#   ＜Piercing＞ (When this Digimon attacks and deletes your opponent's Digimon
+#     in battle, it checks security before the attack ends.)
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Green/BT18_049.cs
+
+card: BT18-049
+name: Zephyrmon
+kind: digimon
+level: 4
+color: [green, red]
+cost: 6
+dp: 7000
+form: Hybrid
+attribute: Variable
+traits: [Birdkin]
+
+alt_paths:
+  - kind: digivolve
+    from:
+      all_of:
+        - kind: digimon
+        - level_eq: 3
+        - any_of: [{ color_is: green }, { color_is: red }]
+    cost: 4
+  - kind: digivolve
+    from:
+      kind: tamer
+      any_of: [{ color_is: green }, { color_is: red }]
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "Zoe Orimoto" }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: "Kazemon" }
+    cost: 1
+
+effects:
+  - text: "＜Piercing＞"
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - text: "[On Play] [When Digivolving] 1 of your Digimon gets +3000 DP until the end of your opponent's turn."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] 1 of your Digimon gets +3000 DP until end of opponent's turn"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your Digimon to get +3000 DP until the end of your opponent's turn"
+      - add_dp_modifier:
+          target: target
+          value: 3000
+          expiry: end_of_opponents_turn
+
+  - text: "＜Piercing＞ (When this Digimon attacks and deletes your opponent's Digimon in battle, it checks security before the attack ends.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "Inherited <Piercing>"

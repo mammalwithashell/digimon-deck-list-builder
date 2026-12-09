@@ -1,0 +1,82 @@
+# EX6-008 ZubaEagermon — Digimon, Lv.4, Red, Cost 5, 4000 DP.
+# Traits: Weapon, Legend-Arms. Form: Champion. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-008.md):
+#   Digivolve: Red Lv.3 / cost 2; [Digivolve] Lv.3 w/[Legend-Arms] trait: Cost 2.
+#   {Hand} [Main] By paying 1 cost and placing this card as 1 of your
+#     [Legend-Arms] trait or 1 of your level 4 Digimon's bottom digivolution
+#     card, that Digimon gets +4000 DP for the turn.
+#   [Your Turn] [Once Per Turn] When an effect adds to this Digimon's
+#     digivolution cards, this Digimon gains <Raid> and <Piercing> for the turn.
+#   Inherited: [Your Turn] This Digimon gets +2000 DP.
+
+card: EX6-008
+name: ZubaEagermon
+kind: digimon
+level: 4
+color: [red]
+cost: 5
+dp: 4000
+traits: [Weapon, Legend-Arms]
+form: Champion
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, level_eq: 3, trait_has: "Legend-Arms" }
+    cost: 2
+
+effects:
+  - text: "{Hand} [Main] By paying 1 cost and placing this card as 1 of your [Legend-Arms] trait or 1 of your level 4 Digimon's bottom digivolution card, that Digimon gets +4000 DP for the turn."
+    when: main_from_hand
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - level_eq: 4
+              - trait_has: "Legend-Arms"
+    summary: "[Hand][Main] Pay 1 and place this card under a Lv.4 or [Legend-Arms] Digimon for +4000 DP for the turn"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - level_eq: 4
+                  - trait_has: "Legend-Arms"
+          prompt: "Select 1 of your level 4 or [Legend-Arms] trait Digimon to place this card under"
+      - lose_memory: 1
+      - place_as_bottom_source:
+          source: self
+          target: host
+      - add_dp_modifier:
+          target: host
+          value: 4000
+          expiry: end_of_turn
+
+  - text: "[Your Turn] [Once Per Turn] When an effect adds to this Digimon's digivolution cards, this Digimon gains ＜Raid＞ and ＜Piercing＞ for the turn."
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_host_permanent_is_source: true
+    summary: "[Your Turn][Once Per Turn] When an effect adds to this Digimon's digivolution cards, gain <Raid> and <Piercing> for the turn"
+    process:
+      - grant_keyword: { target: source, keyword: Raid, expiry: end_of_turn }
+      - grant_keyword: { target: source, keyword: Piercing, expiry: end_of_turn }
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    kind: aura
+    scope: inherited
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "Inherited [Your Turn] This Digimon gets +2000 DP"

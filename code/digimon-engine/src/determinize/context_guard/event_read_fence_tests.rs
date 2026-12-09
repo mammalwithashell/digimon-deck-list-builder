@@ -451,6 +451,7 @@ fn compiled_source_step(own: bool, filter: digimon_dsl::compiled::CompiledPredic
     else { CompiledStep::SelectOpponentSources { target, filter,
         min: digimon_dsl::compiled::CompiledCountBound::Literal(min),
         max: digimon_dsl::compiled::CompiledCountBound::Literal(2), clamp_to_available: false,
+        include_tamers: false,
         bind_as: Some("picked_sources".into()), prompt: "Pick sources".into(), then } }
 }
 

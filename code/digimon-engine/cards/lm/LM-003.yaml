@@ -1,0 +1,58 @@
+# LM-003 TeslaJellymon — Digimon, Blue, Lv.4, cost 4, 4000 DP. Traits: Mollusk.
+# Form: Champion. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-003.md):
+#   [Digivolve] Blue Lv.3: Cost 2
+#   [When Attacking] By trashing 1 blue card in your hand, this Digimon can't be
+#     deleted in battle for the turn.
+#   Inherited Effect
+#   [When Attacking] If you have 7 or fewer cards in your hand, ＜Draw 1＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Blue/LM_003.cs
+
+card: LM-003
+name: TeslaJellymon
+kind: digimon
+level: 4
+color: [blue]
+cost: 4
+dp: 4000
+traits: [Mollusk]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+
+effects:
+  - text: "[When Attacking] By trashing 1 blue card in your hand, this Digimon can't be deleted in battle for the turn."
+    when: when_attacking
+    optional: true
+    summary: "[When Attacking] By trashing 1 blue card in your hand, this Digimon can't be deleted in battle for the turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter: { color_is: blue }
+          prompt: "By trashing 1 blue card in your hand, this Digimon can't be deleted in battle for the turn"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - add_modifier:
+          target: source
+          modifier: CannotBeDestroyedByBattle
+          value: 1
+          expiry: end_of_turn
+
+  - text: "[When Attacking] If you have 7 or fewer cards in your hand, ＜Draw 1＞."
+    scope: inherited
+    when: when_attacking
+    condition:
+      count_lte:
+        filter: { of: you, zone: [hand] }
+        n: 7
+    summary: "[Inherited][When Attacking] If you have 7 or fewer cards in your hand, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

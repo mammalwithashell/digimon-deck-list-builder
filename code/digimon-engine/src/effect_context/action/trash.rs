@@ -456,6 +456,13 @@ impl<'a> EffectContext<'a> {
     /// Token cards (`is_token == true`) are still pushed to trash; the
     /// caller's gate is responsible for any token-aware filtering.
     pub fn trash_card_source(&mut self, perm: PermanentHandle, card: CardHandle) -> bool {
+        // §15-15-5-1 / DCGO `ITrashDigivolutionCards` (CardController.cs:5279):
+        // a permanent unaffected by this effect (e.g. EX13-062 Craniamon's
+        // opponent-effect immunity or <Progress> while attacking) cannot have
+        // its digivolution cards trashed by it.
+        if !self.can_affect_permanent(perm) {
+            return false;
+        }
         // G-ENGINE-STACKED-CARD-RETURN-PROTECTION: stacked-card trash
         // protection (DCGO `TrashDigivolutionCards` checks
         // `ImmuneFromStackTrashing` before any removal).
@@ -511,6 +518,9 @@ impl<'a> EffectContext<'a> {
     /// source-trash event, so each observer triggers once and only after the
     /// whole trash (§15-5-2, §15-8-3-2).
     pub fn trash_all_sources(&mut self, target: PermanentHandle) -> bool {
+        if !self.can_affect_permanent(target) {
+            return false;
+        }
         if self.player != target.player && self.stack_trash_blocked(target) {
             return false;
         }

@@ -1,0 +1,127 @@
+# BT19-025 MetalGreymon — Digimon, Lv.5, Blue/Black, DP 7000, Cost 7.
+# Traits: Cyborg, Blue Flare. Form: Ultimate. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-025.md):
+#   Blue Lv.4 / cost 4; Black Lv.4 / cost 4.
+# Special Play Condition:
+#   DigiXros -2: Blue [Greymon] x [MailBirdramon]
+#
+# Printed text (official):
+#   <Material Save 2>
+#   [On Play] This Digimon gains <Rush> for the turn.
+#   [When Attacking] <De-Digivolve 1> 1 of your opponent's Digimon. Then, this
+#   Digimon may digivolve into a [Blue Flare] trait Digimon card under your
+#   Tamers without paying the cost.
+# Inherited Effect:
+#   [End of Attack] [Once Per Turn] You may play 1 level 4 or lower Digimon
+#   card with the [Blue Flare] trait from under your Tamers without paying the
+#   cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Blue/BT19_025.cs
+
+card: BT19-025
+name: MetalGreymon
+kind: digimon
+level: 5
+color: [blue, black]
+cost: 7
+dp: 7000
+traits: [Cyborg, Blue Flare]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digixros
+    materials:
+      - filter:
+          all_of:
+            - kind: digimon
+            - color_is: blue
+            - name_is: "Greymon"
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter:
+          all_of:
+            - kind: digimon
+            - name_is: "MailBirdramon"
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 7
+
+effects:
+  - text: "＜Material Save 2＞"
+    kind: grant_keyword
+    keyword: MaterialSave
+    value: 2
+    summary: "<Material Save 2>"
+
+  - text: "[On Play] This Digimon gains ＜Rush＞ for the turn."
+    when: on_play
+    summary: "[On Play] This Digimon gains <Rush> for the turn"
+    process:
+      - grant_keyword:
+          target: source
+          keyword: Rush
+          expiry: end_of_turn
+
+  - text: "[When Attacking] ＜De-Digivolve 1＞ 1 of your opponent's Digimon. Then, this Digimon may digivolve into a [Blue Flare] trait Digimon card under your Tamers without paying the cost."
+    when: when_attacking
+    summary: "[When Attacking] <De-Digivolve 1> 1 opponent Digimon; then may digivolve into a [Blue Flare] Digimon under your Tamers free"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: dedigi_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to <De-Digivolve 1>"
+      - de_digivolve:
+          target: dedigi_target
+          amount: 1
+          stop_at_level: 3
+      - select_under_tamer_sources:
+          min: 0
+          max: 1
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Blue Flare"
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: free
+          bind_as: evo_source
+          prompt: "You may digivolve into a [Blue Flare] trait Digimon card under your Tamers without paying the cost"
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                source: evo_source
+                cost: free
+
+  - text: "[End of Attack] [Once Per Turn] You may play 1 level 4 or lower Digimon card with the [Blue Flare] trait from under your Tamers without paying the cost."
+    scope: inherited
+    when: end_of_attack
+    once_per_turn: true
+    summary: "[Inherited][End of Attack][Once Per Turn] May play 1 Lv.4 or lower [Blue Flare] Digimon from under your Tamers free"
+    process:
+      - select_under_tamer_sources:
+          min: 0
+          max: 1
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: "Blue Flare"
+              - can_play_from_effect_without_cost: true
+          bind_as: play_source
+          prompt: "You may play 1 level 4 or lower [Blue Flare] trait Digimon card from under your Tamers without paying the cost"
+          then:
+            - play_under_tamer_source:
+                source_refs: play_source
+                cost_delta: free
+      - if:
+          condition: { binding_absent: play_source }
+          then:
+            - refund_opt: {}

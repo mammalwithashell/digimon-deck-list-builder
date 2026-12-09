@@ -1,0 +1,91 @@
+# BT9-102 Attack of the Heavy Mobile Digimon! — Option, Black, Cost 0.
+#
+# Printed text (data/cards.json; DCGO BT9_102.cs cross-checked):
+#   [Main] You may trash 1 card with the [Cyborg] or [Machine] trait from your
+#   hand to have all of your level 6 Digimon with the [Machine] trait gain
+#   <Rush> (This Digimon can attack the turn it comes into play.) and
+#   "[On Play] If this Digimon has a digivolution card, <Blitz>" for the turn.
+#   Security Effect [Security] You may trash 1 card with the [Cyborg] or
+#   [Machine] trait in your hand to delete 1 of your opponent's Digimon whose
+#   play cost less than or equal to the trashed card's play cost.
+
+card: BT9-102
+name: "Attack of the Heavy Mobile Digimon!"
+kind: option
+color: [black]
+cost: 0
+
+effects:
+  - text: '[Main] You may trash 1 card with the [Cyborg] or [Machine] trait from your hand to have all of your level 6 Digimon with the [Machine] trait gain ＜Rush＞ (This Digimon can attack the turn it comes into play.) and "[On Play] If this Digimon has a digivolution card, ＜Blitz＞"" for the turn.'
+    when: main_from_hand
+    summary: "[Main] May trash 1 [Cyborg]/[Machine] hand card so all your Lv.6 [Machine] Digimon gain <Rush> and '[On Play] If this Digimon has a digivolution card, <Blitz>' for the turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed
+          optional: true
+          cost: true
+          filter:
+            any_of:
+              - trait_has: Cyborg
+              - trait_has: Machine
+          prompt: "You may trash 1 card with the [Cyborg] or [Machine] trait from your hand"
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trashed }
+            - grant_keyword_continuous:
+                targets:
+                  of: you
+                  zone: [battle_area]
+                  all_of:
+                    - kind: digimon
+                    - level_eq: 6
+                    - trait_has: Machine
+                keyword: Rush
+                expiry: end_of_turn
+            - grant_triggered_effect:
+                dynamic: true
+                target:
+                  of: you
+                  zone: [battle_area]
+                  all_of:
+                    - kind: digimon
+                    - level_eq: 6
+                    - trait_has: Machine
+                timing: on_play
+                expiry: end_of_turn
+                body:
+                  - if:
+                      condition:
+                        self_source_count: { op: gte, value: 1 }
+                      then:
+                        - grant_keyword:
+                            target: carrier
+                            keyword: Blitz
+                            expiry: end_of_turn
+
+  - text: "[Security] You may trash 1 card with the [Cyborg] or [Machine] trait in your hand to delete 1 of your opponent's Digimon whose play cost less than or equal to the trashed card's play cost."
+    when: on_security
+    summary: "[Security] May trash 1 [Cyborg]/[Machine] hand card to delete 1 opponent Digimon with play cost <= the trashed card's play cost"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand]
+          bind_as: trashed
+          optional: true
+          cost: true
+          filter:
+            any_of:
+              - trait_has: Cyborg
+              - trait_has: Machine
+          prompt: "You may trash 1 card with the [Cyborg] or [Machine] trait in your hand"
+          then:
+            - trash_union_bound: { binding: trashed }
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - play_cost_lte: { formula: { binding_play_cost: trashed } }
+                prompt: "Delete 1 of your opponent's Digimon whose play cost is less than or equal to the trashed card's play cost"
+            - delete_permanent: { target: victim }

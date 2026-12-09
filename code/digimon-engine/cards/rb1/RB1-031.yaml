@@ -1,0 +1,123 @@
+# RB1-031 Arcturusmon — Digimon, Lv.6, Purple, DP 13000, Cost 13.
+# Traits: Dragonkin. Attribute: Virus. Form: Mega.
+# Digivolve: Purple Lv.5 / cost 5; [Digivolve] Lv.5 w/[Gammamon] in text: Cost 4.
+#
+# Printed text (data/cards.json; DCGO RB1_031.cs cross-checked):
+#   [When Digivolving] You may place 1 Digimon card with [Gammamon] in its text
+#   from your trash as this Digimon's bottom digivolution card. Then, you may
+#   delete 1 Digimon whose level is less than or equal to the number of cards
+#   in this Digimon's digivolution cards.
+#   [On Deletion] You may return 1 Digimon Card from your trash to your hand.
+#   Then, by trashing 1 [Siriusmon] from your hand, you may play 1 [Proximamon]
+#   from your hand without paying its cost.
+#   Inherited: [Your Turn] [Once Per Turn] When an opponent's Digimon is
+#   deleted, if this Digimon has [Gammamon] in its text, trash the top card of
+#   your opponent's security stack.
+
+card: RB1-031
+name: Arcturusmon
+kind: digimon
+level: 6
+color: [purple]
+cost: 13
+dp: 13000
+form: Mega
+attribute: Virus
+traits: [Dragonkin]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 5
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - in_text_contains: Gammamon
+    cost: 4
+
+effects:
+  - text: "[When Digivolving] You may place 1 Digimon card with [Gammamon] in its text from your trash as this Digimon's bottom digivolution card. Then, you may delete 1 Digimon whose level is less than or equal to the number of cards in this Digimon's digivolution cards."
+    when: when_digivolving
+    summary: "[When Digivolving] May place 1 [Gammamon]-text Digimon from trash as bottom source; then may delete 1 Digimon with level <= this Digimon's digivolution cards"
+    process:
+      - select_trash:
+          of: you
+          bind_as: placed
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - in_text_contains: Gammamon
+          prompt: "You may place 1 Digimon card with [Gammamon] in its text from your trash as this Digimon's bottom digivolution card"
+      - if:
+          condition: { binding_present: placed }
+          then:
+            - place_as_bottom_source:
+                source: placed
+                target: source
+      - select_any_permanent:
+          bind_as: victim
+          optional: true
+          continue_on_decline: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: { formula: { source_material_count: {} } }
+          prompt: "You may delete 1 Digimon whose level is less than or equal to the number of cards in this Digimon's digivolution cards"
+          then:
+            - delete_permanent: { target: victim }
+
+  - text: "[On Deletion] You may return 1 Digimon Card from your trash to your hand. Then, by trashing 1 [Siriusmon] from your hand, you may play 1 [Proximamon] from your hand without paying its cost."
+    when: on_deletion
+    summary: "[On Deletion] May return 1 Digimon card from trash to hand; then by trashing 1 [Siriusmon] from hand, may play 1 [Proximamon] from hand free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: returned_digimon
+          optional: true
+          filter: { kind: digimon }
+          prompt: "You may return 1 Digimon card from your trash to your hand"
+      - if:
+          condition: { binding_present: returned_digimon }
+          then:
+            - add_to_hand_from_trash: { of: you, card: returned_digimon }
+      - select_hand:
+          of: you
+          bind_as: siriusmon_cost
+          optional: true
+          cost: true
+          filter: { name_is: Siriusmon }
+          prompt: "By trashing 1 [Siriusmon] from your hand, you may play 1 [Proximamon] from your hand without paying its cost"
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: siriusmon_cost }
+            - select_hand:
+                of: you
+                bind_as: proximamon_pick
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: Proximamon
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 [Proximamon] from your hand without paying its cost"
+            - if:
+                condition: { binding_present: proximamon_pick }
+                then:
+                  - play_from_hand_free: { of: you, hand_index: proximamon_pick }
+
+  - text: "[Your Turn] [Once Per Turn] When an opponent's Digimon is deleted, if this Digimon has [Gammamon] in its text, trash the top card of your opponent's security stack."
+    scope: inherited
+    when: on_any_deletion
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    condition:
+      in_text_contains: Gammamon
+    summary: "[Inherited][Your Turn][Once Per Turn] When an opponent's Digimon is deleted, if this Digimon has [Gammamon] in its text, trash opponent's top security card"
+    process:
+      - trash_top_security: { of: opponent, count: 1 }

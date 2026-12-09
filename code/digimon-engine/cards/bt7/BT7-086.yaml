@@ -1,0 +1,60 @@
+# BT7-086 Tommy Himi — Tamer, Blue, Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-086.md):
+#   [Security] Play this card without paying its memory cost.
+#   [On Play] Trash 3 digivolution cards from the bottom of 1 of your
+#     opponent's Digimon.
+#   Inherited: [When Attacking][Once Per Turn] Until the end of your opponent's
+#     next turn, 1 of your opponent's Digimon with no digivolution cards can't
+#     attack or block.
+
+card: BT7-086
+name: Tommy Himi
+kind: tamer
+color: [blue]
+cost: 3
+
+effects:
+  - text: "[On Play] Trash 3 digivolution cards from the bottom of 1 of your opponent's Digimon."
+    when: on_play
+    summary: "[On Play] Trash 3 digivolution cards from the bottom of 1 of your opponent's Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to trash 3 digivolution cards from its bottom"
+      - trash_bottom_sources:
+          target: target
+          count: 3
+
+  - text: "[When Attacking][Once Per Turn] Until the end of your opponent's next turn, 1 of your opponent's Digimon with no digivolution cards can't attack or block."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][OPT] Until end of opponent's next turn, 1 opponent Digimon with no digivolution cards can't attack or block"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: frozen
+          filter:
+            all_of:
+              - kind: digimon
+              - stack_size_lte: 1
+          prompt: "Choose 1 of your opponent's Digimon with no digivolution cards — it can't attack or block until end of their next turn"
+      - add_modifier:
+          target: frozen
+          modifier: CannotAttack
+          value: 1
+          expiry: end_of_opponents_next_turn
+      - add_modifier:
+          target: frozen
+          modifier: CannotBlock
+          value: 1
+          expiry: end_of_opponents_next_turn
+
+  - text: "[Security] Play this card without paying its memory cost."
+    when: on_security
+    summary: "[Security] Play this card without paying its memory cost"
+    process:
+      - play_from_security: {}

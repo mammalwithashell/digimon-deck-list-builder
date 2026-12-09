@@ -396,10 +396,13 @@ fn ad1_001_on_play_with_eligible_trash_installs_optional_prompt() {
 #[test]
 fn ad1_001_all_turns_observer_no_match_no_prompt() {
     let mut runner = greymon_runner();
-    runner
-        .game
-        .card_data
-        .push(make_named_digimon("GREY-IN-HAND", "Greymon", 4, 4000));
+    let mut grey = make_named_digimon("GREY-IN-HAND", "MetalGreymon", 5, 7000);
+    grey.evo_costs = vec![digimon_engine::card_data::EvoCost {
+        level: 4,
+        memory_cost: 3,
+        card_color: 0, // Red (evolves onto Lv.4 Red AD1-001)
+    }];
+    runner.game.card_data.push(grey);
     push_to_hand(&mut runner, 0, "GREY-IN-HAND");
     // Greymon (AD1-001) on field as the observer.
     let _ad1 = runner.place_on_field(0, "AD1-001", Some(0));
@@ -434,10 +437,13 @@ fn ad1_001_all_turns_observer_no_match_no_prompt() {
 #[test]
 fn ad1_001_all_turns_observer_garurumon_play_installs_prompt() {
     let mut runner = greymon_runner();
-    runner
-        .game
-        .card_data
-        .push(make_named_digimon("GREY-IN-HAND", "Greymon", 4, 4000));
+    let mut grey = make_named_digimon("GREY-IN-HAND", "MetalGreymon", 5, 7000);
+    grey.evo_costs = vec![digimon_engine::card_data::EvoCost {
+        level: 4,
+        memory_cost: 3,
+        card_color: 0, // Red (evolves onto Lv.4 Red AD1-001)
+    }];
+    runner.game.card_data.push(grey);
     runner
         .game
         .card_data
@@ -472,10 +478,13 @@ fn ad1_001_all_turns_observer_garurumon_play_installs_prompt() {
 #[test]
 fn ad1_001_all_turns_observer_opponent_play_does_not_fire() {
     let mut runner = greymon_runner();
-    runner
-        .game
-        .card_data
-        .push(make_named_digimon("GREY-IN-HAND", "Greymon", 4, 4000));
+    let mut grey = make_named_digimon("GREY-IN-HAND", "MetalGreymon", 5, 7000);
+    grey.evo_costs = vec![digimon_engine::card_data::EvoCost {
+        level: 4,
+        memory_cost: 3,
+        card_color: 0, // Red (evolves onto Lv.4 Red AD1-001)
+    }];
+    runner.game.card_data.push(grey);
     let mut opp_garu = make_named_digimon("OPP-GARU", "Garurumon", 4, 4000);
     opp_garu.play_cost = 0;
     runner.game.card_data.push(opp_garu);
@@ -741,10 +750,13 @@ fn ad1_001_all_turns_observer_accept_free_digivolves_into_greymon() {
 #[test]
 fn ad1_001_all_turns_observer_decline_leaves_perm_untouched() {
     let mut runner = greymon_runner();
-    runner
-        .game
-        .card_data
-        .push(make_named_digimon("GREY-LV5", "MetalGreymon", 5, 7000));
+    let mut grey5 = make_named_digimon("GREY-LV5", "MetalGreymon", 5, 7000);
+    grey5.evo_costs = vec![digimon_engine::card_data::EvoCost {
+        level: 4,
+        memory_cost: 3,
+        card_color: 0, // Red (evolves onto Lv.4 Red AD1-001)
+    }];
+    runner.game.card_data.push(grey5);
     runner
         .game
         .card_data
@@ -788,10 +800,13 @@ fn ad1_001_all_turns_observer_decline_leaves_perm_untouched() {
 #[test]
 fn ad1_001_all_turns_observer_fires_on_garurumon_digivolve() {
     let mut runner = greymon_runner();
-    runner
-        .game
-        .card_data
-        .push(make_named_digimon("GREY-LV5", "MetalGreymon", 5, 7000));
+    let mut grey5 = make_named_digimon("GREY-LV5", "MetalGreymon", 5, 7000);
+    grey5.evo_costs = vec![digimon_engine::card_data::EvoCost {
+        level: 4,
+        memory_cost: 3,
+        card_color: 0, // Red (evolves onto Lv.4 Red AD1-001)
+    }];
+    runner.game.card_data.push(grey5);
     // Garurumon hand card with a Lv3 evo-cost so it can digivolve onto LV3-PLAT.
     let mut garu = make_named_digimon("GARU-IN-HAND", "Garurumon", 4, 4000);
     garu.evo_costs = vec![digimon_engine::card_data::EvoCost {

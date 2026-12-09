@@ -1,0 +1,79 @@
+# ST14-12 Rivals' Barrage — Option, Purple, Cost 7.
+#
+# Printed text (official Bandai DB — data/card_official.json & data/cards.json):
+#   When this card is trashed from your deck, you may place it in the battle area.
+#   [Main] Delete 1 of your opponent's Digimon with the highest level.
+#   [Main] ＜Delay＞ (After this card is placed, by trashing it the next turn or
+#     later, activate the effect below.)
+#   ・Return 1 purple Digimon card or Tamer card from your trash to your hand.
+# Security Effect:
+#   [Security] Delete 1 of your opponent's Digimon with the highest level.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST14/Purple/ST14_12.cs
+#
+# Uses `main_places_in_battle_area: false` on `kind: delay` so using [Main]
+# resolves as a standard Option (disposing to trash) while milling from deck
+# places it in the battle area via `place_self_as_delay_option` and activates
+# `<Delay>` on a later Main phase.
+
+card: ST14-12
+name: "Rivals' Barrage"
+kind: option
+color: [purple]
+cost: 7
+
+effects:
+  - text: "When this card is trashed from your deck, you may place it in the battle area."
+    when: on_discard_deck
+    scope: trash
+    optional: true
+    summary: "When trashed from your deck, you may place this card in the battle area"
+    process:
+      - place_self_as_delay_option: {}
+
+  - text: "[Main] Delete 1 of your opponent's Digimon with the highest level."
+    when: main_from_hand
+    summary: "[Main] Delete 1 of your opponent's Digimon with the highest level"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate: { selector: highest_level, of: opponent }
+          prompt: "Delete 1 of your opponent's Digimon with the highest level"
+      - delete_permanent: { target: victim }
+
+  - text: "[Main] ＜Delay＞ (After this card is placed, by trashing it the next turn or later, activate the effect below.) ・Return 1 purple Digimon card or Tamer card from your trash to your hand."
+    kind: delay
+    trigger: delayed
+    main_places_in_battle_area: false
+    summary: "[Main] <Delay> Return 1 purple Digimon card or Tamer card from your trash to your hand"
+    process:
+      - select_trash:
+          of: you
+          optional: false
+          bind_as: pick
+          filter:
+            all_of:
+              - color_is: purple
+              - any_of:
+                  - kind: digimon
+                  - kind: tamer
+          prompt: "Return 1 purple Digimon card or Tamer card from your trash to your hand"
+      - add_to_hand_from_trash: { of: you, card: pick }
+
+  - text: "[Security] Delete 1 of your opponent's Digimon with the highest level."
+    when: on_security
+    summary: "[Security] Delete 1 of your opponent's Digimon with the highest level"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate: { selector: highest_level, of: opponent }
+          prompt: "Delete 1 of your opponent's Digimon with the highest level"
+      - delete_permanent: { target: victim }

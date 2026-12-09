@@ -33,7 +33,7 @@ effects:
       - select_hand:
           of: you
           bind_as: cost_discard
-          optional: true
+          optional: false
           filter:
             any_of:
               - trait_has: Cyborg

@@ -230,13 +230,17 @@ effects:
           bind_as: opp_digi
           filter: { kind: digimon }
           prompt: "Choose 1 of your opponent's Digimon to place as their top security card"
-      - place_on_security:
-          source: { permanent: own_digi }
-          of: you
-          position: top
-          face_up: false
+      # Place opponent Digimon before own Digimon so removing our own Digimon
+      # (e.g., Kentaurosmon itself at ≥13000 DP) cannot strip an opponent
+      # Digimon's live immunity (e.g. EX10-010 BlackWarGreymon ACE) mid-effect
+      # during the simultaneous placement ("place 1 of each player's Digimon").
       - place_on_security:
           source: { permanent: opp_digi }
           of: opponent
+          position: top
+          face_up: false
+      - place_on_security:
+          source: { permanent: own_digi }
+          of: you
           position: top
           face_up: false

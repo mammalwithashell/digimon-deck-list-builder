@@ -1,0 +1,146 @@
+# EX10-045 Tuwarmon — Digimon, Lv.4, Purple/Black, DP 7000, Cost 7.
+# Traits: Mutant, Bagra Army. Form: Champion. Attribute: Virus.
+# Standard digivolve: Purple Lv.3 / Cost 3, Black Lv.3 / Cost 3.
+# Special digivolve: [Digivolve] [Damemon]: Cost 1.
+# DigiXros -2: [Damemon] × [ChuuChuumon].
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-045.md):
+#   ＜Rush＞
+#   ＜Collision＞
+#   [On Play] [When Digivolving] [When Attacking] [Once Per Turn] By trashing
+#     any 1 digivolution card of your [Bagra Army] trait Digimon, 1 of your
+#     [Bagra Army] trait Digimon gains ＜Blocker＞ and ＜Retaliation＞ until
+#     your opponent's turn ends.
+#   [On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)
+#
+#   Inherited Effect:
+#   When effects trash this card from a [Bagra Army] trait Digimon's
+#     digivolution cards, ＜Draw 1＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_045.cs
+
+card: EX10-045
+name: Tuwarmon
+kind: digimon
+level: 4
+color: [purple, black]
+cost: 7
+dp: 7000
+traits: [Mutant, Bagra Army]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { name_is: Damemon }
+    cost: 1
+  - kind: digixros
+    materials:
+      - filter: { kind: digimon, name_is: Damemon }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { kind: digimon, name_is: ChuuChuumon }
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 7
+
+effects:
+  - text: "＜Rush＞"
+    kind: grant_keyword
+    keyword: Rush
+    summary: "<Rush>"
+
+  - text: "＜Collision＞"
+    kind: grant_keyword
+    keyword: Collision
+    summary: "<Collision>"
+
+  - text: "[On Play] [When Digivolving] [When Attacking] [Once Per Turn] By trashing any 1 digivolution card of your [Bagra Army] trait Digimon, 1 of your [Bagra Army] trait Digimon gains ＜Blocker＞ and ＜Retaliation＞ until your opponent's turn ends."
+    when: [on_play, when_digivolving, when_attacking]
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        trait_has: "Bagra Army"
+        materials_count_gte: 1
+    summary: "[On Play][When Digivolving][When Attacking][OPT] By trashing 1 digivolution card of your [Bagra Army] Digimon, 1 of your [Bagra Army] Digimon gains <Blocker> and <Retaliation> until opponent's turn ends"
+    process:
+      - select_own_permanent:
+          bind_as: source_host
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Bagra Army"
+              - materials_count_gte: 1
+          prompt: "Choose 1 of your [Bagra Army] trait Digimon to trash 1 digivolution card from"
+      - select_own_sources:
+          from: source_host
+          filter: {}
+          min: 1
+          max: 1
+          bind_as: cost_src
+          prompt: "Trash 1 digivolution card from the chosen [Bagra Army] Digimon"
+          then:
+            - trash_selected_sources_as_cost: { source_refs: cost_src }
+            - select_own_permanent:
+                optional: false
+                bind_as: buffed
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: "Bagra Army"
+                prompt: "Choose 1 of your [Bagra Army] trait Digimon to gain <Blocker> and <Retaliation>"
+            - grant_keyword:
+                target: buffed
+                keyword: Blocker
+                expiry: end_of_opponents_turn
+            - grant_keyword:
+                target: buffed
+                keyword: Retaliation
+                expiry: end_of_opponents_turn
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    when: on_deletion
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+    summary: "[On Deletion] <Save>: you may place this card under one of your Tamers"
+    process:
+      - select_own_permanent:
+          bind_as: save_tamer
+          optional: true
+          filter: { kind: tamer }
+          prompt: "<Save>: you may place this card under one of your Tamers"
+      - if:
+          condition: { binding_present: save_tamer }
+          then:
+            - place_as_bottom_source:
+                source: event_card
+                target: save_tamer
+
+  - text: "When effects trash this card from a [Bagra Army] trait Digimon's digivolution cards, ＜Draw 1＞."
+    scope: inherited
+    when: on_digivolution_card_trashed
+    condition:
+      trashed_source_card_id_is: EX10-045
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - host_permanent_trait_has: "Bagra Army"
+    summary: "Inherited: When effects trash this card from a [Bagra Army] trait Digimon's digivolution cards, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

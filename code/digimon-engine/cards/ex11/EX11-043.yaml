@@ -1,0 +1,88 @@
+# EX11-043 Invisimon — Digimon, Lv.6, Black/Blue, DP 12000, Cost 12.
+# Traits: Cyborg, LIBERATOR. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-043.md;
+# DCGO EX11_043.cs cross-checked):
+#
+#   Standard digivolve: Black Lv.5 / Cost 4 OR Blue Lv.5 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.5 w/[Cyborg]/[Machine] trait: Cost 3.
+#
+#   {Security} [End of Opponent's Turn] Play this card without paying the cost.
+#   [On Play] [When Digivolving] Flip your opponent's top face-down security
+#   card face up and return 1 of their lowest play cost Digimon to the bottom
+#   of the deck. Then, this Digimon gains <Security A. +1> until your turn ends.
+#   [Your Turn] When any of your Digimon check face-up security cards, you may
+#   place this Digimon's top stacked card face up as the bottom security card.
+
+card: EX11-043
+name: Invisimon
+kind: digimon
+level: 6
+color: [black, blue]
+cost: 12
+dp: 12000
+traits: [Cyborg, LIBERATOR]
+attribute: Virus
+form: Mega
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - trait_has: Cyborg
+            - trait_has: Machine
+    cost: 3
+
+effects:
+  - text: "{Security} [End of Opponent’s Turn] Play this card without paying the cost."
+    scope: security
+    when: end_of_opponents_turn
+    summary: "{Security}[End of Opponent's Turn] Play this card without paying the cost"
+    process:
+      - play_from_security: {}
+
+  - text: "[On Play] [When Digivolving] Flip your opponent's top face-down security card face up and return 1 of their lowest play cost Digimon to the bottom of the deck. Then, this Digimon gains ＜Security A. +1＞ until your turn ends."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Flip opp top face-down security face up, bottom-deck 1 lowest play cost opp Digimon; this Digimon gains <Security A. +1> until your turn ends"
+    process:
+      - flip_security_face_up: { of: opponent }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: bounce_target
+          filter:
+            all_of:
+              - kind: digimon
+              - play_cost_lte:
+                  aggregate:
+                    selector: lowest_play_cost
+                    scope: opponent
+          prompt: "Return 1 of your opponent's lowest play cost Digimon to the bottom of the deck"
+      - return_to_deck:
+          target: bounce_target
+          position: bottom
+      - add_modifier:
+          target: source
+          modifier: SecurityAttackChange
+          value: 1
+          expiry: end_of_your_turn
+
+  - text: "[Your Turn] When any of your Digimon check face-up security cards, you may place this Digimon's top stacked card face up as the bottom security card."
+    when: on_check_face_up_security
+    optional: true
+    active_when: { your_turn: true }
+    summary: "[Your Turn] When your Digimon checks face-up security, may place this Digimon's top stacked card face up as bottom security"
+    process:
+      - security_place_top_stacked_card:
+          carrier: source
+          of: you
+          position: bottom
+          face: up

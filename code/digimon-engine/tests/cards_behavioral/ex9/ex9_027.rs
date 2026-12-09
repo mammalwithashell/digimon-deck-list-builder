@@ -200,11 +200,12 @@ fn ex9_027_on_deletion_optional_cost_may_be_declined() {
 }
 
 #[test]
-fn ex9_027_inherited_may_delete_carrier_to_end_opponent_attack() {
+fn ex9_027_inherited_may_delete_other_digimon_to_end_opponent_attack() {
     let mut runner = DebugRunner::builder()
         .dsl_card("EX9-027")
         .expect("EX9-027 YAML loads")
         .add_card(make_test_card("CARRIER", "Carrier"))
+        .add_card(make_test_card("ALLY", "Ally"))
         .add_card(make_test_card("ATTACKER", "Attacker"))
         .add_card(make_test_card("SECURITY", "Security"))
         .security(0, &["SECURITY"])
@@ -212,6 +213,7 @@ fn ex9_027_inherited_may_delete_carrier_to_end_opponent_attack() {
         .deck(1, &["SECURITY"; 8])
         .start();
     runner.place_stack(0, &["EX9-027", "CARRIER"]);
+    let ally = runner.place_on_field(0, "ALLY", Some(0));
     let attacker = runner.place_on_field(1, "ATTACKER", Some(0));
     runner.end_turn();
 
@@ -219,17 +221,31 @@ fn ex9_027_inherited_may_delete_carrier_to_end_opponent_attack() {
 
     let view = runner
         .pending_selection_view()
-        .expect("attack-cancel choice");
-    assert_eq!(view.kind, SelectionKind::EffectChoice);
+        .expect("optional attack-cancel trigger");
+    assert!(view.is_optional);
     runner
-        .execute_action(0, view.valid_action_ids[0])
-        .expect("choose to delete carrier and end attack");
+        .accept_optional_trigger()
+        .expect("accept EX9-027 inherited trigger");
+    let pick = runner
+        .pending_selection_view()
+        .expect("select other own Digimon to delete");
+    assert_eq!(pick.kind, SelectionKind::OwnField);
+    let ally_action = digimon_engine::action::space::ATTACK_START + ally.index as u16;
+    assert_eq!(
+        pick.valid_action_ids,
+        vec![ally_action],
+        "only the other own Digimon (not the carrier) may be deleted"
+    );
+    runner
+        .execute_action(0, ally_action)
+        .expect("delete other Digimon to end attack");
     runner.auto_resolve().expect("finish attack cancel");
 
     assert_eq!(runner.security_count(0), 1, "security was not checked");
-    assert!(
-        runner.game.players[0].battle_area.is_empty(),
-        "carrier was deleted as the printed cost"
+    assert_eq!(
+        runner.battle_area_size(0),
+        1,
+        "carrier survives while the other Digimon was deleted as the printed cost"
     );
     assert!(
         runner.game.pending_attack.is_none(),

@@ -52,7 +52,7 @@ mod tests {
         prov:ResumeProvenance{source_card:CardHandle(0),source_permanent:None,source_kind:crate::enums::EffectSourceKind::Digimon,controller:0,override_pin:None},
         select_kind:ResumeSelectKind::Hand{of_player:0},bind_as:None,inner_tail:Arc::new(steps),outer_conts:vec![],bindings:Default::default(),runtime:Default::default(),trigger_context:None,decline:ResumeDecline::None}]}}
     fn pending(g:&mut Game,id:u64) { g.pending_would_play_resume=Some(PendingWouldPlayResume{player:0,card:CardHandle(1),effective_cost:0,origin:O::SecurityRecorded{was_face_up:true,index:1,receipt:id},effect_initiated:true,play_controller:0,suppress_on_play:false}); }
-    fn runtime(id:u64)->Vec<S> { vec![S::SecurityPlayCaptured{receipt:id,player:0,card:1},S::SecurityPlayFinalize{receipt:id,player:0,card:1},S::CompleteCostPayment{receipt:77}] }
+    fn runtime(id:u64)->Vec<S> { vec![S::SecurityPlayCaptured{receipt:id,player:0,card:1,cost_delta:None},S::SecurityPlayFinalize{receipt:id,player:0,card:1,bind_as:None},S::CompleteCostPayment{receipt:77}] }
     #[test]
     fn security_receipt_store_is_v4_only_and_counter_is_not_state() {
         let base=DebugRunner::builder().start().game;

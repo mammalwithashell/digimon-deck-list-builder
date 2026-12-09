@@ -1,0 +1,70 @@
+# EX8-068 Deep Savers — Option, Blue, use cost 2. Traits: DS.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-068.md):
+#   While you have no face-up security cards, you may ignore this card's color
+#     requirements.
+#   [Security] [All Turns] While you have 1 or more memory, none of your [DS]
+#     trait Digimon can be deleted in battle.
+#   [Main] Add your bottom security card to the hand. Then, place this card face
+#     up as the bottom security card.
+#   Security Effect:
+#   [Security] You may play 1 level 5 or lower Digimon card with the [DS] trait
+#     from your hand without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Blue/EX8_068.cs
+# Mirrors EX8-071 Nightmare Soldiers.
+
+card: EX8-068
+name: Deep Savers
+kind: option
+color: [blue]
+cost: 2
+traits: [DS]
+
+use_requirement:
+  face_up_security_count_lte: 0
+
+effects:
+  - text: "[Security] [All Turns] While you have 1 or more memory, none of your [DS] trait Digimon can be deleted in battle."
+    kind: aura
+    scope: security
+    active_when:
+      all_of:
+        - all_turns: true
+        - own_memory_gte: 1
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: DS
+    modifier: CannotBeDestroyedByBattle
+    summary: "{Security} [All Turns] While you have 1 or more memory, none of your [DS] trait Digimon can be deleted in battle"
+
+  - text: "[Main] Add your bottom security card to the hand. Then, place this card face up as the bottom security card."
+    when: main_from_hand
+    optional: false
+    summary: "[Main] Add your bottom security card to the hand. Then, place this card face up as the bottom security card"
+    process:
+      - add_bottom_security_to_hand: { of: you }
+      - place_on_security:
+          source: self_option
+          position: bottom
+          face_up: true
+
+  - text: "[Security] You may play 1 level 5 or lower Digimon card with the [DS] trait from your hand without paying the cost."
+    scope: inherited
+    when: on_security
+    summary: "[Security] You may play 1 level 5 or lower Digimon card with the [DS] trait from your hand without paying the cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: ds_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 5
+              - trait_has: DS
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 5 or lower Digimon card with the [DS] trait from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: ds_pick }

@@ -1,0 +1,77 @@
+# BT24-080 Megidramon — Digimon, Lv.6, Purple, DP 13000, Cost 13.
+# Traits: Evil Dragon, Four Great Dragons. Form: Mega. Attribute: Virus.
+# (Rule) Name: Also treated as [ChaosGallantmon].
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT24-080.md):
+#   Standard digivolve: Purple Lv.5 / cost 5.
+#   {Trash} [End of Your Turn] If you have 4 or fewer cards in your hand, 1 of
+#     your [Dark Dragon] or [Evil Dragon] trait Digimon may digivolve into this
+#     card without paying the cost.
+#   ＜Blocker＞
+#   [On Play] [When Digivolving] [On Deletion] Delete all of your opponent's
+#     lowest level Digimon.
+#   (Rule) Name: Also treated as [ChaosGallantmon].
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT24/Purple/BT24_080.cs
+
+card: BT24-080
+name: Megidramon
+kind: digimon
+level: 6
+color: [purple]
+cost: 13
+dp: 13000
+traits: ["Evil Dragon", "Four Great Dragons"]
+form: Mega
+attribute: Virus
+also_treated_as: [ChaosGallantmon]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 5
+
+effects:
+  - text: "{Trash} [End of Your Turn] If you have 4 or fewer cards in your hand, 1 of your [Dark Dragon] or [Evil Dragon] trait Digimon may digivolve into this card without paying the cost."
+    scope: trash
+    when: end_of_your_turn
+    optional: true
+    condition:
+      count_lte:
+        filter: { of: you, zone: [hand] }
+        n: 4
+    summary: "{Trash} [End of Your Turn] If you have 4 or fewer cards in your hand, 1 of your [Dark Dragon] or [Evil Dragon] Digimon may digivolve into this card free"
+    process:
+      - select_own_permanent:
+          bind_as: host
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: "Dark Dragon"
+                  - trait_has: "Evil Dragon"
+              - this_card_can_digivolve_onto: { cost: free }
+          prompt: "1 of your [Dark Dragon] or [Evil Dragon] Digimon may digivolve into this card without paying the cost"
+      - effect_initiated_digivolve:
+          target: host
+          source: self
+          cost: free
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] [When Digivolving] [On Deletion] Delete all of your opponent's lowest level Digimon."
+    when: [on_play, when_digivolving, on_deletion]
+    summary: "[On Play][When Digivolving][On Deletion] Delete all of your opponent's lowest level Digimon"
+    process:
+      - delete_all_permanents:
+          over:
+            of: opponent
+            zone: [battle_area]
+            kind: digimon
+            level_matches_aggregate:
+              selector: lowest_level
+              of: opponent

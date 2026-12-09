@@ -1,0 +1,100 @@
+# EX6-041 Infermon — Digimon, Lv.5, Black, Cost 7, 7000 DP.
+# Traits: Unidentified. Form: Ultimate. Attribute: Unknown.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-041.md):
+#   Digivolve: Black Lv.4 / cost 3.
+#   [On Play] [When Digivolving] By deleting 1 of your Digimon with
+#     [Diaboromon] in its name, this Digimon may digivolve into [Diaboromon]
+#     in the hand without paying the cost.
+#   Inherited: [All Turns] [Once Per Turn] When another of your Digimon with
+#     [Diaboromon] in its name is played, <De-Digivolve 1> 1 of your
+#     opponent's Digimon.
+
+card: EX6-041
+name: Infermon
+kind: digimon
+level: 5
+color: [black]
+cost: 7
+dp: 7000
+traits: [Unidentified]
+form: Ultimate
+attribute: Unknown
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] By deleting 1 of your Digimon with [Diaboromon] in its name, this Digimon may digivolve into [Diaboromon] in the hand without paying the cost."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - name_contains: Diaboromon
+    summary: "[On Play][When Digivolving] Delete 1 own [Diaboromon]-name Digimon; this Digimon may digivolve into [Diaboromon] from hand free"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: sac
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Diaboromon
+          prompt: "Delete 1 of your Digimon with [Diaboromon] in its name"
+      - delete_permanent: { target: sac }
+      - if:
+          condition: { effect_deleted_any_own_digimon: true }
+          then:
+            - select_hand:
+                of: you
+                optional: true
+                bind_as: diaboromon_card
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: Diaboromon
+                    - can_digivolve_onto_with_cost:
+                        target: source
+                        cost: free
+                        ignore_requirements: false
+                prompt: "This Digimon may digivolve into [Diaboromon] in your hand without paying the cost"
+            - if:
+                condition: { binding_present: diaboromon_card }
+                then:
+                  - effect_initiated_digivolve:
+                      target: source
+                      from_hand: diaboromon_card
+                      cost: free
+                      ignore_requirements: false
+
+  - text: "[All Turns] [Once Per Turn] When another of your Digimon with [Diaboromon] in its name is played, ＜De-Digivolve 1＞ 1 of your opponent's Digimon."
+    scope: inherited
+    when: on_enter_field_anyone
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_target_kind: digimon
+            - event_target_kind: token
+        - event_card_name_contains: Diaboromon
+        - none_of:
+            - event_permanent_is_source: true
+    summary: "Inherited [All Turns][Once Per Turn] When another of your [Diaboromon]-name Digimon is played, De-Digivolve 1 one opponent Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to <De-Digivolve 1>"
+      - de_digivolve:
+          target: target
+          amount: 1
+          stop_at_level: 3

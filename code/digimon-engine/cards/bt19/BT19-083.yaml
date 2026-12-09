@@ -1,0 +1,73 @@
+# BT19-083 Rika Nonaka — Tamer, Yellow, Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT19-083.md):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 Digimon card with
+#   [Renamon], [Kyubimon], [Taomon] or [Sakuyamon] in its name and 1 Option
+#   card with [Plug-In] in its name among them to the hand. Return the rest to
+#   the bottom of the deck.
+#   [Your Turn] When you use Option cards with a use cost of 2 or more, by
+#   suspending this Tamer, gain 1 memory.
+#   Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Yellow/BT19_083.cs
+
+card: BT19-083
+name: "Rika Nonaka"
+kind: tamer
+color: [yellow]
+cost: 3
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 Digimon card with [Renamon], [Kyubimon], [Taomon] or [Sakuyamon] in its name and 1 Option card with [Plug-In] in its name among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal 3; add 1 [Renamon]/[Kyubimon]/[Taomon]/[Sakuyamon] Digimon and 1 [Plug-In] Option to hand; bottom rest"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: digimon_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - any_of:
+                      - name_contains: Renamon
+                      - name_contains: Kyubimon
+                      - name_contains: Taomon
+                      - name_contains: Sakuyamon
+            - bind_as: option_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: option
+                  - name_contains: "Plug-In"
+          no_duplicate_cards: true
+          prompt: "Add 1 [Renamon]/[Kyubimon]/[Taomon]/[Sakuyamon] Digimon and 1 [Plug-In] Option to your hand"
+      - add_to_hand_from_reveal: { of: you, card: digimon_pick }
+      - add_to_hand_from_reveal: { of: you, card: option_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] When you use Option cards with a use cost of 2 or more, by suspending this Tamer, gain 1 memory."
+    when: on_use_option
+    active_when: { your_turn: true }
+    optional: true
+    condition: { source_is_unsuspended: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: option
+        - event_card_use_cost_gte: 2
+    summary: "[Your Turn] When you use an Option with use cost 2+, by suspending this Tamer, gain 1 memory"
+    process:
+      - activation_cost: { suspend_self: true }
+      - gain_memory: 1
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

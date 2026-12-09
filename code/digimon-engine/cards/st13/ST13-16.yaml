@@ -1,0 +1,53 @@
+card: ST13-16
+name: "Legend-Arms Alliance"
+kind: option
+color: [black, red]
+cost: 4
+traits: ["Legend-Arms"]
+
+effects:
+  - text: "[Main] You may play 1 Digimon card with the [Legend-Arms] trait and a play cost of 7 or less in your hand without paying its memory cost. Then, place this card in your battle area."
+    when: main_from_hand
+    summary: "[Main] You may play 1 [Legend-Arms] Digimon with play cost <= 7 from hand free; then place this card in your battle area"
+    process:
+      - select_hand:
+          of: you
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Legend-Arms"
+              - play_cost_lte: 7
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Digimon card with the [Legend-Arms] trait and a play cost of 7 or less from your hand without paying its memory cost"
+      - play_from_hand_free: { of: you, hand_index: play_pick }
+      - place_self_as_delay_option: {}
+
+  - text: "[Main] ＜Delay＞ (By trashing this card after the placing turn, activate the effect below.) ・Reveal the top 4 cards of your deck. Place those cards on the top or bottom of your deck in any order."
+    kind: delay
+    trigger: delayed
+    summary: "[Main] <Delay> Reveal the top 4 cards of your deck and place them on the top or bottom of your deck in any order"
+    process:
+      - reveal_top_deck: { of: you, count: 4 }
+      - order_remainder:
+          of: you
+          destinations: [deck_top, deck_bottom]
+
+  - text: "[Security] You may play 1 Digimon card with the [Legend-Arms] trait and a play cost of 7 or less in your hand without paying its memory cost. Then, place this card in your battle area."
+    when: on_security
+    summary: "[Security] You may play 1 [Legend-Arms] Digimon with play cost <= 7 from hand free; then place this card in your battle area"
+    process:
+      - select_hand:
+          of: you
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Legend-Arms"
+              - play_cost_lte: 7
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Digimon card with the [Legend-Arms] trait and a play cost of 7 or less from your hand without paying its memory cost"
+      - play_from_hand_free: { of: you, hand_index: play_pick }
+      - place_self_as_delay_option: {}

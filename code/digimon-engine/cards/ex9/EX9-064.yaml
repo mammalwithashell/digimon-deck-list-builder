@@ -1,0 +1,100 @@
+card: EX9-064
+name: Megadramon
+kind: digimon
+level: 5
+form: Ultimate
+attribute: Virus
+color: [purple, black]
+cost: 7
+dp: 7000
+traits: [Cyborg, DM, "Ver.4"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: Cyborg }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: DM }
+    cost: 3
+
+effects:
+  - text: "When this card would be played, by trashing 1 [Cyborg] or [Ver.4] trait card from your hand, reduce the play cost by 2."
+    kind: cost_reduction
+    when_playing_this: true
+    amount: 2
+    optional: true
+    pay_cost:
+      - select_hand:
+          of: you
+          bind_as: cost_discard
+          optional: false
+          filter:
+            any_of:
+              - trait_has: Cyborg
+              - trait_has: "Ver.4"
+          prompt: "By trashing 1 [Cyborg] or [Ver.4] trait card from your hand, reduce the play cost by 2"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_discard }
+    summary: "When played, by trashing 1 [Cyborg]/[Ver.4] card from hand, reduce play cost by 2"
+
+  - text: "[On Play] [When Digivolving] By placing 1 Digimon card from your trash face down as this Digimon's bottom digivolution card, delete 2 of your opponent's play cost 4 or lower Digimon. For each of this Digimon's face-down digivolution cards, add 1 to this effect's play cost maximum."
+    when: [on_play, when_digivolving]
+    summary: "[OP][WD] By placing 1 Digimon from trash face down as bottom digivolution card, delete 2 opponent Digimon with play cost <= 4 + face-down sources"
+    process:
+      - select_trash:
+          of: you
+          bind_as: fd_pick
+          optional: true
+          filter: { kind: digimon }
+          prompt: "By placing 1 Digimon card from your trash face down as this Digimon's bottom digivolution card, delete 2 of your opponent's Digimon"
+      - if:
+          condition: { binding_present: fd_pick }
+          then:
+            - place_as_bottom_source:
+                source: fd_pick
+                target: source
+                face_down: true
+            - select_count_capped_multi:
+                of: opponent
+                zone: battle_area
+                max: 2
+                clamp_to_available: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - play_cost_lte:
+                        base: 4
+                        per:
+                          source_stack_count:
+                            filter: { is_face_down: true }
+                        delta: 1
+                bind_as: victims
+                prompt: "Delete 2 of your opponent's Digimon with play cost 4 or lower (+1 per face-down digivolution card)"
+            - delete_bound_permanents: { binding: victims }
+
+  - text: "[End of Attack] [Once Per Turn] By unsuspending this Digimon, delete 1 of your Digimon with the lowest level."
+    scope: inherited
+    when: end_of_attack
+    once_per_turn: true
+    optional: true
+    condition: { source_is_unsuspended: false }
+    summary: "[Inherited][End of Attack][OPT] By unsuspending this Digimon, delete 1 of your Digimon with the lowest level"
+    process:
+      - unsuspend: { target: source }
+      - if:
+          condition: { source_is_unsuspended: true }
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: lowest
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_matches_aggregate: { selector: lowest_level, of: you }
+                prompt: "Delete 1 of your Digimon with the lowest level"
+            - delete_permanent: { target: lowest }

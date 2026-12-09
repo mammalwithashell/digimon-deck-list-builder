@@ -1179,13 +1179,61 @@ fn attach_and_continue(
     if !ctx.game.link_card_qualifies_for(host,card) {
         run_captured_tail(ctx,&tail,bindings,&runtime);return;
     }
-    // Pay the per-card cost (currently always 0 for the cards this serves; the
-    // primitive does not pay). `pay_memory` deducts from the active player's
-    // memory exactly like `commit_digimon_link`.
     let pay = match spec.cost_reduce {
         Some(n) => reduced_link_cost(ctx.game, ctx.player, card, n),
         None => spec.cost as u16,
     };
+
+    // Effect-driven paid links (`cost: { reduce: N }` or flat `cost > 0`) open
+    // the same `WhenWouldLink` replacement window as player-declared links
+    // (`begin_digimon_link`), so host-side reducers like BT25-004 / BT25-045
+    // ("When a [Social]/[Tool]/[Game] trait card would link to this Digimon,
+    // you may reduce the cost by 1") fire before paying memory (DCGO
+    // `ILinkCard.LinkCard(payCost: true)`).
+    let is_paid_link = spec.cost_reduce.is_some() || spec.cost > 0;
+    if is_paid_link {
+        use crate::enums::{EffectTiming, Zone};
+        use crate::replacement::{ReplacementCause, ReplacementSubject};
+
+        let subject_zone = match source {
+            LinkCardSource::Hand(_) => Zone::Hand,
+            LinkCardSource::Trash(_) => Zone::Trash,
+            LinkCardSource::DigivolutionSource(_) => Zone::BattleArea,
+            _ => Zone::Reveal,
+        };
+        let resume = EffectLinkResume {
+            prov: crate::resume::ResumeProvenance {
+                source_card: ctx.source_card,
+                source_permanent: ctx.source_permanent,
+                source_kind: ctx.source_kind,
+                controller: ctx.player,
+                override_pin: ctx.override_selecting_player(),
+            },
+            spec: Arc::clone(&spec),
+            pick_index,
+            host,
+            card,
+            source,
+            tail: Arc::clone(&tail),
+            bindings: bindings.clone(),
+            runtime: runtime.clone(),
+            trigger_context: ctx.game.current_trigger_context.clone(),
+        };
+        ctx.game.pending_effect_link_would = Some(PendingEffectLinkWould { resume, cost: pay });
+        ctx.game.pending_link_host = Some(host);
+        let outcome = ctx.game.try_replace(
+            EffectTiming::WhenWouldLink,
+            ReplacementSubject::Card(card, subject_zone),
+            ReplacementCause::OwnEffect,
+            Some(Zone::BattleArea),
+        );
+        if ctx.game.pending_selection.is_some() {
+            return;
+        }
+        commit_effect_link_would(ctx.game, outcome);
+        return;
+    }
+
     if pay > 0 {
         let _ = ctx.game.pay_memory(pay);
     }
@@ -1219,6 +1267,66 @@ fn attach_and_continue(
     }
 
     link_and_continue(ctx, spec, pick_index, host, card, source, tail, bindings, runtime);
+}
+
+/// Fire-site state for an effect-driven paid `link_cards` pick paused in its
+/// `WhenWouldLink` replacement window (plain cloneable data, rule 28).
+#[derive(Debug, Clone)]
+pub(crate) struct PendingEffectLinkWould {
+    pub(crate) resume: EffectLinkResume,
+    pub(crate) cost: u16,
+}
+
+/// Commit (or abort) a paid effect-driven `link_cards` pick after its
+/// `WhenWouldLink` replacement window closes.
+pub(crate) fn commit_effect_link_would(
+    game: &mut crate::game::Game,
+    outcome: crate::replacement::ReplacementOutcome,
+) {
+    use crate::replacement::ReplacementOutcome;
+
+    let Some(pending) = game.pending_effect_link_would.take() else {
+        return;
+    };
+    game.pending_link_host = None;
+    let PendingEffectLinkWould { resume, cost } = pending;
+    if !matches!(outcome, ReplacementOutcome::None) {
+        // Replacement prevented/substituted the link: finish the outer tail cleanly.
+        let previous_trigger_context =
+            std::mem::replace(&mut game.current_trigger_context, resume.trigger_context);
+        {
+            let mut ctx = EffectContext::new_with_source_kind_and_override(
+                game,
+                resume.prov.source_card,
+                resume.prov.source_permanent,
+                resume.prov.source_kind,
+                resume.prov.controller,
+                resume.prov.override_pin,
+            );
+            run_captured_tail(&mut ctx, &resume.tail, resume.bindings, &resume.runtime);
+        }
+        game.current_trigger_context = previous_trigger_context;
+        return;
+    }
+
+    if cost > 0 {
+        let _ = game.pay_memory(cost);
+    }
+
+    let host = resume.host;
+    let controller = resume.prov.controller;
+    if game.link_replacement_is_a_choice(host) {
+        let purpose = crate::game_actions::LinkTrashPurpose::EffectLink(Box::new(resume));
+        if game.park_link_replacement_choice(controller, host, purpose) {
+            return;
+        }
+        // If `park_link_replacement_choice` returned false (no choice needed),
+        // fall through cannot use moved `resume` — unreachable since
+        // `link_replacement_is_a_choice` already verified >= 2 choices.
+        return;
+    }
+
+    resume_effect_link(game, resume);
 }
 
 /// The attach half of [`attach_and_continue`] (the cost is paid and any
@@ -1265,7 +1373,7 @@ pub(crate) struct EffectLinkResume {
     spec: Arc<LinkCardsSpec>,
     pick_index: u8,
     host: PermanentHandle,
-    card: CardHandle,
+    pub(crate) card: CardHandle,
     source: LinkCardSource,
     tail: Arc<Vec<CompiledStep>>,
     bindings: Bindings,

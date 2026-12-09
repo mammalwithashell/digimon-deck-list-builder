@@ -1,0 +1,92 @@
+# BT19-096 Hornet Eraser — Option, Green/Black, Cost 8.
+# Traits: Royal Base/LIBERATOR.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT19-096.md):
+#   [Main] You may place 1 Digimon card with the [Royal Base] trait from your
+#   trash face up as the bottom security card. Then, delete up to 8 play cost's
+#   total worth of your opponent's Digimon. For each of your face-up security
+#   cards, add 2 to this effect's play cost maximum.
+#   Security Effect:
+#   [Security] Activate this card's [Main] effects.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Green/BT19_096.cs
+
+card: BT19-096
+name: "Hornet Eraser"
+kind: option
+color: [green, black]
+cost: 8
+traits: ["Royal Base", LIBERATOR]
+
+effects:
+  - text: "[Main] You may place 1 Digimon card with the [Royal Base] trait from your trash face up as the bottom security card. Then, delete up to 8 play cost's total worth of your opponent's Digimon. For each of your face-up security cards, add 2 to this effect's play cost maximum."
+    when: main_from_hand
+    summary: "[Main] May place 1 [Royal Base] Digimon from trash face up as bottom security; then delete up to (8 + 2 * face-up security) total play cost of opponent's Digimon"
+    process:
+      - if:
+          condition: { controller_can_add_security: true }
+          then:
+            - select_trash:
+                of: you
+                bind_as: sec_card
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: "Royal Base"
+                prompt: "You may place 1 [Royal Base] trait Digimon card from your trash face up as the bottom security card"
+            - if:
+                condition: { binding_present: sec_card }
+                then:
+                  - place_on_security:
+                      of: you
+                      source: { card: { binding: sec_card, zone: trash } }
+                      position: bottom
+                      face_up: true
+      - select_opponent_play_cost_budget:
+          play_cost_budget:
+            base: 8
+            per: { face_up_security_count: { of: you } }
+            delta: 2
+          min_picks: 1
+          filter: { kind: digimon }
+          bind_as: deleted_targets
+          prompt: "Delete opponent Digimon with total play cost up to 8 (+2 per your face-up security card)"
+          then:
+            - delete_bound_permanents: { binding: deleted_targets }
+
+  - text: "[Security] Activate this card's [Main] effects."
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effects"
+    process:
+      - if:
+          condition: { controller_can_add_security: true }
+          then:
+            - select_trash:
+                of: you
+                bind_as: sec_card
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: "Royal Base"
+                prompt: "You may place 1 [Royal Base] trait Digimon card from your trash face up as the bottom security card"
+            - if:
+                condition: { binding_present: sec_card }
+                then:
+                  - place_on_security:
+                      of: you
+                      source: { card: { binding: sec_card, zone: trash } }
+                      position: bottom
+                      face_up: true
+      - select_opponent_play_cost_budget:
+          play_cost_budget:
+            base: 8
+            per: { face_up_security_count: { of: you } }
+            delta: 2
+          min_picks: 1
+          filter: { kind: digimon }
+          bind_as: deleted_targets
+          prompt: "Delete opponent Digimon with total play cost up to 8 (+2 per your face-up security card)"
+          then:
+            - delete_bound_permanents: { binding: deleted_targets }

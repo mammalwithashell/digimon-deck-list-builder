@@ -83,7 +83,11 @@ impl<'a> EffectContext<'a> {
     /// silent no-op. A handle that does not currently point at a live
     /// permanent is ignored (nothing to schedule).
     pub fn schedule_delete_at_end_of_turn(&mut self, permanent: PermanentHandle) {
-        self.schedule_provenance_deletion(permanent, false);
+        self.schedule_provenance_deletion(permanent, false, false);
+    }
+
+    pub fn schedule_delete_at_end_of_controllers_turn(&mut self, permanent: PermanentHandle) {
+        self.schedule_provenance_deletion(permanent, false, true);
     }
 
     /// PUPPETS-G016 — schedule a deletion of `permanent` at the end of the
@@ -95,13 +99,14 @@ impl<'a> EffectContext<'a> {
     /// (`enqueue_end_of_opponents_turn_pool`, §18-1-2) rather than the
     /// `EndOfYourTurn` one.
     pub fn schedule_delete_at_end_of_opponents_turn(&mut self, permanent: PermanentHandle) {
-        self.schedule_provenance_deletion(permanent, true);
+        self.schedule_provenance_deletion(permanent, true, false);
     }
 
     pub(crate) fn schedule_provenance_deletion(
         &mut self,
         permanent: PermanentHandle,
         opponents_turn: bool,
+        at_controller_turn: bool,
     ) {
         let Some(top) = self
             .game
@@ -113,11 +118,15 @@ impl<'a> EffectContext<'a> {
             return;
         };
         let token = self.game.provenance_token_for_card(top);
+        let battle_identity = self.game.capture_digivolve_host_identity(permanent);
         let entry = crate::scheduled_effects::ScheduledProvenanceDeletion {
             token,
+            target_player: permanent.player,
+            battle_identity,
             controller: self.player,
             source_card: self.source_card,
             source_kind: self.source_kind,
+            at_controller_turn,
         };
         if opponents_turn {
             self.game.scheduled_provenance_deletions_opp.push(entry);

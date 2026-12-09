@@ -1,0 +1,113 @@
+# P-127 Kari Kamiya — Tamer, Yellow, Cost 3.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-127.md):
+#   [Start of Your Main Phase] If you have fewer security cards than your
+#     opponent, gain 1 memory.
+#   [On Play] Activate 1 of the effects below:
+#     ・You may play 1 [Salamon] from your hand without paying the cost.
+#     ・1 of your Digimon may digivolve into [Gatomon] in the hand without
+#       paying the cost.
+#   Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# Official Q&A: Only activates if you have strictly fewer security cards than
+# your opponent (own_sec <= opp_sec - 1).
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Yellow/P_127.cs
+
+card: P-127
+name: Kari Kamiya
+kind: tamer
+color: [yellow]
+cost: 3
+
+effects:
+  - text: "[Start of Your Main Phase] If you have fewer security cards than your opponent, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      security_count_lte:
+        base: -1
+        per:
+          card_count_in_zone:
+            of: opponent
+            zone: security
+        delta: 1
+    summary: "[Start of Your Main Phase] If you have fewer security cards than your opponent, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[On Play] Activate 1 of the effects below: ・You may play 1 [Salamon] from your hand without paying the cost. ・1 of your Digimon may digivolve into [Gatomon] in the hand without paying the cost."
+    when: on_play
+    summary: "[On Play] Choose: play 1 [Salamon] from hand free, or 1 own Digimon may digivolve into [Gatomon] in hand free"
+    process:
+      - select_effect_choice:
+          labels:
+            - "You may play 1 [Salamon] from your hand without paying the cost"
+            - "1 of your Digimon may digivolve into [Gatomon] in the hand without paying the cost"
+          bind_as: branch
+          prompt: "Activate 1 of the effects below"
+      - if:
+          condition: { equals: [branch, 0] }
+          then:
+            - select_hand:
+                of: you
+                bind_as: salamon
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: Salamon
+                    - can_play_from_effect_without_cost: true
+                prompt: "Play 1 [Salamon] from your hand without paying the cost"
+            - if:
+                condition: { binding_present: salamon }
+                then:
+                  - play_from_hand_free:
+                      of: you
+                      hand_index: salamon
+      - if:
+          condition: { equals: [branch, 1] }
+          then:
+            - select_own_permanent:
+                bind_as: evo_base
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - has_digivolve_candidate:
+                        of: you
+                        zone: [hand]
+                        filter:
+                          all_of:
+                            - kind: digimon
+                            - name_is: Gatomon
+                        cost: free
+                prompt: "Select 1 of your Digimon to digivolve into [Gatomon]"
+            - if:
+                condition: { binding_present: evo_base }
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: gatomon
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_is: Gatomon
+                          - can_digivolve_onto_with_cost:
+                              target: evo_base
+                              cost: free
+                      prompt: "Digivolve into [Gatomon] in your hand without paying the cost"
+                  - if:
+                      condition: { binding_present: gatomon }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: evo_base
+                            from_hand: gatomon
+                            cost: free
+                            ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

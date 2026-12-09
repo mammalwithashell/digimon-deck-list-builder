@@ -1,0 +1,90 @@
+# EX6-069 Rise of the Seven Great Demon Lords — Option, Purple, Cost 4.
+# Traits: Seven Great Demon Lords.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-069.md):
+#   [Main] You may place 1 [Seven Great Demon Lords] trait Digimon card from
+#     your hand or trash as the bottom digivolution card of your [Gate of
+#     Deadly Sins] in the breeding area. Then, place this card in the battle
+#     area.
+#   [All Turns] When one of your [Seven Great Demon Lords] trait Digimon is
+#     deleted, <Delay>.
+#     ・You may play 1 [Seven Great Demon Lords] trait Digimon card from the
+#       digivolution cards of your [Gate of Deadly Sins] in the breeding area
+#       without paying the cost.
+#   [Security] Place this card in the battle area.
+
+card: EX6-069
+name: "Rise of the Seven Great Demon Lords"
+kind: option
+color: [purple]
+cost: 4
+traits: [Seven Great Demon Lords]
+
+effects:
+  - text: "[Main] You may place 1 [Seven Great Demon Lords] trait Digimon card from your hand or trash as the bottom digivolution card of your [Gate of Deadly Sins] in the breeding area. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] May place 1 [Seven Great Demon Lords] Digimon from hand or trash under [Gate of Deadly Sins] in breeding; place this card in battle area"
+    process:
+      - select_own_breeding_permanent:
+          optional: false
+          bind_as: gate
+          filter: { name_is: "Gate of Deadly Sins" }
+          prompt: "Select your [Gate of Deadly Sins] in the breeding area"
+          then:
+            - select_union_zone:
+                of: you
+                zones: [hand, trash]
+                optional: true
+                bind_as: sgdl_card
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: "Seven Great Demon Lords"
+                prompt: "You may place 1 [Seven Great Demon Lords] Digimon card from your hand or trash under [Gate of Deadly Sins]"
+            - if:
+                condition: { binding_present: sgdl_card }
+                then:
+                  - place_as_bottom_source:
+                      source: sgdl_card
+                      target: gate
+      - place_self_as_delay_option: {}
+
+  - text: "[All Turns] When one of your [Seven Great Demon Lords] trait Digimon is deleted, ＜Delay＞. ・You may play 1 [Seven Great Demon Lords] trait Digimon card from the digivolution cards of your [Gate of Deadly Sins] in the breeding area without paying the cost."
+    kind: delay
+    trigger: on_any_deletion
+    active_when:
+      all_of:
+        - all_turns: true
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: "Seven Great Demon Lords"
+    summary: "[All Turns] When one of your [Seven Great Demon Lords] Digimon is deleted, <Delay> may play 1 [Seven Great Demon Lords] Digimon from [Gate of Deadly Sins] digivolution cards free"
+    process:
+      - select_own_breeding_permanent:
+          optional: false
+          bind_as: gate
+          filter: { name_is: "Gate of Deadly Sins" }
+          prompt: "Select your [Gate of Deadly Sins] in the breeding area"
+          then:
+            - select_materials:
+                of_permanent: gate
+                max: 1
+                optional_zero: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: "Seven Great Demon Lords"
+                    - can_play_from_effect_without_cost: true
+                bind_as: play_pick
+                prompt: "You may play 1 [Seven Great Demon Lords] Digimon card from [Gate of Deadly Sins]'s digivolution cards without paying the cost"
+            - play_from_materials:
+                target: gate
+                source_index: play_pick
+                cost_delta: free
+                suppress_on_play: false
+
+  - text: "[Security] Place this card in the battle area."
+    when: on_security
+    summary: "[Security] Place this card in the battle area"
+    process:
+      - place_self_as_delay_option: {}

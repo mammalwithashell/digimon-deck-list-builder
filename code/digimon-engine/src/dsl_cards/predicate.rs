@@ -341,8 +341,16 @@ fn eval_predicate_ref_known(
         }
         PredicateSubject::Card(sref.card)
     } else {
-        if pred.is_face_down.is_some()
-            || pred.is_bottom_source.is_some()
+        if let Some(want) = pred.is_face_down {
+            let actual = match subject {
+                PredicateSubject::Card(card) => rctx.game.card_is_face_down_source(card),
+                _ => return false,
+            };
+            if actual != want {
+                return false;
+            }
+        }
+        if pred.is_bottom_source.is_some()
             || pred.host_kind_is.is_some()
         {
             return false;
@@ -485,6 +493,30 @@ fn eval_predicate_ref_known(
             return false;
         }
     }
+    if let Some(cap) = &pred.opponent_face_up_security_count_lte {
+        if face_up_security_count(rctx, rctx.opponent_id()) as i32
+            > eval_int_constraint_read(cap, rctx, None, bindings)
+        {
+            return false;
+        }
+    }
+    if let Some(floor) = &pred.opponent_face_up_security_count_gte {
+        if (face_up_security_count(rctx, rctx.opponent_id()) as i32)
+            < eval_int_constraint_read(floor, rctx, None, bindings)
+        {
+            return false;
+        }
+    }
+    if let Some(want) = pred.security_was_face_up {
+        let was_face_up = rctx
+            .game
+            .security_resolution
+            .as_ref()
+            .is_some_and(|st| st.was_face_up);
+        if was_face_up != want {
+            return false;
+        }
+    }
     if let Some(spec) = &pred.no_face_up_security_named {
         // G-PRED-NO-FACE-UP-SECURITY-NAMED â€” fails if the named player has
         // ANY face-up security card matching the identity filter. Face-up
@@ -517,18 +549,29 @@ fn eval_predicate_ref_known(
             return false;
         }
     }
+    let binding_slot_present = |name: &str| -> bool {
+        let Some(value) = bindings.and_then(|b| b.get_ref(name)) else {
+            return false;
+        };
+        if let BindingValue::PlayedPermanent { token, fallback } = value {
+            if fallback.index == u8::MAX {
+                return rctx.game.resolve_provenance_token(*token).is_some();
+            }
+        }
+        true
+    };
     if let Some(name) = &pred.binding_exists {
-        if bindings.and_then(|b| b.get_ref(name)).is_none() {
+        if !binding_slot_present(name) {
             return false;
         }
     }
     if let Some(name) = &pred.binding_present {
-        if bindings.and_then(|b| b.get_ref(name)).is_none() {
+        if !binding_slot_present(name) {
             return false;
         }
     }
     if let Some(name) = &pred.binding_absent {
-        if bindings.and_then(|b| b.get_ref(name)).is_some() {
+        if binding_slot_present(name) {
             return false;
         }
     }
@@ -575,6 +618,18 @@ fn eval_predicate_ref_known(
     // `attackProcess.IsAttacking`) â€” an attack is in flight.
     if let Some(want) = pred.during_attack {
         if rctx.game.pending_attack.is_some() != want {
+            return false;
+        }
+    }
+    if let Some(want) = pred.attacking_by_execute {
+        let is_execute = rctx.game.pending_attack.is_some()
+            && rctx.game.end_of_turn_attack_keyword == Some(crate::enums::Keyword::Execute);
+        if is_execute != want {
+            return false;
+        }
+    }
+    if let Some(floor) = pred.digixros_count_gte {
+        if rctx.digixros_count() < floor {
             return false;
         }
     }
@@ -663,13 +718,11 @@ fn eval_predicate_ref_known(
         }
     }
     if let Some(spec) = &pred.distinct_named_count_gte {
-        // G-DSL-DISTINCT-NAMED-PERMANENT-COUNT â€” count DISTINCT card names
-        // among `of`'s battle-area permanents matching `filter`, then require
-        // â‰¥ `n`. Names are synth-identity-aware (each permanent contributes its
-        // synth `card_names`, so a `ChangeBaseCardName` overlay or a multi-name
-        // card counts each distinct name). Driver: BT21-040 ("3 or more [Hero]
-        // trait Tamers with different names"). No-subject global leaf.
-        let mut names: Vec<String> = Vec::new();
+        // G-DSL-DISTINCT-NAMED-PERMANENT-COUNT — maximum number of matching
+        // permanents that can be assigned pairwise distinct names (matching
+        // DCGO `Combinations.GetUniqueNameCardCount`: a multi-name card with
+        // `also_treated_as` counts as at most 1 distinct-named permanent).
+        let mut name_sets: Vec<Vec<String>> = Vec::new();
         for player in resolve_predicate_players(spec.of, rctx) {
             let battle_len = rctx.game.player(player).battle_area.len();
             for index in 0..battle_len {
@@ -689,14 +742,10 @@ fn eval_predicate_ref_known(
                     continue;
                 };
                 let synth = perm.synth_identity(rctx.card_data(), &rctx.game.modifiers, handle);
-                for name in &synth.card_names {
-                    if !names.iter().any(|n| n == name) {
-                        names.push(name.clone());
-                    }
-                }
+                name_sets.push(synth.card_names);
             }
         }
-        if names.len() < usize::from(spec.n) {
+        if formula_eval::max_distinct_name_matching(&name_sets) < usize::from(spec.n) {
             return false;
         }
     }
@@ -880,6 +929,41 @@ fn eval_predicate_ref_known(
             return false;
         }
     }
+    if let Some(want) = pred.is_cost_target_permanent {
+        let is_target = match subject {
+            PredicateSubject::Permanent(h) => {
+                if !rctx.cost_target_permanents.is_empty() {
+                    rctx.cost_target_permanents.contains(&h)
+                } else {
+                    rctx.game
+                        .after_selection_resume_hooks
+                        .0
+                        .iter()
+                        .rev()
+                        .find_map(|hook| match hook {
+                            crate::resume::AfterSelectionHook::DigivolveReducerChain {
+                                state,
+                                ..
+                            } => Some(state.target.target_permanents_vec().contains(&h)),
+                            _ => None,
+                        })
+                        .unwrap_or(false)
+                }
+            }
+            _ => false,
+        };
+        if is_target != want {
+            return false;
+        }
+    }
+    if let Some(want) = pred.source_in_breeding {
+        let in_breeding = rctx
+            .source_permanent
+            .is_some_and(|h| h.index == crate::action::space::BREEDING_TARGET as u8);
+        if in_breeding != want {
+            return false;
+        }
+    }
     // G-DSL-COST-TARGET-FROM-HAND: subject-free cost-calc gate â€” the card
     // whose cost is being computed comes from the hand (DCGO IsExistOnHand).
     if let Some(want) = pred.cost_target_from_hand {
@@ -887,7 +971,7 @@ fn eval_predicate_ref_known(
             return false;
         }
     }
-    if !eval_event_fields(pred, rctx, subject) {
+    if !eval_event_fields(pred, rctx, subject, bindings) {
         return false;
     }
     if !eval_replacement_fields(pred, rctx) {
@@ -959,11 +1043,24 @@ fn eval_predicate_ref_known(
         }
     }
     if let Some(ref needle) = pred.source_name_contains {
-        let Some(perm) = subject_or_source_permanent(subject, rctx) else {
-            return false;
-        };
-        if !rctx.game.card_rules_name_contains(perm.top_card().handle(), needle)
+        if let Some(perm) = subject_or_source_permanent(subject, rctx) {
+            if !rctx.game.card_rules_name_contains(perm.top_card().handle(), needle) {
+                return false;
+            }
+        } else if let Some(deleted) = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .and_then(|tc| tc.deleted_object.as_ref())
         {
+            if !deleted
+                .names_just_before
+                .iter()
+                .any(|n| crate::card_data::rules_name_contains(n, needle))
+            {
+                return false;
+            }
+        } else {
             return false;
         }
     }
@@ -974,28 +1071,56 @@ fn eval_predicate_ref_known(
         // identity `source_name_contains` reads. Digivolution cards are not
         // read (§4-8-2; DCGO `TopCard.EqualsCardName`).
         // G-DSL-CARRIER-NAME-READS-DIGIVOLUTION-CARDS.
-        let Some(perm) = subject_or_source_permanent(subject, rctx) else {
-            return false;
-        };
-        if !rctx
+        if let Some(perm) = subject_or_source_permanent(subject, rctx) {
+            if !rctx
+                .game
+                .card_rules_name_matches(perm.top_card().handle(), |name| name == want.as_str())
+            {
+                return false;
+            }
+        } else if let Some(deleted) = rctx
             .game
-            .card_rules_name_matches(perm.top_card().handle(), |name| name == want.as_str())
+            .current_trigger_context
+            .as_ref()
+            .and_then(|tc| tc.deleted_object.as_ref())
         {
+            if !deleted
+                .names_just_before
+                .iter()
+                .any(|name| name == want.as_str())
+            {
+                return false;
+            }
+        } else {
             return false;
         }
     }
     if let Some(ref trait_name) = pred.source_permanent_trait_has {
-        let Some(perm) = subject_or_source_permanent(subject, rctx) else {
-            return false;
-        };
-        let Some(data) = rctx.game.card_data_for_handle(perm.top_card().handle()) else {
-            return false;
-        };
-        if !data
-            .traits
-            .iter()
-            .any(|x| x.eq_ignore_ascii_case(trait_name))
+        if let Some(perm) = subject_or_source_permanent(subject, rctx) {
+            let Some(data) = rctx.game.card_data_for_handle(perm.top_card().handle()) else {
+                return false;
+            };
+            if !data
+                .traits
+                .iter()
+                .any(|x| x.eq_ignore_ascii_case(trait_name))
+            {
+                return false;
+            }
+        } else if let Some(deleted) = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .and_then(|tc| tc.deleted_object.as_ref())
         {
+            if !deleted
+                .traits_just_before
+                .iter()
+                .any(|x| x.eq_ignore_ascii_case(trait_name))
+            {
+                return false;
+            }
+        } else {
             return false;
         }
     }
@@ -1343,6 +1468,9 @@ fn eval_result_bound_fields(
             && pred.trashed_hand_card_matching.is_none()
             && pred.effect_deleted_any_own_digimon != Some(true)
             && pred.effect_deleted_any_opponent_digimon != Some(true)
+            && pred.effect_deleted_any_opponent_permanent != Some(true)
+            && pred.effect_trashed_any_source != Some(true)
+            && pred.effect_flipped_security != Some(true)
             && pred.effect_deleted_opponent_digimon_dp_gte.is_none()
             && pred.effect_played_any_digimon != Some(true)
             && pred.effect_digivolved_any_digimon != Some(true)
@@ -1431,6 +1559,24 @@ fn eval_result_bound_fields(
             .iter()
             .zip(&log.deleted_is_digimon)
             .any(|((h, _), digimon)| *digimon && h.player != rctx.player);
+        if actual != want {
+            return false;
+        }
+    }
+    if let Some(want) = pred.effect_deleted_any_opponent_permanent {
+        let actual = log.deleted.iter().any(|(h, _)| h.player != rctx.player);
+        if actual != want {
+            return false;
+        }
+    }
+    if let Some(want) = pred.effect_trashed_any_source {
+        let actual = log.trashed_sources > 0;
+        if actual != want {
+            return false;
+        }
+    }
+    if let Some(want) = pred.effect_flipped_security {
+        let actual = log.flipped_security > 0;
         if actual != want {
             return false;
         }
@@ -1871,6 +2017,7 @@ fn eval_no_subject_fields(pred: &CompiledPredicate) -> bool {
         && pred.dp_lte.is_none()
         && pred.dp_gte.is_none()
         && pred.not_in_binding.is_none()
+        && pred.is_face_up_security.is_none()
 }
 
 fn subject_not_in_binding(
@@ -1901,6 +2048,7 @@ fn eval_event_fields(
     pred: &CompiledPredicate,
     rctx: &EffectReadContext<'_>,
     subject: PredicateSubject,
+    bindings: Option<&Bindings>,
 ) -> bool {
     if let Some(ref want) = pred.attack_target_change_reason {
         let Some(change) = rctx.attack_target_change() else {
@@ -2298,6 +2446,34 @@ fn eval_event_fields(
             return false;
         };
         if !player_ref_matches(want, owner, rctx) {
+            return false;
+        }
+    }
+    if let Some(min_names) = pred.self_source_distinct_names_gte {
+        let Some(source) = rctx.source_permanent else {
+            return false;
+        };
+        let Some(perm) = permanent_for_handle(rctx, source) else {
+            return false;
+        };
+        let mut names: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        for card in perm.card_sources.iter().take(perm.card_sources.len().saturating_sub(1)) {
+            if card.face_down {
+                continue;
+            }
+            names.insert(card.card_name(rctx.card_data()));
+        }
+        if names.len() < usize::from(min_names) {
+            return false;
+        }
+    }
+    if let Some(want) = pred.event_cause_is_digimon {
+        let actual = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .is_some_and(|trigger| trigger.event_cause_is_digimon);
+        if actual != want {
             return false;
         }
     }
@@ -2962,6 +3138,201 @@ fn eval_event_fields(
             return false;
         }
     }
+    if let Some(want) = pred.digivolved_from_trash {
+        let actual = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .is_some_and(|trigger| trigger.digivolved_from_trash);
+        if actual != want {
+            return false;
+        }
+    }
+    if let Some(want) = pred.played_by_decode {
+        let actual = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .is_some_and(|trigger| trigger.played_by_decode);
+        if actual != want {
+            return false;
+        }
+    }
+    if let Some(floor) = pred.event_card_use_cost_gte {
+        let card = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .and_then(|trigger| trigger.event_card.read())
+            .or_else(|| event_target_card(rctx));
+        let Some(data) = card.and_then(|c| rctx.game.card_data_for_handle(c)) else {
+            return false;
+        };
+        let use_cost = data
+            .dual
+            .as_ref()
+            .map(|d| d.option.use_cost)
+            .unwrap_or(data.play_cost);
+        if use_cost < floor {
+            return false;
+        }
+    }
+    if let Some(ref inner) = pred.event_target_had_source_matching {
+        let Some(trigger) = rctx.game.current_trigger_context.as_ref() else {
+            return false;
+        };
+        let matched = if let Some(snapshot) = trigger.deleted_object.as_ref() {
+            snapshot.digisources_just_before.iter().any(|&src| {
+                eval_predicate_with_bindings(inner, rctx, PredicateSubject::Card(src), bindings)
+            })
+        } else {
+            let handle = if trigger.event_permanent_identity.is_some() {
+                trigger.resolve_event_permanent(rctx.game)
+            } else {
+                trigger
+                    .event_permanent
+                    .or(trigger.target_permanent)
+                    .or(trigger.event_host_permanent)
+            };
+            handle
+                .and_then(|h| permanent_for_handle(rctx, h))
+                .is_some_and(|perm| {
+                    perm.card_sources
+                        .iter()
+                        .take(perm.card_sources.len().saturating_sub(1))
+                        .any(|cs| {
+                            eval_predicate_with_bindings(
+                                inner,
+                                rctx,
+                                PredicateSubject::Card(cs.handle()),
+                                bindings,
+                            )
+                        })
+                })
+        };
+        if !matched {
+            return false;
+        }
+    }
+    if let Some(ref kw_str) = pred.event_target_has_keyword {
+        let Some(kw) = lookup_keyword(kw_str, None) else {
+            return false;
+        };
+        let Some(trigger) = rctx.game.current_trigger_context.as_ref() else {
+            return false;
+        };
+        let matched = if let Some(snapshot) = trigger.deleted_object.as_ref() {
+            snapshot.keywords_just_before.contains(&kw)
+        } else {
+            let handle = if trigger.event_permanent_identity.is_some() {
+                trigger.resolve_event_permanent(rctx.game)
+            } else {
+                trigger
+                    .event_permanent
+                    .or(trigger.target_permanent)
+                    .or(trigger.event_host_permanent)
+            };
+            if let Some(h) = handle {
+                rctx.game.has_keyword(h, kw)
+            } else if let Some(card) = event_target_card(rctx) {
+                rctx.game
+                    .card_data_for_handle(card)
+                    .is_some_and(|d| d.keywords.contains(&kw))
+            } else {
+                false
+            }
+        };
+        if !matched {
+            return false;
+        }
+    }
+    if let Some(ref want_card_id) = pred.event_cause_card_number_is {
+        let matched = rctx
+            .game
+            .current_trigger_context
+            .as_ref()
+            .and_then(|t| t.event_cause_effect.or(t.source_effect))
+            .and_then(|attr| attr.source_card.read())
+            .and_then(|c| rctx.game.card_data_for_handle(c))
+            .is_some_and(|d| d.card_id.eq_ignore_ascii_case(want_card_id));
+        if !matched {
+            return false;
+        }
+    }
+    if let Some(floor) = pred.event_target_color_count_gte {
+        let Some(trigger) = rctx.game.current_trigger_context.as_ref() else {
+            return false;
+        };
+        let count: u8 = if let Some(snapshot) = trigger.deleted_object.as_ref() {
+            rctx.game
+                .card_data_for_handle(snapshot.top_card)
+                .map(|d| distinct_color_count(&d.colors) as u8)
+                .unwrap_or(0)
+        } else {
+            let handle = if trigger.event_permanent_identity.is_some() {
+                trigger.resolve_event_permanent(rctx.game)
+            } else {
+                trigger
+                    .event_permanent
+                    .or(trigger.target_permanent)
+                    .or(trigger.event_host_permanent)
+            };
+            if let Some(h) = handle.filter(|h| permanent_for_handle(rctx, *h).is_some()) {
+                let perm = permanent_for_handle(rctx, h).unwrap();
+                let colors = perm.colors_for_rules(rctx.card_data(), &rctx.game.modifiers, h);
+                distinct_color_count(&colors) as u8
+            } else if let Some(card) = event_target_card(rctx) {
+                rctx.game
+                    .card_data_for_handle(card)
+                    .map(|d| distinct_color_count(&d.colors) as u8)
+                    .unwrap_or(0)
+            } else {
+                0
+            }
+        };
+        if count < floor {
+            return false;
+        }
+    }
+    if let Some(floor) = pred.event_target_stack_same_level_count_gte {
+        let Some(trigger) = rctx.game.current_trigger_context.as_ref() else {
+            return false;
+        };
+        let satisfied = if let Some(snapshot) = trigger.deleted_object.as_ref() {
+            let mut counts = std::collections::BTreeMap::<u8, u8>::new();
+            for handle in std::iter::once(snapshot.top_card)
+                .chain(snapshot.digisources_just_before.iter().copied())
+            {
+                if let Some(level) = rctx.game.card_data_for_handle(handle).and_then(|d| d.level) {
+                    *counts.entry(level).or_default() += 1;
+                }
+            }
+            counts.values().any(|&c| c >= floor)
+        } else {
+            let handle = if trigger.event_permanent_identity.is_some() {
+                trigger.resolve_event_permanent(rctx.game)
+            } else {
+                trigger
+                    .event_permanent
+                    .or(trigger.target_permanent)
+                    .or(trigger.event_host_permanent)
+            };
+            handle
+                .and_then(|h| permanent_for_handle(rctx, h))
+                .is_some_and(|perm| {
+                    let mut counts = std::collections::BTreeMap::<u8, u8>::new();
+                    for card in perm.card_sources.iter().filter(|card| !card.face_down) {
+                        if let Some(level) = card.level(rctx.card_data()) {
+                            *counts.entry(level).or_default() += 1;
+                        }
+                    }
+                    counts.values().any(|&c| c >= floor)
+                })
+        };
+        if !satisfied {
+            return false;
+        }
+    }
     if let Some(ref trait_name) = pred.host_permanent_trait_has {
         // "a [X] trait Digimon's digivolution cards": the host's traits are
         // its top card's (with trait-changing effects), never another
@@ -3019,6 +3390,18 @@ fn eval_event_fields(
         if data.card_id != *card_id {
             return false;
         }
+        // "When effects trash this card from digivolution cards": when the
+        // predicate names the source card's own card_id, match the physical
+        // trashed card handle so a second copy of the same card still sitting
+        // in a digivolution stack does not falsely trigger too.
+        if rctx
+            .game
+            .card_data_for_handle(rctx.source_card)
+            .is_some_and(|src| src.card_id == *card_id)
+            && card != rctx.source_card
+        {
+            return false;
+        }
     }
     true
 }
@@ -3061,6 +3444,22 @@ fn eval_battle_deleter_snapshot(
     remaining.not = None;
     if let Some(owner) = remaining.owner.take() {
         if !player_ref_matches(owner, snapshot.controller, rctx) {
+            return false;
+        }
+    }
+    if let Some(want) = remaining.is_source.take() {
+        let is_src = rctx
+            .source_permanent
+            .and_then(|h| {
+                rctx.game
+                    .players
+                    .get(h.player as usize)?
+                    .battle_area
+                    .get(h.index as usize)
+            })
+            .is_some_and(|p| p.battle_identity == Some(snapshot.battle_identity))
+            || snapshot.top_card == rctx.source_card;
+        if is_src != want {
             return false;
         }
     }
@@ -3357,6 +3756,10 @@ fn source_deleted_battle_opponent(rctx: &EffectReadContext<'_>) -> bool {
     if let Some(deleted) = trigger.deleted_object.as_ref() {
         if let Some(was) = rctx.game.battle_record_opponent_was(source, deleted.top_card) {
             return was;
+        }
+        if let Some((opp_player, opp_identity)) = deleted.battle_opponent_identity {
+            return source.player == opp_player
+                && source_perm.battle_identity == Some(opp_identity);
         }
     }
     let Some(event_permanent) = trigger.event_permanent.or(trigger.target_permanent) else {
@@ -3765,7 +4168,6 @@ fn eval_card_fields(
         && (pred.source_count.is_some()
             || pred.link_card_count.is_some()
             || pred.can_attack.is_some()
-            || pred.has_refireable_effect.is_some()
             || pred.can_change_orientation.is_some())
     {
         return false;
@@ -3780,7 +4182,32 @@ fn eval_card_fields(
         Some(d) => d,
         None => return false,
     };
+    if let Some(want) = pred.is_face_up_security {
+        let is_face_up = rctx.game.players.iter().any(|p| {
+            p.face_up_security.contains(&card.0) && p.security.iter().any(|c| c.handle() == card)
+        });
+        if is_face_up != want {
+            return false;
+        }
+    }
     if formula_target.is_none() {
+        if let Some(timing) = &pred.has_refireable_effect {
+            let Some(filter) = crate::effect::TimingFilter::from_timing_key(timing) else {
+                return false;
+            };
+            let has_effect = rctx
+                .game
+                .effects_for_card(&data.card_id, card)
+                .is_some_and(|effects| {
+                    effects.iter().any(|effect| {
+                        filter.timing_keys().contains(&effect.timing_key())
+                            && effect.can_be_refired()
+                    })
+                });
+            if !has_effect {
+                return false;
+            }
+        }
         if let Some(want) = pred.has_on_deletion_effect {
             let has_effect = rctx.game.effects_for_card(&data.card_id, card).is_some_and(|effects| {
                 effects.iter().any(|effect| {
@@ -3819,6 +4246,11 @@ fn eval_card_fields(
     let ref_play_cost: Option<i32> = match (&data.dual, option_ref) {
         (Some(d), true) => Some(effective_use_cost(rctx, card).unwrap_or(i32::from(d.option.use_cost))),
         (Some(_), false) => None,
+        // CR 4.3 §4-12-3: a Token without a printed play cost (stored as 0 in
+        // `CardData::play_cost`; costed tokens like Diaboromon store > 0) has
+        // NO play cost and never matches play-cost comparisons (e.g. "play cost
+        // 4 or less"). Mirrors `top_card_has_play_cost` in `selections.rs`.
+        _ if data.card_kind == CardKind::Token && data.play_cost == 0 => None,
         _ => Some(i32::from(data.play_cost)),
     };
     let ref_colors: &[CardColor] = match (&data.dual, option_ref) {
@@ -4443,6 +4875,13 @@ fn eval_card_fields(
             crate::game_actions::digivolve::DigivolveRequirementWaiver::All
         } else if spec.ignore_level {
             crate::game_actions::digivolve::DigivolveRequirementWaiver::Level
+        } else if let Some(profile) = spec.source_treated_as.as_deref() {
+            let Some(identity) = crate::dna_digivolve::parse_treated_as_identity_for_base(
+                rctx.game, profile, target,
+            ) else {
+                return false;
+            };
+            crate::game_actions::digivolve::DigivolveRequirementWaiver::TreatedAs(identity)
         } else {
             crate::game_actions::digivolve::DigivolveRequirementWaiver::None
         };
@@ -4686,6 +5125,13 @@ fn this_card_can_digivolve_onto(
         crate::game_actions::digivolve::DigivolveRequirementWaiver::All
     } else if spec.ignore_level {
         crate::game_actions::digivolve::DigivolveRequirementWaiver::Level
+    } else if let Some(profile) = spec.source_treated_as.as_deref() {
+        let Some(identity) = crate::dna_digivolve::parse_treated_as_identity_for_base(
+            rctx.game, profile, handle,
+        ) else {
+            return false;
+        };
+        crate::game_actions::digivolve::DigivolveRequirementWaiver::TreatedAs(identity)
     } else {
         crate::game_actions::digivolve::DigivolveRequirementWaiver::None
     };
@@ -4716,6 +5162,13 @@ fn permanent_has_digivolve_candidate(
         DigivolveRequirementWaiver::All
     } else if spec.ignore_level {
         DigivolveRequirementWaiver::Level
+    } else if let Some(profile) = spec.source_treated_as.as_deref() {
+        let Some(identity) = crate::dna_digivolve::parse_treated_as_identity_for_base(
+            rctx.game, profile, handle,
+        ) else {
+            return false;
+        };
+        DigivolveRequirementWaiver::TreatedAs(identity)
     } else {
         DigivolveRequirementWaiver::None
     };
@@ -4853,13 +5306,28 @@ fn card_shares_color_with_any_field_digimon(
         return false;
     }
     for player in existential_players(of, rctx) {
-        for (index, permanent) in rctx.game.player(player).battle_area.iter().enumerate() {
+        let p = rctx.game.player(player);
+        for (index, permanent) in p.battle_area.iter().enumerate() {
             let handle = PermanentHandle { player, index: index as u8 };
             let identity = permanent.synth_identity(&rctx.game.card_data, &rctx.game.modifiers, handle);
             if !kind_matches_membership(CompiledCardKind::Digimon, identity.kind, identity.retained_kind) {
                 continue;
             }
             if identity.colors.iter().any(|field_color| colors.contains(field_color)) {
+                return true;
+            }
+        }
+        // CR 4.3 "field" = battle area + breeding area (DCGO GetFieldPermanents).
+        // Hatched Digi-Eggs and Lv.3+ Digimon in breeding both match Digimon on the field.
+        if let Some(permanent) = p.breeding_area.as_ref() {
+            let handle = PermanentHandle {
+                player,
+                index: crate::action::space::BREEDING_TARGET as u8,
+            };
+            let identity = permanent.synth_identity(&rctx.game.card_data, &rctx.game.modifiers, handle);
+            if kind_matches_membership(CompiledCardKind::Digimon, identity.kind, identity.retained_kind)
+                && identity.colors.iter().any(|field_color| colors.contains(field_color))
+            {
                 return true;
             }
         }

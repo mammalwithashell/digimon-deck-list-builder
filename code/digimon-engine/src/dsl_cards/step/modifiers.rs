@@ -401,6 +401,23 @@ pub fn try_run(
             }
             true
         }
+        CompiledStep::GrantKeywordToAllPlayed {
+            keyword,
+            value,
+            expiry,
+        } => {
+            let Some(expiry) = resolve_expiry("grant_keyword_to_all_played", expiry) else {
+                return true;
+            };
+            let Some(kw) = crate::dsl_cards::modifier_map::lookup_keyword(keyword, *value) else {
+                return true;
+            };
+            let played = bindings.result_log().played.clone();
+            for h in played {
+                ctx.grant_keyword(h, kw, expiry);
+            }
+            true
+        }
         CompiledStep::GrantEffectImmunity {
             target,
             source_kind,

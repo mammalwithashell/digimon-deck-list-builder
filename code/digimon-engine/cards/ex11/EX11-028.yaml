@@ -1,0 +1,79 @@
+# EX11-028 Galemon — Digimon, Lv.4, Green, DP 4000, Cost 4.
+# Traits: Bird Dragon, LIBERATOR. Form: Champion. Attribute: Data.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-028.md;
+# DCGO EX11_028.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.3 / Cost 2.
+#
+#   [On Play] [When Digivolving] You may suspend 1 Digimon.
+#   [All Turns] [Once Per Turn] When any of your Digimon suspend, if you have 1
+#   or fewer Tamers, you may play 1 [Shoto Kazama] from your hand without paying
+#   the cost.
+#
+#   Inherited Effect: [Your Turn] [Once Per Turn] When this Digimon wins a
+#   battle, gain 1 memory.
+
+card: EX11-028
+name: Galemon
+kind: digimon
+level: 4
+color: [green]
+cost: 4
+dp: 4000
+traits: [Bird Dragon, LIBERATOR]
+attribute: Data
+form: Champion
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 2
+
+effects:
+  - text: "[On Play] [When Digivolving] You may suspend 1 Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may suspend 1 Digimon"
+    process:
+      - select_any_permanent:
+          bind_as: suspended
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+          optional: true
+      - suspend: { target: suspended }
+
+  - text: "[All Turns] [Once Per Turn] When any of your Digimon suspend, if you have 1 or fewer Tamers, you may play 1 [Shoto Kazama] from your hand without paying the cost."
+    when: on_suspend
+    active_when: { all_turns: true }
+    once_per_turn: true
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+    condition:
+      count_lte:
+        filter: { of: you, zone: [battle_area], kind: tamer }
+        n: 1
+    summary: "[All Turns][Once Per Turn] When any of your Digimon suspend, if you have 1 or fewer Tamers, may play 1 [Shoto Kazama] from hand free"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: shoto
+          filter:
+            all_of:
+              - name_is: "Shoto Kazama"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Shoto Kazama] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: shoto }
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon wins a battle, gain 1 memory."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if: { event_winner_is_source: true }
+    summary: "[Inherited][Your Turn][Once Per Turn] When this Digimon wins a battle, gain 1 memory"
+    process:
+      - gain_memory: 1

@@ -1,0 +1,44 @@
+# ST15-02 Agumon — Digimon, Lv.3, Black, Cost 3, DP 1000.
+# Traits: Reptile. Form: Rookie. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB data/card_bundles/ST15-02.md):
+#   Digivolve: Black Lv.2 / cost 0; [Digivolve] [Koromon]: Cost 0
+#   [Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory.
+#   Inherited Effect: [All Turns][Once Per Turn] When an attack target is
+#     switched, gain 1 memory.
+card: ST15-02
+name: Agumon
+kind: digimon
+level: 3
+color: [black]
+cost: 3
+dp: 1000
+traits: [Reptile]
+form: Rookie
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { any_color: true, name_is: Koromon }
+    cost: 0
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[All Turns][Once Per Turn] When an attack target is switched, gain 1 memory."
+    scope: inherited
+    when: on_attack_target_change
+    active_when: { all_turns: true }
+    once_per_turn: true
+    summary: "Inherited [All Turns][OPT] When an attack target is switched, gain 1 memory"
+    process:
+      - gain_memory: 1

@@ -1,0 +1,58 @@
+card: EX7-036
+name: Zephagamon
+kind: digimon
+level: 6
+color: [green]
+cost: 12
+dp: 12000
+traits: [Magic Knight, Vortex Warriors, LIBERATOR, Bird Dragon]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+
+effects:
+  - text: "＜Security A. +1＞"
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "<Security A. +1>"
+
+  - text: "＜Vortex＞ (At the end of your turn, this Digimon may attack an opponent's Digimon. With this effect, it can attack the turn it was played.)"
+    kind: grant_keyword
+    keyword: Vortex
+    summary: "<Vortex>"
+
+  - text: "[When Digivolving] [When Attacking] Suspend 1 Digimon. If this effect suspended your Digimon, return 1 of your opponent's suspended Digimon to the bottom of the deck."
+    when: [when_digivolving, when_attacking]
+    summary: "[When Digivolving][When Attacking] Suspend 1 Digimon; if this effect suspended your Digimon, return 1 opponent suspended Digimon to deck bottom"
+    process:
+      - select_any_permanent:
+          optional: false
+          bind_as: susp_target
+          filter: { kind: digimon }
+          prompt: "Suspend 1 Digimon"
+      - if:
+          condition: { binding_present: susp_target }
+          then:
+            - suspend: { target: susp_target }
+      - if:
+          condition: { effect_suspended_any_own_digimon: true }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bottom_target
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - is_suspended: true
+                prompt: "Return 1 of your opponent's suspended Digimon to the bottom of the deck"
+            - if:
+                condition: { binding_present: bottom_target }
+                then:
+                  - return_to_deck:
+                      target: bottom_target
+                      position: bottom

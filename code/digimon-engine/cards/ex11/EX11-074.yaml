@@ -5,40 +5,84 @@ level: 7
 color: [green]
 cost: 14
 dp: 14000
+form: Mega
+attribute: Data
 traits: [Bird Dragon, Vortex Warriors, LIBERATOR]
 alt_paths:
   - kind: digivolve
     from: { level_eq: 6, color_is: green }
     cost: 4
-
-# Readiness slice only.
-#
-# Printed text also includes:
-# - [Digivolve] While you have [Shoto Kazama], [GrandGalemon]: Cost 6.
-# - [When Digivolving]/[When Attacking] suspend 1 Digimon; if this effect
-#   suspended your Digimon, this Digimon gains effect immunity and +6000 DP
-#   until the opponent's turn ends.
-# - [All Turns] [Once Per Turn] When any Digimon suspend, this Digimon may
-#   unsuspend. Then, it may battle 1 opponent Digimon.
-#
-# The supported slice below keeps static keywords and proves that the effect
-# battle path uses `battle:` rather than an attack, so Piercing/security checks
-# do not fire. Remaining Zephagamon-specific gaps are tracked in docs.
+  - kind: digivolve
+    from: { any_color: true, name_is: "GrandGalemon" }
+    cost: 6
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        name_is: "Shoto Kazama"
 
 effects:
-  - kind: grant_keyword
+  - text: "＜Piercing＞"
+    kind: grant_keyword
     keyword: Piercing
+    summary: "<Piercing>"
 
-  - kind: grant_keyword
+  - text: "＜Vortex＞"
+    kind: grant_keyword
     keyword: Vortex
+    summary: "<Vortex>"
 
-  - kind: grant_keyword
+  - text: "＜Blocker＞"
+    kind: grant_keyword
     keyword: Blocker
+    summary: "<Blocker>"
 
-  - when: on_suspend
-    once_per_turn: true
-    summary: "Readiness slice: battle 1 opponent Digimon after a suspend event"
+  - text: "[When Digivolving] [When Attacking] You may suspend 1 Digimon. If this effect suspended your Digimon, until your opponent's turn ends, their Digimon's effects don't affect this Digimon and it gets +6000 DP."
+    when: [when_digivolving, when_attacking]
+    optional: true
+    summary: "[When Digivolving][When Attacking] You may suspend 1 Digimon; if your Digimon was suspended, opponent's Digimon effects don't affect this Digimon and it gets +6000 DP until opponent's turn ends"
     process:
+      - select_any_permanent:
+          optional: true
+          bind_as: susp_target
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+      - suspend: { target: susp_target }
+      - if:
+          condition: { effect_suspended_any_own_digimon: true }
+          then:
+            - grant_effect_immunity:
+                target: source
+                source_kind: digimon
+                source_controller: opponent
+                expiry: end_of_opponents_turn
+            - add_dp_modifier:
+                target: source
+                value: 6000
+                expiry: end_of_opponents_turn
+
+  - text: "[All Turns] [Once Per Turn] When any Digimon suspend, this Digimon may unsuspend. Then, this Digimon may battle 1 of your opponent's Digimon."
+    when: on_suspend
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if: { event_target_kind: digimon }
+    summary: "[All Turns][OPT] When any Digimon suspends, this Digimon may unsuspend; then this Digimon may battle 1 of your opponent's Digimon"
+    process:
+      - if:
+          condition:
+            all_of:
+              - source_is_unsuspended: false
+              - can_unsuspend: true
+          then:
+            - select_effect_choice:
+                bind_as: unsuspend_choice
+                labels: ["Unsuspend this Digimon", "Do not unsuspend"]
+                prompt: "Will you unsuspend this Digimon?"
+            - if:
+                condition: { equals: [unsuspend_choice, 0] }
+                then:
+                  - unsuspend: { target: source }
       - select_opponent_permanent:
           bind_as: battle_target
           filter: { kind: digimon }

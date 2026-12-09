@@ -1,0 +1,112 @@
+# EX11-031 Vespamon — Digimon, Lv.5, Green/Black, DP 8000, Cost 8.
+# Traits: Cyborg, X Antibody, Royal Base, LIBERATOR + (Rule) Trait: Insectoid.
+# Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-031.md;
+# DCGO EX11_031.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.4 / Cost 4 OR Black Lv.4 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.4 w/[Royal Base] trait: Cost 3.
+#
+#   {Security} [Opponent's Turn] All of your [Royal Base] trait Digimon gain
+#   <Blocker>.
+#   [On Play] [When Digivolving] For each of your face-up security cards,
+#   suspend 1 of your opponent's Digimon or Tamers. Then, 1 of their Digimon
+#   or Tamers can't unsuspend until their turn ends.
+#   (Rule) Trait: Has [Insectoid] Type.
+#
+#   Inherited Effect:
+#   [All Turns] [Once Per Turn] When any of your [Royal Base] trait Digimon
+#   would leave the battle area other than by your effects, by flipping your
+#   top face-up security card face down, 1 of those Digimon doesn't leave.
+
+card: EX11-031
+name: Vespamon
+kind: digimon
+level: 5
+color: [green, black]
+cost: 8
+dp: 8000
+traits: [Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid]
+attribute: Virus
+form: Ultimate
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: Royal Base }
+    cost: 3
+
+effects:
+  - text: "{Security} [Opponent's Turn] All of your [Royal Base] trait Digimon gain ＜Blocker＞."
+    kind: aura
+    scope: security
+    active_when: { opponents_turn: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: Royal Base
+    grant_keyword: { keyword: Blocker }
+    summary: "{Security}[Opponent's Turn] All of your [Royal Base] trait Digimon gain <Blocker>"
+
+  - text: "[On Play] [When Digivolving] For each of your face-up security cards, suspend 1 of your opponent's Digimon or Tamers. Then, 1 of their Digimon or Tamers can't unsuspend until their turn ends."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] For each of your face-up security cards, suspend 1 opponent Digimon or Tamer; then 1 of their Digimon or Tamers can't unsuspend until their turn ends"
+    process:
+      - select_count_capped_multi:
+          of: opponent
+          zone: battle_area
+          max:
+            formula:
+              base: 0
+              per: { face_up_security_count: { of: you } }
+              delta: 1
+          clamp_to_available: true
+          optional_zero: false
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          bind_as: to_suspend
+          prompt: "For each of your face-up security cards, suspend 1 of your opponent's Digimon or Tamers"
+      - per_selected:
+          selection: to_suspend
+          bind_as: susp_target
+          body:
+            - suspend: { target: { binding: susp_target } }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: lock_target
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          prompt: "Choose 1 of your opponent's Digimon or Tamers that can't unsuspend until their turn ends"
+      - add_modifier:
+          target: lock_target
+          modifier: CannotUnsuspend
+          value: 1
+          expiry: end_of_opponents_turn
+
+  - text: "[All Turns] [Once Per Turn] When any of your [Royal Base] trait Digimon would leave the battle area other than by your effects, by flipping your top face-up security card face down, 1 of those Digimon doesn't leave."
+    kind: replacement
+    scope: inherited
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: Royal Base
+        - none_of:
+            - replacement_cause: own_effect
+    summary: "[Inherited][All Turns][Once Per Turn] When any of your [Royal Base] trait Digimon would leave the battle area other than by your effects, by flipping your top face-up security card face down, 1 of those Digimon doesn't leave"
+    process:
+      - flip_top_face_up_security_face_down_and_cancel_replacement: { of: you }

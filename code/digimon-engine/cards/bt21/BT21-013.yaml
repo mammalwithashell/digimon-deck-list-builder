@@ -101,6 +101,11 @@ alt_paths:
     from: { level_eq: 3, color_is: red }
     cost: 2
 
+  # Printed circle (verified on card image BT21-013.webp): Red Tamer / cost 2.
+  - kind: digivolve
+    from: { kind: tamer, color_is: red }
+    cost: 2
+
   # xros_req "[Digivolve] [BurningGreymon]: Cost 0" — named-source alt-path.
   - kind: digivolve
     from: { name_is: "BurningGreymon" }

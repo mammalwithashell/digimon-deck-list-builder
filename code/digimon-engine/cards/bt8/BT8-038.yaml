@@ -1,0 +1,64 @@
+# BT8-038 Magnamon — Digimon, Lv.4, Yellow/Blue, DP 7000, Cost 7.
+# Traits: Holy Warrior, Royal Knight. Form: Armor Form. Attribute: Free.
+# Standard digivolve (official Bandai DB): Yellow Lv.3 / cost 4; Blue Lv.3 / cost 4.
+# Special digivolve: [Digivolve] 3 from [Veemon].
+#
+# Printed text (official Bandai DB — data/card_bundles/BT8-038.md):
+#   ＜Blocker＞
+#   ＜Armor Purge＞
+#   [When Digivolving] Unsuspend this Digimon, and it gets +2000 DP until the
+#     end of your opponent's next turn for each card with [Armor Form] in its
+#     traits in your trash.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT8/Yellow/BT8_038.cs
+
+card: BT8-038
+name: Magnamon
+kind: digimon
+level: 4
+color: [yellow, blue]
+cost: 7
+dp: 7000
+traits: [Holy Warrior, Royal Knight]
+form: Armor Form
+attribute: Free
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "Veemon" }
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞ (This Digimon can block in the blocker timing.)"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "＜Armor Purge＞ (When this Digimon would be deleted, you may trash the top card of this Digimon to prevent that deletion.)"
+    kind: grant_keyword
+    keyword: ArmorPurge
+    summary: "<Armor Purge>"
+
+  - text: "[When Digivolving] Unsuspend this Digimon, and it gets +2000 DP until the end of your opponent's next turn for each card with the [Armor Form] trait in your trash."
+    when: when_digivolving
+    summary: "[When Digivolving] Unsuspend this Digimon and gain +2000 DP per [Armor Form] card in your trash until end of opponent's next turn"
+    process:
+      - unsuspend: { target: source }
+      - add_dp_modifier:
+          target: source
+          value:
+            formula:
+              base: 0
+              per:
+                card_count_in_zone:
+                  of: you
+                  zone: trash
+                  filter: { trait_has: "Armor Form" }
+              delta: 2000
+          expiry: end_of_opponents_next_turn

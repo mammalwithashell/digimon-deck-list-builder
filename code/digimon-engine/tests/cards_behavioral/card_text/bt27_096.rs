@@ -76,6 +76,8 @@ fn hand_trash_suspends_this_tamer_to_place_the_top_two_cards_face_down() {
     let (top, second) = (deck[deck.len() - 1].clone(), deck[deck.len() - 2].clone());
     assert_ne!(top, second);
     r.execute_action(0, v.valid_action_ids[0]).unwrap();
+    let place_v = r.pending_selection_view().expect("post-suspend place choice");
+    r.execute_action(0, place_v.valid_action_ids[0]).unwrap();
     no_prompt(&r);
     assert!(r.game.players[0].battle_area[t.index as usize].is_suspended);
     assert_eq!(

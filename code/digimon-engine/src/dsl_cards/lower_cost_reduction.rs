@@ -59,6 +59,8 @@ pub fn lower(
         None,
         None,
         None,
+        None,
+        None,
     )
 }
 
@@ -82,6 +84,8 @@ pub fn lower_with_formula(
     // card cannot reduce a cost once as an active top and again the same turn
     // as a digivolution source. G-ENGINE-SHARED-OPT-SCOPE-BOTH-REDUCER.
     shared_opt_group: Option<u8>,
+    bonus_condition: Option<CompiledPredicate>,
+    bonus_amount: Option<i32>,
 ) -> Effect {
     let active_when = active_when.map(Arc::new);
     let condition = condition.map(Arc::new);
@@ -89,6 +93,7 @@ pub fn lower_with_formula(
     let when_any_ally_played = when_any_ally_played.map(Arc::new);
     let when_any_ally_digivolves_into = when_any_ally_digivolves_into.map(Arc::new);
     let amount_fn = amount_fn.map(Arc::new);
+    let bonus_condition = bonus_condition.map(Arc::new);
     for step in &mut pay_cost {
         if let CompiledStep::Suspend { target } = step {
             *step = CompiledStep::SuspendAsCost { target: target.clone() };
@@ -279,12 +284,24 @@ pub fn lower_with_formula(
                 return 0;
             }
         }
+        if let (Some(bc), Some(ba)) = (&bonus_condition, bonus_amount) {
+            let subject = rctx
+                .source_permanent
+                .map(PredicateSubject::Permanent)
+                .unwrap_or(PredicateSubject::None);
+            if eval_predicate(bc, rctx, subject) {
+                return ba;
+            }
+        }
         amount_fn
             .as_ref()
             .map(|f| evaluate_amount(f, rctx, amount_runtime.raw()))
             .unwrap_or(0)
     });
     let pay_cost_self_suspend = pay_cost_is_self_suspend(&pay_cost);
+    let pay_cost_starts_suspend = pay_cost_starts_with_self_suspend(&pay_cost);
+    let digixros_extra_zones = extract_digixros_extra_zones(pay_cost.as_ref());
+    let dynamic_play_credit_fn = build_dynamic_play_credit_fn(pay_cost.as_ref());
     // §15-7-4 (Ver. 4.3): an OPTIONAL reducer's "by X, reduce the cost" is an
     // optional processing condition; when X can't be executed (e.g. "by
     // trashing the bottom face-down card under a Tamer" with no face-down
@@ -314,11 +331,11 @@ pub fn lower_with_formula(
         // digivolve / Option-use cost scan cannot host a park, so the engine
         // routes such a reducer through a dedicated interactive prompt.
         // `G-COST-REDUCTION-INTERACTIVE-PAY-COST`.
-        builder = builder.pay_cost_interactive(
+        builder = builder.pay_cost_interactive(pay_cost.iter().any(|step| {
             crate::dsl_cards::lower_triggered::body_first_step_installs_selection(
-                pay_cost.as_ref(),
-            ),
-        );
+                std::slice::from_ref(step),
+            )
+        }));
         // Special-case the "by suspending this Tamer" idiom: a `pay_cost` of
         // a single self-targeted `suspend` must FAIL when the source is
         // already suspended (the cost is unpayable → reduction does not
@@ -341,6 +358,19 @@ pub fn lower_with_formula(
                 // the actual declaration origin with the parked payment body.
                 let payment_runtime = runtime.clone().with_dna_origin(ctx.game.current_dna_origin);
                 let outcome = run_steps_with_runtime(&body, ctx, &mut bindings, &payment_runtime);
+                if matches!(outcome, RunOutcome::Parked) {
+                    if let Some(crate::resume::ResumeFrame::RunTail {
+                        decline: crate::resume::ResumeDecline::RunTail { aborts_clause, .. },
+                        ..
+                    }) = ctx
+                        .game
+                        .pending_selection_resume
+                        .as_mut()
+                        .and_then(|s| s.frames.last_mut())
+                    {
+                        *aborts_clause = true;
+                    }
+                }
                 // A PARKED pay_cost (an interactive step like
                 // `trash_bottom_face_down_source_under_tamer`'s Tamer pick) will
                 // be paid when its selection resolves; it returns `false` here
@@ -356,6 +386,8 @@ pub fn lower_with_formula(
     }
     let mut effect = builder.build();
     effect.known_payment_reduction = pay_cost_fixed_deletion_credit;
+    effect.digixros_extra_zones = digixros_extra_zones;
+    effect.dynamic_play_credit_fn = dynamic_play_credit_fn;
     // "would be PLAYED" answers a play cost only, never an Option use (CR 4.3
     // 7-1-1 vs 9-1-1). The DSL lowering re-scopes a `when_any_ally_used`
     // reducer (passed here as the same target predicate) to Option uses.
@@ -369,7 +401,7 @@ pub fn lower_with_formula(
     // `CanActivateSuspendCostEffect` gates CanActivate). Only the data field is
     // set — no `activation_cost_fn` — so no triggered-effect path runs it.
     // `G-COST-REDUCTION-OPTIONAL-SYNC-PAY-COST-DIGIVOLVE` (P-200).
-    if pay_cost_self_suspend {
+    if pay_cost_self_suspend || pay_cost_starts_suspend {
         effect.activation_cost_kind = Some(crate::effect::ActivationCostKind::SuspendSelf);
     }
     effect
@@ -397,4 +429,151 @@ fn pay_cost_is_self_suspend(pay_cost: &[CompiledStep]) -> bool {
         [CompiledStep::SuspendAsCost { target }]
             if matches!(target, CompiledBindingRef::Source | CompiledBindingRef::SelfRef)
     )
+}
+
+fn pay_cost_starts_with_self_suspend(pay_cost: &[CompiledStep]) -> bool {
+    use digimon_dsl::compiled::CompiledBindingRef;
+    matches!(
+        pay_cost.first(),
+        Some(CompiledStep::SuspendAsCost { target })
+            if matches!(target, CompiledBindingRef::Source | CompiledBindingRef::SelfRef)
+    )
+}
+
+fn extract_digixros_extra_zones(
+    pay_cost: &[CompiledStep],
+) -> Vec<crate::digixros::DigiXrosZoneAllowance> {
+    use crate::digixros::{DigiXrosMaterialZone, DigiXrosZoneAllowance};
+    use digimon_dsl::compiled::CompiledZone;
+
+    let mut out = Vec::new();
+    for step in pay_cost {
+        if let CompiledStep::AllowDigixrosMaterialZone { zone, max_count } = step {
+            let mapped = match zone {
+                CompiledZone::Hand => Some(DigiXrosMaterialZone::Hand),
+                CompiledZone::BattleArea => Some(DigiXrosMaterialZone::BattleArea),
+                CompiledZone::Trash => Some(DigiXrosMaterialZone::Trash),
+                CompiledZone::Material => Some(DigiXrosMaterialZone::UnderTamer),
+                CompiledZone::Security => Some(DigiXrosMaterialZone::Security),
+                _ => None,
+            };
+            if let Some(zone) = mapped {
+                out.push(DigiXrosZoneAllowance {
+                    zone,
+                    max_count: *max_count,
+                });
+            }
+        }
+    }
+    out
+}
+
+fn build_dynamic_play_credit_fn(pay_cost: &[CompiledStep]) -> Option<crate::effect::CostReductionFn> {
+    // Pattern 1 (`BT10-093` Yuu Amano): SelectOwnSources + PerSelected { PreattachDigixrosMaterial }.
+    if let [CompiledStep::SelectOwnSources {
+        target: None,
+        filter,
+        max,
+        ..
+    }, CompiledStep::PerSelected { body, .. }] = pay_cost
+    {
+        let per_card_reduction: i32 = body
+            .iter()
+            .filter_map(|s| match s {
+                CompiledStep::PreattachDigixrosMaterial { cost_delta, .. } if *cost_delta < 0 => {
+                    Some(-i32::from(*cost_delta))
+                }
+                _ => None,
+            })
+            .sum();
+        if per_card_reduction > 0 && *max > 0 {
+            let filter = filter.clone();
+            let max_cards = *max as usize;
+            return Some(Box::new(move |rctx: &EffectReadContext<'_>| {
+                let mut matches = 0usize;
+                let ba = &rctx.game.player(rctx.player).battle_area;
+                for (slot, perm) in ba.iter().enumerate() {
+                    if perm.card_sources.len() < 2 {
+                        continue;
+                    }
+                    let permanent = PermanentHandle {
+                        player: rctx.player,
+                        index: slot as u8,
+                    };
+                    for source_index in 0..perm.card_sources.len() - 1 {
+                        let sref = crate::selection::SourceSelectionRef {
+                            permanent,
+                            field_index: slot as u8,
+                            source_index,
+                            card: perm.card_sources[source_index].handle(),
+                        };
+                        if eval_predicate(&filter, rctx, PredicateSubject::Source(sref)) {
+                            matches += 1;
+                            if matches >= max_cards {
+                                return (max_cards as i32) * per_card_reduction;
+                            }
+                        }
+                    }
+                }
+                (matches as i32) * per_card_reduction
+            }));
+        }
+    }
+
+    // Pattern 2 (`BT13-103` Kurata / `BT18-073`): SelectOwnPermanent + variable DeleteForCostReduction.
+    if let [CompiledStep::SelectOwnPermanent {
+        filter,
+        bind_as,
+        then,
+        selector: None,
+        ..
+    }, deletion @ CompiledStep::DeleteForCostReduction {
+        fixed_amount: None, ..
+    }] = pay_cost
+    {
+        if then.is_empty()
+            && super::step::deletion_payment::selection_pays_deletion(
+                bind_as.as_deref(),
+                then,
+                std::slice::from_ref(deletion),
+            )
+        {
+            let filter = filter.clone();
+            return Some(Box::new(move |rctx: &EffectReadContext<'_>| {
+                let ba = &rctx.game.player(rctx.player).battle_area;
+                let mut best = 0i32;
+                for index in 0..ba.len() {
+                    let payer = PermanentHandle {
+                        player: rctx.player,
+                        index: index as u8,
+                    };
+                    if eval_predicate(&filter, rctx, PredicateSubject::Permanent(payer))
+                        && super::step::deletion_payment::can_pay(rctx, payer)
+                    {
+                        let cost = i32::from(ba[index].top_card().play_cost(&rctx.game.card_data));
+                        if cost > best {
+                            best = cost;
+                        }
+                    }
+                }
+                best
+            }));
+        }
+    }
+
+    // Pattern 3 (`BT12-112` Shoutmon X7: Superior Mode): direct PreattachDigixrosMaterial in pay_cost.
+    let direct_preattach: i32 = pay_cost
+        .iter()
+        .filter_map(|s| match s {
+            CompiledStep::PreattachDigixrosMaterial { cost_delta, .. } if *cost_delta < 0 => {
+                Some(-i32::from(*cost_delta))
+            }
+            _ => None,
+        })
+        .sum();
+    if direct_preattach > 0 {
+        return Some(Box::new(move |_: &EffectReadContext<'_>| direct_preattach));
+    }
+
+    None
 }

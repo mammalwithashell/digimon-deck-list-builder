@@ -1,0 +1,124 @@
+# EX10-021 Belphemon: Sleep Mode — Digimon, Lv.6, Green/Purple, DP 11000, Cost 11.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+# Standard digivolve: Purple Lv.5 / Cost 3.
+# Special digivolve: [Digivolve] [Belphemon: Rage Mode]: Cost 1.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-021.md):
+#   [On Play] [When Digivolving] By placing 1 [Belphemon: Rage Mode] from your
+#     trash as this Digimon's top digivolution card, until your opponent's turn
+#     ends, this Digimon can't attack and your opponent's effects don't affect
+#     it.
+#   [Opponent's Turn] [Once Per Turn] When any of your opponent's Digimon
+#     suspend, by trashing 2 cards in your hand, suspend 2 of their Digimon or
+#     Tamers.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Green/EX10_021.cs
+
+card: EX10-021
+name: "Belphemon: Sleep Mode"
+kind: digimon
+level: 6
+color: [green, purple]
+cost: 11
+dp: 11000
+traits: [Demon Lord, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { name_is: "Belphemon: Rage Mode" }
+    cost: 1
+
+effects:
+  - text: "[On Play] [When Digivolving] By placing 1 [Belphemon: Rage Mode] from your trash as this Digimon's top digivolution card, until your opponent's turn ends, this Digimon can't attack and your opponent's effects don't affect it."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [trash], name_is: "Belphemon: Rage Mode" }
+        n: 1
+    summary: "[On Play][When Digivolving] By placing 1 [Belphemon: Rage Mode] from trash as top digivolution card, can't attack and opponent's effects don't affect it until end of opponent's turn"
+    process:
+      - select_trash:
+          of: you
+          bind_as: rage
+          optional: true
+          cost: true
+          filter: { name_is: "Belphemon: Rage Mode" }
+          prompt: "Place 1 [Belphemon: Rage Mode] from your trash as this Digimon's top digivolution card"
+      - place_as_top_source:
+          source: rage
+          target: source
+      - add_modifier:
+          target: source
+          modifier: CannotAttack
+          value: 1
+          expiry: end_of_opponents_turn
+      - grant_effect_immunity:
+          target: self
+          source_kind: digimon
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+      - grant_effect_immunity:
+          target: self
+          source_kind: tamer
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+      - grant_effect_immunity:
+          target: self
+          source_kind: option
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+
+  - text: "[Opponent's Turn] [Once Per Turn] When any of your opponent's Digimon suspend, by trashing 2 cards in your hand, suspend 2 of their Digimon or Tamers."
+    when: on_suspend
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    active_when: { opponents_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 2
+    summary: "[Opponent's Turn][OPT] When an opponent's Digimon suspends, by trashing 2 cards in hand, suspend 2 of their Digimon or Tamers"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trash_a
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1st of 2 cards from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: trash_a }
+      - select_hand:
+          of: you
+          bind_as: trash_b
+          optional: false
+          filter: {}
+          prompt: "Trash 2nd of 2 cards from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: trash_b }
+      - select_count_capped_multi:
+          of: opponent
+          zone: battle_area
+          min: 2
+          max: 2
+          clamp_to_available: true
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          bind_as: to_suspend
+          prompt: "Suspend 2 of your opponent's Digimon or Tamers"
+      - per_selected:
+          selection: to_suspend
+          bind_as: susp
+          body:
+            - suspend: { target: susp }

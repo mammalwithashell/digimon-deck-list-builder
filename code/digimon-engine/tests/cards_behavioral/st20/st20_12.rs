@@ -149,6 +149,17 @@ fn on_field(r: &DebugRunner, player: usize, id: &str) -> bool {
 fn accept_all(r: &mut DebugRunner) -> usize {
     let mut n = 0;
     while let Some(view) = r.pending_selection_view() {
+        // When multiple BeforePayCost reducers are available simultaneously,
+        // the engine first asks which reducer to resolve next (`EffectChoice`,
+        // mandatory ordering) before each reducer's optional "by suspending"
+        // opt-in.
+        if view.kind == digimon_engine::selection::SelectionKind::EffectChoice && !view.is_optional
+        {
+            let pick = view.valid_action_ids[0];
+            r.execute_action(view.selecting_player, pick)
+                .expect("pick next play-cost reducer");
+            continue;
+        }
         assert!(view.is_optional, "the reduction is a 'by suspending' opt-in: {view:?}");
         assert!(
             build_action_mask(&r.game, view.selecting_player)[PASS as usize] > 0.5,

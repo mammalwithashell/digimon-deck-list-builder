@@ -1,0 +1,89 @@
+# EX11-064 Altea — Tamer, Black/Blue, Cost 4. Trait: LIBERATOR.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-064.md;
+# DCGO EX11_064.cs cross-checked):
+#
+#   [Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory.
+#   [On Play] Flip your opponent's top face-down security card face up.
+#   [Your Turn] When one of your [Cyborg] or [Machine] trait Digimon attacks,
+#   by suspending this Tamer, that Digimon may digivolve into a [Cyborg] or
+#   [Machine] trait Digimon card in the hand. For each of your opponent's
+#   face-up security cards, reduce this effect's digivolution cost by 1.
+#   [Security] Play this card without paying the cost.
+
+card: EX11-064
+name: Altea
+kind: tamer
+color: [black, blue]
+cost: 4
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[On Play] Flip your opponent's top face-down security card face up."
+    when: on_play
+    summary: "[On Play] Flip your opponent's top face-down security card face up"
+    process:
+      - flip_security_face_up: { of: opponent }
+
+  - text: "[Your Turn] When one of your [Cyborg] or [Machine] trait Digimon attacks, by suspending this Tamer, that Digimon may digivolve into a [Cyborg] or [Machine] trait Digimon card in the hand. For each of your opponent's face-up security cards, reduce this effect's digivolution cost by 1."
+    when: on_ally_attack
+    active_when: { your_turn: true }
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - any_of:
+            - event_target_trait_has: Cyborg
+            - event_target_trait_has: Machine
+    condition: { source_is_unsuspended: true }
+    summary: "[Your Turn] When your [Cyborg]/[Machine] Digimon attacks, suspend this Tamer so it may digivolve into a [Cyborg]/[Machine] in hand, cost -1 per opponent's face-up security card"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_hand:
+          of: you
+          optional: true
+          bind_as: evo
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: Cyborg
+                  - trait_has: Machine
+              - can_digivolve_onto_with_cost:
+                  target: event_target
+                  cost:
+                    reduce:
+                      base: 0
+                      per: { face_up_security_count: { of: opponent } }
+                      delta: 1
+          prompt: "That Digimon may digivolve into a [Cyborg] or [Machine] trait Digimon card in your hand (cost -1 per opponent's face-up security card)"
+      - if:
+          condition: { binding_present: evo }
+          then:
+            - effect_initiated_digivolve:
+                target: event_target
+                from_hand: evo
+                cost:
+                  reduce:
+                    base: 0
+                    per: { face_up_security_count: { of: opponent } }
+                    delta: 1
+                ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

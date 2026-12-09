@@ -1,0 +1,95 @@
+# BT23-043 CannonBeemon — Digimon, Lv.5, Green/Black, DP 8000, Cost 8.
+# Traits: Cyborg, X Antibody, Royal Base, CS + (Rule) Trait: Insectoid.
+# Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT23-043.md;
+# DCGO BT23_043.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.4 / Cost 4 OR Black Lv.4 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.4 w/[Royal Base]/[CS] trait: Cost 3.
+#
+#   {Security} [Opponent's Turn] All of your Digimon with the [Royal Base]
+#   trait gain <Blocker>.
+#   [All Turns] [Once Per Turn] When this Digimon would leave the battle area
+#   other than by your effects, by flipping your top face-up security card
+#   face down, it doesn't leave.
+#   (Rule) Trait: Has [Insectoid] Type.
+#
+#   Inherited Effect:
+#   [All Turns] [Once Per Turn] When any of your [Royal Base] trait Digimon
+#   would leave the battle area other than by your effects, by flipping your
+#   top face-up security card face down, 1 of those Digimon doesn't leave.
+
+card: BT23-043
+name: CannonBeemon
+kind: digimon
+level: 5
+color: [green, black]
+cost: 8
+dp: 8000
+traits: [Cyborg, X Antibody, Royal Base, CS, Insectoid]
+attribute: Virus
+form: Ultimate
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - any_of:
+            - trait_has: Royal Base
+            - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "{Security} [Opponent's Turn] All of your Digimon with the [Royal Base] trait gain ＜Blocker＞."
+    kind: aura
+    scope: security
+    active_when: { opponents_turn: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: Royal Base
+    grant_keyword: { keyword: Blocker }
+    summary: "{Security}[Opponent's Turn] All of your [Royal Base] trait Digimon gain <Blocker>"
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area other than by your effects, by flipping your top face-up security card face down, it doesn't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - none_of:
+            - replacement_cause: own_effect
+    summary: "[All Turns][Once Per Turn] When this Digimon would leave the battle area other than by your effects, by flipping your top face-up security card face down, it doesn't leave"
+    process:
+      - flip_top_face_up_security_face_down_and_cancel_replacement: { of: you }
+
+  - text: "[All Turns] [Once Per Turn] When any of your [Royal Base] trait Digimon would leave the battle area other than by your effects, by flipping your top face-up security card face down, 1 of those Digimon doesn't leave."
+    kind: replacement
+    scope: inherited
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: Royal Base
+        - none_of:
+            - replacement_cause: own_effect
+    summary: "[Inherited][All Turns][Once Per Turn] When any of your [Royal Base] trait Digimon would leave the battle area other than by your effects, by flipping your top face-up security card face down, 1 of those Digimon doesn't leave"
+    process:
+      - flip_top_face_up_security_face_down_and_cancel_replacement: { of: you }

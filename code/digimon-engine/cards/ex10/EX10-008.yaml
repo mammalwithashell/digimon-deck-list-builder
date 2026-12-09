@@ -1,0 +1,78 @@
+# EX10-008 MetalGreymon — Digimon, Lv.5, Red/Black, DP 7000, Cost 7.
+# Traits: Cyborg. Form: Ultimate. Attribute: Virus.
+# Standard digivolve: Red Lv.4 / Cost 4, Black Lv.4 / Cost 4.
+# Special digivolve: [Digivolve] Lv.4 w/[Greymon] in name: Cost 3.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-008.md):
+#   ＜Reboot＞ (Unsuspend this Digimon during your opponent's unsuspend phase.)
+#   [On Play] [When Digivolving] Give 1 of your opponent's Digimon ＜Collision＞
+#     and "[Start of Your Main Phase] This Digimon attacks." until their turn
+#     ends.
+#
+#   Inherited Effect:
+#   [Opponent's Turn] [Once Per Turn] When attack targets change, if this
+#     Digimon has [Greymon] in its name, trash your opponent's top security
+#     card.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Red/EX10_008.cs
+
+card: EX10-008
+name: MetalGreymon
+kind: digimon
+level: 5
+color: [red, black]
+cost: 7
+dp: 7000
+traits: [Cyborg]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: Greymon }
+    cost: 3
+
+effects:
+  - text: "＜Reboot＞ (Unsuspend this Digimon during your opponent's unsuspend phase.)"
+    kind: grant_keyword
+    keyword: Reboot
+    summary: "<Reboot>"
+
+  - text: '[On Play] [When Digivolving] Give 1 of your opponent''s Digimon ＜Collision＞ and "[Start of Your Main Phase] This Digimon attacks." until their turn ends.'
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Give 1 opponent Digimon <Collision> and '[Start of Your Main Phase] This Digimon attacks.' until their turn ends"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "Give 1 of your opponent's Digimon <Collision> and '[Start of Your Main Phase] This Digimon attacks.'"
+      - grant_keyword:
+          target: target
+          keyword: Collision
+          expiry: end_of_opponents_turn
+      - grant_triggered_effect:
+          target: target
+          timing: start_of_your_main_phase
+          expiry: end_of_opponents_turn
+          body:
+            - force_attack:
+                attacker: carrier
+                targets: any
+                prompt: "This Digimon attacks"
+
+  - text: "[Opponent's Turn] [Once Per Turn] When attack targets change, if this Digimon has [Greymon] in its name, trash your opponent's top security card."
+    scope: inherited
+    when: on_attack_target_change
+    once_per_turn: true
+    active_when: { opponents_turn: true }
+    condition: { source_name_contains: Greymon }
+    summary: "Inherited [Opponent's Turn][OPT] When attack targets change, if this Digimon has [Greymon] in its name, trash opponent's top security card"
+    process:
+      - trash_top_security: { of: opponent }

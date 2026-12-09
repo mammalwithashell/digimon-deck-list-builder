@@ -216,17 +216,18 @@ fn bt21_024_clause1_condition_counts_opponent_security_lte_5() {
         .expect("clause 1 must be present");
 
     let condition = clause1
-        .condition
-        .as_ref()
-        .expect("printed text requires a clause condition: opponent has ≤5 security");
+        .process
+        .iter()
+        .find_map(|step| match step {
+            digimon_dsl::compiled::CompiledStep::If { condition, .. } => Some(condition),
+            _ => None,
+        })
+        .expect("printed text requires an inner if condition: opponent has ≤5 security");
     assert_eq!(
         condition.opponent_security_count_lte,
         Some(CompiledDpConstraint::Literal(5)),
         "condition must gate on opponent_security_count_lte: 5"
     );
-    // The native opponent-security predicate fully expresses the gate, so the
-    // older count_lte aggregate over { zone: [security], owner: opponent }
-    // must NOT also be present.
     assert!(
         condition.count_lte.is_none(),
         "clause 1 condition uses the native predicate leaf, not the count_lte aggregate"
@@ -360,22 +361,22 @@ fn bt21_024_clause1_does_not_fire_when_opponent_has_more_than_5_security() {
 
     assert!(
         runner.game.pending_selection.is_none(),
-        "opponent has 6 security, so printed clause 1 must not install a hand-selection prompt"
+        "opponent has 6 security, so sentence 1 must not install a hand-selection prompt"
     );
     assert_eq!(
         runner.hand_size(1),
         opp_hand_before,
-        "opponent hand must not change when the printed condition is false"
+        "opponent hand must not change when opponent has >5 security"
     );
     assert_eq!(
         runner.security_count(1),
-        opp_sec_before,
-        "opponent security must not change when the printed condition is false"
+        opp_sec_before - 1,
+        "independent sentence 2 ('Then, trash their top security card.') must still fire at 6 security (DCGO BT21_024.cs:65-69)"
     );
     assert_eq!(
         runner.trash_size(1),
-        opp_trash_before,
-        "opponent trash must not change when the printed condition is false"
+        opp_trash_before + 1,
+        "trashed top security card must land in opponent trash even at 6 security"
     );
 }
 

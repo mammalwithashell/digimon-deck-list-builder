@@ -187,34 +187,14 @@ const REVIEWED: &[&str] = &[
     // with no independent Then tail (Q1818). Their card tests prove a decline
     // preserves OPT for a later attack, while successful use spends it.
     "BT17-020#1", "BT18-094#1",
-    "AD1-017#2", "BT13-008#1", "BT13-012#1", "BT21-009#3", "BT21-042#0", "BT21-044#1",
-    "BT21-044#2", "BT22-023#1", "BT24-051#2", "BT24-067#3",
+    "AD1-017#2", "BT13-008#1", "BT13-012#1", "BT18-023#1",
+    "BT21-009#3", "BT21-039#2", "BT21-042#0", "BT21-044#1", "BT21-044#2", "BT21-076#1",
+    "BT22-023#1", "BT22-090#1", "BT24-050#2", "BT24-051#2", "BT24-067#3",
     "BT25-025#3", "BT25-039#3", "BT25-052#3", "BT25-053#3", "BT25-055#1", "BT25-055#2",
     "BT27-033#4", "BT27-062#0", "BT27-063#3",
-    "EX11-017#2", "EX12-045#1", "EX12-046#2",
-    "EX12-065#1", "EX12-074#0",
-    // P-176's whole-effect may: p_176.rs tests decline preserving OPT and
-    // successful activation spending it until the next turn.
-    "P-176#0",
-    // ST21-11 [When Attacking][OPT] "You may play 1 level 4 or lower Digimon
-    // card from your trash": whole-effect may, no Then tail (Q1818).
-    // st21_11.rs tests decline preserving OPT and use spending it.
-    "ST21-11#1",
-    // EX8-060 [Your Turn][Once Per Turn] "2 of your Digimon may DNA digivolve into a
-    // Digimon card with the [NSo] trait in the hand. Then, that DNA digivolved
-    // Digimon may attack": a whole-effect may, and the attack tail depends on the
-    // DNA binding. ex8_060.rs tests that declining keeps the use for a second
-    // trigger the same turn.
-    "EX8-060#1",
-    // BT21-076#1 [When Attacking][Once Per Turn] "This Digimon may digivolve
-    // into [Megidramon] or [ChaosGallantmon] in the hand...": whole-effect may
-    // with no independent Then tail (Q1818).
-    "BT21-076#1",
-    // BT22-090#1 [End of Your Turn][Once Per Turn] "By deleting 1 of your other
-    // [Knightmon]-text/[CS] Digimon or Tamers, this Tamer may digivolve into
-    // [LordKnightmon] in the hand...": whole-effect optional cost + may with no
-    // independent Then tail (Q1818).
-    "BT22-090#1",
+    "EX5-031#1", "EX6-074#1", "EX8-027#1", "EX8-060#1", "EX9-042#1", "EX9-042#2",
+    "EX11-017#2", "EX12-045#1", "EX12-046#2", "EX12-065#1", "EX12-074#0", "EX13-064#3",
+    "LM-016#0", "P-176#0", "ST18-01#0", "ST21-11#1",
 ];
 
 #[test]
@@ -325,7 +305,7 @@ fn then_half_with_mandatory_content_is_not_rewritten() {
 /// EX8-074#4: "you may activate 1 of this Digimon's [When Digivolving]
 /// effects", inlined as "You may suspend 1 Digimon. Then, you may delete ..."
 /// (DCGO `isOptional: true`: declining keeps the use).
-const REVIEWED_THEN_MAY: &[&str] = &["BT25-028#2", "EX8-074#4"];
+const REVIEWED_THEN_MAY: &[&str] = &["BT18-034#1", "BT25-028#2", "EX6-018#2", "EX8-074#4"];
 
 #[test]
 fn production_then_may_inventory_matches_the_reviewed_list() {

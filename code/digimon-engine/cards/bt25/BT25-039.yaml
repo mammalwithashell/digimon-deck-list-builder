@@ -155,14 +155,31 @@ effects:
   # ─── {Security}[End of Your Turn] may play Ceresmon at -7; may place self ───
   #     under the played Digimon as its bottom digivolution card. ─────────────
   #
-  # This card need only be IN the (persistent) security stack — face-down is
-  # fine (DCGO IsExistInSecurity(card, false)). Fires at the END of the
-  # OWNER's own turn, every turn, while it remains in security. The play is
-  # cost-REDUCED by 7 (not forced free) — Ceresmon costs 12, so this is a net
-  # 5-cost play, not a freebie. The self-placement tail only offers when the
-  # play actually succeeded (gated on the `played_ceresmon` binding).
+  # DCGO IsExistInSecurity(card, false) checks `card.IsFlipped == false` — i.e.,
+  # this card must be FACE UP in the owner's security stack (CR 4.3 15-14-5),
+  # never on the battle area, and CanActivateCondition also requires a playable,
+  # affordable [Ceresmon] in hand (BT25_039.cs:44-48). The play is cost-REDUCED
+  # by 7 (not forced free) — Ceresmon costs 12, so this is a net 5-cost play.
   - when: end_of_your_turn
     scope: security
+    optional: true
+    condition:
+      all_of:
+        - none_of:
+            - any_permanent:
+                of: you
+                zone: [battle_area]
+                is_source: true
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              all_of:
+                - kind: digimon
+                - name_is: "Ceresmon"
+                - can_play_from_effect_without_cost: true
+                - affordable_with_cost: { reduce: 7 }
+            n: 1
     summary: "{Security}[End of Your Turn] You may play 1 [Ceresmon] from hand at -7 cost; if played, you may place this card as its bottom digivolution card"
     process:
       - select_hand:

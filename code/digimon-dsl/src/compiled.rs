@@ -10,6 +10,10 @@
 
 use serde::{Deserialize, Serialize};
 
+fn default_compiled_delay_main_places() -> bool {
+    true
+}
+
 // ── Top-level ──────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -667,6 +671,18 @@ pub struct CompiledPredicate {
     pub total_security_count_eq: Option<CompiledDpConstraint>,
     pub face_up_security_count_lte: Option<CompiledDpConstraint>,
     pub face_up_security_count_gte: Option<CompiledDpConstraint>,
+    #[serde(default)]
+    pub opponent_face_up_security_count_lte: Option<CompiledDpConstraint>,
+    #[serde(default)]
+    pub opponent_face_up_security_count_gte: Option<CompiledDpConstraint>,
+    #[serde(default)]
+    pub effect_flipped_security: Option<bool>,
+    #[serde(default)]
+    pub security_was_face_up: Option<bool>,
+    #[serde(default)]
+    pub self_source_distinct_names_gte: Option<u8>,
+    #[serde(default)]
+    pub event_cause_is_digimon: Option<bool>,
     /// True when the named player has no face-up security card matching the
     /// identity filter. G-PRED-NO-FACE-UP-SECURITY-NAMED.
     pub no_face_up_security_named: Option<CompiledFaceUpSecurityNamed>,
@@ -816,6 +832,32 @@ pub struct CompiledPredicate {
     pub trashed_hand_card_matching: Option<Box<CompiledPredicate>>,
     pub effect_deleted_any_own_digimon: Option<bool>,
     pub effect_deleted_any_opponent_digimon: Option<bool>,
+    #[serde(default)]
+    pub effect_deleted_any_opponent_permanent: Option<bool>,
+    #[serde(default)]
+    pub effect_trashed_any_source: Option<bool>,
+    #[serde(default)]
+    pub event_card_use_cost_gte: Option<u16>,
+    #[serde(default)]
+    pub digixros_count_gte: Option<u8>,
+    #[serde(default)]
+    pub digivolved_from_trash: Option<bool>,
+    #[serde(default)]
+    pub event_target_had_source_matching: Option<Box<CompiledPredicate>>,
+    #[serde(default)]
+    pub event_target_has_keyword: Option<String>,
+    #[serde(default)]
+    pub event_cause_card_number_is: Option<String>,
+    #[serde(default)]
+    pub event_target_color_count_gte: Option<u8>,
+    #[serde(default)]
+    pub event_target_stack_same_level_count_gte: Option<u8>,
+    #[serde(default)]
+    pub played_by_decode: Option<bool>,
+    #[serde(default)]
+    pub attacking_by_execute: Option<bool>,
+    #[serde(default)]
+    pub is_face_up_security: Option<bool>,
     /// DP-threshold sibling of `effect_deleted_any_opponent_digimon`: true iff
     /// an opponent Digimon with pre-removal effective DP `>= N` was deleted by
     /// this effect. G-HIGHEST-DP-DELETE-WITH-EFFECT-PAYLOAD (EX4-065).
@@ -902,6 +944,10 @@ pub struct CompiledPredicate {
     /// "When THIS Digimon would digivolve into ..." printed semantics.
     /// G-BEFORE-PAY-COST-DIGIVOLVE-TARGET (Phase 2 Track H closure).
     pub source_is_cost_target_permanent: Option<bool>,
+    #[serde(default)]
+    pub is_cost_target_permanent: Option<bool>,
+    #[serde(default)]
+    pub source_in_breeding: Option<bool>,
     /// Card whose cost is being computed comes from the hand.
     /// G-DSL-COST-TARGET-FROM-HAND.
     pub cost_target_from_hand: Option<bool>,
@@ -1056,6 +1102,8 @@ pub struct CompiledDigivolveCandidate {
     /// G-DSL-HAS-DIGIVOLVE-CANDIDATE-IGNORE-REQUIREMENTS.
     #[serde(default)]
     pub ignore_requirements: bool,
+    #[serde(default)]
+    pub source_treated_as: Option<String>,
 }
 
 /// Compiled form of `this_card_can_digivolve_onto` — THIS card can digivolve
@@ -1068,6 +1116,8 @@ pub struct CompiledThisCardDigivolve {
     pub ignore_level: bool,
     #[serde(default)]
     pub ignore_requirements: bool,
+    #[serde(default)]
+    pub source_treated_as: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1082,6 +1132,8 @@ pub struct CompiledDigivolveCostPredicate {
     /// G-DSL-PAID-DIGIVOLVE-PICK-PAYMENT.
     #[serde(default)]
     pub ignore_requirements: bool,
+    #[serde(default)]
+    pub source_treated_as: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1173,6 +1225,7 @@ pub enum CompiledFormula {
     /// Used by P-182's [When Digivolving] "delete 1 opp Digimon with as
     /// much or less DP as this Digimon". G-FORMULA-SOURCE-DP.
     SourceDp,
+    LastDeletedDp,
     /// Digivolution-card count (materials beneath the top card) of the
     /// effect's `source_permanent`. Sibling of `SourceDp`. Used by AD1-025's
     /// [On Play][When Digivolving] bounce-by-digivolution-card-count.
@@ -1266,6 +1319,12 @@ pub enum CompiledPerSelector {
     /// G-DSL-SOURCE-STACK-UNION-COLOR-COUNT (BT8-084).
     SourceRulesColorCount,
     EventDeletedDigimonCount,
+    EventDeletedOpponentDigimonCount,
+    FaceUpSecurityCount {
+        of: CompiledPlayerRef,
+    },
+    EffectDeletedCount,
+    EffectTrashedHandCount,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1473,6 +1532,10 @@ pub enum CompiledDeclarativeClause {
         once_per_turn: bool,
         amount: Option<i32>,
         amount_fn: Option<CompiledFormula>,
+        #[serde(default)]
+        bonus_condition: Option<CompiledPredicate>,
+        #[serde(default)]
+        bonus_amount: Option<i32>,
         pay_cost: Vec<CompiledStep>,
         summary: Option<String>,
         summary_key: Option<String>,
@@ -1515,6 +1578,8 @@ pub enum CompiledDeclarativeClause {
         active_when: Option<CompiledPredicate>,
         trigger: CompiledTiming,
         process: Vec<CompiledStep>,
+        #[serde(default = "default_compiled_delay_main_places")]
+        main_places_in_battle_area: bool,
         summary: Option<String>,
         summary_key: Option<String>,
     },
@@ -1548,6 +1613,8 @@ pub enum CompiledDeclarativeClause {
         scope: CompiledScope,
         active_when: Option<CompiledPredicate>,
         filter: CompiledPredicate,
+        #[serde(default)]
+        all_matching: bool,
         summary: Option<String>,
         summary_key: Option<String>,
     },
@@ -1659,6 +1726,7 @@ pub enum CompiledTiming {
     OnUseOption,
     OnPlaceSecurity,
     OnAddedToSecurity,
+    OnFaceUpSecurityIncreased,
     Main,
     StartOfYourTurn,
     StartOfOpponentsTurn,
@@ -1867,6 +1935,10 @@ pub enum CompiledStep {
     PlaySecurityCard {
         of: CompiledPlayerRef,
         card: CompiledBindingRef,
+        #[serde(default)]
+        cost_delta: Option<CompiledCostDelta>,
+        #[serde(default)]
+        bind_as: Option<String>,
     },
     /// Trash a bound card from a player's security stack.
     /// G-TRASH-SELECTED-SECURITY.
@@ -2079,6 +2151,8 @@ pub enum CompiledStep {
         source: CompiledBindingRef,
         target: CompiledBindingRef,
         face_down: bool,
+        #[serde(default)]
+        bind_placed_as: Option<String>,
     },
     /// Phase 2 Track F (2026-05-17) — deterministic "top stacked card →
     /// bottom" source-stack rotation. Closes G-DSL-PLACE-TOP-SOURCE-AS-BOTTOM
@@ -2096,6 +2170,8 @@ pub enum CompiledStep {
         target: CompiledBindingRef,
         count: u8,
         bind_trashed_as: Option<String>,
+        #[serde(default)]
+        filter: Option<CompiledPredicate>,
     },
     TrashAllSources {
         target: CompiledBindingRef,
@@ -2403,6 +2479,8 @@ pub enum CompiledStep {
         /// G-DIGIVOLVE-IGNORE-LEVEL-PRINTED-COST.
         #[serde(default)]
         ignore_level: bool,
+        #[serde(default)]
+        source_treated_as: Option<String>,
     },
     /// Effect-initiated App Fuse: two engine-driven selections (own permanent,
     /// then result card from `from_zone`) routed through the app-fusion commit.
@@ -2490,6 +2568,10 @@ pub enum CompiledStep {
         /// §3-1-3-8). BT24-040 Venusmon.
         #[serde(default)]
         to_owner: bool,
+        #[serde(default)]
+        face_up: bool,
+        #[serde(default)]
+        all_matching: Option<CompiledPredicate>,
     },
     PlacePermanentOnSecurity {
         of: CompiledPlayerRef,
@@ -2590,6 +2672,45 @@ pub enum CompiledStep {
     },
     FlipSecurityFaceUp {
         of: CompiledPlayerRef,
+    },
+    FlipTopFaceUpSecurityFaceDown {
+        of: CompiledPlayerRef,
+    },
+    FlipTopFaceUpSecurityFaceDownAndCancelReplacement {
+        of: CompiledPlayerRef,
+    },
+    ReturnSelectedMaterialsToDeck {
+        target: CompiledBindingRef,
+        cards: CompiledBindingRef,
+        position: CompiledStackPosition,
+    },
+    PlaySelfFromHand {
+        cost_delta: Option<CompiledCostDelta>,
+        bind_as: Option<String>,
+    },
+    CancelAllMatchingLeaves {
+        filter: CompiledPredicate,
+    },
+    ReturnSelfFromTrashToDeck {
+        position: CompiledStackPosition,
+    },
+    TrashSelfFromSecurityAndCancelReplacement,
+    TrashBreedingSelfAndCancelReplacement,
+    MoveBreedingSelfAndCancelAllMatchingLeaves {
+        filter: CompiledPredicate,
+    },
+    ScheduleDeleteAllPlayedAtTurnEnd {
+        at_opponents_turn: bool,
+        at_controller_turn: bool,
+    },
+    GrantKeywordToAllPlayed {
+        keyword: String,
+        value: Option<i32>,
+        expiry: String,
+    },
+    TrashHandList {
+        of: CompiledPlayerRef,
+        cards: CompiledBindingRef,
     },
     AddDpModifier {
         target: CompiledBindingRef,
@@ -2881,6 +3002,8 @@ pub enum CompiledStep {
         /// ladders (EX7-021 / EX7-023 / EX11-017 / EX8-066) rely on.
         #[serde(default)]
         clamp_to_available: bool,
+        #[serde(default)]
+        include_tamers: bool,
         bind_as: Option<String>,
         prompt: String,
         then: Vec<CompiledStep>,
@@ -2917,6 +3040,8 @@ pub enum CompiledStep {
         optional_zero: bool,
         distinct_by: Option<CompiledDistinctBy>,
         play_cost_budget: Option<CompiledFormula>,
+        #[serde(default)]
+        exact_level_sum: Option<u16>,
         exclude: Option<CompiledBindingRef>,
         bind_as: Option<String>,
         prompt: String,
@@ -3148,6 +3273,8 @@ pub enum CompiledStep {
     ScheduleDeletePlayedAtTurnEnd {
         binding: String,
         at_opponents_turn: bool,
+        #[serde(default)]
+        at_controller_turn: bool,
     },
     PlaceSelfAsDelayOption,
     LinkToOwnDigimon {
@@ -3428,6 +3555,8 @@ pub enum CompiledStep {
     },
     /// Engine-generated remaining sequential iterations after a parked body.
     ForEachRemaining { members: Vec<(u8,u64)>, bind_as: String, body: Vec<CompiledStep> },
+    /// Engine-generated remaining `per_selected` card iterations after a parked body.
+    PerSelectedCardsRemaining { cards: Vec<u16>, bind_as: String, body: Vec<CompiledStep> },
     /// Explicit simultaneous departures; ordinary loops remain sequential.
     ReturnAllToHand { over: CompiledPredicate, selector: Option<CompiledFieldSelector> },
     ReturnAllToDeck { over: CompiledPredicate, selector: Option<CompiledFieldSelector>, position: CompiledStackPosition, include_sources: bool },
@@ -3456,8 +3585,20 @@ pub enum CompiledStep {
         rebind: Vec<(String, (u8, u64))>,
     },
     /// Runtime-only security play and correlated completion; appended to preserve pack tags.
-    SecurityPlayCaptured { receipt: u64, player: u8, card: u16 },
-    SecurityPlayFinalize { receipt: u64, player: u8, card: u16 },
+    SecurityPlayCaptured {
+        receipt: u64,
+        player: u8,
+        card: u16,
+        #[serde(default)]
+        cost_delta: Option<CompiledCostDelta>,
+    },
+    SecurityPlayFinalize {
+        receipt: u64,
+        player: u8,
+        card: u16,
+        #[serde(default)]
+        bind_as: Option<String>,
+    },
     /// Engine-only security payment, serialized in parked DSL continuations.
     SecurityTrashOne { player: u8, bind_as: Option<String>, cancel: bool },
     SecurityTrashFinalize { card: u16, bind_as: Option<String>, cancel: bool },

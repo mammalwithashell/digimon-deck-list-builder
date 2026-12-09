@@ -393,6 +393,22 @@ fn commit_window(
         )
     });
     game.effect_source_player = previous;
+    if outcome != ReplacementOutcome::None
+        && game.pending_selection.is_none()
+        && game.parked_replacement.is_empty()
+        && game.players.iter().enumerate().any(|(pid, p)| {
+            p.battle_area.iter().enumerate().any(|(idx, perm)| {
+                let h = crate::permanent::PermanentHandle {
+                    player: pid as u8,
+                    index: idx as u8,
+                };
+                perm.is_digimon_for_rules(&game.card_data, &game.modifiers, h)
+                    && game.effective_dp(h).is_some_and(|dp| dp <= 0)
+            })
+        })
+    {
+        game.run_state_based_rules_check();
+    }
 }
 fn install_window_order(
     game: &mut crate::game::Game,

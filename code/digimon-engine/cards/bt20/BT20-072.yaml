@@ -1,0 +1,94 @@
+# BT20-072 Phantomon — Digimon, Lv.5, Purple, DP 7000, Cost 7.
+# Traits: Ghost, LIBERATOR. Form: Ultimate. Attribute: Virus.
+#
+# Printed text (data/cards.json; DCGO BT20_072.cs cross-checked):
+#   Evo box: Purple Lv.4 / cost 3.
+#   <Execute>
+#   [On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost]
+#   trait from your trash without paying the cost.
+#   Inherited Effect:
+#   [On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost]
+#   trait from your trash without paying the cost.
+
+card: BT20-072
+name: Phantomon
+kind: digimon
+level: 5
+color: [purple]
+cost: 7
+dp: 7000
+traits: [Ghost, LIBERATOR]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "＜Execute＞"
+    kind: grant_keyword
+    keyword: Execute
+    summary: "<Execute>"
+
+  - text: "[On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    when: on_deletion
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          kind: digimon
+          level_lte: 4
+          trait_has: Ghost
+          can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[On Deletion] You may play 1 level 4 or lower [Ghost] Digimon from trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: revive
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 level 4 or lower Digimon card with the [Ghost] trait from your trash without paying the cost"
+      - play_from_trash_free:
+          of: you
+          hand_index: revive
+
+  - text: "[On Deletion] You may play 1 level 4 or lower Digimon card with the [Ghost] trait from your trash without paying the cost."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          kind: digimon
+          level_lte: 4
+          trait_has: Ghost
+          can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[Inherited][On Deletion] You may play 1 level 4 or lower [Ghost] Digimon from trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: revive
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 level 4 or lower Digimon card with the [Ghost] trait from your trash without paying the cost"
+      - play_from_trash_free:
+          of: you
+          hand_index: revive

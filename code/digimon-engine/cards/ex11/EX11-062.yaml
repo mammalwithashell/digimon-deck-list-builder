@@ -1,0 +1,80 @@
+# EX11-062 Shoto Kazama — Tamer, Green, Cost 4. Trait: LIBERATOR.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-062.md;
+# DCGO EX11_062.cs cross-checked):
+#
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [All Turns] When any Digimon suspend, by suspending this Tamer, if effects
+#   suspended those Digimon, <Draw 1>. After, 1 of your Digimon with [Avian] or
+#   [Bird] in any of its traits or the [Vortex Warriors] trait gets +3000 DP
+#   until your opponent's turn ends.
+#   [Your Turn] While your opponent has no unsuspended Digimon, your <Vortex>
+#   can also attack players.
+#   [Security] Play this card without paying the cost.
+
+card: EX11-062
+name: Shoto Kazama
+kind: tamer
+color: [green]
+cost: 4
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[All Turns] When any Digimon suspend, by suspending this Tamer, if effects suspended those Digimon, ＜Draw 1＞. After, 1 of your Digimon with [Avian] or [Bird] in any of its traits or the [Vortex Warriors] trait gets +3000 DP until your opponent's turn ends."
+    when: on_suspend
+    active_when: { all_turns: true }
+    optional: true
+    trigger_if: { event_target_kind: digimon }
+    condition: { source_is_unsuspended: true }
+    summary: "[All Turns] When any Digimon suspend, suspend this Tamer: if suspended by effects, <Draw 1>; after, 1 of your [Avian]/[Bird]/[Vortex Warriors] Digimon gets +3000 DP until end of opponent's turn"
+    process:
+      - activation_cost: { suspend_self: true }
+      - if:
+          condition: { event_is_effect_initiated: true }
+          then:
+            - draw: { of: you, count: 1 }
+      - select_own_permanent:
+          optional: false
+          bind_as: dp_target
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_contains: Avian
+                  - trait_contains: Bird
+                  - trait_has: Vortex Warriors
+          prompt: "Select 1 of your Digimon with [Avian] or [Bird] in any of its traits or the [Vortex Warriors] trait to get +3000 DP until your opponent's turn ends"
+      - add_dp_modifier:
+          target: dp_target
+          value: 3000
+          expiry: end_of_opponents_turn
+
+  - text: "[Your Turn] While your opponent has no unsuspended Digimon, your ＜Vortex＞ can also attack players."
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - no_permanent:
+            of: opponent
+            zone: [battle_area]
+            kind: digimon
+            is_unsuspended: true
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+    modifier: VortexCanAttackPlayer
+    summary: "[Your Turn] While your opponent has no unsuspended Digimon, your <Vortex> can also attack players"
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,53 @@
+# BT5-085 Armageddemon — Digimon, Lv.7, White, Cost 15, DP 15000.
+# Traits: Unidentified. Form: Mega. Attribute: Unknown.
+#
+# Printed text (official Bandai DB data/card_bundles/BT5-085.md):
+#   Digivolve: Black Lv.6 / cost 3; White Lv.6 / cost 3
+#   When this card would be played from the hand, by deleting 1 of your
+#     [Diaboromon], reduce the play cost by 12.
+#   <Rush> (This Digimon may attack the turn it was played.)
+#   [All Turns] The [When Digivolving] effects on level 7 Digimon don't
+#     activate.
+card: BT5-085
+name: Armageddemon
+kind: digimon
+level: 7
+color: [white]
+cost: 15
+dp: 15000
+traits: [Unidentified]
+form: Mega
+attribute: Unknown
+
+effects:
+  - text: "When this card would be played from the hand, by deleting 1 of your [Diaboromon], reduce the play cost by 12."
+    kind: cost_reduction
+    when_playing_this: true
+    optional: true
+    pay_cost:
+      - select_own_permanent:
+          optional: false
+          bind_as: sacrifice
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: Diaboromon
+          prompt: "Delete 1 of your [Diaboromon] to reduce this card's play cost by 12"
+      - delete_for_cost_reduction: { target: sacrifice, fixed_amount: 12 }
+    summary: "When playing from hand, by deleting 1 of your [Diaboromon], reduce play cost by 12"
+
+  - text: "＜Rush＞"
+    kind: grant_keyword
+    keyword: Rush
+    summary: "<Rush>"
+
+  - text: "[All Turns] The [When Digivolving] effects on level 7 Digimon don't activate."
+    kind: aura
+    active_when: { all_turns: true }
+    target:
+      owner: any
+      zone: [battle_area]
+      kind: digimon
+      level_eq: 7
+    modifier: CannotActivateWhenDigivolvingEffects
+    summary: "[All Turns] The [When Digivolving] effects on level 7 Digimon don't activate"

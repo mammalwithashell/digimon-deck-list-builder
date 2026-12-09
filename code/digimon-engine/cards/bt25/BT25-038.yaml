@@ -112,14 +112,37 @@ effects:
   # source (self_digivolution_sources_trait_has gate), pick the source card, then
   # Top/Bottom, then security_place_stacked_card. Placement is face-down.
   - when: [on_play, when_digivolving]
-    optional: true
-    summary: "[OP][WD] You may place 1 [Angel]/[Archangel]/[Three Great Angels]/[Iliad] Digimon from hand or your Digimon's sources as top/bottom security"
+    summary: "[OP][WD] You may place 1 [Angel]/[Archangel]/[Three Great Angels]/[Iliad] Digimon from hand or your Digimon's sources as top/bottom security; then if DNA digivolving, trash both players' top security"
     process:
       - select_effect_choice:
           bind_as: zone
           labels:
             - "From your hand"
             - "From your Digimon's digivolution cards"
+            - "Don't place"
+          legal_when:
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: Angel
+                        - trait_has: Archangel
+                        - trait_has: "Three Great Angels"
+                        - trait_has: Iliad
+                n: 1
+            - any_permanent:
+                of: you
+                zone: [battle_area]
+                kind: digimon
+                any_of:
+                  - self_digivolution_sources_trait_has: Angel
+                  - self_digivolution_sources_trait_has: Archangel
+                  - self_digivolution_sources_trait_has: "Three Great Angels"
+                  - self_digivolution_sources_trait_has: Iliad
+            - {}
           prompt: "Place a Digimon card as security from which area?"
       # ── From hand ──
       - if:
@@ -204,18 +227,16 @@ effects:
                                   of: you
                                   position: bottom
                                   face: down
-
-  # ─── Clause B — [On DNA Digivolve] trash both players' top security ──────────
-  #
-  # "Then, if DNA digivolving, trash both players' top security cards." Modelled
-  # as a separate on_dna_digivolve clause (BT16-025 split idiom — fires only when
-  # the preceding digivolve was via DNA, avoiding the dna_origin process-predicate
-  # gap G-ENGINE-DNA-ORIGIN-PRED).
-  - when: on_dna_digivolve
-    summary: "[On DNA Digivolve] Trash both players' top security cards"
-    process:
-      - trash_top_security: { of: you }
-      - trash_top_security: { of: opponent }
+      # "Then, if DNA digivolving, trash both players' top security cards."
+      # Inlined in the same [OP][WD] body via `dna_origin: true` so the security
+      # placement and the DNA security trash occur in one effect resolution
+      # (CR §15-8-3-2) and their triggered observers (`on_added_to_security`,
+      # `on_discard_security`, `on_own_security_removed`) share one batch.
+      - if:
+          condition: { dna_origin: true }
+          then:
+            - trash_top_security: { of: you }
+            - trash_top_security: { of: opponent }
 
   # ─── Clause C — [All Turns][OPT] security added → De-Digivolve 1 opp ─────────
   - when: on_added_to_security

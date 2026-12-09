@@ -1,0 +1,69 @@
+# ST10-15 Darkness Wave — Option, Purple, Cost 1.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST10-15.md):
+#   [Main] Trash the top 3 cards of your deck. Then, if you have a yellow
+#     Digimon in play, return 1 yellow or purple Digimon card from your trash
+#     to your hand.
+#   [Security] Activate this card's [Main] effect.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST10/Purple/ST10_15.cs
+
+card: ST10-15
+name: "Darkness Wave"
+kind: option
+color: [purple]
+cost: 1
+
+effects:
+  - text: "[Main] Trash the top 3 cards of your deck. Then, if you have a yellow Digimon in play, return 1 yellow or purple Digimon card from your trash to your hand."
+    when: main_from_hand
+    summary: "[Main] Trash top 3 cards of your deck; then if you have a yellow Digimon in play, return 1 yellow or purple Digimon card from your trash to hand"
+    process:
+      - trash_from_top: { of: you, count: 3 }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              color_is: yellow
+          then:
+            - select_trash:
+                of: you
+                optional: false
+                bind_as: recovered
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - color_is: yellow
+                        - color_is: purple
+                prompt: "Return 1 yellow or purple Digimon card from your trash to your hand"
+            - add_to_hand_from_trash: { of: you, card: recovered }
+
+  - text: "[Security] Activate this card's [Main] effect."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effect"
+    process:
+      - trash_from_top: { of: you, count: 3 }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              color_is: yellow
+          then:
+            - select_trash:
+                of: you
+                optional: false
+                bind_as: recovered
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - color_is: yellow
+                        - color_is: purple
+                prompt: "Return 1 yellow or purple Digimon card from your trash to your hand"
+            - add_to_hand_from_trash: { of: you, card: recovered }

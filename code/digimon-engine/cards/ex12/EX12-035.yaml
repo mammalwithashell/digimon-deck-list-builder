@@ -115,6 +115,7 @@ effects:
           min: 4
           max: 4
           clamp_to_available: true
+          filter: { host_kind_is: digimon }
           bind_as: trashed_sources
           prompt: "Trash any 4 digivolution cards from your opponent's Digimon"
           then:

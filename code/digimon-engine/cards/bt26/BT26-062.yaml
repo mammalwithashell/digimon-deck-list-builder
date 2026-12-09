@@ -1,0 +1,76 @@
+# BT26-062 Ghostmon — Digimon, Lv.3, Purple/Red, DP 1000, Cost 3.
+# Traits: Ghost, NSo. Form: Rookie. Attribute: Data.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT26-062.md):
+#   Standard digivolve: Purple Lv.2 / cost 1; Red Lv.2 / cost 1.
+#   [Digivolve] [DemiMeramon]/Lv.2 w/[NSo] trait: Cost 0.
+#   [Start of Your Main Phase] By trashing 1 card with the [Ghost] or [NSo]
+#     trait from your hand, ＜Draw 1＞ and gain 1 memory.
+#   Inherited: [Your Turn] This Digimon gets +2000 DP.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT26/Purple/BT26_062.cs
+
+card: BT26-062
+name: Ghostmon
+kind: digimon
+level: 3
+color: [purple, red]
+cost: 3
+dp: 1000
+traits: [Ghost, NSo]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 1
+  - kind: digivolve
+    from: { name_is: "DemiMeramon" }
+    cost: 0
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 2
+        - trait_has: NSo
+    cost: 0
+
+effects:
+  - text: "[Start of Your Main Phase] By trashing 1 card with the [Ghost] or [NSo] trait from your hand, ＜Draw 1＞ and gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          any_of:
+            - trait_has: Ghost
+            - trait_has: NSo
+        n: 1
+    summary: "[Start of Your Main Phase] By trashing 1 [Ghost] or [NSo] trait card from your hand, <Draw 1> and gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: cost_card
+          optional: true
+          cost: true
+          filter:
+            any_of:
+              - trait_has: Ghost
+              - trait_has: NSo
+          prompt: "Trash 1 card with the [Ghost] or [NSo] trait from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_card }
+      - draw: { of: you, count: 1 }
+      - gain_memory: 1
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Inherited][Your Turn] This Digimon gets +2000 DP"

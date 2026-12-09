@@ -46,7 +46,7 @@ impl ResolvedCardChoice {
             Self::BattleTop { host, card } => Some(Origin::BattleArea { permanent: host, card }),
             Self::Hand { owner, index, card } => Some(Origin::Hand { player: owner, index, card }),
             Self::Trash { owner, index, card } => Some(Origin::Trash { player: owner, index, card }),
-            Self::Security { .. } => None,
+            Self::Security { owner, index, card } => Some(Origin::Security { player: owner, index, card }),
         }
     }
 
@@ -247,6 +247,7 @@ impl OwnedCardChoice {
         Some(match origin {
             Origin::Hand { player, card, .. } => CardChoicePin::Hand { owner: player, card },
             Origin::Trash { player, card, .. } => CardChoicePin::Trash { owner: player, card },
+            Origin::Security { player, card, .. } => CardChoicePin::Security { owner: player, card },
             Origin::UnderTamer { tamer, card, .. } => CardChoicePin::Source(SourceChoicePin::capture(game, tamer, card)?),
             Origin::BattleArea { permanent, card } => {
                 if game.player(permanent.player).battle_area.get(permanent.index as usize)?.top_card().handle() != card { return None; }
@@ -269,7 +270,16 @@ impl OwnedCardChoice {
                 (game.player(owner).battle_area.get(permanent.index as usize)?.top_card().handle() == card)
                     .then_some(Origin::BattleArea { permanent, card })
             }
-            CardChoicePin::Security { .. } => None,
+            CardChoicePin::Security { owner, card } => game
+                .player(owner)
+                .security
+                .iter()
+                .position(|c| c.handle() == card)
+                .map(|index| Origin::Security {
+                    player: owner,
+                    index,
+                    card,
+                }),
         }
     }
 

@@ -146,11 +146,16 @@ pub struct DeletedObjectSnapshot {
     /// Pre-removal digivolution-card handles in stack order (bottom-most
     /// first), excluding the top card.
     pub digisources_just_before: Vec<CardHandle>,
-    /// Whether the deleted carrier's top card was a token. DCGO
-    /// `CardEffectCommons.CanActivateOnDeletion` returns `true` immediately
-    /// for tokens (`if (card.IsToken) return true;`), so the OnDeletion bundle
-    /// fires even though a trashed token leaves no card in trash.
+    /// Pre-removal active keywords on the deleted permanent (printed +
+    /// inherited + aura/modifier-granted, e.g. `<Blocker>` for BT16-005).
+    pub keywords_just_before: Vec<crate::enums::Keyword>,
     pub is_token: bool,
+    /// When deleted by a battle (`EventCause::BattleDeletion`), the opposing
+    /// combatant's `(controller, battle_identity)` captured while
+    /// `pending_battle_resolutions` is still live. Ensures
+    /// `source_deleted_battle_opponent` still resolves when an effect-initiated
+    /// battle pops `pending_battle_resolutions` before deferred triggers drain.
+    pub battle_opponent_identity: Option<(PlayerId, u64)>,
 }
 
 /// Immutable field identity at battle comparison time. Unlike a permanent
@@ -212,9 +217,20 @@ pub struct TriggerContext {
     pub selected_results: Vec<ResultBinding>,
     pub moved_card_sets: MovedCardSets,
     pub effect_initiated: bool,
+    /// True when the triggering effect was attributed to a Digimon source
+    /// (e.g. BT15-083 "when an effect of a Digimon adds cards to your hand").
+    pub event_cause_is_digimon: bool,
     /// True when the permanent entered the battle area from its owner's trash
     /// (e.g. BT4-087 Anubismon).
     pub played_from_trash: bool,
+    /// True when the digivolution originated from its owner's trash (BT10-080).
+    pub digivolved_from_trash: bool,
+    /// True when the play was performed by a `<Decode>` effect (EX11-058).
+    pub played_by_decode: bool,
+    /// Captured DigiXros material count for `[On Play]` triggers so deferred
+    /// drains and parked selections inside `[On Play]` still observe it after
+    /// `pending_digixros_transaction` clears (BT10-066).
+    pub digixros_count: Option<u8>,
     /// The self `[When Digivolving]` firing of a digivolution an effect
     /// performed (`Game::pending_digivolve_effect_initiated` at enqueue).
     /// Read by `event_is_effect_initiated` only.
@@ -588,6 +604,7 @@ impl std::fmt::Debug for DeletedObjectSnapshot {
  d.field("traits_just_before", &self.traits_just_before);
  d.field("source_count_just_before", &self.source_count_just_before);
  d.field("digisources_just_before", &self.digisources_just_before);
+ d.field("keywords_just_before", &self.keywords_just_before);
  d.field("is_token", &self.is_token);
  if self.retained_kind.is_some() { d.field("retained_kind", &self.retained_kind); }
  d.finish()

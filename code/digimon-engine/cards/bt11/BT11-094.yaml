@@ -1,0 +1,89 @@
+# BT11-094 Mirei Mikagura — Tamer, Purple/Yellow, Cost 5.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT11-094.md):
+#   [Start of Your Turn] Gain 1 memory.
+#   [Your Turn] When one of your Digimon digivolves into [Angewomon] or
+#     [LadyDevimon], if you have 1 or fewer Digimon in play, by suspending this
+#     Tamer, you may play 1 [Angewomon] or [LadyDevimon] with a different name
+#     than the Digimon you digivolved into from your hand without paying the cost.
+# Security Effect:
+#   [Security] Play this card without paying its memory cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Purple/BT11_094.cs
+
+card: BT11-094
+name: "Mirei Mikagura"
+kind: tamer
+color: [purple, yellow]
+cost: 5
+
+effects:
+  - text: "[Start of Your Turn] Gain 1 memory."
+    when: start_of_your_turn
+    summary: "[Start of Your Turn] Gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Your Turn] When one of your Digimon digivolves into [Angewomon] or [LadyDevimon], if you have 1 or fewer Digimon in play, by suspending this Tamer, you may play 1 [Angewomon] or [LadyDevimon] with a different name than the Digimon you digivolved into from your hand without paying the cost."
+    when: on_digivolve
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_card_name_is: "Angewomon"
+            - event_card_name_is: "LadyDevimon"
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - count_lte:
+            filter:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+            n: 1
+    summary: "[Your Turn] When your Digimon digivolves into [Angewomon]/[LadyDevimon] with <=1 Digimon in play, suspend this Tamer to play the other from hand free"
+    process:
+      - activation_cost: { suspend_self: true }
+      - if:
+          condition: { event_card_name_is: "Angewomon" }
+          then:
+            - if:
+                condition:
+                  none_of:
+                    - event_card_name_is: "LadyDevimon"
+                then:
+                  - select_hand:
+                      of: you
+                      optional: true
+                      bind_as: play_pick
+                      filter:
+                        all_of:
+                          - name_is: "LadyDevimon"
+                          - can_play_from_effect_without_cost: true
+                      prompt: "You may play 1 [LadyDevimon] from your hand without paying the cost"
+                  - if:
+                      condition: { binding_present: play_pick }
+                      then:
+                        - play_from_hand_free: { of: you, hand_index: play_pick }
+          else:
+            - select_hand:
+                of: you
+                optional: true
+                bind_as: play_pick
+                filter:
+                  all_of:
+                    - name_is: "Angewomon"
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 [Angewomon] from your hand without paying the cost"
+            - if:
+                condition: { binding_present: play_pick }
+                then:
+                  - play_from_hand_free: { of: you, hand_index: play_pick }
+
+  - text: "[Security] Play this card without paying its memory cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

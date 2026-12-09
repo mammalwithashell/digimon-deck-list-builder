@@ -6,6 +6,37 @@ cost: 3
 traits: [General, Xros Heart]
 
 effects:
+  - text: "[On Play] Reveal the top 4 cards of your deck. Add 1 card with the [Xros Heart] trait among them to your hand, and place 1 Digimon card with the [Xros Heart] trait under this Tamer. Place the rest at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal 4; add 1 [Xros Heart] card to hand, place 1 [Xros Heart] Digimon under this Tamer, rest to deck bottom"
+    process:
+      - reveal_top_deck: { of: you, count: 4, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: add_pick
+              min: 1
+              max: 1
+              filter: { trait_has: "Xros Heart" }
+            - bind_as: place_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - trait_has: "Xros Heart"
+          prompt: "Add 1 [Xros Heart] card to hand and place 1 [Xros Heart] Digimon under this Tamer"
+      - add_to_hand_from_reveal: { of: you, card: add_pick }
+      - if:
+          condition: { binding_count_eq: { binding: place_pick, n: 1 } }
+          then:
+            - place_selected_card_under_tamer:
+                card: place_pick
+                tamer: source
+                face_down: false
+      - place_remainder_on_deck: { of: you, position: bottom }
+
   - text: "[Your Turn] When 1 of your Digimon with DigiXros requirements would be played, by suspending this Tamer, cards from under your Tamers can also be placed for its DigiXros."
     kind: cost_reduction
     active_when: { your_turn: true }
@@ -15,3 +46,9 @@ effects:
     pay_cost:
       - suspend: { target: source }
       - allow_digixros_material_zone: { zone: material }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

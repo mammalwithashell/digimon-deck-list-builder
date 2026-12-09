@@ -1,0 +1,100 @@
+# BT22-037 Chirinmon — Digimon, Lv.5, Yellow, DP 7000, Cost 7.
+# Traits: Holy Beast, CS. Form: Ultimate. Attribute: Vaccine.
+# Evo: Yellow Lv.4 / 3; [Digivolve] Lv.4 w/[CS] trait: Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-037.md;
+# DCGO BT22_037.cs cross-checked):
+#   When effects trash this card from the security stack, 1 of your opponent's
+#   Digimon gets -8000 DP for the turn.
+#   [When Digivolving] By trashing your top security card, this Digimon may
+#   digivolve into a Digimon card with [Kentaurosmon] or [Mitamamon] in its
+#   name or the [CS] trait in the hand with the digivolution cost reduced by 2.
+#   Inherited Effect: [When Attacking] [Once Per Turn] 1 of your opponent's
+#   Digimon gets -4000 DP for the turn.
+
+card: BT22-037
+name: Chirinmon
+kind: digimon
+level: 5
+color: [yellow]
+cost: 7
+dp: 7000
+traits: [Holy Beast, CS]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: CS }
+    cost: 3
+
+effects:
+  - text: "When effects trash this card from the security stack, 1 of your opponent's Digimon gets -8000 DP for the turn."
+    scope: security
+    when: on_discard_security
+    optional: false
+    summary: "When effects trash this card from the security stack, 1 of your opponent's Digimon gets -8000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -8000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -8000
+          expiry: end_of_turn
+
+  - text: "[When Digivolving] By trashing your top security card, this Digimon may digivolve into a Digimon card with [Kentaurosmon] or [Mitamamon] in its name or the [CS] trait in the hand with the digivolution cost reduced by 2."
+    when: when_digivolving
+    optional: true
+    condition: { security_count_gte: 1 }
+    summary: "[When Digivolving] By trashing your top security card, this Digimon may digivolve into a [Kentaurosmon]/[Mitamamon]-named or [CS] trait Digimon in hand with cost reduced by 2"
+    process:
+      - trash_top_security: { of: you, bind_count_as: trashed }
+      - if:
+          condition: { equals: [trashed, 1] }
+          then:
+            - select_hand:
+                of: you
+                optional: true
+                bind_as: evo
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - name_contains: Kentaurosmon
+                        - name_contains: Mitamamon
+                        - trait_has: CS
+                    - can_digivolve_onto_with_cost:
+                        target: source
+                        cost: { reduce: 2 }
+                prompt: "This Digimon may digivolve into a [Kentaurosmon]/[Mitamamon]-named or [CS] trait Digimon card in hand with the cost reduced by 2"
+            - if:
+                condition: { binding_present: evo }
+                then:
+                  - effect_initiated_digivolve:
+                      target: source
+                      from_hand: evo
+                      cost: { reduce: 2 }
+                      ignore_requirements: false
+
+  - text: "[When Attacking] [Once Per Turn] 1 of your opponent's Digimon gets -4000 DP for the turn."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: false
+    summary: "[Inherited][When Attacking][Once Per Turn] 1 of your opponent's Digimon gets -4000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim_4k
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -4000 DP for the turn"
+      - add_dp_modifier:
+          target: victim_4k
+          value: -4000
+          expiry: end_of_turn

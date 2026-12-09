@@ -1,0 +1,77 @@
+# BT22-018 Sangomon — Digimon, Lv.3, Blue, DP 1000, Cost 3.
+# Traits: Mollusk, LIBERATOR, Aquatic (Rule: Trait: Has [Aquatic] Type).
+# Form: Rookie. Attribute: Data.
+# Evo: Blue Lv.2 / cost 0.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-018.md;
+# DCGO BT22_018.cs cross-checked):
+#   [On Play] By placing this Digimon as the bottom digivolution card of any of
+#   your other Digimon with [Aqua] or [Sea Animal] in any of their traits, until
+#   your opponent's turn ends, that Digimon gains <Blocker> and can't be deleted
+#   in battle. (Rule) Trait: Has [Aquatic] Type.
+#   Inherited Effect: <Jamming>
+
+card: BT22-018
+name: Sangomon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Mollusk, LIBERATOR, Aquatic]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+
+effects:
+  - text: "[On Play] By placing this Digimon as the bottom digivolution card of any of your other Digimon with [Aqua] or [Sea Animal] in any of their traits, until your opponent's turn ends, that Digimon gains ＜Blocker＞ and can't be deleted in battle."
+    when: on_play
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        other: true
+        any_of:
+          - trait_contains: Aqua
+          - trait_contains: "Sea Animal"
+    summary: "[On Play] By placing this Digimon as the bottom digivolution card of another of your [Aqua]/[Sea Animal] Digimon, until opponent's turn ends that Digimon gains <Blocker> and can't be deleted in battle"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - other: true
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+          prompt: "Choose another of your Digimon with [Aqua] or [Sea Animal] in any of its traits to place this Digimon beneath"
+      - place_as_bottom_source:
+          source: source
+          target: host
+          bind_placed_as: placed_ok
+      - if:
+          condition: { binding_present: placed_ok }
+          then:
+            - grant_keyword:
+                target: host
+                keyword: Blocker
+                expiry: end_of_opponents_turn
+            - add_modifier:
+                target: host
+                modifier: CannotBeDestroyedByBattle
+                value: 1
+                expiry: end_of_opponents_turn
+
+  - text: "＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "Inherited <Jamming>"

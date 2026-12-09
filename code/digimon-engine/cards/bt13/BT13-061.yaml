@@ -1,0 +1,43 @@
+# BT13-061 Gotsumon — Lv.3 Black Digimon (Rock, Data)
+# Official Bandai DB (data/card_bundles/BT13-061.md) & DCGO BT13/Black/BT13_061.cs:
+#   Standard digivolve: Black Lv.2 / cost 0
+#   <Blocker>
+#   [On Deletion] If it's your opponent's turn, reveal the top 3 cards of your
+#     deck. Add 1 black card among them to the hand. Place the rest at the
+#     bottom of the deck in any order.
+card: BT13-061
+name: Gotsumon
+kind: digimon
+level: 3
+color: [black]
+cost: 3
+dp: 1000
+traits: [Rock]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+
+  - text: "[On Deletion] If it's your opponent's turn, reveal the top 3 cards of your deck. Add 1 black card among them to the hand. Place the rest at the bottom of the deck in any order."
+    when: on_deletion
+    active_when: { opponents_turn: true }
+    summary: "[On Deletion] On opponent's turn, reveal top 3, add 1 black card to hand, bottom rest"
+    process:
+      - reveal_top_deck:
+          of: you
+          count: 3
+      - select_reveal:
+          of: you
+          bind_as: picked
+          optional: false
+          filter:
+            color_is: black
+          prompt: "Add 1 black card among them to the hand"
+      - add_to_hand_from_reveal: { of: you, card: picked }
+      - place_remainder_on_deck: { of: you, position: bottom }

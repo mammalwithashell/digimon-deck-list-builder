@@ -1,0 +1,86 @@
+# EX11-049 Punkmon — Digimon, Lv.4, Purple/Red, DP 6000, Cost 5.
+# Traits: Dark Dragon, LIBERATOR. Form: Champion. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-049.md;
+# DCGO EX11_049.cs cross-checked):
+#
+#   Standard digivolve: Purple Lv.3 / Cost 3 OR Red Lv.3 / Cost 3.
+#   Alt digivolve: [Digivolve] Lv.3 w/[Evil] trait: Cost 2.
+#
+#   [When Attacking] Trash 2 cards in your hand. Then, this Digimon may
+#   digivolve into a [Dark Dragon] or [Evil Dragon] trait Digimon card in the
+#   trash with the digivolution cost reduced by 2.
+#
+#   Inherited Effect: [Your Turn] This Digimon gets +2000 DP.
+
+card: EX11-049
+name: Punkmon
+kind: digimon
+level: 4
+color: [purple, red]
+cost: 5
+dp: 6000
+traits: [Dark Dragon, LIBERATOR]
+attribute: Virus
+form: Champion
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 3, trait_has: Evil }
+    cost: 2
+
+effects:
+  - text: "[When Attacking] Trash 2 cards in your hand. Then, this Digimon may digivolve into a [Dark Dragon] or [Evil Dragon] trait Digimon card in the trash with the digivolution cost reduced by 2."
+    when: when_attacking
+    summary: "[When Attacking] Trash 2 cards in hand; this Digimon may digivolve into a [Dark Dragon]/[Evil Dragon] Digimon card in trash with cost reduced by 2"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_a
+          filter: {}
+          prompt: "Trash 2 cards in your hand (1 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_a }
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_b
+          filter: {}
+          prompt: "Trash 2 cards in your hand (2 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_b }
+      - select_trash:
+          of: you
+          bind_as: evo
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: Dark Dragon
+                  - trait_has: Evil Dragon
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: { reduce: 2 }
+          prompt: "This Digimon may digivolve into a [Dark Dragon] or [Evil Dragon] trait Digimon card in the trash with the digivolution cost reduced by 2"
+      - if:
+          condition: { binding_present: evo }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                source: evo
+                cost: { reduce: 2 }
+                ignore_requirements: false
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Inherited][Your Turn] This Digimon gets +2000 DP"

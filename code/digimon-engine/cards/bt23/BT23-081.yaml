@@ -1,0 +1,80 @@
+# BT23-081 Chitose Imai — Tamer, Yellow, Cost 4.
+# Traits: Hudie, CS.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-081.md):
+#   [Start of Your Main Phase] If you have a Digimon with the [CS] trait, gain
+#   1 memory.
+#   [On Play] You may play 1 play cost 5 or lower Digimon card with the [Hudie]
+#   trait from your hand without paying the cost.
+#   [All Turns] When any of your [Hudie] trait Digimon suspend, by suspending
+#   this Tamer, 1 of your opponent's Digimon gets -3000 DP for the turn.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Yellow/BT23_081.cs
+
+card: BT23-081
+name: Chitose Imai
+kind: tamer
+color: [yellow]
+cost: 4
+traits: [Hudie, CS]
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a Digimon with the [CS] trait, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        trait_has: CS
+    summary: "[Start of Your Main Phase] If you have a [CS] trait Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[On Play] You may play 1 play cost 5 or lower Digimon card with the [Hudie] trait from your hand without paying the cost."
+    when: on_play
+    optional: true
+    summary: "[On Play] You may free-play 1 play cost 5 or lower [Hudie] trait Digimon card from your hand"
+    process:
+      - select_hand:
+          of: you
+          bind_as: hudie_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hudie
+              - play_cost_lte: 5
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 play cost 5 or lower [Hudie] trait Digimon card from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: hudie_pick }
+
+  - text: "[All Turns] When any of your [Hudie] trait Digimon suspend, by suspending this Tamer, 1 of your opponent's Digimon gets -3000 DP for the turn."
+    when: on_suspend
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: Hudie
+    condition: { source_is_unsuspended: true }
+    summary: "[All Turns] When any of your [Hudie] trait Digimon suspend, by suspending this Tamer, 1 opponent Digimon gets -3000 DP for the turn"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: debuff_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to get -3000 DP for the turn"
+      - add_dp_modifier:
+          target: debuff_target
+          value: -3000
+          expiry: end_of_turn
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

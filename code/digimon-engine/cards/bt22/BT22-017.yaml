@@ -170,18 +170,10 @@ effects:
               min: 1
               max: 1
               filter:
-                # G-DSL-PREDICATE-TEXT-CONTAINS (RESOLVED): printed
-                # "[Omnimon] in its text" is a substring scan of the
-                # candidate card's printed effect / inherited / security
-                # text. DCGO `source.HasText("Omnimon")`. The
-                # `effect_text_contains` predicate scans all three text
-                # fields case-insensitively. Empty-bucket case is handled
-                # by the engine (it skips buckets with zero candidates
-                # rather than locking on `min: 1`), matching DCGO
-                # `SimplifiedRevealDeckTopCardsAndSelect` behavior — see
-                # BT12-059's
-                # `bt12_059_on_play_only_greymon_found_skips_tamer_bucket`.
-                effect_text_contains: "Omnimon"
+                # Printed "[Omnimon] in its text" covers name, traits, effects,
+                # inherited/security text, and digivolution requirements
+                # (CR / Bandai Q&A) — DCGO `source.HasText("Omnimon")`.
+                in_text_contains: "Omnimon"
             - bind_as: cs_pick
               min: 1
               max: 1

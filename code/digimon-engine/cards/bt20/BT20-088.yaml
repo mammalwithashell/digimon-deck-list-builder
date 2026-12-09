@@ -1,0 +1,83 @@
+# BT20-088 Violet Inboots — Tamer, Purple, Cost 3.
+# Traits: LIBERATOR.
+#
+# Printed text (data/cards.json; DCGO BT20_088.cs cross-checked):
+#   [Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory.
+#   [Your Turn] When any of your [Ghost] trait Digimon are deleted, by
+#   suspending this Tamer, 1 of your Digimon may digivolve into a Digimon card
+#   with the [Ghost] trait in the hand with the digivolution cost reduced by 2.
+#   [Security] Play this card without paying the cost.
+
+card: BT20-088
+name: Violet Inboots
+kind: tamer
+color: [purple]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Your Turn] When any of your [Ghost] trait Digimon are deleted, by suspending this Tamer, 1 of your Digimon may digivolve into a Digimon card with the [Ghost] trait in the hand with the digivolution cost reduced by 2."
+    when: on_any_deletion
+    active_when: { your_turn: true }
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: Ghost
+    summary: "[Your Turn] When any of your [Ghost] Digimon are deleted, by suspending this Tamer, 1 of your Digimon may digivolve into a [Ghost] Digimon in hand for 2 less"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          bind_as: host
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - trait_has: Ghost
+                  cost: { reduce: 2 }
+          prompt: "Choose 1 of your Digimon to digivolve into a [Ghost] trait Digimon card in hand with cost reduced by 2"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - select_hand:
+                of: you
+                bind_as: evo
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: Ghost
+                    - can_digivolve_onto_with_cost: { target: host, cost: { reduce: 2 } }
+                prompt: "Choose a [Ghost] trait Digimon card in your hand to digivolve into for 2 less"
+            - if:
+                condition: { binding_present: evo }
+                then:
+                  - effect_initiated_digivolve:
+                      target: host
+                      from_hand: evo
+                      cost: { reduce: 2 }
+                      ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

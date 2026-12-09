@@ -1,0 +1,100 @@
+# EX6-037 Spadamon — Digimon, Lv.3, Black/Red, Cost 3, 1000 DP.
+# Traits: Weapon, Legend-Arms. Form: Rookie. Attribute: Free.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-037.md):
+#   Digivolve: Black Lv.2 / cost 1; Red Lv.2 / cost 1;
+#     [Digivolve] [Sakuttomon]/[Kakkinmon]: Cost 0.
+#   {Hand} [Main] By paying 1 cost and placing this card as 1 of your
+#     [Legend-Arms] trait or 1 of your level 3 Digimon's bottom digivolution
+#     card, <Draw 1>.
+#   [On Play] By trashing 1 card with the [Legend-Arms] trait in your hand,
+#     <Draw 2>.
+#   Inherited: [When Attacking] [Once Per Turn] Delete 1 of your opponent's
+#     Digimon with 3000 DP or less.
+
+card: EX6-037
+name: Spadamon
+kind: digimon
+level: 3
+color: [black, red]
+cost: 3
+dp: 1000
+traits: [Weapon, Legend-Arms]
+form: Rookie
+attribute: Free
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 1
+  - kind: digivolve
+    from:
+      any_color: true
+      any_of:
+        - name_is: Sakuttomon
+        - name_is: Kakkinmon
+    cost: 0
+
+effects:
+  - text: "{Hand} [Main] By paying 1 cost and placing this card as 1 of your [Legend-Arms] trait or 1 of your level 3 Digimon's bottom digivolution card, ＜Draw 1＞."
+    when: main_from_hand
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - level_eq: 3
+              - trait_has: "Legend-Arms"
+    summary: "[Hand][Main] Pay 1 and place this card under a Lv.3 or [Legend-Arms] Digimon to Draw 1"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - level_eq: 3
+                  - trait_has: "Legend-Arms"
+          prompt: "Select 1 of your level 3 or [Legend-Arms] trait Digimon to place this card under"
+      - lose_memory: 1
+      - place_as_bottom_source:
+          source: self
+          target: host
+      - draw: { of: you, count: 1 }
+
+  - text: "[On Play] By trashing 1 card with the [Legend-Arms] trait in your hand, ＜Draw 2＞."
+    when: on_play
+    optional: true
+    summary: "[On Play] Trash 1 [Legend-Arms] card from hand to Draw 2"
+    process:
+      - select_hand:
+          of: you
+          bind_as: cost_card
+          optional: true
+          cost: true
+          filter: { trait_has: "Legend-Arms" }
+          prompt: "Trash 1 card with the [Legend-Arms] trait from your hand to Draw 2"
+      - trash_from_hand_by_index: { of: you, hand_index: cost_card }
+      - draw: { of: you, count: 2 }
+
+  - text: "[When Attacking] [Once Per Turn] Delete 1 of your opponent's Digimon with 3000 DP or less."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "Inherited [When Attacking][Once Per Turn] Delete 1 opponent Digimon with 3000 DP or less"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: delete_target
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: 3000
+          prompt: "Delete 1 of your opponent's Digimon with 3000 DP or less"
+      - delete_permanent: { target: delete_target }

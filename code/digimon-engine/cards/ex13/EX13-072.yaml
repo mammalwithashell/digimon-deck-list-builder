@@ -14,22 +14,23 @@
 # EX13_072.cs:98-105, is `IsOption && (name [X Antibody] || [Chronicle]
 # trait) && !CanNotPlayThisOption && MaxMemoryCost >= GetCostItself - 1`;
 # `CanNotPlayThisOption` (CardSource.cs:184-246) covers "can't use Options"
-# locks and an unmet colour requirement. The pick and the clause gate add
+# locks and an unmet colour requirement. The pick carries
 # `can_play_or_use_from_effect: true` (use lock + colour / <Use Req.>, CR 4.3
 # 4-22-1..3, Q1500 / Q2785) and `affordable_with_cost: { reduce: 1 }` (the
-# verb's own cost; CR 4.3 1-3-11-1, gauge floor 1-4-2-2). DCGO gates
-# activation only on the suspend cost (:114-118) and lets the Tamer suspend
-# with nothing usable; the gate here keeps "nothing usable → no offer".
+# verb's own cost; CR 4.3 1-3-11-1, gauge floor 1-4-2-2). Per Bandai CR
+# (hidden-zone rule + optional "you may use" after the suspend cost) and DCGO
+# EX13_072.cs:114-118, 145 (`CanActivateSuspendCostEffect`, `canNoSelect: true`),
+# activation is gated only on suspending Kota (not on hidden-zone hand contents)
+# and the hand pick is optional.
 #   1. BT18-092 idiom: optional clause whose first step is a declinable
 #      `select_hand { cost: true }` — declining aborts the whole clause.
 #      Then Draw 1 and gain 1 memory, in printed order.
 #   2. EX12-066 idiom: `on_ally_attack` observer gated on your turn, an own
 #      [Chronicle] attacker and an unsuspended Tamer; `activation_cost:
-#      suspend_self`; then a hand pick + `play_or_use_from_hand` with
-#      `cost_delta: { reduce: 1 }`. "1 [X Antibody]" is the card NAMED
+#      suspend_self`; then an optional hand pick + `use_option_bound` with
+#      `cost: { reduce: 1 }`. "1 [X Antibody]" is the card NAMED
 #      [X Antibody] (BT9-109, an Option) → `name_is: X Antibody`; the trait arm
-#      is "Option card with the [Chronicle] trait". The offer is gated on an
-#      eligible Option being in hand (nothing to use → nothing to pay for).
+#      is "Option card with the [Chronicle] trait".
 #   3. [Security] play self free.
 
 card: EX13-072
@@ -70,19 +71,6 @@ effects:
       all_of:
         - your_turn: true
         - source_is_unsuspended: true
-    condition:
-      count_gte:
-        filter:
-          of: you
-          zone: [hand]
-          all_of:
-            - kind: option
-            - any_of:
-                - name_is: X Antibody
-                - trait_has: Chronicle
-            - can_play_or_use_from_effect: true
-            - affordable_with_cost: { reduce: 1 }
-        n: 1
     trigger_if:
       all_of:
         - event_target_owner: you
@@ -91,7 +79,7 @@ effects:
     process:
       - activation_cost: { suspend_self: true }
       - select_hand:
-          optional: false
+          optional: true
           of: you
           bind_as: option_pick
           filter:
@@ -104,9 +92,12 @@ effects:
               - affordable_with_cost: { reduce: 1 }
           prompt: "Use 1 [X Antibody] or 1 Option card with the [Chronicle] trait from your hand with the cost reduced by 1"
       # USE only (G-DSL-USE-OPTION-ONLY) — no DUAL Digimon face.
-      - use_option_bound:
-          binding: option_pick
-          cost: { reduce: 1 }
+      - if:
+          condition: { binding_present: option_pick }
+          then:
+            - use_option_bound:
+                binding: option_pick
+                cost: { reduce: 1 }
 
   - text: "[Security] Play this card without paying the cost."
     when: on_security

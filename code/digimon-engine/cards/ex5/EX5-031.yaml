@@ -1,0 +1,72 @@
+# EX5-031 Chirinmon — Digimon, Lv.5, Yellow, DP 7000, Cost 7.
+# Traits: Holy Beast. Form: Ultimate. Attribute: Vaccine.
+# Standard digivolve (official Bandai DB): Yellow Lv.4 / cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX5-031.md):
+#   [When Digivolving] By trashing the top card of your security stack,
+#     unsuspend this Digimon.
+#   Inherited:
+#   [When Attacking][Once Per Turn] If there're 6 or fewer total cards in both
+#     players' security stacks, you may place 1 yellow card from your hand on
+#     top of your security stack.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX5/Yellow/EX5_031.cs
+
+card: EX5-031
+name: Chirinmon
+kind: digimon
+level: 5
+color: [yellow]
+cost: 7
+dp: 7000
+traits: [Holy Beast]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] By trashing the top card of your security stack, unsuspend this Digimon."
+    when: when_digivolving
+    optional: true
+    condition:
+      security_count_gte: 1
+    summary: "[When Digivolving] By trashing your top security card, unsuspend this Digimon"
+    process:
+      - trash_top_security: { of: you, count: 1 }
+      - unsuspend: { target: source }
+
+  - text: "[When Attacking][Once Per Turn] If there're 6 or fewer total cards in both players' security stacks, you may place 1 yellow card from your hand on top of your security stack."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition:
+      all_of:
+        - total_security_count_lte: 6
+        - controller_can_add_security: true
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              color_is: yellow
+            n: 1
+    summary: "Inherited [When Attacking][OPT] If <=6 total security cards, you may place 1 yellow card from hand on top of your security stack"
+    process:
+      - select_hand:
+          of: you
+          optional: true
+          bind_as: yellow_pick
+          filter: { color_is: yellow }
+          prompt: "You may place 1 yellow card from your hand on top of your security stack"
+      - if:
+          condition: { binding_present: yellow_pick }
+          then:
+            - place_on_security:
+                of: you
+                source: { card: { binding: yellow_pick, zone: hand } }
+                position: top
+                face_up: false

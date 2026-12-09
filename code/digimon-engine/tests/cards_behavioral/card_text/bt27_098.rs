@@ -97,6 +97,8 @@ fn deletion_suspends_kurata_and_places_two_face_down_cards_in_fixed_deck_order()
     delete_in_battle(&mut r, GIZMON);
     r.assert_prompt(SelectionKind::TriggerOrder, true, 0);
     r.execute_branch(0).unwrap();
+    r.assert_prompt(SelectionKind::EffectChoice, false, 0);
+    r.execute_branch(0).unwrap();
     assert!(r.pending_selection().is_none());
     assert!(r
         .events_of_kind(checkpoint, |event| matches!(
@@ -151,6 +153,8 @@ fn deletion_of_either_players_digimon_token_can_suspend_kurata_and_stash_two_car
 
         r.game.delete_permanent_with_effects(victim);
         r.assert_prompt(SelectionKind::TriggerOrder, true, 0);
+        r.execute_branch(0).unwrap();
+        r.assert_prompt(SelectionKind::EffectChoice, false, 0);
         r.execute_branch(0).unwrap();
 
         let kurata = &r.game.players[0].battle_area[kurata.index as usize];

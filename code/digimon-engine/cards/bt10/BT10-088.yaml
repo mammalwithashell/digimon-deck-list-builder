@@ -1,0 +1,34 @@
+card: BT10-088
+name: "Kiriha Aonuma"
+kind: tamer
+color: [blue]
+cost: 4
+traits: [General, Blue Flare]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 memory or less, set your memory to 3."
+    when: start_of_your_turn
+    condition:
+      memory_lte: 2
+    summary: "[Start of Your Turn] If you have 2 memory or less, set your memory to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[Your Turn] When you would play 1 Digimon with DigiXros requirements, by suspending this Tamer, you may place cards from under your Tamers as digivolution cards for a DigiXros."
+    kind: cost_reduction
+    active_when: { your_turn: true }
+    when_any_ally_played: { has_alt_path: digixros }
+    condition: { source_is_unsuspended: true }
+    optional: true
+    amount: 0
+    summary: "[Your Turn] When playing a Digimon with DigiXros requirements, suspend this Tamer to allow placing cards from under your Tamers for DigiXros"
+    pay_cost:
+      - suspend: { target: source }
+      - allow_digixros_material_zone: { zone: material }
+
+  - text: "[Security] Play this card without paying its memory cost."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Play this card without paying its memory cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,181 @@
+# BT11-062 Agumon (X Antibody) — Digimon, Lv.3, Black, DP 3000, Cost 4.
+# Traits: Reptile, X Antibody. Form: Rookie. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-062.md):
+#   Black Lv.2 / cost 0.
+# Special digivolution condition: [Digivolve] 0 from [Agumon].
+#
+# Printed text (official):
+#   [On Play][When Digivolving] Reveal the top 3 cards of your deck. Add 1 card
+#     with [Greymon] or [X Antibody] in its name and 1 black Tamer card among
+#     them to your hand. Place the rest at the bottom of your deck in any order.
+# Inherited Effect:
+#   [All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would
+#     be deleted or returned to your hand or deck by an effect, by placing 1
+#     [X Antibody] from this Digimon's digivolution cards at the bottom of its
+#     owner's deck, prevent this Digimon from leaving play.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Black/BT11_062.cs
+
+card: BT11-062
+name: "Agumon (X Antibody)"
+kind: digimon
+level: 3
+color: [black]
+cost: 4
+dp: 3000
+traits: [Reptile, X Antibody]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+  - kind: digivolve
+    from: { any_color: true, name_is: "Agumon" }
+    cost: 0
+
+effects:
+  - text: "[On Play][When Digivolving] Reveal the top 3 cards of your deck. Add 1 card with [Greymon] or [X Antibody] in its name and 1 black Tamer card among them to your hand. Place the rest at the bottom of your deck in any order."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Reveal top 3; add 1 [Greymon]/[X Antibody] card and 1 black Tamer to hand; rest to deck bottom"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: greymon_or_x
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - name_contains: "Greymon"
+                  - name_contains: "X Antibody"
+            - bind_as: black_tamer
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: tamer
+                  - color_is: black
+          prompt: "Add 1 card with [Greymon] or [X Antibody] in its name and 1 black Tamer card to your hand"
+      - add_to_hand_from_reveal: { of: you, card: greymon_or_x }
+      - add_to_hand_from_reveal: { of: you, card: black_tamer }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would be deleted or returned to your hand or deck by an effect, by placing 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck, prevent this Digimon from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - any_of:
+            - source_name_contains: "Greymon"
+            - source_name_contains: "Omnimon"
+        - self_source_count:
+            filter: { name_is: "X Antibody" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns] When this Greymon/Omnimon would be deleted by an effect, place 1 [X Antibody] source on deck bottom to prevent it"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: returned_x
+          min: 0
+          max: 1
+          filter: { name_is: "X Antibody" }
+          prompt: "Place 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_x
+              n: 1
+          then:
+            - return_selected_sources_to_deck:
+                source_refs: returned_x
+                position: bottom
+            - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would be deleted or returned to your hand or deck by an effect, by placing 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck, prevent this Digimon from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_returned_to_hand
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - any_of:
+            - source_name_contains: "Greymon"
+            - source_name_contains: "Omnimon"
+        - self_source_count:
+            filter: { name_is: "X Antibody" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns] When this Greymon/Omnimon would be returned to hand by an effect, place 1 [X Antibody] source on deck bottom to prevent it"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: returned_x
+          min: 0
+          max: 1
+          filter: { name_is: "X Antibody" }
+          prompt: "Place 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_x
+              n: 1
+          then:
+            - return_selected_sources_to_deck:
+                source_refs: returned_x
+                position: bottom
+            - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would be deleted or returned to your hand or deck by an effect, by placing 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck, prevent this Digimon from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_returned_to_deck
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - any_of:
+            - source_name_contains: "Greymon"
+            - source_name_contains: "Omnimon"
+        - self_source_count:
+            filter: { name_is: "X Antibody" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns] When this Greymon/Omnimon would be returned to deck by an effect, place 1 [X Antibody] source on deck bottom to prevent it"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: returned_x
+          min: 0
+          max: 1
+          filter: { name_is: "X Antibody" }
+          prompt: "Place 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_x
+              n: 1
+          then:
+            - return_selected_sources_to_deck:
+                source_refs: returned_x
+                position: bottom
+            - cancel_replacement: {}

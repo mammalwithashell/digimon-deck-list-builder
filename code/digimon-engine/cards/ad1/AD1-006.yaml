@@ -6,32 +6,146 @@ color: [red, black, blue]
 cost: 13
 dp: 13000
 traits: [Composite, Xros Heart, Blue Flare]
+form: Mega
+attribute: Data
 
 alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 5
   - kind: digivolve
     from:
       any_color: true
       all_of:
-        - level_eq: 5
+        - level_eq: 6
         - any_of:
             - trait_has: "Xros Heart"
             - trait_has: "Blue Flare"
     cost: 2
+  - kind: digixros
+    materials:
+      - filter: { name_is: "OmniShoutmon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { name_is: "ZeigGreymon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { name_is: "Ballistamon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { name_is: "Dorulumon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { name_is: "Starmons" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+      - filter: { name_is: "Sparrowmon" }
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 13
 
 effects:
-  - when: [on_play, when_digivolving, when_attacking]
+  - text: "[On Play] [When Digivolving] [When Attacking] [Once Per Turn] You may return 1 of your opponent's Digimon with as much or less DP as this Digimon to the bottom of the deck. Then, this Digimon may unsuspend."
+    when: [on_play, when_digivolving, when_attacking]
     once_per_turn: true
-    summary: "[OP][WD][WA][OPT] May bottom-deck 1 opponent Digimon with DP <= this Digimon, then unsuspend"
+    optional: true
+    summary: "[OP][WD][WA][OPT] May bottom-deck 1 opponent Digimon with DP <= this Digimon, then may unsuspend"
     process:
       - select_opponent_permanent:
           bind_as: target
           optional: true
+          continue_on_decline: true
           filter:
             all_of:
               - kind: digimon
               - dp_lte: { formula: { source_dp: {} } }
           prompt: "Return 1 opponent Digimon with DP <= this Digimon to deck bottom"
-      - return_to_deck:
-          target: target
-          position: bottom
-      - unsuspend: { target: source }
+      - if:
+          condition: { binding_present: target }
+          then:
+            - return_to_deck:
+                target: target
+                position: bottom
+      - if:
+          condition: { source_is_unsuspended: false }
+          then:
+            - select_effect_choice:
+                bind_as: unsuspend_choice
+                labels: ["Unsuspend this Digimon", "Don't unsuspend"]
+                prompt: "Unsuspend this Digimon?"
+            - if:
+                condition: { equals: [unsuspend_choice, 0] }
+                then:
+                  - unsuspend: { target: source }
+
+  - text: "[All Turns] When this Digimon would leave the battle area other than by DigiXros, from this Digimon's digivolution cards, you may place up to 4 [Xros Heart] or [Blue Flare] trait Digimon cards under 1 of your Tamers and play 1 such card without paying the cost."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - none_of:
+            - replacement_cause: cost
+    summary: "[All Turns] When leaving other than by DigiXros, may place up to 4 [Xros Heart]/[Blue Flare] sources under 1 Tamer and play 1 such source free"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: tamer
+          then:
+            - select_materials:
+                of_permanent: replacement_subject
+                max: 4
+                optional_zero: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Xros Heart"
+                        - trait_has: "Blue Flare"
+                bind_as: saved_sources
+                prompt: "Place up to 4 [Xros Heart] or [Blue Flare] Digimon cards under 1 of your Tamers"
+            - if:
+                condition:
+                  binding_present: saved_sources
+                then:
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: save_tamer
+                      filter: { kind: tamer }
+                      prompt: "Choose 1 of your Tamers to place the chosen cards under"
+                  - per_selected:
+                      selection: saved_sources
+                      bind_as: saved_one
+                      body:
+                        - place_as_bottom_source:
+                            source: saved_one
+                            target: save_tamer
+      - select_material:
+          of_permanent: replacement_subject
+          optional: true
+          bind_as: play_source
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_has: "Xros Heart"
+                  - trait_has: "Blue Flare"
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 [Xros Heart] or [Blue Flare] Digimon card from this Digimon's digivolution cards without paying the cost"
+      - if:
+          condition: { binding_present: play_source }
+          then:
+            - play_from_materials:
+                target: replacement_subject
+                source_index: play_source
+                cost_delta: free

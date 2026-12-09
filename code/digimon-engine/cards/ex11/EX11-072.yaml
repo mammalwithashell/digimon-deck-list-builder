@@ -1,0 +1,119 @@
+# EX11-072 Unique Emblem: Guardian Vortex — Option, Green, Cost 3.
+# Traits: Vortex Warriors, LIBERATOR.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-072.md;
+# DCGO EX11_072.cs cross-checked):
+#
+#   [Main] You may play 1 [Pteromon], [Muchomon] or [Shoto Kazama] from your
+#   hand or trash without paying the cost. Then, place this card in the battle
+#   area.
+#   [Your Turn] When any of your [Shoto Kazama]s suspend, <Delay>.
+#   ・1 of your Digimon with [Avian] or [Bird] in any of its traits or the
+#     [Vortex Warriors] trait may digivolve into a [Bird Dragon] and [LIBERATOR]
+#     trait Digimon card in the hand with the digivolution cost reduced by 3.
+#   [Security] Activate this card's [Main] effects.
+#
+# Official Q&A: It can only digivolve into a card with BOTH the [Bird Dragon]
+# and [LIBERATOR] traits. Mirrors BT22-096 Unique Emblem: Poseidia Lagoon.
+
+card: EX11-072
+name: "Unique Emblem: Guardian Vortex"
+kind: option
+color: [green]
+cost: 3
+traits: [Vortex Warriors, LIBERATOR]
+
+effects:
+  - when: main_from_hand
+    optional: false
+    summary: "[Main] You may play 1 [Pteromon], [Muchomon] or [Shoto Kazama] from hand or trash free; then place this card in the battle area"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: pick
+          optional: true
+          filter:
+            all_of:
+              - any_of:
+                  - name_is: "Pteromon"
+                  - name_is: "Muchomon"
+                  - name_is: "Shoto Kazama"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Pteromon], [Muchomon] or [Shoto Kazama] from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: pick }
+      - place_self_as_delay_option: {}
+
+  - text: "[Your Turn] When any of your [Shoto Kazama]s suspend, ＜Delay＞. ・1 of your Digimon with [Avian] or [Bird] in any of its traits or the [Vortex Warriors] trait may digivolve into a [Bird Dragon] and [LIBERATOR] trait Digimon card in the hand with the digivolution cost reduced by 3."
+    kind: delay
+    trigger: on_suspend
+    active_when:
+      all_of:
+        - your_turn: true
+        - event_target_owner: you
+        - event_card_name_is: "Shoto Kazama"
+    summary: "[Your Turn] When any of your [Shoto Kazama]s suspend, <Delay>: 1 of your [Avian]/[Bird]/[Vortex Warriors] Digimon may digivolve into a [Bird Dragon] & [LIBERATOR] Digimon in hand, cost -3"
+    process:
+      - select_own_permanent:
+          bind_as: target
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_contains: Avian
+                  - trait_contains: Bird
+                  - trait_has: Vortex Warriors
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  cost: { reduce: 3 }
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - trait_has: Bird Dragon
+                      - trait_has: LIBERATOR
+          prompt: "Choose 1 of your Digimon with [Avian] or [Bird] in any of its traits or the [Vortex Warriors] trait to digivolve"
+      - if:
+          condition: { binding_present: target }
+          then:
+            - select_hand:
+                of: you
+                bind_as: evo
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: Bird Dragon
+                    - trait_has: LIBERATOR
+                    - can_digivolve_onto_with_cost:
+                        target: target
+                        cost: { reduce: 3 }
+                prompt: "Choose a [Bird Dragon] and [LIBERATOR] trait Digimon card in your hand to digivolve into (cost reduced by 3)"
+            - effect_initiated_digivolve:
+                target: target
+                from_hand: evo
+                cost: { reduce: 3 }
+                ignore_requirements: false
+
+  - text: "[Security] Activate this card's [Main] effects."
+    scope: inherited
+    when: on_security
+    optional: false
+    summary: "[Security] Activate [Main] effects: may play 1 [Pteromon]/[Muchomon]/[Shoto Kazama] from hand or trash free; place self in battle area"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: sec_pick
+          optional: true
+          filter:
+            all_of:
+              - any_of:
+                  - name_is: "Pteromon"
+                  - name_is: "Muchomon"
+                  - name_is: "Shoto Kazama"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Pteromon], [Muchomon] or [Shoto Kazama] from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: sec_pick }
+      - place_self_as_delay_option: {}

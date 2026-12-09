@@ -1,0 +1,85 @@
+# BT16-012 Silphymon — Digimon, Lv.5, Red/Yellow, Cost 8, DP 8000.
+# Traits: Beastkin. Form: Ultimate. Attribute: Free.
+# Digivolve: Red Lv.4 / Cost 4, Yellow Lv.4 / Cost 4.
+# DNA Digivolution: Red Lv.4 + Yellow Lv.4 / Cost 0 (unsuspended).
+#
+# Printed text (data/card_bundles/BT16-012.md — official Bandai DB):
+#   <Partition (red Lv.4 & yellow Lv.4)>
+#   [When Digivolving] If DNA digivolving, 1 of your opponent's Digimon gets
+#   -7000 DP until the end of their turn.
+#   [When Digivolving][When Attacking] Delete 1 of your opponent's Digimon with
+#   4000 DP or less.
+#   Inherited Effect:
+#   <Partition (red Lv.4 & yellow Lv.4)>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Red/BT16_012.cs
+
+card: BT16-012
+name: Silphymon
+kind: digimon
+level: 5
+color: [red, yellow]
+cost: 8
+dp: 8000
+form: Ultimate
+attribute: Free
+traits: [Beastkin]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+  - kind: dna_digivolve
+    materials:
+      - { level_eq: 4, color_is: red }
+      - { level_eq: 4, color_is: yellow }
+    cost: 0
+    stacks_unsuspended: true
+
+effects:
+  - kind: partition
+    summary: "<Partition (Red Lv.4 & Yellow Lv.4)>"
+    sources:
+      - { level_eq: 4, color_is: red }
+      - { level_eq: 4, color_is: yellow }
+    exclude_cause: [own_effect, battle]
+
+  - kind: partition
+    scope: inherited
+    summary: "Inherited: <Partition (Red Lv.4 & Yellow Lv.4)>"
+    sources:
+      - { level_eq: 4, color_is: red }
+      - { level_eq: 4, color_is: yellow }
+    exclude_cause: [own_effect, battle]
+
+  - text: "[When Digivolving] If DNA digivolving, 1 of your opponent's Digimon gets -7000 DP until the end of their turn."
+    when: when_digivolving
+    condition: { dna_origin: true }
+    summary: "[When Digivolving] If DNA digivolving, 1 opponent Digimon gets -7000 DP until end of opponent's turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -7000 DP until the end of their turn"
+      - add_dp_modifier:
+          target: victim
+          value: -7000
+          expiry: end_of_opponents_turn
+
+  - text: "[When Digivolving] [When Attacking] Delete 1 of your opponent's Digimon with 4000 DP or less."
+    when: [when_digivolving, when_attacking]
+    summary: "[When Digivolving][When Attacking] Delete 1 opponent Digimon with 4000 DP or less"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: 4000
+          prompt: "Delete 1 of your opponent's Digimon with 4000 DP or less"
+      - delete_permanent: { target: victim }

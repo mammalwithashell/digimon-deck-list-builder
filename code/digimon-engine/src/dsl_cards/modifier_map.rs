@@ -78,6 +78,9 @@ pub fn lookup_modifier_type(name: &str) -> Option<ModifierType> {
         "CannotUseOptionCards" => ModifierType::CannotUseOptionCards,
         "CannotActivateSecurityEffects" => ModifierType::CannotActivateSecurityEffects,
         "DoesNotActivateOptionSecurityEffects" => ModifierType::DoesNotActivateOptionSecurityEffects,
+        "DoesNotActivateSecurityEffects" => ModifierType::DoesNotActivateSecurityEffects,
+        "CannotIgnoreDigivolutionRequirements" => ModifierType::CannotIgnoreDigivolutionRequirements,
+        "CannotLeaveBattleAreaExceptDeletion" => ModifierType::CannotLeaveBattleAreaExceptDeletion,
         "CannotPlayDigimonByEffect" => ModifierType::CannotPlayDigimonByEffect,
         "CannotPlayDigimonWithDPAtMost" => ModifierType::CannotPlayDigimonWithDPAtMost,
         "CannotPlayTamerByEffect" => ModifierType::CannotPlayTamerByEffect,
@@ -218,6 +221,9 @@ const fn _modifier_variant_exhaustiveness_check(m: ModifierType) {
         | ModifierType::CannotActivateWhenAttackingEffects
         | ModifierType::CannotActivateSecurityEffects
         | ModifierType::DoesNotActivateOptionSecurityEffects
+        | ModifierType::DoesNotActivateSecurityEffects
+        | ModifierType::CannotIgnoreDigivolutionRequirements
+        | ModifierType::CannotLeaveBattleAreaExceptDeletion
         | ModifierType::CannotDigivolveDigimonByEffect
         | ModifierType::CannotDrawByEffect
         | ModifierType::CannotAddSecurityByEffect
@@ -347,6 +353,9 @@ mod tests {
             ModifierType::CannotActivateWhenAttackingEffects,
             ModifierType::CannotActivateSecurityEffects,
             ModifierType::DoesNotActivateOptionSecurityEffects,
+            ModifierType::DoesNotActivateSecurityEffects,
+            ModifierType::CannotIgnoreDigivolutionRequirements,
+            ModifierType::CannotLeaveBattleAreaExceptDeletion,
             ModifierType::CannotDigivolveDigimonByEffect,
             ModifierType::CannotDrawByEffect,
             ModifierType::CannotAddSecurityByEffect,

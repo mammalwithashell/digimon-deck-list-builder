@@ -1,0 +1,50 @@
+# EX10-004 Cupimon — Digi-Egg, Lv.2, Purple, Cost 0.
+# Traits: Mini Angel. Form: In-Training.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-004.md):
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When any of your Digimon with [Lucemon] in
+#     their names move from the breeding area to the battle area, by trashing
+#     1 card in your hand, ＜Draw 1＞ (Draw 1 card from your deck.) and gain 1
+#     memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_004.cs
+
+card: EX10-004
+name: Cupimon
+kind: digi_egg
+level: 2
+color: [purple]
+cost: 0
+traits: [Mini Angel]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When any of your Digimon with [Lucemon] in their names move from the breeding area to the battle area, by trashing 1 card in your hand, ＜Draw 1＞ and gain 1 memory."
+    scope: inherited
+    when: on_move
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_name_contains: Lucemon
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[Your Turn][OPT] When your [Lucemon]-name Digimon moves from breeding to battle area, by trashing 1 hand card, <Draw 1> and gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1 card in your hand to <Draw 1> and gain 1 memory"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - draw: { of: you, count: 1 }
+      - gain_memory: 1

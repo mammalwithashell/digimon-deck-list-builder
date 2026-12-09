@@ -252,7 +252,9 @@ impl Game {
             traits_just_before: identity.traits.clone(),
             source_count_just_before: source_handles.len(),
             digisources_just_before: source_handles.clone(),
+            keywords_just_before: Vec::new(),
             is_token: p.top_card().is_token,
+            battle_opponent_identity: None,
         };
         let mut donor_perm = self
             .player_mut(donor.player)

@@ -139,22 +139,34 @@ alt_paths:
   - kind: assembly
     materials:
       - filter:
-          any_of:
-            - trait_has: Composite
-            - trait_has: Ver.3
-            - trait_has: Ver.5
+          all_of:
+            - kind: digimon
+            - any_of:
+                - trait_has: Composite
+                - trait_has: Ver.3
+                - trait_has: Ver.5
+        zones: [trash]
+        stack_under: true
         distinct_by: level
       - filter:
-          any_of:
-            - trait_has: Composite
-            - trait_has: Ver.3
-            - trait_has: Ver.5
+          all_of:
+            - kind: digimon
+            - any_of:
+                - trait_has: Composite
+                - trait_has: Ver.3
+                - trait_has: Ver.5
+        zones: [trash]
+        stack_under: true
         distinct_by: level
       - filter:
-          any_of:
-            - trait_has: Composite
-            - trait_has: Ver.3
-            - trait_has: Ver.5
+          all_of:
+            - kind: digimon
+            - any_of:
+                - trait_has: Composite
+                - trait_has: Ver.3
+                - trait_has: Ver.5
+        zones: [trash]
+        stack_under: true
         distinct_by: level
     cost: 6
 

@@ -221,7 +221,9 @@ fn all_actual_self_id_literal_filters_have_exact_typed_paths() {
         (
             "BT24-102",
             include_bytes!("../../digimon-engine/cards/bt24/BT24-102.yaml"),
-            1,
+            // 0 since 262228452: self-card filter replaced with
+            // `source_is_unsuspended` + `is_source`, dropping `card_number_is`.
+            0,
         ),
         (
             "EX7-070",
@@ -264,7 +266,7 @@ fn all_actual_self_id_literal_filters_have_exact_typed_paths() {
         }
         total += expected;
     }
-    assert_eq!(total, 6);
+    assert_eq!(total, 5);
 }
 #[test]
 fn duplicate_rows_remain_blocked_and_v1_bytes_stable() {

@@ -122,6 +122,19 @@ pub fn enrich_card_data_with_dsl_alt_paths(
             card.ace_overflow = e.ace_overflow;
             card.digixros_aliases = e.digixros_aliases.clone();
             card.also_treated_as = e.also_treated_as.clone();
+            if e.arts_dna_digivolve {
+                if let Some(dual) = card.dual.as_mut() {
+                    if !dual
+                        .option
+                        .keywords
+                        .contains(&crate::enums::Keyword::ArtsDnaDigivolve)
+                    {
+                        dual.option
+                            .keywords
+                            .push(crate::enums::Keyword::ArtsDnaDigivolve);
+                    }
+                }
+            }
             let mut added = 0;
             for dna_cost in e.alt_paths.iter().filter_map(compiled_dna_cost) {
                 if !card.dna_costs.contains(&dna_cost) {
@@ -247,11 +260,32 @@ fn compiled_dna_requirement(pred: &CompiledPredicate) -> Option<DnaRequirement> 
         }
     }
 
+    let any_of_colors: Option<Vec<CompiledColor>> = if pred.any_of.is_empty() {
+        None
+    } else {
+        let mut colors = Vec::with_capacity(pred.any_of.len());
+        for branch in &pred.any_of {
+            let Some(c) = branch.color_is else {
+                return None;
+            };
+            let expected = CompiledPredicate {
+                color_is: Some(c),
+                ..CompiledPredicate::default()
+            };
+            if branch != &expected {
+                return None;
+            }
+            colors.push(c);
+        }
+        Some(colors)
+    };
+
     let mut supported = CompiledPredicate::default();
     supported.kind = pred.kind;
     supported.level_eq = pred.level_eq;
     supported.color_is = pred.color_is;
     supported.color_only = pred.color_only.clone();
+    supported.any_of = pred.any_of.clone();
     supported.name_is = pred.name_is.clone();
     supported.name_contains = pred.name_contains.clone();
     // "w/[X] in text" (in_text_contains) lowers to the requirement's
@@ -261,13 +295,16 @@ fn compiled_dna_requirement(pred: &CompiledPredicate) -> Option<DnaRequirement> 
         return None;
     }
 
-    let card_colors = pred
-        .color_only
-        .clone()
-        .unwrap_or_else(|| pred.color_is.into_iter().collect())
-        .into_iter()
-        .map(compiled_color_to_engine)
-        .collect();
+    let card_colors = if let Some(colors) = any_of_colors {
+        colors.into_iter().map(compiled_color_to_engine).collect()
+    } else {
+        pred.color_only
+            .clone()
+            .unwrap_or_else(|| pred.color_is.into_iter().collect())
+            .into_iter()
+            .map(compiled_color_to_engine)
+            .collect()
+    };
 
     Some(DnaRequirement {
         level: pred.level_eq.unwrap_or(0),

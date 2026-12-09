@@ -1,0 +1,116 @@
+# EX10-053 Regulusmon — Digimon, Lv.5, Purple/Red, DP 10000, Cost 10.
+# Traits: Evil Dragon. Form: Ultimate. Attribute: Virus.
+# Standard digivolve: Purple Lv.4 / Cost 5, Red Lv.4 / Cost 5.
+# Special digivolve: [Digivolve] Lv.4 w/[Gammamon] in name: Cost 5.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-053.md):
+#   ＜Rush＞
+#   ＜Blocker＞
+#   [On Play] [When Digivolving] You may place up to 5 differently named
+#     Digimon cards with [Gammamon] in their names from your trash as this
+#     Digimon's bottom digivolution cards. Then, delete 1 of your opponent's
+#     Digimon with as much or less DP as this Digimon.
+#   [End of Your Turn] [Once Per Turn] If this Digimon has 5 or more
+#     digivolution cards, it may attack without suspending.
+#
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When any of your opponent's Digimon are
+#     deleted, gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_053.cs
+
+card: EX10-053
+name: Regulusmon
+kind: digimon
+level: 5
+color: [purple, red]
+cost: 10
+dp: 10000
+traits: [Evil Dragon]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 5
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: Gammamon }
+    cost: 5
+
+effects:
+  - text: "＜Rush＞"
+    kind: grant_keyword
+    keyword: Rush
+    summary: "<Rush>"
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] [When Digivolving] You may place up to 5 differently named Digimon cards with [Gammamon] in their names from your trash as this Digimon's bottom digivolution cards. Then, delete 1 of your opponent's Digimon with as much or less DP as this Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may place up to 5 differently named [Gammamon]-name Digimon cards from trash as bottom sources; then delete 1 opponent Digimon with DP <= this Digimon"
+    process:
+      - select_zone_cards:
+          of: you
+          zones: [trash]
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Gammamon
+          min: 0
+          max: 5
+          distinct_by: name
+          bind_as: gammamons
+          prompt: "You may place up to 5 differently named [Gammamon]-name Digimon cards from your trash as this Digimon's bottom digivolution cards"
+      - place_cards_as_bottom_sources:
+          cards: gammamons
+          target: source
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: { formula: { source_dp: {} } }
+          prompt: "Delete 1 of your opponent's Digimon with as much or less DP as this Digimon"
+      - delete_permanent: { target: victim }
+
+  - text: "[End of Your Turn] [Once Per Turn] If this Digimon has 5 or more digivolution cards, it may attack without suspending."
+    when: end_of_your_turn
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        is_source: true
+        materials_count_gte: 5
+    summary: "[End of Your Turn][OPT] If this Digimon has 5 or more digivolution cards, it may attack without suspending"
+    process:
+      - may_attack_now:
+          attacker: source
+          targets: any
+          without_suspending: true
+          optional: true
+          prompt: "This Digimon may attack without suspending"
+
+  - text: "[Your Turn] [Once Per Turn] When any of your opponent's Digimon are deleted, gain 1 memory."
+    scope: inherited
+    when: on_any_deletion
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    summary: "Inherited [Your Turn][OPT] When an opponent's Digimon is deleted, gain 1 memory"
+    process:
+      - gain_memory: 1

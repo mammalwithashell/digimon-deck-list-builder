@@ -346,9 +346,7 @@ fn bt23_027_dna_step_is_gated_by_your_turn_condition() {
             } => {
                 let gated_by_your_turn = format!("{condition:?}").contains("your_turn");
                 (gated_by_your_turn
-                    && then
-                        .iter()
-                        .any(|s| matches!(s, CompiledStep::MayDnaDigivolveNow { .. })))
+                    && format!("{then:?}").contains("EffectInitiatedDnaDigivolve"))
                     || find_dna_under_your_turn_if(then)
             }
             _ => false,
@@ -356,7 +354,7 @@ fn bt23_027_dna_step_is_gated_by_your_turn_condition() {
     }
     assert!(
         find_dna_under_your_turn_if(&clause.process),
-        "MayDnaDigivolveNow step must be nested under an `if your_turn` gate"
+        "EffectInitiatedDnaDigivolve step must be nested under an `if your_turn` gate"
     );
 }
 
@@ -514,9 +512,8 @@ fn bt23_027_on_play_draws_one_card_unconditionally() {
 }
 
 /// Positive: on your turn, with 2 eligible own Digimon AND a Shakkoumon
-/// card in hand, the DNA offer installs the first (anchor) OwnField
-/// selection — a free `select_own_permanent` pick per the BT25-011 idiom,
-/// matching the printed "2 of your Digimon" (no forced "this Digimon").
+/// card in hand, the DNA offer installs the Hand selection for [Shakkoumon]
+/// first (`dna_field_pair` idiom, matching BT25-011 and DCGO).
 #[test]
 fn bt23_027_on_play_your_turn_installs_dna_anchor_prompt_when_eligible() {
     let mut runner = base().hand(0, &[CARD_ID, "SHAKKOUMON"]).memory(10).start();
@@ -526,14 +523,13 @@ fn bt23_027_on_play_your_turn_installs_dna_anchor_prompt_when_eligible() {
 
     let view = runner
         .pending_selection_view()
-        .expect("DNA anchor OwnField selection must install");
-    assert_eq!(view.kind, SelectionKind::OwnField);
+        .expect("DNA target Hand selection must install");
+    assert_eq!(view.kind, SelectionKind::Hand);
 }
 
-/// Full behavioral drive: anchor pick -> partner pick -> target pick ->
-/// DNA merge completes and Shakkoumon lands on the battle area. The
-/// played Angemon itself is one legal anchor candidate among the
-/// (Angemon, OWN-PARTNER) pair.
+/// Full behavioral drive: Hand target pick -> first OwnField material pick ->
+/// second OwnField material pick -> DNA merge completes and Shakkoumon lands
+/// on the battle area.
 #[test]
 fn bt23_027_on_play_your_turn_dna_digivolve_completes_into_shakkoumon() {
     let mut runner = base().hand(0, &[CARD_ID, "SHAKKOUMON"]).memory(10).start();
@@ -542,49 +538,9 @@ fn bt23_027_on_play_your_turn_dna_digivolve_completes_into_shakkoumon() {
     let angemon_field_idx = runner.play(0, 0).expect("play Angemon");
     let angemon = runner.perm_handle(0, angemon_field_idx);
 
-    let anchor_view = runner
-        .pending_selection_view()
-        .expect("DNA anchor OwnField selection");
-    assert_eq!(anchor_view.kind, SelectionKind::OwnField);
-    assert!(
-        anchor_view
-            .valid_action_ids
-            .contains(&encode_permanent(angemon)),
-        "the played Angemon must be a legal anchor candidate"
-    );
-    assert!(
-        anchor_view
-            .valid_action_ids
-            .contains(&encode_permanent(partner)),
-        "OWN-PARTNER must also be a legal anchor candidate"
-    );
-    runner
-        .execute_action(0, encode_permanent(angemon))
-        .expect("choose Angemon as DNA anchor");
-
-    let partner_view = runner
-        .pending_selection_view()
-        .expect("DNA partner OwnField selection must install after anchor pick");
-    assert_eq!(partner_view.kind, SelectionKind::OwnField);
-    assert!(
-        partner_view
-            .valid_action_ids
-            .contains(&encode_permanent(partner)),
-        "OWN-PARTNER must be offered as the DNA partner"
-    );
-    assert!(
-        !partner_view
-            .valid_action_ids
-            .contains(&encode_permanent(angemon)),
-        "the chosen anchor must be excluded from its own partner prompt"
-    );
-    runner
-        .execute_action(0, encode_permanent(partner))
-        .expect("choose OWN-PARTNER as DNA partner");
-
     let target_view = runner
         .pending_selection_view()
-        .expect("DNA target Hand selection must install after partner pick");
+        .expect("DNA target Hand selection must install first");
     assert_eq!(target_view.kind, SelectionKind::Hand);
     let shak_action = hand_action_for_id(&runner, 0, "SHAKKOUMON");
     assert!(
@@ -594,8 +550,51 @@ fn bt23_027_on_play_your_turn_dna_digivolve_completes_into_shakkoumon() {
     runner
         .execute_action(0, shak_action)
         .expect("choose Shakkoumon as DNA result");
-    runner.auto_resolve().ok();
 
+    let anchor_view = runner
+        .pending_selection_view()
+        .expect("first DNA material OwnField selection");
+    assert_eq!(anchor_view.kind, SelectionKind::AnyField);
+    assert!(
+        anchor_view
+            .valid_action_ids
+            .contains(&encode_permanent(angemon)),
+        "the played Angemon must be a legal DNA material"
+    );
+    assert!(
+        anchor_view
+            .valid_action_ids
+            .contains(&encode_permanent(partner)),
+        "OWN-PARTNER must also be a legal DNA material"
+    );
+    runner
+        .execute_action(0, encode_permanent(angemon))
+        .expect("choose Angemon as first DNA material");
+
+    let partner_view = runner
+        .pending_selection_view()
+        .expect("second DNA material OwnField selection must install after first pick");
+    assert_eq!(partner_view.kind, SelectionKind::AnyField);
+    assert!(
+        partner_view
+            .valid_action_ids
+            .contains(&encode_permanent(partner)),
+        "OWN-PARTNER must be offered as the second DNA material"
+    );
+    assert!(
+        !partner_view
+            .valid_action_ids
+            .contains(&encode_permanent(angemon)),
+        "the chosen first material must be excluded from the second pick"
+    );
+    runner
+        .execute_action(0, encode_permanent(partner))
+        .expect("choose OWN-PARTNER as second DNA material");
+
+    assert!(
+        runner.pending_selection().is_none(),
+        "no prompt should remain after DNA digivolve completes"
+    );
     assert!(
         runner
             .game
@@ -608,7 +607,7 @@ fn bt23_027_on_play_your_turn_dna_digivolve_completes_into_shakkoumon() {
 }
 
 /// Negative: target filter excludes a non-Shakkoumon Lv.5 Digimon in hand
-/// even though the DNA cost shape matches — only [Shakkoumon] is offered.
+/// even though the DNA cost shape matches — no prompt installs at all.
 #[test]
 fn bt23_027_dna_offer_excludes_non_shakkoumon_hand_card() {
     let mut runner = base()
@@ -618,29 +617,27 @@ fn bt23_027_dna_offer_excludes_non_shakkoumon_hand_card() {
     runner.place_on_field(0, "OWN-PARTNER", Some(0));
 
     runner.play(0, 0).expect("play Angemon");
-    runner.auto_resolve().ok();
 
     assert!(
         runner.pending_selection().is_none(),
         "with no Shakkoumon-named card in hand, the DNA offer must be a \
-         silent no-op (only Draw 1 fires); MetalGarurumon must not \
+         silent no-op (no prompt installed); MetalGarurumon must not \
          satisfy the target filter"
     );
 }
 
 /// Negative: no other own Digimon on the field besides the played Angemon
-/// -> no eligible partner -> DNA step is a silent no-op.
+/// -> no eligible partner -> no prompt installs at all.
 #[test]
 fn bt23_027_dna_offer_skipped_with_no_eligible_partner() {
     let mut runner = base().hand(0, &[CARD_ID, "SHAKKOUMON"]).memory(10).start();
 
     runner.play(0, 0).expect("play Angemon");
-    runner.auto_resolve().ok();
 
     assert!(
         runner.pending_selection().is_none(),
         "with zero other own Digimon on the field, no partner is \
-         eligible and the DNA offer must be a silent no-op"
+         eligible and no DNA prompt may install"
     );
 }
 

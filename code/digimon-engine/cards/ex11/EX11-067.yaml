@@ -1,0 +1,183 @@
+# EX11-067 Dokuson Aruba — Tamer, Purple/Yellow, Cost 5. Trait: LIBERATOR.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-067.md;
+# DCGO EX11_067.cs cross-checked):
+#
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [On Play] 1 of your Digimon with [Lucemon] in its text on the field may
+#   digivolve into a Digimon card with [Lucemon] in its name in the hand or
+#   trash without paying the cost.
+#   [Your Turn] When any of your Digimon digivolve into a Digimon card with
+#   [Lucemon] in its name, by suspending this Tamer, gain 1 memory.
+#   [Security] Play this card without paying the cost.
+#
+# Official Q&A: "The 'field' refers to both the breeding area and the battle
+# area." Battle + breeding selection mirrors EX11-053 Omekamon.
+
+card: EX11-067
+name: Dokuson Aruba
+kind: tamer
+color: [purple, yellow]
+cost: 5
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[On Play] 1 of your Digimon with [Lucemon] in its text on the field may digivolve into a Digimon card with [Lucemon] in its name in the hand or trash without paying the cost."
+    when: on_play
+    condition:
+      any_field_permanent:
+        of: you
+        all_of:
+          - kind: digimon
+          - in_text_contains: "Lucemon"
+    summary: "[On Play] 1 of your Digimon with [Lucemon] in its text on the field may digivolve into a [Lucemon]-name Digimon in hand or trash free"
+    process:
+      - if:
+          condition:
+            all_of:
+              - any_permanent:
+                  of: you
+                  zone: [battle_area]
+                  kind: digimon
+                  in_text_contains: "Lucemon"
+              - count_gte:
+                  filter:
+                    owner: you
+                    zone: [breeding]
+                    kind: digimon
+                    in_text_contains: "Lucemon"
+                  n: 1
+          then:
+            - select_effect_choice:
+                bind_as: host_area
+                labels: ["Battle area Digimon", "Breeding area Digimon", "Do not digivolve"]
+                prompt: "Choose the area of your Digimon with [Lucemon] in its text"
+            - if:
+                condition: { equals: [host_area, 0] }
+                then:
+                  - select_own_permanent:
+                      optional: true
+                      bind_as: lucemon_host
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - in_text_contains: "Lucemon"
+                      prompt: "Choose 1 of your Digimon with [Lucemon] in its text to digivolve"
+            - if:
+                condition: { equals: [host_area, 1] }
+                then:
+                  - select_own_breeding_permanent:
+                      optional: true
+                      bind_as: lucemon_host
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - in_text_contains: "Lucemon"
+                      prompt: "Choose your breeding Digimon with [Lucemon] in its text to digivolve"
+          else:
+            - if:
+                condition:
+                  any_permanent:
+                    of: you
+                    zone: [battle_area]
+                    kind: digimon
+                    in_text_contains: "Lucemon"
+                then:
+                  - select_own_permanent:
+                      optional: true
+                      bind_as: lucemon_host
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - in_text_contains: "Lucemon"
+                      prompt: "Choose 1 of your Digimon with [Lucemon] in its text to digivolve"
+                else:
+                  - select_own_breeding_permanent:
+                      optional: true
+                      bind_as: lucemon_host
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - in_text_contains: "Lucemon"
+                      prompt: "Choose your breeding Digimon with [Lucemon] in its text to digivolve"
+      - if:
+          condition: { binding_present: lucemon_host }
+          then:
+            - select_effect_choice:
+                bind_as: evo_zone
+                labels: ["From hand", "From trash", "Do not digivolve"]
+                prompt: "Choose from which area to digivolve into a [Lucemon] Digimon"
+            - if:
+                condition: { equals: [evo_zone, 0] }
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: evo_hand
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_contains: "Lucemon"
+                          - can_digivolve_onto_with_cost:
+                              target: lucemon_host
+                              cost: free
+                      prompt: "Choose a Digimon card with [Lucemon] in its name in your hand to digivolve into without paying the cost"
+                  - if:
+                      condition: { binding_present: evo_hand }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: lucemon_host
+                            from_hand: evo_hand
+                            cost: free
+                            ignore_requirements: false
+            - if:
+                condition: { equals: [evo_zone, 1] }
+                then:
+                  - select_trash:
+                      of: you
+                      bind_as: evo_trash
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_contains: "Lucemon"
+                          - can_digivolve_onto_with_cost:
+                              target: lucemon_host
+                              cost: free
+                      prompt: "Choose a Digimon card with [Lucemon] in its name in your trash to digivolve into without paying the cost"
+                  - if:
+                      condition: { binding_present: evo_trash }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: lucemon_host
+                            source: evo_trash
+                            cost: free
+                            ignore_requirements: false
+
+  - text: "[Your Turn] When any of your Digimon digivolve into a Digimon card with [Lucemon] in its name, by suspending this Tamer, gain 1 memory."
+    when: on_digivolve
+    active_when: { your_turn: true }
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_name_contains: "Lucemon"
+    condition: { source_is_unsuspended: true }
+    summary: "[Your Turn] When any of your Digimon digivolve into a [Lucemon]-name Digimon, suspend this Tamer to gain 1 memory"
+    process:
+      - activation_cost: { suspend_self: true }
+      - gain_memory: 1
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

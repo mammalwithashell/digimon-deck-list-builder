@@ -1,0 +1,52 @@
+# P-245 Kakkinmon — Digi-Egg, Lv.2, Black.
+# Traits: Armor.
+#
+# Printed text (data/cards.json):
+#   Inherited Effect:
+#   [End of All Turns] [Once Per Turn] By suspending 1 of your black Digimon
+#   with <Blocker>, if your hand has 7 or fewer cards, <Draw 1>.
+#
+# DCGO C# reference: P_245 (optional suspend cost of 1 own unsuspended black
+# Digimon with <Blocker>; if paid and hand count <= 7, Draw 1; declining
+# refunds OPT so it does not waste OPT without paying the cost).
+
+card: P-245
+name: Kakkinmon
+kind: digi_egg
+level: 2
+color: [black]
+cost: 0
+traits: [Armor]
+form: In-Training
+
+effects:
+  - text: "[End of All Turns] [Once Per Turn] By suspending 1 of your black Digimon with ＜Blocker＞, if your hand has 7 or fewer cards, ＜Draw 1＞ (Draw 1 card from your deck.)"
+    scope: inherited
+    when: end_of_all_turns
+    once_per_turn: true
+    optional: true
+    summary: "Inherited [End of All Turns][OPT] By suspending 1 of your black <Blocker> Digimon, if hand <= 7, <Draw 1>"
+    process:
+      - select_own_permanent:
+          bind_as: cost_target
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: black
+              - has_keyword: Blocker
+              - is_suspended: false
+          prompt: "Select 1 of your unsuspended black Digimon with <Blocker> to suspend"
+      - if:
+          condition: { binding_present: cost_target }
+          then:
+            - suspend: { target: cost_target }
+            - if:
+                condition:
+                  count_lte:
+                    filter: { of: you, zone: [hand] }
+                    n: 7
+                then:
+                  - draw: { of: you, count: 1 }
+          else:
+            - refund_opt: {}

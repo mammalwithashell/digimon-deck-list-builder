@@ -89,7 +89,12 @@ impl Game {
                     field_is_upper: false, memory_cost: cost.memory_cost });
             }
         }
-        if routes.is_empty() && ignore_requirements {
+        let can_ignore = ignore_requirements
+            && !self.modifiers.player_has(
+                player,
+                crate::enums::ModifierType::CannotIgnoreDigivolutionRequirements,
+            );
+        if routes.is_empty() && can_ignore {
             for field_is_upper in [true, false] {
                 routes.push(EffectDnaHandRoute { requirement_index: None,
                     field_is_upper, memory_cost: 0 });
@@ -1714,7 +1719,7 @@ fn matching_evo_cost_from_evo_costs(
 ///
 /// `base_level: None` waives the level match (DCGO
 /// `IgnoreRequirement.Level`: colour-matching circles of ANY level count).
-fn all_matching_evo_costs(
+pub(crate) fn all_matching_evo_costs(
     evo_costs: &[crate::card_data::EvoCost],
     base_level: Option<u8>,
     base_colors: &[CardColor],
@@ -1740,6 +1745,37 @@ struct TreatedAsProfile {
     colors: Vec<CardColor>,
     kind: CardKind,
     from_hand: bool,
+}
+
+pub(crate) fn parse_treated_as_identity_for_base(
+    game: &Game,
+    profile: &str,
+    base_handle: PermanentHandle,
+) -> Option<DigivolveTreatedIdentity> {
+    let mut parsed = parse_treated_as_profile(profile)?;
+    if parsed.colors.is_empty() {
+        let base = game.digivolve_base_permanent(base_handle)?;
+        parsed.colors = base
+            .synth_identity(&game.card_data, &game.modifiers, base_handle)
+            .colors;
+    }
+    if (parsed.kind != CardKind::Digimon && parsed.kind != CardKind::DigiEgg)
+        || parsed.level == 0
+        || parsed.colors.is_empty()
+    {
+        return None;
+    }
+    if !game.treated_digivolve_identity_permits_route(base_handle, &parsed) {
+        return None;
+    }
+    Some(DigivolveTreatedIdentity {
+        kind: parsed.kind,
+        level: parsed.level,
+        colors: parsed
+            .colors
+            .iter()
+            .fold(0u8, |mask, c| mask | (1u8 << (*c as u8))),
+    })
 }
 
 fn parse_treated_as_profile(profile: &str) -> Option<TreatedAsProfile> {

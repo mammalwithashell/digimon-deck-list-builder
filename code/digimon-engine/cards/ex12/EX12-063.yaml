@@ -18,11 +18,18 @@ alt_paths:
     cost: 4
   - kind: digivolve
     from:
-      any_color: true
+      # Official Q&A (data/card_bundles/EX12-063.md): "Non-white" means having
+      # a color other than white, so multi-color White+Black (e.g. EX13-066
+      # Sistermon Noir (Awakened)) is legal while pure White is rejected.
       all_of:
         - level_eq: 4
-        - none_of:
-            - color_is: white
+        - any_of:
+            - color_is: red
+            - color_is: blue
+            - color_is: yellow
+            - color_is: green
+            - color_is: black
+            - color_is: purple
         - any_of:
             - trait_has: Puppet
             - trait_has: Shambala

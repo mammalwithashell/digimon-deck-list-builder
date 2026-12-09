@@ -1,0 +1,106 @@
+# Official Bandai DB (data/card_bundles/BT21-077.md) + DCGO BT21/Purple/BT21_077.cs.
+# Note: printed text says "until their turn ends" (end_of_opponents_turn) for BOTH
+# <Collision> and "[Start of Your Main Phase] This Digimon attacks." (DCGO had a typo
+# UntilOwnerTurnEnd on Collision; printed text governs).
+card: BT21-077
+name: Regulusmon
+kind: digimon
+level: 5
+color: [purple, red]
+cost: 7
+dp: 7000
+traits: [Evil Dragon]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, in_text_contains: Gammamon }
+    cost: 3
+
+effects:
+  - text: '[On Play] [When Digivolving] By trashing 1 card with [Gammamon] in its text from your hand, give 1 of your opponent''s Digimon ＜Collision＞ and "[Start of Your Main Phase] This Digimon attacks." until their turn ends.'
+    when: [on_play, when_digivolving]
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          in_text_contains: Gammamon
+        n: 1
+    summary: "[On Play][When Digivolving] By trashing 1 [Gammamon]-text card from hand, give 1 opponent Digimon <Collision> and '[Start of Your Main Phase] This Digimon attacks.' until their turn ends"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed
+          optional: true
+          cost: true
+          filter: { in_text_contains: Gammamon }
+          prompt: "Trash 1 card with [Gammamon] in its text from your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: trashed }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to gain <Collision> and '[Start of Your Main Phase] This Digimon attacks.'"
+      - grant_keyword:
+          target: victim
+          keyword: Collision
+          expiry: end_of_opponents_turn
+      - grant_triggered_effect:
+          target: victim
+          timing: start_of_your_main_phase
+          expiry: end_of_opponents_turn
+          body:
+            - force_attack:
+                attacker: carrier
+                targets: any
+                prompt: "This Digimon attacks"
+
+  - text: "[On Deletion] You may play 1 [Canoweissmon] or 1 level 4 or lower Digimon card with [Gammamon] in its text from your trash without paying the cost."
+    when: on_deletion
+    optional: true
+    summary: "[On Deletion] May play 1 [Canoweissmon] or 1 Lv.4 or lower [Gammamon]-text Digimon from trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: pick
+          optional: true
+          filter:
+            all_of:
+              - can_play_from_effect_without_cost: true
+              - any_of:
+                  - all_of:
+                      - kind: digimon
+                      - name_is: Canoweissmon
+                  - all_of:
+                      - kind: digimon
+                      - level_lte: 4
+                      - in_text_contains: Gammamon
+          prompt: "You may play 1 [Canoweissmon] or 1 level 4 or lower Digimon card with [Gammamon] in its text from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: pick }
+
+  - text: "[On Deletion] You may play 1 level 4 or lower Digimon card with [Gammamon] in its text from your trash without paying the cost."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    summary: "[Inherited][On Deletion] May play 1 Lv.4 or lower [Gammamon]-text Digimon from trash free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - in_text_contains: Gammamon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 or lower Digimon card with [Gammamon] in its text from your trash without paying the cost"
+      - play_from_trash_free: { of: you, hand_index: pick }

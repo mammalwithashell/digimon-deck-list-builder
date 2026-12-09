@@ -1792,6 +1792,27 @@ impl ModifierRegistry {
             .any(|entry| entry.materialized_declarative && entry.keyword == keyword)
     }
 
+    /// Count of currently-applying materialized declarative aura grants of
+    /// `keyword` on `target` (CR 4.3 §16-22: multiple `<Alliance>` auras — e.g.
+    /// two copies of an aura grantor — each grant an independent `<Alliance>`
+    /// instance). When `exclude_self_sourced` is true, omits grants whose
+    /// `source_permanent == Some(target)` (already accounted for by the
+    /// permanent's own printed/inherited card-source keywords).
+    pub fn materialized_declarative_keyword_count(
+        &self,
+        target: PermanentHandle,
+        keyword: Keyword,
+        exclude_self_sourced: bool,
+    ) -> usize {
+        self.applying_keywords(target)
+            .filter(|entry| {
+                entry.materialized_declarative
+                    && entry.keyword == keyword
+                    && (!exclude_self_sourced || entry.source_permanent != Some(target))
+            })
+            .count()
+    }
+
     /// Keywords granted to `target` by a MATERIALIZED DECLARATIVE aura and by
     /// nothing else — the `G-ENGINE-AURA-GRANT-NO-TRIGGER` scan set.
     ///

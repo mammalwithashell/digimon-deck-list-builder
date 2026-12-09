@@ -1,0 +1,81 @@
+card: ST13-09
+name: Ludomon
+kind: digimon
+level: 3
+attribute: Data
+color: [black]
+cost: 3
+dp: 1000
+traits: [Armor, "Legend-Arms"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 0
+
+effects:
+  - text: "[On Play] By placing this Digimon under 1 of your other Digimon that's red or has the [Legend-Arms] trait as its bottom digivolution card, you may reveal the top card of your deck. If that card is a Digimon card with the [Legend-Arms] trait and a play cost of 7 or less, you may play it without paying its memory cost. Add the rest to your hand."
+    when: on_play
+    summary: "[On Play] By placing this Digimon under another red/[Legend-Arms] Digimon as bottom source, reveal top card: may play if [Legend-Arms] Digimon cost <= 7 free; add rest to hand"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - other: true
+              - any_of:
+                  - color_is: red
+                  - trait_has: "Legend-Arms"
+          prompt: "By placing this Digimon under 1 of your other red or [Legend-Arms] Digimon as its bottom digivolution card, reveal the top card of your deck"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - place_as_bottom_source:
+                source: source
+                target: host
+                bind_placed_as: placed_self
+            - if:
+                condition: { binding_present: placed_self }
+                then:
+                  - reveal_top_deck: { of: you, count: 1, bind_as: revealed }
+                  - select_reveal_buckets:
+                      from: revealed
+                      buckets:
+                        - bind_as: play_pick
+                          min: 0
+                          max: 1
+                          filter:
+                            all_of:
+                              - kind: digimon
+                              - trait_has: "Legend-Arms"
+                              - play_cost_lte: 7
+                              - can_play_from_effect_without_cost: true
+                      prompt: "If that card is a [Legend-Arms] Digimon with play cost 7 or less, you may play it without paying its memory cost"
+                  - play_from_revealed_free: { of: you, card: play_pick }
+                  - per_selected:
+                      selection: revealed
+                      bind_as: rest
+                      body:
+                        - add_to_hand_from_reveal: { of: you, card: rest }
+
+  - text: "[Opponent's Turn] While you have a Digimon that's red or has the [Legend-Arms] trait in play, this Digimon gains ＜Blocker＞ (This Digimon can block in the blocker timing.)."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - opponents_turn: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            any_of:
+              - color_is: red
+              - trait_has: "Legend-Arms"
+    target: {}
+    grant_keyword: { keyword: Blocker }
+    summary: "[Inherited][Opponent's Turn] While you have a red or [Legend-Arms] Digimon in play, this Digimon gains <Blocker>"

@@ -777,13 +777,17 @@ fn collect_candidates_inner(
             return;
         };
         let stack_size = perm.card_sources.len();
+        let is_digimon_carrier = game.permanent_is_digimon_for_rules(h);
         // `<Succession>`: an adopted source's top-scope replacements apply too.
         let adopted = game.succession_source_indices(h);
         for (source_index, source) in perm.card_sources.iter().enumerate() {
+            // CR 4.3 §15-3-1: inherited effects are only active on Digimon
+            // (cards placed under a Tamer or Option do not activate inherited
+            // replacement effects).
             // CR 4.3 §4-7-9: a face-down card under another card has no
             // referencable card information, including replacement effects.
             // This scan also revalidates candidates after a parked decision.
-            if source_index + 1 < stack_size && source.face_down {
+            if source_index + 1 < stack_size && (source.face_down || !is_digimon_carrier) {
                 continue;
             }
             let is_adopted = adopted.contains(&source_index);
@@ -808,6 +812,12 @@ fn collect_candidates_inner(
                 // offers it there — never to the card's own permanent. Mirrors
                 // the top-card skip in `enqueue_from_permanent`.
                 if effect.linked {
+                    continue;
+                }
+                // CR 4.3 §3-4-7-4: a `[Breeding]` replacement only activates
+                // from the breeding area, never while the card is in the
+                // battle area (BT18-086 Lucemon: Larva).
+                if effect.breeding_zone && h.index != BREEDING_TARGET as u8 {
                     continue;
                 }
                 if effect.timing != timing {
@@ -1036,6 +1046,149 @@ fn collect_candidates_inner(
         }
     }
 
+    // (2b) Breeding-area `[Breeding]` replacement effects (e.g. BT18-086
+    // Ukkomon) and face-up `{Security}` replacement effects (e.g. ST22-10
+    // Mega Digimon Assembly).
+    for player_idx in 0..game.players.len() {
+        let pid = player_idx as PlayerId;
+        let player = &game.players[player_idx];
+        let breeding_h = PermanentHandle {
+            player: pid,
+            index: BREEDING_TARGET as u8,
+        };
+        if Some(breeding_h) != subject_perm {
+            if let Some(perm) = player.breeding_area.as_ref() {
+                let stack_size = perm.card_sources.len();
+                for (source_index, source) in perm.card_sources.iter().enumerate() {
+                    let is_top = source_index + 1 == stack_size;
+                    if !is_top && source.face_down {
+                        continue;
+                    }
+                    let card_id = source.card_id(&game.card_data).to_string();
+                    let source_card = source.handle();
+                    let Some(effects) = game.effects_for_card(&card_id, source_card) else {
+                        continue;
+                    };
+                    for (slot, effect) in effects.iter().enumerate() {
+                        if !effect.breeding_zone
+                            || effect.linked
+                            || (is_top && effect.inherited)
+                            || (!is_top && !effect.inherited)
+                            || effect.timing != timing
+                            || effect.replacement_process.is_none()
+                        {
+                            continue;
+                        }
+                        if effect.max_per_turn > 0 {
+                            let opt_key = game.opt_key_for_source(
+                                breeding_h,
+                                source_card,
+                                effect.inherited,
+                                effect.linked,
+                                slot as u8,
+                            );
+                            let Some(activation_count) = source_permanent_activation_count(
+                                game,
+                                breeding_h,
+                                source_card,
+                                opt_key,
+                            ) else {
+                                continue;
+                            };
+                            if activation_count >= effect.max_per_turn {
+                                continue;
+                            }
+                        }
+                        if let Some(cond) = &effect.condition {
+                            let ctx = EffectReadContext::new(game, source_card, Some(breeding_h), pid)
+                                .with_replacement_context(
+                                    cause,
+                                    replacement_source_controller,
+                                    replacement_subject_controller,
+                                );
+                            if eligible_only && !cond(&ctx) {
+                                continue;
+                            }
+                        }
+                        if let Some(rcond) = &effect.replacement_condition {
+                            let ctx = EffectReadContext::new(game, source_card, Some(breeding_h), pid)
+                                .with_replacement_context(
+                                    cause,
+                                    replacement_source_controller,
+                                    replacement_subject_controller,
+                                );
+                            if eligible_only && !rcond(&ctx, &subject) {
+                                continue;
+                            }
+                        }
+                        out.push(Candidate {
+                            source_card,
+                            source_permanent: Some(breeding_h),
+                            source_controller: pid,
+                            is_mandatory: !effect.optional,
+                            effect_name: effect.name.clone(),
+                            kind: CandidateKind::EffectClosure {
+                                card_id: card_id.clone(),
+                                effect_slot: slot as u8,
+                            },
+                        });
+                    }
+                }
+            }
+        }
+        for source in player.security.iter() {
+            if !player.face_up_security.contains(&source.card_index) {
+                continue;
+            }
+            let card_id = source.card_id(&game.card_data).to_string();
+            let source_card = source.handle();
+            let Some(effects) = game.effects_for_card(&card_id, source_card) else {
+                continue;
+            };
+            for (slot, effect) in effects.iter().enumerate() {
+                if !effect.security
+                    || effect.timing != timing
+                    || effect.replacement_process.is_none()
+                {
+                    continue;
+                }
+                if let Some(cond) = &effect.condition {
+                    let ctx = EffectReadContext::new(game, source_card, None, pid)
+                        .with_replacement_context(
+                            cause,
+                            replacement_source_controller,
+                            replacement_subject_controller,
+                        );
+                    if eligible_only && !cond(&ctx) {
+                        continue;
+                    }
+                }
+                if let Some(rcond) = &effect.replacement_condition {
+                    let ctx = EffectReadContext::new(game, source_card, None, pid)
+                        .with_replacement_context(
+                            cause,
+                            replacement_source_controller,
+                            replacement_subject_controller,
+                        );
+                    if eligible_only && !rcond(&ctx, &subject) {
+                        continue;
+                    }
+                }
+                out.push(Candidate {
+                    source_card,
+                    source_permanent: None,
+                    source_controller: pid,
+                    is_mandatory: !effect.optional,
+                    effect_name: effect.name.clone(),
+                    kind: CandidateKind::EffectClosure {
+                        card_id: card_id.clone(),
+                        effect_slot: slot as u8,
+                    },
+                });
+            }
+        }
+    }
+
     // (3) Passive modifier candidates — scans the modifier registry for
     // permanent- and player-scoped `CannotBe*` entries that map to this
     // timing via `passive_modifier_to_would`. Each match emits a
@@ -1061,6 +1214,9 @@ pub(crate) fn passive_modifier_to_would(
     match modifier {
         ModifierType::CannotBeReturnedToDeck => Some(EffectTiming::WhenWouldBeReturnedToDeck),
         ModifierType::CannotBeReturnedToHand => Some(EffectTiming::WhenWouldBeReturnedToHand),
+        ModifierType::CannotLeaveBattleAreaExceptDeletion => {
+            Some(EffectTiming::WhenWouldLeaveBattleArea)
+        }
         ModifierType::CannotBeTrashedByEffect => Some(EffectTiming::WhenWouldBeTrashed),
         ModifierType::CannotBeDeDigivolved => Some(EffectTiming::WhenWouldBeDeDigivolved),
         // Phase 0 destruction-protection: all fire at WhenWouldBeDeleted.
@@ -1127,9 +1283,23 @@ fn passive_modifier_candidates(
             let Some(entry_timing) = passive_modifier_to_would(entry.modifier) else {
                 continue;
             };
-            if entry_timing != timing
+            let timing_matches = entry_timing == timing
+                || (entry.modifier == ModifierType::CannotLeaveBattleAreaExceptDeletion
+                    && matches!(
+                        timing,
+                        EffectTiming::WhenWouldBeReturnedToHand
+                            | EffectTiming::WhenWouldBeReturnedToDeck
+                            | EffectTiming::WhenWouldLeaveBattleArea
+                    ));
+            if !timing_matches
                 || (entry.modifier == ModifierType::CannotBeDestroyedOutsideBattle
                     && cause == ReplacementCause::Battle)
+                || (entry.modifier == ModifierType::CannotLeaveBattleAreaExceptDeletion
+                    && (cause == ReplacementCause::Battle
+                        || cause == ReplacementCause::OwnEffect
+                        || source_controller == Some(handle.player)
+                        || game.current_deletion_cause.is_some()
+                        || game.active_deletion_batch.is_some()))
             {
                 continue;
             }
@@ -1778,19 +1948,33 @@ pub(crate) fn drain_parked_replacement_for_receipt(
     game: &mut crate::game::Game,
     receipt: Option<u64>,
 ) {
+    if game.parked_replacement.is_empty() || game.pending_selection.is_some() {
+        return;
+    }
+    // Hold triggered effects (e.g. [On Play] from <Decode> or [On Deletion] of
+    // a <Guard> payer) until the parked replacement chain and its receipt
+    // finalizers settle (CR §15-4-3). Otherwise an inner deletion's trigger
+    // flush installs a TriggerOrder prompt before the outer `PaidDeletion*`
+    // continuation can cancel the enclosing replacement.
+    game.enter_deferred_drain();
     // LIFO: commit the innermost parked event first. A commit may open a new
     // selection (e.g. a further Would* window of the same inner event); stop
     // there — the next resolution re-enters this drain for the rest.
     while game.pending_selection.is_none() {
         if let Some(receipt) = receipt {
             if !game.parked_replacement.last().is_some_and(|p| p.deletion_receipt == Some(receipt)) {
-                return;
+                break;
             }
         }
         let Some(parked) = game.parked_replacement.pop() else {
-            return;
+            break;
         };
         drain_one_parked_replacement(game, parked);
+    }
+    if game.parked_replacement.is_empty() && game.pending_selection.is_none() {
+        game.exit_deferred_drain_and_flush();
+    } else {
+        game.draining_deferred = game.draining_deferred.saturating_sub(1);
     }
 }
 
@@ -1843,6 +2027,13 @@ fn drain_one_parked_replacement_scoped(
             parked.outcome,
         );
     });
+    // DCGO ICardEffect.cs:1371-1373: a non-Option effect (including an immediate
+    // replacement like EX13-032 exposing a 0-DP Digimon) performs rule processing
+    // when it finishes resolving, even if triggered inside an Option's [Main]
+    // before <Arts Digivolve>.
+    if fired && game.pending_selection.is_none() && game.parked_replacement.is_empty() {
+        game.run_state_based_rules_check();
+    }
 }
 
 /// Build the accept-side callback for an optional replacement. When fired
@@ -1936,6 +2127,12 @@ fn make_accept_callback(
             });
             if has_unrelated_parked_replacement {
                 game.replacement_pending_outcome = None;
+            }
+            if outcome != ReplacementOutcome::None
+                && game.pending_selection.is_none()
+                && game.parked_replacement.is_empty()
+            {
+                game.run_state_based_rules_check();
             }
         });
     })
@@ -2083,6 +2280,12 @@ fn run_optional_replacement_step_scoped(
     if has_unrelated_parked_replacement {
         game.replacement_pending_outcome = None;
     }
+    if outcome != ReplacementOutcome::None
+        && game.pending_selection.is_none()
+        && game.parked_replacement.is_empty()
+    {
+        game.run_state_based_rules_check();
+    }
 }
 
 /// Commit a `ReplacementOutcome` at the appropriate fire-site now that the
@@ -2213,6 +2416,16 @@ fn commit_deferred_outcome(
                     .is_some_and(|resume| resume.card == card) =>
             {
                 game.commit_digimon_link(outcome);
+                game.replacement_pending_outcome = None;
+                return;
+            }
+            ReplacementSubject::Card(card, _)
+                if game
+                    .pending_effect_link_would
+                    .as_ref()
+                    .is_some_and(|resume| resume.resume.card == card) =>
+            {
+                crate::dsl_cards::step::link_cards::commit_effect_link_would(game, outcome);
                 game.replacement_pending_outcome = None;
                 return;
             }

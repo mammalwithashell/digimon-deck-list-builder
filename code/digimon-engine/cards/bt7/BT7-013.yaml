@@ -1,0 +1,65 @@
+# BT7-013 MetalGreymon — Digimon, Lv.5, Red, DP 7000, Cost 7.
+# Traits: Cyborg. Form: Ultimate. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-013.md):
+#   Standard circle: Red Lv.4 / Cost 3
+#   [On Play] If you have a Tamer in play, gain 2 memory. If you don't have a
+#     Tamer in play, you may play 1 red Tamer card from your hand without
+#     paying its memory cost.
+#   Inherited: [Your Turn][Once Per Turn] When one of your opponent's Digimon
+#     is deleted, gain 1 memory.
+
+card: BT7-013
+name: MetalGreymon
+kind: digimon
+level: 5
+color: [red]
+cost: 7
+dp: 7000
+form: Ultimate
+attribute: Vaccine
+traits: [Cyborg]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 3
+
+effects:
+  - text: "[On Play] If you have a Tamer in play, gain 2 memory. If you don't have a Tamer in play, you may play 1 red Tamer card from your hand without paying its memory cost."
+    when: on_play
+    summary: "[On Play] If you have a Tamer, gain 2 memory; otherwise may play 1 red Tamer from hand free"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: tamer
+          then:
+            - gain_memory: 2
+          else:
+            - select_hand:
+                of: you
+                bind_as: red_tamer
+                optional: true
+                filter:
+                  all_of:
+                    - kind: tamer
+                    - color_is: red
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 red Tamer card from your hand without paying its memory cost"
+            - play_from_hand_free: { of: you, hand_index: red_tamer }
+
+  - text: "[Your Turn][Once Per Turn] When one of your opponent's Digimon is deleted, gain 1 memory."
+    scope: inherited
+    when: on_any_deletion
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+    summary: "[Inherited][Your Turn][OPT] When an opponent's Digimon is deleted, gain 1 memory"
+    process:
+      - gain_memory: 1

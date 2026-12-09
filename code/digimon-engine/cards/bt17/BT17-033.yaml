@@ -1,0 +1,62 @@
+# BT17-033 GeoGreymon — Digimon, Lv.4, Yellow, DP 5000, Cost 5.
+# Traits: Dinosaur. Form: Champion. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-033.md):
+#   Standard circle: Yellow Lv.3 / Cost 2
+#   [When Attacking] By suspending 1 of your yellow Tamers, this Digimon gets
+#     +3000 DP for the turn.
+#   Inherited: [Your Turn] All of your opponent's security Digimon get -3000 DP.
+
+card: BT17-033
+name: GeoGreymon
+kind: digimon
+level: 4
+color: [yellow]
+cost: 5
+dp: 5000
+form: Champion
+attribute: Vaccine
+traits: [Dinosaur]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 2
+
+effects:
+  - text: "[When Attacking] By suspending 1 of your yellow Tamers, this Digimon gets +3000 DP for the turn."
+    when: when_attacking
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+        color_is: yellow
+        is_unsuspended: true
+        can_change_orientation: true
+    summary: "[When Attacking] By suspending 1 of your yellow Tamers, this Digimon gets +3000 DP for the turn"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: yellow_tamer
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: yellow
+              - is_unsuspended: true
+              - can_change_orientation: true
+          prompt: "Suspend 1 of your yellow Tamers for +3000 DP"
+      - suspend: { target: yellow_tamer }
+      - add_dp_modifier:
+          target: source
+          value: 3000
+          expiry: end_of_turn
+
+  - text: "[Your Turn] All of your opponent's security Digimon get -3000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    dp_modifier: -3000
+    applies_to_opponent_security_dp: true
+    summary: "[Inherited][Your Turn] All of your opponent's security Digimon get -3000 DP"

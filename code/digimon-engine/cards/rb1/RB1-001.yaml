@@ -1,0 +1,29 @@
+# RB1-001 Gurimon — Digi-Egg, Lv.2, Red, Cost 0.
+# Traits: Lesser. Form: In-Training.
+#
+# Printed text (data/cards.json):
+#   Inherited Effect [Your Turn] [Once Per Turn] When one of your effects places
+#   a digivolution card under this Digimon, <Draw 1> (Draw 1 card from your deck.)
+
+card: RB1-001
+name: Gurimon
+kind: digi_egg
+level: 2
+color: [red]
+cost: 0
+traits: [Lesser]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When one of your effects places a digivolution card under this Digimon, ＜Draw 1＞ (Draw 1 card from your deck.)"
+    scope: inherited
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_host_permanent_is_source: true
+        - event_caused_by_own_effect: true
+    summary: "[Inherited][Your Turn][Once Per Turn] When one of your effects places a digivolution card under this Digimon, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

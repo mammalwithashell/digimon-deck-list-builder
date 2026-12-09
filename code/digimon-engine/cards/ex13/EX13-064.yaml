@@ -120,6 +120,7 @@ effects:
 
   - when: on_ally_played
     once_per_turn: true
+    optional: true
     active_when: { your_turn: true }
     trigger_if:
       all_of:

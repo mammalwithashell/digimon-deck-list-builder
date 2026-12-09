@@ -1,0 +1,97 @@
+# RB1-030 Regulusmon — Digimon, Lv.5, Purple, DP 9000, Cost 9.
+# Traits: Evil Dragon. Form: Ultimate. Attribute: Virus.
+# Standard digivolve: Purple Lv.4 / cost 4.
+# Special digivolve: [Digivolve] 3 from Lv.4 w/[Gammamon] in name.
+#
+# Printed text (official Bandai DB — data/card_official.json):
+#   [When Digivolving][When Attacking][Once Per Turn] By trashing 1 card with
+#   [Gammamon] in its text in your hand, 1 of your Digimon gains "[On Deletion]
+#   Delete 1 of your opponent's Digimon with the lowest level" until the end of
+#   your opponent's turn.
+#   [All Turns] This Digimon gains all effects of cards with [Gammamon] in
+#   their names in this Digimon's digivolution cards.
+#   Inherited:
+#   [All Turns] This Digimon gains all effects of cards with [Gammamon] in
+#   their names in this Digimon's digivolution cards.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/RB1/Purple/RB1_030.cs
+
+card: RB1-030
+name: Regulusmon
+kind: digimon
+level: 5
+color: [purple]
+cost: 9
+dp: 9000
+traits: [Evil Dragon]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: Gammamon }
+    cost: 3
+
+effects:
+  - text: '[When Digivolving] [When Attacking] [Once Per Turn] By trashing 1 card with [Gammamon] in its text in your hand, 1 of your Digimon gains "[On Deletion] Delete 1 of your opponent''s Digimon with the lowest level" until the end of your opponent''s turn.'
+    when: [when_digivolving, when_attacking]
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          in_text_contains: Gammamon
+        n: 1
+    summary: "[When Digivolving][When Attacking][Once Per Turn] By trashing 1 [Gammamon]-text card in hand, 1 of your Digimon gains '[On Deletion] Delete 1 of your opponent's lowest-level Digimon' until end of opponent's turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed
+          optional: true
+          cost: true
+          filter: { in_text_contains: Gammamon }
+          prompt: "Trash 1 card with [Gammamon] in its text from your hand"
+      - if:
+          condition: { binding_present: trashed }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trashed }
+            - if:
+                condition: { effect_trashed_any_hand_card: true }
+                then:
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: recipient
+                      filter: { kind: digimon }
+                      prompt: "Select 1 of your Digimon to gain '[On Deletion] Delete 1 of your opponent's Digimon with the lowest level'"
+                  - grant_triggered_effect:
+                      target: recipient
+                      timing: on_deletion
+                      expiry: end_of_opponents_turn
+                      body:
+                        - select_opponent_permanent:
+                            optional: false
+                            bind_as: victim
+                            filter:
+                              all_of:
+                                - kind: digimon
+                                - level_matches_aggregate: { selector: lowest_level, of: opponent }
+                            prompt: "Delete 1 of your opponent's Digimon with the lowest level"
+                        - delete_permanent: { target: victim }
+
+  - text: "[All Turns] This Digimon gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards."
+    kind: succession
+    all_matching: true
+    filter: { name_contains: Gammamon }
+    summary: "[All Turns] Gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards"
+
+  - text: "[All Turns] This Digimon gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards."
+    kind: succession
+    scope: inherited
+    all_matching: true
+    filter: { name_contains: Gammamon }
+    summary: "[Inherited][All Turns] Gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards"

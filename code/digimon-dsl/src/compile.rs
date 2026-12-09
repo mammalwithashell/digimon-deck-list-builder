@@ -359,6 +359,7 @@ fn compile_timing(t: crate::clause::Timing) -> CompiledTiming {
         S::OnUseOption => CompiledTiming::OnUseOption,
         S::OnPlaceSecurity => CompiledTiming::OnPlaceSecurity,
         S::OnAddedToSecurity => CompiledTiming::OnAddedToSecurity,
+        S::OnFaceUpSecurityIncreased => CompiledTiming::OnFaceUpSecurityIncreased,
         S::Main => CompiledTiming::Main,
         S::StartOfYourTurn => CompiledTiming::StartOfYourTurn,
         S::StartOfOpponentsTurn => CompiledTiming::StartOfOpponentsTurn,
@@ -524,6 +525,14 @@ fn compile_per_selector(
         S::SourceLinkCardCount => CompiledPerSelector::SourceLinkCardCount,
         S::SourceRulesColorCount => CompiledPerSelector::SourceRulesColorCount,
         S::EventDeletedDigimonCount => CompiledPerSelector::EventDeletedDigimonCount,
+        S::EventDeletedOpponentDigimonCount => {
+            CompiledPerSelector::EventDeletedOpponentDigimonCount
+        }
+        S::FaceUpSecurityCount { of } => CompiledPerSelector::FaceUpSecurityCount {
+            of: compile_player_ref(*of),
+        },
+        S::EffectDeletedCount => CompiledPerSelector::EffectDeletedCount,
+        S::EffectTrashedHandCount => CompiledPerSelector::EffectTrashedHandCount,
     }
 }
 
@@ -679,16 +688,34 @@ fn compile_formula(
             per,
             bucket,
             delta,
-        } => CompiledFormula::BasePerDelta {
-            base: *base,
-            per: compile_per_selector(
-                &per_with_bucket(per, *bucket),
-                &format!("{prefix}.per"),
-                card_id,
-                errors,
-            ),
-            delta: *delta,
-        },
+        } => {
+            if let Some(b) = *bucket {
+                if b > 1 && !matches!(per, crate::formula::PerSelector::SharedTrashCount { .. }) {
+                    let count = CompiledFormula::BasePerDelta {
+                        base: 0,
+                        per: compile_per_selector(per, &format!("{prefix}.per"), card_id, errors),
+                        delta: 1,
+                    };
+                    let buckets =
+                        CompiledFormula::FloorDiv(vec![count, CompiledFormula::Literal(b as i32)]);
+                    let term = CompiledFormula::Multiply(vec![
+                        CompiledFormula::Literal(-*delta),
+                        buckets,
+                    ]);
+                    return CompiledFormula::Subtract(vec![CompiledFormula::Literal(*base), term]);
+                }
+            }
+            CompiledFormula::BasePerDelta {
+                base: *base,
+                per: compile_per_selector(
+                    &per_with_bucket(per, *bucket),
+                    &format!("{prefix}.per"),
+                    card_id,
+                    errors,
+                ),
+                delta: *delta,
+            }
+        }
         FormulaSpec::BindingDp { binding_dp } => CompiledFormula::BindingDp(binding_dp.clone()),
         FormulaSpec::BindingPlayCost { binding_play_cost } => {
             CompiledFormula::BindingPlayCost(binding_play_cost.clone())
@@ -697,6 +724,7 @@ fn compile_formula(
             CompiledFormula::BindingValue(binding_value.clone())
         }
         FormulaSpec::SourceDp { source_dp: _ } => CompiledFormula::SourceDp,
+        FormulaSpec::LastDeletedDp { last_deleted_dp: _ } => CompiledFormula::LastDeletedDp,
         FormulaSpec::SourceMaterialCount {
             source_material_count: _,
         } => CompiledFormula::SourceMaterialCount,
@@ -1093,6 +1121,7 @@ fn compile_predicate(
                     &format!("{prefix}.can_digivolve_onto_with_cost.cost"), card_id, errors),
                 ignore_level: spec.ignore_level,
                 ignore_requirements: spec.ignore_requirements,
+                source_treated_as: spec.source_treated_as.clone(),
             }
         }),
         can_digivolve_onto_ignoring_level: p.can_digivolve_onto_ignoring_level.clone(),
@@ -1181,6 +1210,7 @@ fn compile_predicate(
                 }),
                 ignore_level: hdc.ignore_level,
                 ignore_requirements: hdc.ignore_requirements,
+                source_treated_as: hdc.source_treated_as.clone(),
             }
         }),
         this_card_can_digivolve_onto: p.this_card_can_digivolve_onto.as_ref().map(|spec| {
@@ -1202,6 +1232,7 @@ fn compile_predicate(
                 ),
                 ignore_level: spec.ignore_level,
                 ignore_requirements: spec.ignore_requirements,
+                source_treated_as: spec.source_treated_as.clone(),
             }
         }),
         has_inherited: p.has_inherited.as_ref().map(|b| {
@@ -1428,6 +1459,30 @@ fn compile_predicate(
                 errors,
             )
         }),
+        opponent_face_up_security_count_lte: p.opponent_face_up_security_count_lte.as_ref().map(
+            |d| {
+                compile_dp_constraint(
+                    d,
+                    &format!("{prefix}.opponent_face_up_security_count_lte"),
+                    card_id,
+                    errors,
+                )
+            },
+        ),
+        opponent_face_up_security_count_gte: p.opponent_face_up_security_count_gte.as_ref().map(
+            |d| {
+                compile_dp_constraint(
+                    d,
+                    &format!("{prefix}.opponent_face_up_security_count_gte"),
+                    card_id,
+                    errors,
+                )
+            },
+        ),
+        effect_flipped_security: p.effect_flipped_security,
+        security_was_face_up: p.security_was_face_up,
+        self_source_distinct_names_gte: p.self_source_distinct_names_gte,
+        event_cause_is_digimon: p.event_cause_is_digimon,
         no_face_up_security_named: p.no_face_up_security_named.as_ref().map(|f| {
             let set_count = [
                 f.card_number_is.is_some(),
@@ -1630,6 +1685,26 @@ fn compile_predicate(
         }),
         effect_deleted_any_own_digimon: p.effect_deleted_any_own_digimon,
         effect_deleted_any_opponent_digimon: p.effect_deleted_any_opponent_digimon,
+        effect_deleted_any_opponent_permanent: p.effect_deleted_any_opponent_permanent,
+        effect_trashed_any_source: p.effect_trashed_any_source,
+        event_card_use_cost_gte: p.event_card_use_cost_gte,
+        digixros_count_gte: p.digixros_count_gte,
+        digivolved_from_trash: p.digivolved_from_trash,
+        event_target_had_source_matching: p.event_target_had_source_matching.as_ref().map(|b| {
+            Box::new(compile_predicate(
+                b,
+                &format!("{prefix}.event_target_had_source_matching"),
+                card_id,
+                errors,
+            ))
+        }),
+        event_target_has_keyword: p.event_target_has_keyword.clone(),
+        event_cause_card_number_is: p.event_cause_card_number_is.clone(),
+        event_target_color_count_gte: p.event_target_color_count_gte,
+        event_target_stack_same_level_count_gte: p.event_target_stack_same_level_count_gte,
+        played_by_decode: p.played_by_decode,
+        attacking_by_execute: p.attacking_by_execute,
+        is_face_up_security: p.is_face_up_security,
         effect_deleted_opponent_digimon_dp_gte: p
             .effect_deleted_opponent_digimon_dp_gte
             .as_ref()
@@ -1760,6 +1835,8 @@ fn compile_predicate(
             Box::new(compile_predicate(b, &format!("{prefix}.cost_target_permanent"), card_id, errors))
         }),
         source_is_cost_target_permanent: p.source_is_cost_target_permanent,
+        is_cost_target_permanent: p.is_cost_target_permanent,
+        source_in_breeding: p.source_in_breeding,
         cost_target_from_hand: p.cost_target_from_hand,
     }
 }
@@ -1970,13 +2047,15 @@ fn validate_cast_time_assembly_shape(
             );
         }
         for zone in &m.zones {
-            if !matches!(zone, Zone::Hand | Zone::BattleArea | Zone::Trash) {
+            if !matches!(
+                zone,
+                Zone::Hand | Zone::BattleArea | Zone::Trash | Zone::Security
+            ) {
                 push(
                     format!("{prefix}.materials[{i}].zones"),
                     format!(
                         "cast_time_assembly zone {zone:?} is not supported yet — the DigiXros \
-                         transaction substrate implements hand / battle_area / trash origins \
-                         (the security-stack variant for EX10-061 is a tracked engine gap)"
+                         transaction substrate implements hand / battle_area / trash / security origins"
                     ),
                 );
             }
@@ -2222,10 +2301,15 @@ fn compile_replacement_process(
         fn filters(value:&serde_json::Value,out:&mut Vec<CompiledPredicate>){
             match value {
                 serde_json::Value::Object(map)=>{
-                    if let Some(body)=map.get("SuspendAndCancelAllMatchingLeaves") {
+                    if let Some(body) = map
+                        .get("SuspendAndCancelAllMatchingLeaves")
+                        .or_else(|| map.get("CancelAllMatchingLeaves"))
+                        .or_else(|| map.get("MoveBreedingSelfAndCancelAllMatchingLeaves"))
+                    {
                         out.push(serde_json::from_value(body["filter"].clone()).expect("compiled filter"));
                     }
                     if let Some(filter)=map.get("TrashTopSecurityAndCancelReplacement")
+                        .or_else(|| map.get("PlacePermanentBottomSecurityAndCancelReplacement"))
                         .and_then(|body|body.get("all_matching")).filter(|filter|!filter.is_null()) {
                         out.push(serde_json::from_value(filter.clone()).expect("compiled filter"));
                     }
@@ -2474,6 +2558,7 @@ fn compile_replacement_process(
             cost: CompiledCostDelta::Free,
             ignore_requirements: true,
             ignore_level: false,
+            source_treated_as: None,
         });
         if r.choose.is_none() {
             errors.push(ValidationError {
@@ -2726,6 +2811,10 @@ fn compile_declarative(
                 once_per_turn: c.once_per_turn,
                 amount,
                 amount_fn,
+                bonus_condition: c.bonus_condition.as_ref().map(|p| {
+                    compile_predicate(p, &format!("{prefix}.bonus_condition"), card_id, errors)
+                }),
+                bonus_amount: c.bonus_amount.map(i32::from),
                 pay_cost: c
                     .pay_cost
                     .as_ref()
@@ -2821,6 +2910,7 @@ fn compile_declarative(
                         compile_step(s, &format!("{prefix}.process[{i}]"), card_id, errors)
                     })
                     .collect(),
+                main_places_in_battle_area: dl.main_places_in_battle_area,
                 summary,
                 summary_key,
             }
@@ -2849,6 +2939,7 @@ fn compile_declarative(
             scope,
             active_when,
             filter: compile_predicate(&sc.filter, &format!("{prefix}.filter"), card_id, errors),
+            all_matching: sc.all_matching,
             summary,
             summary_key,
         },
@@ -3143,6 +3234,11 @@ fn compile_step(
         S::PlaySecurityCard(a) => CompiledStep::PlaySecurityCard {
             of: compile_player_ref(a.of),
             card: compile_binding_ref(&a.card),
+            cost_delta: a
+                .cost_delta
+                .as_ref()
+                .map(|c| compile_cost_delta(c, &format!("{prefix}.cost_delta"), card_id, errors)),
+            bind_as: a.bind_as.clone(),
         },
         S::TrashSelectedSecurity(a) => CompiledStep::TrashSelectedSecurity {
             of: compile_player_ref(a.of),
@@ -3474,6 +3570,15 @@ fn compile_step(
                                 of,
                                 target,
                                 to_owner: a.to_owner,
+                                face_up: a.face_up,
+                                all_matching: a.all_matching.as_ref().map(|f| {
+                                    compile_predicate(
+                                        f,
+                                        &format!("{prefix}.place_on_security.all_matching"),
+                                        card_id,
+                                        errors,
+                                    )
+                                }),
                             }
                         }
                         D::Observed => CompiledStep::PlacePermanentOnSecurityObserved {
@@ -3508,6 +3613,7 @@ fn compile_step(
             source: compile_binding_ref(&a.source),
             target: compile_binding_ref(&a.target),
             face_down: a.face_down,
+            bind_placed_as: a.bind_placed_as.clone(),
         },
         S::PlaceTopSourceAsBottom(a) => CompiledStep::PlaceTopSourceAsBottom {
             target: compile_binding_ref(&a.target),
@@ -3519,6 +3625,14 @@ fn compile_step(
             target: compile_binding_ref(&a.target),
             count: a.count,
             bind_trashed_as: a.bind_trashed_as.clone(),
+            filter: a.filter.as_ref().map(|f| {
+                compile_predicate(
+                    f,
+                    &format!("{prefix}.trash_bottom_sources.filter"),
+                    card_id,
+                    errors,
+                )
+            }),
         },
         S::TrashAllSources(a) => CompiledStep::TrashAllSources {
             target: compile_binding_ref(&a.target),
@@ -3833,6 +3947,7 @@ fn compile_step(
                 }
                 a.ignore_level
             },
+            source_treated_as: a.source_treated_as.clone(),
         },
         S::AppFuse(a) => CompiledStep::AppFuse {
             from_zone: match a.from {
@@ -4027,6 +4142,66 @@ fn compile_step(
         },
         S::FlipSecurityFaceUp(a) => CompiledStep::FlipSecurityFaceUp {
             of: compile_player_ref(a.of),
+        },
+        S::FlipTopFaceUpSecurityFaceDown(a) => CompiledStep::FlipTopFaceUpSecurityFaceDown {
+            of: compile_player_ref(a.of),
+        },
+        S::FlipTopFaceUpSecurityFaceDownAndCancelReplacement(a) => {
+            CompiledStep::FlipTopFaceUpSecurityFaceDownAndCancelReplacement {
+                of: compile_player_ref(a.of),
+            }
+        }
+        S::ReturnSelectedMaterialsToDeck(a) => CompiledStep::ReturnSelectedMaterialsToDeck {
+            target: compile_binding_ref(&a.target),
+            cards: compile_binding_ref(&a.cards),
+            position: compile_stack_position(a.position),
+        },
+        S::PlaySelfFromHand(a) => CompiledStep::PlaySelfFromHand {
+            cost_delta: a
+                .cost_delta
+                .as_ref()
+                .map(|c| compile_cost_delta(c, &format!("{prefix}.cost_delta"), card_id, errors)),
+            bind_as: a.bind_as.clone(),
+        },
+        S::CancelAllMatchingLeaves(a) => CompiledStep::CancelAllMatchingLeaves {
+            filter: compile_predicate(
+                &a.filter,
+                &format!("{prefix}.cancel_all_matching_leaves.filter"),
+                card_id,
+                errors,
+            ),
+        },
+        S::ReturnSelfFromTrashToDeck(a) => CompiledStep::ReturnSelfFromTrashToDeck {
+            position: compile_stack_position(a.position),
+        },
+        S::TrashSelfFromSecurityAndCancelReplacement(_) => {
+            CompiledStep::TrashSelfFromSecurityAndCancelReplacement
+        }
+        S::TrashBreedingSelfAndCancelReplacement(_) => {
+            CompiledStep::TrashBreedingSelfAndCancelReplacement
+        }
+        S::MoveBreedingSelfAndCancelAllMatchingLeaves(a) => {
+            CompiledStep::MoveBreedingSelfAndCancelAllMatchingLeaves {
+                filter: compile_predicate(
+                    &a.filter,
+                    &format!("{prefix}.move_breeding_self_and_cancel_all_matching_leaves.filter"),
+                    card_id,
+                    errors,
+                ),
+            }
+        }
+        S::ScheduleDeleteAllPlayedAtTurnEnd(a) => CompiledStep::ScheduleDeleteAllPlayedAtTurnEnd {
+            at_opponents_turn: matches!(a.at, crate::step::DeleteTurnBoundary::OpponentsTurn),
+            at_controller_turn: matches!(a.at, crate::step::DeleteTurnBoundary::ControllerTurn),
+        },
+        S::GrantKeywordToAllPlayed(a) => CompiledStep::GrantKeywordToAllPlayed {
+            keyword: a.keyword.clone(),
+            value: a.value,
+            expiry: a.expiry.clone(),
+        },
+        S::TrashHandList(a) => CompiledStep::TrashHandList {
+            of: compile_player_ref(a.of),
+            cards: compile_binding_ref(&a.cards),
         },
 
         S::AddDpModifier(a) => CompiledStep::AddDpModifier {
@@ -4366,6 +4541,7 @@ fn compile_step(
             min: compile_count_bound(&a.min, &format!("{prefix}.min"), card_id, errors),
             max: compile_count_bound(&a.max, &format!("{prefix}.max"), card_id, errors),
             clamp_to_available: a.clamp_to_available,
+            include_tamers: a.include_tamers,
             bind_as: a.bind_as.clone(),
             prompt: a.prompt.clone(),
             then: a
@@ -4432,6 +4608,7 @@ fn compile_step(
             play_cost_budget: a.play_cost_budget.as_ref().map(|f| {
                 compile_formula(f, &format!("{prefix}.play_cost_budget"), card_id, errors)
             }),
+            exact_level_sum: a.exact_level_sum,
             exclude: a.exclude.as_ref().map(compile_binding_ref),
             bind_as: a.bind_as.clone(),
             prompt: a.prompt.clone(),
@@ -4731,6 +4908,7 @@ fn compile_step(
         S::ScheduleDeletePlayedAtTurnEnd(a) => CompiledStep::ScheduleDeletePlayedAtTurnEnd {
             binding: a.binding.clone(),
             at_opponents_turn: matches!(a.at, crate::step::DeleteTurnBoundary::OpponentsTurn),
+            at_controller_turn: matches!(a.at, crate::step::DeleteTurnBoundary::ControllerTurn),
         },
         S::PlaceSelfAsDelayOption(_) => CompiledStep::PlaceSelfAsDelayOption,
         S::LinkToOwnDigimon(a) => {
@@ -5172,6 +5350,7 @@ effects:
                         cost: CompiledCostDelta::Free,
                         ignore_requirements: true,
                         ignore_level: false,
+                        source_treated_as: None,
                     },
                     CompiledStep::CancelReplacement
                 ] if chosen == "chosen" && target == "replacement_subject" && card == "chosen"

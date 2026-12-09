@@ -295,41 +295,34 @@ fn bt21_058_clause1_reveal_search_has_hand_bucket_and_trash_catchall() {
         })
         .expect("clause 1 present");
 
-    let reveal_search = clause1
-        .process
-        .iter()
-        .find_map(|s| match s {
-            CompiledStep::RevealSearch {
-                count,
-                buckets,
-                remainder,
-                ..
-            } => Some((*count, buckets.clone(), *remainder)),
-            _ => None,
-        })
-        .expect("clause 1 must contain a reveal_search step");
-
-    let (count, buckets, _remainder) = reveal_search;
-    assert_eq!(count, 3, "must reveal the top 3 cards");
-    assert_eq!(
-        buckets.len(),
-        2,
-        "must have exactly 2 buckets: hand (Vemmon-in-text) + trash (catch-all)"
-    );
-    assert_eq!(
-        buckets[0].to,
-        CompiledRevealSearchDest::Hand,
-        "bucket 1 must route to hand"
-    );
-    assert_eq!(buckets[0].max, 1, "bucket 1 adds exactly 1 card to hand");
     assert!(
-        !buckets[0].optional,
-        "bucket 1 (add to hand) is mandatory per printed text (no \"may\")"
+        clause1
+            .process
+            .iter()
+            .any(|s| matches!(s, CompiledStep::RevealTopDeck { count: 3, .. })),
+        "clause 1 must reveal the top 3 cards"
     );
-    assert_eq!(
-        buckets[1].to,
-        CompiledRevealSearchDest::Trash,
-        "bucket 2 (the rest) must route to trash"
+    assert!(
+        clause1
+            .process
+            .iter()
+            .any(|s| matches!(s, CompiledStep::SelectReveal { optional: false, .. })),
+        "clause 1 must have a mandatory select_reveal for the hand pick"
+    );
+    assert!(
+        clause1
+            .process
+            .iter()
+            .any(|s| matches!(s, CompiledStep::AddToHandFromReveal { .. })),
+        "clause 1 must add the picked card to hand"
+    );
+    assert!(
+        clause1.process.iter().any(|s| matches!(
+            s,
+            CompiledStep::PerSelected { body, .. }
+                if body.iter().any(|b| matches!(b, CompiledStep::TrashFromReveal { .. }))
+        )),
+        "clause 1 must auto-trash the remaining revealed cards without extra player prompts"
     );
 }
 
@@ -705,13 +698,9 @@ fn bt21_058_declining_target_pick_skips_entire_placement_tail() {
     let played = r.play(0, 0);
     assert!(played.is_some());
 
-    // Drive the mandatory reveal-search bucket picks first (first-choice
-    // driving is safe here since both reveal buckets are mandatory), then
-    // decline the target select_own_permanent (PASS) once reached. The deck
-    // is all filler (no [Vemmon]-in-text card), so bucket 1 (max 1) has 0
-    // candidates and auto-skips with no pick; bucket 2 (catch-all, max 3)
-    // claims all 3 revealed fillers — 3 picks total.
-    drive_first_choice_n_times(&mut r, 3);
+    // The deck is all filler (no [Vemmon]-in-text card), so select_reveal has
+    // 0 candidates, auto-skips, and auto-trashes all 3 fillers — landing
+    // directly on the optional target-Digimon select_own_permanent.
 
     // Now the target-Digimon select_own_permanent should be pending.
     assert_eq!(
@@ -759,9 +748,8 @@ fn bt21_058_target_pick_offers_own_snatchmon_permanent() {
 
     let played = r.play(0, 0);
     assert!(played.is_some());
-    // Deck is all filler: bucket 1 (Vemmon-in-text, max 1) has 0 candidates
-    // and auto-skips; bucket 2 (catch-all, max 3) claims all 3 fillers.
-    drive_first_choice_n_times(&mut r, 3);
+    // Deck is all filler: select_reveal has 0 candidates and auto-trashes all
+    // 3 fillers, landing directly on the optional target-Digimon pick.
 
     assert_eq!(r.pending_kind(), Some(SelectionKind::OwnField));
     let sel = r.pending_selection().expect("pending");

@@ -1,0 +1,65 @@
+# ST15-08 Greymon — Lv.4 Black Digimon (Dinosaur, Vaccine)
+# Official Bandai DB (data/card_bundles/ST15-08.md) & DCGO ST15/Black/ST15_08.cs:
+#   Standard digivolve: Black Lv.3 / cost 2
+#   [Digivolve] Lv.3 w/[Agumon] in name: Cost 2
+#   [Security] You may play 1 [Agumon] or 1 Tamer card with [Tai Kamiya] in its
+#     name from your hand or trash without paying the cost.
+#   <Blocker>
+#   Inherited: [All Turns][Once Per Turn] When an attack target is switched,
+#     gain 1 memory.
+card: ST15-08
+name: Greymon
+kind: digimon
+level: 4
+color: [black]
+cost: 6
+dp: 5000
+traits: [Dinosaur]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 2
+  - kind: digivolve
+    from: { level_eq: 3, any_color: true, name_contains: "Agumon" }
+    cost: 2
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+
+  - text: "[Security] You may play 1 [Agumon] or 1 Tamer card with [Tai Kamiya] in its name from your hand or trash without paying the cost."
+    when: on_security
+    optional: true
+    summary: "[Security] May play 1 [Agumon] or 1 [Tai Kamiya]-named Tamer from hand or trash free"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - any_of:
+                  - all_of:
+                      - kind: digimon
+                      - name_is: "Agumon"
+                  - all_of:
+                      - kind: tamer
+                      - name_contains: "Tai Kamiya"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Agumon] or 1 [Tai Kamiya] Tamer from your hand or trash without paying the cost"
+      - if:
+          condition: { binding_present: play_pick }
+          then:
+            - play_union_bound_free: { binding: play_pick }
+
+  - text: "[All Turns] [Once Per Turn] When an attack target is switched, gain 1 memory."
+    scope: inherited
+    when: on_attack_target_change
+    active_when: { all_turns: true }
+    once_per_turn: true
+    summary: "[All Turns][OPT] When an attack target is switched, gain 1 memory"
+    process:
+      - gain_memory: 1
