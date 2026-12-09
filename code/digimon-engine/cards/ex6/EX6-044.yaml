@@ -1,0 +1,120 @@
+# EX6-044 BryweLudramon — Digimon, Lv.6, Black, Cost 12, 12000 DP.
+# Traits: Armor, Legend-Arms. Form: Mega. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-044.md):
+#   Digivolve: Black Lv.5 / cost 4; [Digivolve] Lv.5 w/[Legend-Arms] trait: Cost 4.
+#   {Hand} [Main] By paying 3 cost and placing this card as 1 of your
+#     [Legend-Arms] trait or 1 of your level 6 Digimon's bottom digivolution
+#     card, <De-Digivolve 1> all of your opponent's Digimon with as much or
+#     less DP as that Digimon.
+#   <Blocker>
+#   <Reboot>
+#   [When Digivolving] Until the end of your opponent's turn, 1 of your
+#     Digimon isn't affected by the effects of your opponent's Digimon.
+#   Inherited:
+#     <Blocker>
+#     [Opponent's Turn] While this Digimon is [RagnaLoardmon], this Digimon
+#       can't leave the battle area other than by your effects or deletion.
+
+card: EX6-044
+name: BryweLudramon
+kind: digimon
+level: 6
+color: [black]
+cost: 12
+dp: 12000
+traits: [Armor, Legend-Arms]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: "Legend-Arms" }
+    cost: 4
+
+effects:
+  - text: "{Hand} [Main] By paying 3 cost and placing this card as 1 of your [Legend-Arms] trait or 1 of your level 6 Digimon's bottom digivolution card, ＜De-Digivolve 1＞ all of your opponent's Digimon with as much or less DP as that Digimon."
+    when: main_from_hand
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - level_eq: 6
+              - trait_has: "Legend-Arms"
+    summary: "[Hand][Main] Pay 3 and place this card under a Lv.6 or [Legend-Arms] Digimon; <De-Digivolve 1> all opponent Digimon with DP <= that Digimon"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - level_eq: 6
+                  - trait_has: "Legend-Arms"
+          prompt: "Select 1 of your level 6 or [Legend-Arms] trait Digimon to place this card under"
+      - lose_memory: 3
+      - place_as_bottom_source:
+          source: self
+          target: host
+      - for_each:
+          over:
+            of: opponent
+            zone: [battle_area]
+            all_of:
+              - kind: digimon
+              - dp_lte: { formula: { binding_dp: host } }
+          bind_as: opp_digimon
+          body:
+            - de_digivolve:
+                target: opp_digimon
+                amount: 1
+                stop_at_level: 3
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "＜Reboot＞"
+    kind: grant_keyword
+    keyword: Reboot
+    summary: "<Reboot>"
+
+  - text: "[When Digivolving] Until the end of your opponent's turn, 1 of your Digimon isn't affected by the effects of your opponent's Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] Until end of opponent's turn, 1 of your Digimon isn't affected by opponent's Digimon effects"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: immune_target
+          filter: { kind: digimon }
+          prompt: "Select 1 of your Digimon that isn't affected by your opponent's Digimon effects until the end of your opponent's turn"
+      - grant_effect_immunity:
+          target: immune_target
+          source_kind: digimon
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+
+  - text: "＜Blocker＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "Inherited <Blocker>"
+
+  - text: "[Opponent's Turn] While this Digimon is [RagnaLoardmon], this Digimon can't leave the battle area other than by your effects or deletion."
+    kind: aura
+    scope: inherited
+    active_when:
+      all_of:
+        - opponents_turn: true
+        - source_name_is: "RagnaLoardmon"
+    target: {}
+    modifier: CannotLeaveBattleAreaExceptDeletion
+    summary: "Inherited [Opponent's Turn] While this Digimon is [RagnaLoardmon], it can't leave the battle area other than by your effects or deletion"

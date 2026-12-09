@@ -1,0 +1,48 @@
+# BT19-058 SkullKnightmon — Digimon, Lv.4, Black/Purple, DP 4000, Cost 4.
+# Traits: Undead, Twilight. Form: Champion. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-058.md):
+#   Black Lv.3 / cost 3; Purple Lv.3 / cost 3.
+#
+# Printed text (official):
+#   <Blocker>
+#   [On Deletion] <Save>
+# Inherited Effect:
+#   <Blocker>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Black/BT19_058.cs
+
+card: BT19-058
+name: SkullKnightmon
+kind: digimon
+level: 4
+color: [black, purple]
+cost: 4
+dp: 4000
+traits: [Undead, Twilight]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Deletion] ＜Save＞"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "＜Blocker＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "[Inherited] <Blocker>"

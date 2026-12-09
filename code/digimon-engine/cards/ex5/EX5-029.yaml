@@ -1,0 +1,61 @@
+# EX5-029 Reppamon — Digimon, Lv.4, Yellow, DP 4000, Cost 4.
+# Traits: Holy Beast. Form: Champion. Attribute: Vaccine.
+# Standard digivolve (official Bandai DB): Yellow Lv.3 / cost 2.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX5-029.md):
+#   [When Attacking] By trashing the top card of your security stack, for the
+#     turn, when one of your Digimon would next digivolve, reduce the
+#     digivolution cost by 2.
+#   Inherited:
+#   [When Attacking][Once Per Turn] If there're 6 or fewer total cards in both
+#     players' security stacks, 1 of your opponent's Digimon gets -2000 DP for
+#     the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX5/Yellow/EX5_029.cs
+
+card: EX5-029
+name: Reppamon
+kind: digimon
+level: 4
+color: [yellow]
+cost: 4
+dp: 4000
+traits: [Holy Beast]
+form: Champion
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 2
+
+effects:
+  - text: "[When Attacking] By trashing the top card of your security stack, for the turn, when one of your Digimon would next digivolve, reduce the digivolution cost by 2."
+    when: when_attacking
+    optional: true
+    condition:
+      security_count_gte: 1
+    summary: "[When Attacking] By trashing your top security card, reduce the next digivolution cost of one of your Digimon by 2 for the turn"
+    process:
+      - trash_top_security: { of: you, count: 1 }
+      - arm_digivolve_cost_reducer:
+          amount: 2
+          single_fire: true
+
+  - text: "[When Attacking][Once Per Turn] If there're 6 or fewer total cards in both players' security stacks, 1 of your opponent's Digimon gets -2000 DP for the turn."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition:
+      total_security_count_lte: 6
+    summary: "Inherited [When Attacking][OPT] If <=6 total security cards, 1 opponent Digimon gets -2000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: dp_target
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to get -2000 DP for the turn"
+      - add_dp_modifier:
+          target: dp_target
+          value: -2000
+          expiry: end_of_turn

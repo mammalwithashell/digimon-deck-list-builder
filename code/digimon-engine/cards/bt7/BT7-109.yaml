@@ -1,0 +1,92 @@
+# BT7-109 Dead or Alive — Option, Purple, Cost 8.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-109.md):
+#   [Main] Play 1 purple level 5 Digimon card from your trash without paying
+#     the cost. If there are 10 or more cards in your trash, instead you may
+#     play 1 Digimon card with [Lucemon] in its name without paying the cost.
+#   Security Effect: [Security] Activate this card's [Main] effects.
+
+card: BT7-109
+name: Dead or Alive
+kind: option
+color: [purple]
+cost: 8
+
+effects:
+  - text: "[Main] Play 1 purple level 5 Digimon card from your trash without paying the cost. If there are 10 or more cards in your trash, instead you may play 1 Digimon card with [Lucemon] in its name without paying the cost."
+    when: main_from_hand
+    summary: "[Main] Play 1 purple Lv.5 Digimon from trash free; if 10+ cards in trash, may instead play 1 [Lucemon]-named Digimon from trash free"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter: { of: you, zone: [trash] }
+              n: 10
+          then:
+            - select_trash:
+                of: you
+                bind_as: revived
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - can_play_from_effect_without_cost: true
+                    - any_of:
+                        - all_of:
+                            - color_is: purple
+                            - level_eq: 5
+                        - name_contains: Lucemon
+                prompt: "Play 1 purple level 5 Digimon or 1 [Lucemon]-named Digimon from your trash without paying the cost"
+            - play_from_trash_free: { of: you, hand_index: revived }
+          else:
+            - select_trash:
+                of: you
+                bind_as: revived
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - color_is: purple
+                    - level_eq: 5
+                    - can_play_from_effect_without_cost: true
+                prompt: "Play 1 purple level 5 Digimon card from your trash without paying the cost"
+            - play_from_trash_free: { of: you, hand_index: revived }
+
+  - text: "[Security] Activate this card's [Main] effects."
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effects"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter: { of: you, zone: [trash] }
+              n: 10
+          then:
+            - select_trash:
+                of: you
+                bind_as: revived
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - can_play_from_effect_without_cost: true
+                    - any_of:
+                        - all_of:
+                            - color_is: purple
+                            - level_eq: 5
+                        - name_contains: Lucemon
+                prompt: "Play 1 purple level 5 Digimon or 1 [Lucemon]-named Digimon from your trash without paying the cost"
+            - play_from_trash_free: { of: you, hand_index: revived }
+          else:
+            - select_trash:
+                of: you
+                bind_as: revived
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - color_is: purple
+                    - level_eq: 5
+                    - can_play_from_effect_without_cost: true
+                prompt: "Play 1 purple level 5 Digimon card from your trash without paying the cost"
+            - play_from_trash_free: { of: you, hand_index: revived }

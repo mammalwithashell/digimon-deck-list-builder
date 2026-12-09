@@ -1,0 +1,84 @@
+# EX4-016 Greymon — Digimon, Lv.4, Blue, DP 4000, Cost 4.
+# Traits: Dinosaur, Blue Flare. Form: Champion. Attribute: Virus.
+# Standard digivolve: Blue Lv.3 / Cost 3, Black Lv.3 / Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX4-016.md):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 [Kiriha Aonuma] and 1
+#   blue or black card with DigiXros requirements among them to your hand.
+#   Trash the rest.
+#   [On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)
+#   Inherited Effect:
+#   [When Attacking] ＜Draw 1＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX4/Blue/EX4_016.cs
+
+card: EX4-016
+name: Greymon
+kind: digimon
+level: 4
+color: [blue]
+cost: 4
+dp: 4000
+traits: [Dinosaur, "Blue Flare"]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 [Kiriha Aonuma] and 1 blue or black card with DigiXros requirements among them to your hand. Trash the rest."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 [Kiriha Aonuma] and 1 blue/black DigiXros card to hand; trash the rest"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: kiriha_pick
+              min: 1
+              max: 1
+              filter: { name_is: "Kiriha Aonuma" }
+            - bind_as: xros_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - has_alt_path: digixros
+                  - any_of:
+                      - color_is: blue
+                      - color_is: black
+          prompt: "Add 1 [Kiriha Aonuma] and 1 blue or black card with DigiXros requirements to your hand"
+      - per_selected:
+          selection: kiriha_pick
+          bind_as: picked_kiriha
+          body:
+            - add_to_hand_from_reveal: { of: you, card: picked_kiriha }
+      - per_selected:
+          selection: xros_pick
+          bind_as: picked_xros
+          body:
+            - add_to_hand_from_reveal: { of: you, card: picked_xros }
+      - per_selected:
+          selection: revealed
+          bind_as: rest
+          body:
+            - trash_from_reveal: { of: you, card: rest }
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "[When Attacking] ＜Draw 1＞."
+    scope: inherited
+    when: when_attacking
+    summary: "[Inherited][When Attacking] <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

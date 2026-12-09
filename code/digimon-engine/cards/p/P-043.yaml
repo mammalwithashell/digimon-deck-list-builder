@@ -1,0 +1,67 @@
+# P-043 Kudamon — Digimon, Lv.3, Yellow, DP 1000, Cost 3.
+# Traits: Holy Beast. Form: Rookie. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-043.md):
+#   Standard digivolve: Yellow Lv.2 / cost 0
+#   [On Play] You may return 1 [Kentaurosmon] from your trash to the bottom of
+#     your deck to trigger <Recovery +1 (Deck)>.
+#   Inherited Effect:
+#   [On Deletion] 1 of your opponent's Digimon gets -1000 DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Yellow/P_043.cs
+
+card: P-043
+name: Kudamon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+traits: [Holy Beast]
+form: Rookie
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+
+effects:
+  - text: "[On Play] You may return 1 [Kentaurosmon] from your trash to the bottom of your deck to ＜Recovery +1 (Deck)＞ (Place the top card of your deck on top of your security stack.)"
+    when: on_play
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [trash], name_is: Kentaurosmon }
+        n: 1
+    summary: "[On Play] You may return 1 [Kentaurosmon] from your trash to the bottom of your deck to trigger <Recovery +1 (Deck)>"
+    process:
+      - select_trash:
+          of: you
+          bind_as: returned
+          optional: true
+          cost: true
+          filter: { name_is: Kentaurosmon }
+          prompt: "Return 1 [Kentaurosmon] from your trash to the bottom of your deck"
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: returned
+      - if:
+          condition: { effect_returned_any_card: true }
+          then:
+            - recover: { of: you, count: 1 }
+
+  - text: "[On Deletion] 1 of your opponent's Digimon gets -1000 DP for the turn."
+    scope: inherited
+    when: on_deletion
+    summary: "[Inherited][On Deletion] 1 of your opponent's Digimon gets -1000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          bind_as: dp_target
+          optional: false
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -1000 DP for the turn"
+      - add_dp_modifier:
+          target: dp_target
+          value: -1000
+          expiry: end_of_turn

@@ -1,0 +1,87 @@
+# EX4-027 GoldVeedramon — Digimon, Lv.4, Yellow/Blue, DP 6000, Cost 6.
+# Traits: Mythical Dragon. Form: Armor Form. Attribute: Vaccine.
+# Standard digivolve: Yellow Lv.3 / Cost 3.
+# Special digivolve: [Digivolve] [Veemon]: Cost 2.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX4-027.md):
+#   ＜Armor Purge＞
+#   [When Digivolving] 1 of your opponent's Digimon gets -2000 DP for the turn.
+#   If you have a blue or yellow Tamer in play, or if you have a card with the
+#   [Armor Form] trait in your trash, 1 of your opponent's Digimon with 6000 DP
+#   or less can't attack or block until the end of your opponent's turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX4/Yellow/EX4_027.cs
+
+card: EX4-027
+name: GoldVeedramon
+kind: digimon
+level: 4
+color: [yellow, blue]
+cost: 6
+dp: 6000
+traits: ["Mythical Dragon"]
+form: "Armor Form"
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { name_is: Veemon }
+    cost: 2
+
+effects:
+  - text: "＜Armor Purge＞"
+    kind: grant_keyword
+    keyword: ArmorPurge
+    summary: "<Armor Purge>"
+
+  - text: "[When Digivolving] 1 of your opponent's Digimon gets -2000 DP for the turn. If you have a blue or yellow Tamer in play, or if you have a card with the [Armor Form] trait in your trash, 1 of your opponent's Digimon with 6000 DP or less can't attack or block until the end of your opponent's turn."
+    when: when_digivolving
+    summary: "[When Digivolving] 1 opp Digimon gets -2000 DP for the turn; if blue/yellow Tamer in play or [Armor Form] in trash, 1 opp Digimon <= 6000 DP can't attack or block until EoOT"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: dp_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to get -2000 DP for the turn"
+      - add_dp_modifier:
+          target: dp_target
+          value: -2000
+          expiry: end_of_turn
+      - if:
+          condition:
+            any_of:
+              - any_permanent:
+                  of: you
+                  zone: [battle_area]
+                  kind: tamer
+                  any_of:
+                    - color_is: blue
+                    - color_is: yellow
+              - count_gte:
+                  filter:
+                    of: you
+                    zone: [trash]
+                    trait_has: "Armor Form"
+                  n: 1
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: locked
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - dp_lte: 6000
+                prompt: "Choose 1 of your opponent's Digimon with 6000 DP or less that can't attack or block until the end of their turn"
+            - add_modifier:
+                target: locked
+                modifier: CannotAttack
+                value: 1
+                expiry: end_of_opponents_turn
+            - add_modifier:
+                target: locked
+                modifier: CannotBlock
+                value: 1
+                expiry: end_of_opponents_turn

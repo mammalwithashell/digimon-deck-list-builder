@@ -1,0 +1,111 @@
+# BT11-082 Tuwarmon — Digimon, Lv.4, Purple/Black, DP 6000, Cost 7.
+# Traits: Mutant, Bagra Army, Twilight. Form: Champion. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-082.md):
+#   Purple Lv.3 / cost 3; Black Lv.3 / cost 3.
+# Special digivolution condition: [Digivolve] 1 from [Damemon].
+#
+# Printed text (official):
+#   ＜Decoy ([Bagra Army])＞ (When one of your other Digimon with [Bagra Army]
+#     in its traits would be deleted by an opponent's effect, you may delete this
+#     Digimon to prevent that deletion.)
+#   [All Turns] All of your [Yuu Amano] can't be deleted.
+#   [On Deletion] You may play 1 [Damemon] from your trash suspended without
+#     paying the cost.
+# Inherited Effect:
+#   [Opponent's Turn] When an effect trashes this card from digivolution cards,
+#     gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Purple/BT11_082.cs
+
+card: BT11-082
+name: Tuwarmon
+kind: digimon
+level: 4
+color: [purple, black]
+cost: 7
+dp: 6000
+traits: [Mutant, Bagra Army, Twilight]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: "Damemon" }
+    cost: 1
+
+effects:
+  - text: "＜Decoy ([Bagra Army])＞ (When one of your other Digimon with [Bagra Army] in its traits would be deleted by an opponent's effect, you may delete this Digimon to prevent that deletion.)"
+    kind: replacement
+    timing: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - replacement_subject_is_mine: true
+        - replacement_cause: opponent_effect
+        - kind: digimon
+        - other: true
+        - trait_has: "Bagra Army"
+    summary: "<Decoy ([Bagra Army])>"
+    process:
+      - substitute_replacement:
+          subject: source
+
+  - text: "[All Turns] All of your [Yuu Amano] can't be deleted."
+    kind: aura
+    active_when: { all_turns: true }
+    target:
+      of: you
+      zone: [battle_area]
+      name_is: "Yuu Amano"
+    modifier: CannotBeDestroyed
+    modifier_value: 1
+    summary: "[All Turns] All of your [Yuu Amano] can't be deleted"
+
+  - text: "[On Deletion] You may play 1 [Damemon] from your trash suspended without paying the cost."
+    when: on_deletion
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - name_is: "Damemon"
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[On Deletion] You may play 1 [Damemon] from your trash suspended without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: damemon
+          filter:
+            all_of:
+              - name_is: "Damemon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Damemon] from your trash suspended without paying the cost"
+      - play_from_trash_free:
+          of: you
+          hand_index: damemon
+          suspended: true
+
+  - text: "[Opponent's Turn] When an effect trashes this card from digivolution cards, gain 1 memory."
+    scope: inherited
+    when: on_digivolution_card_trashed
+    active_when: { opponents_turn: true }
+    trigger_if:
+      any_of:
+        - event_cause: own_effect
+        - event_cause: opponent_effect
+        - event_cause: cost
+    condition:
+      trashed_source_card_id_is: BT11-082
+    summary: "Inherited [Opponent's Turn] When an effect trashes this card from digivolution cards, gain 1 memory"
+    process:
+      - gain_memory: 1

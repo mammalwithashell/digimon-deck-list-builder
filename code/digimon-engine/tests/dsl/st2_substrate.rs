@@ -37,6 +37,7 @@ fn run_trash_bottom_sources(
     let steps = vec![CompiledStep::TrashBottomSources {
         target: CompiledBindingRef::Named("target".to_string()),
         count,
+        filter: None,
         bind_trashed_as: None,
     }];
 
@@ -169,6 +170,7 @@ effects:
         CompiledStep::TrashBottomSources {
             target: CompiledBindingRef::Source,
             count: 2,
+            filter: None,
             bind_trashed_as: None,
         }
     );

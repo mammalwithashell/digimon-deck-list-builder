@@ -776,7 +776,7 @@ pub(crate) fn partition_extract_and_play(
     if let Some(first) = iter.next() {
         let source_card = ctx.source_card;
         let player = ctx.player;
-        let _ = ctx.play_from_trash_free_unsuspended(first);
+        let _ = ctx.play_partition_card_free_unsuspended(first);
         for later in iter {
             ctx.game
                 .queue_partition_second_play(player, source_card, later);
@@ -2199,13 +2199,25 @@ fn keyword_to_auto_effect_inner(keyword: Keyword, card: CardHandle) -> Vec<Effec
                 // Progress guard (Phase B Â§B4): replicated from
                 // `ctx.delete_permanent`. `ctx.player` is the loser's
                 // controller â€” the acting player for this effect.
-                if ctx.game.progress_excludes(winner, Some(ctx.player)) {
+                // Effect-immunity + Progress guard: `<Retaliation>` is a
+                // Digimon effect controlled by `ctx.player` (the loser's
+                // controller), so a battle winner unaffected by opponent's
+                // Digimon effects (e.g. EX9-066 / `<Progress>` /
+                // `ImmuneToOpponentEffects`) is NOT deleted.
+                if !ctx.can_affect_permanent(winner) {
                     return;
                 }
-                // Explicit cause=OwnEffect â€” bypasses infer_deletion_cause's
-                // pending_attackâ†’Battle short-circuit. See doc comment above.
-                ctx.game
-                    .delete_permanent_with_cause(winner, ReplacementCause::OwnEffect);
+                // Explicit effect cause (never `Battle`, bypassing
+                // infer_deletion_cause's pending_attack->Battle short-circuit):
+                // `OpponentEffect` when deleting the opponent's winner so
+                // "would leave by an opponent's effect" replacements see the
+                // real cause.
+                let cause = if winner.player == ctx.player {
+                    ReplacementCause::OwnEffect
+                } else {
+                    ReplacementCause::OpponentEffect
+                };
+                ctx.game.delete_permanent_with_cause(winner, cause);
             })
             .build()],
 
@@ -2279,29 +2291,6 @@ fn keyword_to_auto_effect_inner(keyword: Keyword, card: CardHandle) -> Vec<Effec
                 .optional_activation_folded()
                 .condition(|rctx| end_of_turn_keyword_can_activate(rctx, Keyword::Execute))
                 .process(|ctx| end_of_turn_keyword_attack_process(ctx, Keyword::Execute))
-                .build(),
-            Effect::end_of_attack(card)
-                .name("<Execute> self-delete")
-                // Without this gate the observer would still ENQUEUE for every
-                // other attack and, with other End of Attack triggers pending,
-                // park a vacuous TriggerOrder prompt DCGO never shows (its
-                // delete registers only inside the Execute activation).
-                .condition(|rctx| {
-                    rctx.source_permanent.is_some_and(|me| execute_attack_is(rctx.game, me))
-                })
-                .process(|ctx| {
-                    use crate::replacement::ReplacementCause;
-                    let Some(me) = ctx.source_permanent else {
-                        return;
-                    };
-                    if !execute_attack_is(ctx.game, me) {
-                        return;
-                    }
-                    // Cause = OwnEffect: the carrier's own keyword deletes it
-                    // (DCGO `DeleteSelfEffect`), not the battle.
-                    ctx.game
-                        .delete_permanent_with_cause(me, ReplacementCause::OwnEffect);
-                })
                 .build(),
         ],
 

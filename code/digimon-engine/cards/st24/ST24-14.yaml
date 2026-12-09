@@ -75,9 +75,10 @@ effects:
 
   # ─── [All Turns] on trash from under this Tamer → suspend self → suspend 1 opp
   #     Digimon ─────────────────────────────────────────────────────────────────
-  # active_when omits your_turn — DCGO ST24_14.cs has NO IsOwnerTurn gate.
   - when: on_digivolution_card_trashed
     optional: true
+    active_when: { all_turns: true }
+    condition: { source_is_unsuspended: true }
     trigger_if:
       event_host_permanent_is_source: true
     summary: "[All Turns] When effects trash cards from under this Tamer, by suspending this Tamer, suspend 1 of your opponent's Digimon"

@@ -67,13 +67,9 @@ effects:
     outer_prompt: true
     summary: "[When Digivolving] [On Deletion] MAY trash 1 card in hand → 1 opponent Digimon gets -4000 DP for the turn"
     condition:
-      all_of:
-        - count_gte:
-            filter: { of: you, zone: [hand] }
-            n: 1
-        - count_gte:
-            filter: { of: opponent, zone: [battle_area], kind: digimon }
-            n: 1
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
     process:
       - select_hand:
           optional: false
@@ -117,15 +113,27 @@ effects:
     scope: inherited
     when: on_opponent_attack
     once_per_turn: true
+    optional: true
     active_when: { opponents_turn: true }
-    summary: "Opponent's Turn OPT: by deleting this Digimon, end the attack"
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - not: { is_source: true }
+    summary: "[Inherited][Opponent's Turn][OPT] When an opponent's Digimon attacks, by deleting 1 of your other Digimon, end the attack"
     process:
-      - select_effect_choice:
-          labels: ["Delete this Digimon and end the attack", "Decline"]
-          bind_as: cancel_choice
-          prompt: "Delete this Digimon to end the attack?"
+      - select_own_permanent:
+          optional: false
+          bind_as: sacrifice
+          filter:
+            all_of:
+              - kind: digimon
+              - not: { is_source: true }
+          prompt: "Delete 1 of your other Digimon to end the attack"
+      - delete_permanent: { target: sacrifice }
       - if:
-          condition: { equals: [cancel_choice, 0] }
+          condition: { effect_deleted_any_own_digimon: true }
           then:
-            - delete_permanent: { target: this }
             - end_attack: true

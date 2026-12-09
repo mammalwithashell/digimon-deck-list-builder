@@ -1,0 +1,124 @@
+# BT16-091 Beastly Storm Dance of Affection — Option, Red/Yellow, Cost 3.
+#
+# Printed text (data/card_bundles/BT16-091.md — official Bandai DB):
+#   [Main] You may play 1 [Aquilamon] or [Gatomon] from your hand without paying
+#   the cost. Then, 2 of your Digimon may DNA digivolve into a Digimon card in
+#   your hand. The Digimon this effect DNA digivolved may gain <Security A. +1>
+#   for the turn and attack a player.
+#   Security Effect:
+#   [Security] You may play 1 [Hawkmon] or [Salamon] from your hand or trash
+#   without paying the cost. Then, add this card to the hand.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Red/BT16_091.cs
+#   (Sister card to BT16-092 Invincible Dragon-Insect Fusion.)
+
+card: BT16-091
+name: "Beastly Storm Dance of Affection"
+kind: option
+color: [red, yellow]
+cost: 3
+
+effects:
+  - text: "[Main] You may play 1 [Aquilamon] or [Gatomon] from your hand without paying the cost. Then, 2 of your Digimon may DNA digivolve into a Digimon card in your hand. The Digimon this effect DNA digivolved may gain ＜Security A. +1＞ for the turn and attack a player."
+    when: main_from_hand
+    summary: "[Main] May play [Aquilamon]/[Gatomon] free; then 2 Digimon may DNA digivolve, and that Digimon may gain <Security A. +1> for the turn and attack a player"
+    process:
+      - select_hand:
+          of: you
+          bind_as: played_mon
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_is: Aquilamon
+                  - name_is: Gatomon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Aquilamon] or [Gatomon] from your hand without paying the cost"
+      - if:
+          condition: { binding_present: played_mon }
+          then:
+            - play_from_hand_free: { of: you, hand_index: played_mon }
+      - optional:
+          - select_hand:
+              of: you
+              bind_as: dna_card
+              optional: true
+              filter:
+                all_of:
+                  - kind: digimon
+                  - dna_field_pair: { role: result }
+              prompt: "Select a Digimon card in your hand to DNA digivolve into"
+          - if:
+              condition: { binding_present: dna_card }
+              then:
+                - select_dna_pair:
+                    left_filter:
+                      all_of:
+                        - kind: digimon
+                        - of: you
+                        - dna_field_pair: { role: first, result: dna_card }
+                    right_filter:
+                      all_of:
+                        - kind: digimon
+                        - of: you
+                        - dna_field_pair: { role: second, result: dna_card, first: dna_src_a }
+                    bind_left_as: dna_src_a
+                    bind_right_as: dna_src_b
+                    prompt: "Select 2 of your Digimon to DNA digivolve"
+                    optional: true
+                - if:
+                    condition: { binding_present: dna_src_a }
+                    then:
+                      - effect_initiated_dna_digivolve:
+                          target_a: dna_src_a
+                          target_b: dna_src_b
+                          from_hand: dna_card
+                          cost: printed
+                          ignore_requirements: false
+                          bind_as: dna_result
+                      - if:
+                          condition: { binding_present: dna_result }
+                          then:
+                            - select_effect_choice:
+                                labels:
+                                  - "Gain <Security A. +1> for the turn and attack a player"
+                                  - "Decline"
+                                bind_as: attack_choice
+                                prompt: "Give the DNA digivolved Digimon <Security A. +1> for the turn and attack a player?"
+                            - if:
+                                condition: { equals: [attack_choice, 0] }
+                                then:
+                                  - grant_keyword:
+                                      target: dna_result
+                                      keyword: SecurityAttackPlus
+                                      value: 1
+                                      expiry: end_of_turn
+                                  - may_attack_now:
+                                      optional: false
+                                      attacker: dna_result
+                                      targets: player
+
+  - text: "[Security] You may play 1 [Hawkmon] or [Salamon] from your hand or trash without paying the cost. Then, add this card to the hand."
+    scope: inherited
+    when: on_security
+    summary: "[Security] May play [Hawkmon]/[Salamon] from hand or trash free, then add this card to hand"
+    process:
+      - select_zone_cards:
+          zones: [hand, trash]
+          min: 0
+          max: 1
+          bind_as: sec_mon
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_is: Hawkmon
+                  - name_is: Salamon
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Hawkmon] or [Salamon] from your hand or trash without paying the cost"
+      - if:
+          condition: { binding_present: sec_mon }
+          then:
+            - play_cards_free: { cards: sec_mon }
+      - add_this_option_to_hand: {}

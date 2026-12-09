@@ -1,0 +1,49 @@
+# BT16-052 Hagurumon (X Antibody) — Digimon, Lv.3, Black, DP 2000, Cost 3.
+# Traits: Machine, X Antibody. Form: Rookie. Attribute: Virus.
+# Standard digivolve (authoritative Bandai DB bundle data/card_bundles/BT16-052.md):
+#   Black Lv.2 / cost 0.
+# Special digivolution condition:
+#   [Digivolve] [Hagurumon]: Cost 0.
+#
+# Printed text (official Bandai DB):
+#   [When Digivolving] You may play 1 [KoHagurumon] Token.
+#     (Digimon/Black/1000 DP/＜Blocker＞＜Decoy (Black)＞ [Your Turn] This
+#     Digimon can't attack.)
+#   Inherited Effect: ＜Blocker＞
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Black/BT16_052.cs
+
+card: BT16-052
+name: "Hagurumon (X Antibody)"
+kind: digimon
+level: 3
+color: [black]
+cost: 3
+dp: 2000
+traits: [Machine, X Antibody]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+  - kind: digivolve
+    from: { any_color: true, name_is: Hagurumon }
+    cost: 0
+
+effects:
+  - text: "[When Digivolving] You may play 1 [KoHagurumon] Token. (Digimon/Black/1000 DP/＜Blocker＞＜Decoy (Black)＞ [Your Turn] This Digimon can't attack.)"
+    when: when_digivolving
+    optional: true
+    summary: "[When Digivolving] You may play 1 [KoHagurumon] Token"
+    process:
+      - play_token:
+          controller: you
+          token_name: kohagurumon
+
+  - text: "＜Blocker＞ (At blocker timing, by suspending this Digimon, it becomes the attack target.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "[Inherited] <Blocker>"

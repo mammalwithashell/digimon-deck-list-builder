@@ -1,0 +1,86 @@
+# EX11-030 ForgeBeemon — Digimon, Lv.4, Green/Black, DP 4000, Cost 4.
+# Traits: Cyborg, X Antibody, Royal Base, LIBERATOR + (Rule) Trait: Insectoid.
+# Form: Champion. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-030.md;
+# DCGO EX11_030.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.3 / Cost 3 OR Black Lv.3 / Cost 3.
+#   Alt digivolve: [Digivolve] Lv.3 w/[Royal Base] trait: Cost 2.
+#
+#   {Security} [Opponent's Turn] All of your [Royal Base] trait Digimon gain
+#   <Reboot>.
+#   [On Play] [When Digivolving] Add your top face-down security card to the
+#   hand. Then, you may place 1 [Royal Base] trait Digimon card from your hand
+#   face up as the bottom security card.
+#   (Rule) Trait: Has [Insectoid] Type.
+#
+#   Inherited Effect: [All Turns] This Digimon gets +1000 DP.
+
+card: EX11-030
+name: ForgeBeemon
+kind: digimon
+level: 4
+color: [green, black]
+cost: 4
+dp: 4000
+traits: [Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid]
+attribute: Virus
+form: Champion
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 3, trait_has: Royal Base }
+    cost: 2
+
+effects:
+  - kind: aura
+    scope: security
+    active_when: { opponents_turn: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: Royal Base
+    grant_keyword: { keyword: Reboot }
+    summary: "{Security}[Opponent's Turn] All of your [Royal Base] trait Digimon gain <Reboot>"
+
+  - text: "[On Play] [When Digivolving] Add your top face-down security card to the hand. Then, you may place 1 [Royal Base] trait Digimon card from your hand face up as the bottom security card."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Add your top face-down security card to hand; may place 1 [Royal Base] Digimon from hand face up as bottom security"
+    process:
+      - add_top_face_down_security_to_hand: { of: you }
+      - if:
+          condition: { controller_can_add_security: true }
+          then:
+            - select_hand:
+                of: you
+                bind_as: royal_base_pick
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: Royal Base
+                prompt: "You may place 1 [Royal Base] trait Digimon card from your hand face up as the bottom security card"
+            - if:
+                condition: { binding_present: royal_base_pick }
+                then:
+                  - place_on_security:
+                      of: you
+                      source: { card: { binding: royal_base_pick, zone: hand } }
+                      position: bottom
+                      face_up: true
+
+  - text: "[All Turns] This Digimon gets +1000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { all_turns: true }
+    target: {}
+    dp_modifier: 1000
+    summary: "[Inherited][All Turns] This Digimon gets +1000 DP"

@@ -1,0 +1,62 @@
+# BT7-019 Strabimon — Digimon, Lv.3, Blue, DP 1000, Cost 3.
+# Traits: Beastkin. Form: Hybrid. Attribute: Variable.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-019.md):
+#   Standard circle: Blue Lv.2 / Cost 0
+#   [On Play] Reveal the top 4 cards of your deck. Add 1 card with [Hybrid] in
+#     its traits, [Susanoomon], or [Koji Minamoto] among them to your hand.
+#     Place the remaining cards at the bottom of your deck in any order.
+#   Inherited: [On Deletion] You may play 1 [Koji Minamoto] from your hand
+#     without paying its memory cost.
+
+card: BT7-019
+name: Strabimon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+form: Hybrid
+attribute: Variable
+traits: [Beastkin]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 4 cards of your deck. Add 1 card with [Hybrid] in its traits, [Susanoomon], or [Koji Minamoto] among them to your hand. Place the remaining cards at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal 4; add 1 [Hybrid], [Susanoomon], or [Koji Minamoto] to hand; return rest to bottom of deck"
+    process:
+      - reveal_top_deck: { of: you, count: 4, bind_as: revealed }
+      - select_reveal:
+          of: you
+          bind_as: pick
+          optional: false
+          filter:
+            any_of:
+              - trait_has: Hybrid
+              - name_is: Susanoomon
+              - name_is: Koji Minamoto
+          prompt: "Add 1 card with [Hybrid] in its traits, [Susanoomon], or [Koji Minamoto] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[On Deletion] You may play 1 [Koji Minamoto] from your hand without paying its memory cost."
+    scope: inherited
+    when: on_deletion
+    optional: true
+    summary: "[Inherited][On Deletion] You may play 1 [Koji Minamoto] from your hand without paying its memory cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: koji
+          optional: true
+          filter:
+            all_of:
+              - name_is: Koji Minamoto
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Koji Minamoto] from your hand without paying its memory cost"
+      - play_from_hand_free: { of: you, hand_index: koji }

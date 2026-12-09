@@ -1,0 +1,60 @@
+# BT12-110 Seventh Full Cluster — Option, Purple, Cost 7.
+# Traits: Seven Great Demon Lords.
+#
+# Printed text (official Bandai DB — data/card_official.json):
+#   [Trash][Your Turn] When one of your Digimon digivolves into [Beelzemon (X
+#   Antibody)], by returning this card to the bottom of your deck, delete 1 of
+#   your opponent's Digimon with the lowest level.
+#   [Main] Delete 1 of your opponent's Digimon with the lowest level.
+#   Security Effect:
+#   [Security] Activate this card's [Main] effect.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT12/Purple/BT12_110.cs
+
+card: BT12-110
+name: "Seventh Full Cluster"
+kind: option
+color: [purple]
+cost: 7
+traits: [Seven Great Demon Lords]
+
+effects:
+  - text: "[Trash] [Your Turn] When one of your Digimon digivolves into [Beelzemon (X Antibody)], by returning this card to the bottom of your deck, delete 1 of your opponent's Digimon with the lowest level."
+    scope: trash
+    when: on_digivolve
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_card_name_is: "Beelzemon (X Antibody)"
+    summary: "[Trash][Your Turn] When your Digimon digivolves into [Beelzemon (X Antibody)], by returning this card to deck bottom, delete 1 of opponent's lowest-level Digimon"
+    process:
+      - return_self_from_trash_to_deck: { position: bottom }
+      - if:
+          condition: { effect_returned_any_card: true }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_matches_aggregate: { selector: lowest_level, of: opponent }
+                prompt: "Delete 1 of your opponent's Digimon with the lowest level"
+            - delete_permanent: { target: victim }
+
+  - text: "[Main] Delete 1 of your opponent's Digimon with the lowest level."
+    when: [main_from_hand, on_security]
+    summary: "[Main][Security] Delete 1 of your opponent's Digimon with the lowest level"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate: { selector: lowest_level, of: opponent }
+          prompt: "Delete 1 of your opponent's Digimon with the lowest level"
+      - delete_permanent: { target: victim }

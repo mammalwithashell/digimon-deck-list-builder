@@ -95,7 +95,23 @@ pub fn lower_with_raw_and_slot(
     effect_slot: Option<u8>,
 ) -> Option<Effect> {
     let timing = lookup_replacement_trigger(trigger)?;
-    let label = format!("Replacement: {trigger}");
+    let is_decode_replacement = timing == EffectTiming::WhenWouldLeaveBattleArea
+        && active_when.is_some_and(|pred| {
+            pred.none_of.iter().any(|p| {
+                matches!(
+                    p.replacement_cause,
+                    Some(digimon_dsl::compiled::CompiledReplacementCause::Battle)
+                )
+            })
+        })
+        && process
+            .iter()
+            .any(|s| matches!(s, CompiledStep::PlayFromMaterials { .. }));
+    let label = if is_decode_replacement {
+        format!("Replacement: Decode ({trigger})")
+    } else {
+        format!("Replacement: {trigger}")
+    };
     let mut steps = process.to_vec();
     for (index, pair) in process.windows(2).enumerate() {
         if let [CompiledStep::Suspend { target }, CompiledStep::CancelReplacement] = pair {
@@ -141,6 +157,10 @@ pub fn lower_with_raw_and_slot(
     if matches!(scope, CompiledScope::Linked) {
         builder = builder.linked();
     }
+    if matches!(scope, CompiledScope::Security) {
+        builder = builder.security_zone();
+    }
+    let is_security_scope = matches!(scope, CompiledScope::Security);
     if optional {
         builder = builder.optional();
     }
@@ -180,7 +200,11 @@ pub fn lower_with_raw_and_slot(
         })
     );
     builder = builder.replacement_condition(move |ctx, subject| {
-        source_permanent_is_still_active(ctx)
+        (if is_security_scope {
+            source_security_card_is_still_face_up(ctx)
+        } else {
+            source_permanent_is_still_active(ctx)
+        })
             && (!requires_ready_delay || source_delay_is_ready(ctx))
             && (!opens_with_delay_cost || !source_delay_placed_this_turn(ctx))
             && (can_match_cross_permanent_subject || replacement_subject_is_source(ctx, *subject))
@@ -617,6 +641,22 @@ fn required_selection_step_has_candidate(
             super::step::permanent_mutations::selection_pays_suspend(bind_as.as_deref(), then, tail)),
         CompiledStep::SelectHand { of, filter, .. } => {
             has_matching_card_in_zone(ctx, *of, CompiledZone::Hand, filter, bindings)
+        }
+        CompiledStep::FlipTopFaceUpSecurityFaceDownAndCancelReplacement { of } => {
+            let player = resolve_player_ref(ctx, *of);
+            let p = ctx.game.player(player);
+            p.security
+                .iter()
+                .any(|c| p.face_up_security.contains(&c.card_index))
+        }
+        CompiledStep::TrashSelfFromSecurityAndCancelReplacement => {
+            source_security_card_is_still_face_up(ctx)
+        }
+        CompiledStep::TrashBreedingSelfAndCancelReplacement => {
+            ctx.game.player(ctx.player).breeding_area.is_some()
+        }
+        CompiledStep::MoveBreedingSelfAndCancelAllMatchingLeaves { .. } => {
+            ctx.game.can_move_from_breeding_by_effect(ctx.player)
         }
         CompiledStep::SelectTrash { of, filter, .. } => {
             has_matching_card_in_zone(ctx, *of, CompiledZone::Trash, filter, bindings)
@@ -1260,6 +1300,13 @@ fn predicate_subject_from_replacement_subject(subject: ReplacementSubject) -> Pr
     }
 }
 
+fn source_security_card_is_still_face_up(ctx: &EffectReadContext<'_>) -> bool {
+    let p = ctx.game.player(ctx.player);
+    p.security
+        .iter()
+        .any(|c| c.handle() == ctx.source_card && p.face_up_security.contains(&c.card_index))
+}
+
 fn source_permanent_is_still_active(ctx: &EffectReadContext<'_>) -> bool {
     let Some(handle) = ctx.source_permanent else {
         return false;
@@ -1525,6 +1572,7 @@ impl DelayHandDigivolveFlow {
             cost,
             ignore_requirements,
             ignore_level: false,
+            source_treated_as: None,
         }, CompiledStep::CancelReplacement] = process
         else {
             return None;
@@ -3236,8 +3284,8 @@ impl serde::ser::SerializeMap for &mut PaidPreventionProbe {
 macro_rules! structure {($trait:ident)=>{impl serde::ser::$trait for &mut PaidPreventionProbe {
  type Ok=();type Error=serde_json::Error;
  fn serialize_field<T:serde::Serialize+?Sized>(&mut self,_k:&'static str,v:&T)->Result<(),Self::Error>{
-  if (_k=="filter" && self.struct_names.last()==Some(&"SuspendAndCancelAllMatchingLeaves"))
-      || (_k=="all_matching" && self.struct_names.last()==Some(&"TrashTopSecurityAndCancelReplacement")) {
+  if (_k=="filter" && matches!(self.struct_names.last(), Some(&"SuspendAndCancelAllMatchingLeaves" | &"CancelAllMatchingLeaves" | &"MoveBreedingSelfAndCancelAllMatchingLeaves")))
+      || (_k=="all_matching" && matches!(self.struct_names.last(), Some(&"TrashTopSecurityAndCancelReplacement" | &"PlacePermanentBottomSecurityAndCancelReplacement"))) {
       let value=serde_json::to_value(v)?;
       if !value.is_null() {
           let filter:CompiledPredicate=serde_json::from_value(value)?;

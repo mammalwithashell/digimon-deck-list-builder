@@ -59,7 +59,7 @@ effects:
       - refire_effect:
           source: source
           timing: when_digivolving
-          optional: true
+          optional: false
 
   - kind: aura
     active_when: { all_turns: true }

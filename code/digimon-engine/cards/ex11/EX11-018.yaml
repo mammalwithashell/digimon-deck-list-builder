@@ -60,7 +60,8 @@ effects:
   - kind: grant_keyword
     keyword: Evade
 
-  - kind: replacement
+  - text: "＜Decode (Lv.5 or lower w/[Aqua]/[Sea Animal] in any trait)＞"
+    kind: replacement
     trigger: when_would_leave_battle_area
     optional: true
     active_when:

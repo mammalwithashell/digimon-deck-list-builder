@@ -50,6 +50,10 @@ impl<'a> EffectContext<'a> {
             .remember_belief_public_hand_departure(self.player, hand_index);
         let card = self.game.player_mut(self.player).hand.remove(hand_index);
         self.game.digivolve_permanent_in_place(target, card);
+        // §8-1-3-3: the digivolution bonus draw belongs to the digivolution
+        // procedure itself (even inside an immediate replacement such as
+        // BT17-097 Return to the Primogenitor's <Delay>).
+        let _ = self.game.draw_one_for_player(self.player);
 
         // This digivolution is the processing of an immediate replacement
         // inside the effect or rule process that tried to delete the Digimon
@@ -285,6 +289,25 @@ impl<'a> EffectContext<'a> {
                 source,
                 target,
                 cost_delta,
+                PlaySource::ByEffect,
+            )
+    }
+
+    pub fn effect_initiated_digivolve_from_source_treated_as(
+        &mut self,
+        player: PlayerId,
+        source: crate::enums::CardSourceRef,
+        target: PermanentHandle,
+        cost_delta: crate::enums::CostDelta,
+        profile: &str,
+    ) -> bool {
+        self.game
+            .effect_initiated_digivolve_from_source_treated_as(
+                player,
+                source,
+                target,
+                cost_delta,
+                profile,
                 PlaySource::ByEffect,
             )
     }

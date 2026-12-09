@@ -54,9 +54,10 @@ cost: 2
 #
 # DSL modelling:
 #   - scope: inherited
-#   - when: on_security
-#   - optional: true  (DCGO canNoSelect: true at SelectTrashCardEffect — "you may")
-#   - select_trash (optional, filter: digimon + color_is: yellow + dp_lte: 2000)
+#   - when: on_security (mandatory at clause level per CR §16 / LM_029.cs:250
+#     `isOptional: false` — only the inner `select_trash` is optional)
+#   - select_trash (optional, filter: digimon + color_is: yellow + dp_lte: 2000
+#     + can_play_from_effect_without_cost: true)
 #   - play_from_trash_free
 #   - add_this_option_to_hand
 #
@@ -160,12 +161,12 @@ effects:
   # ─── Clause C: [Security] (Inherited) ──────────────────────────────────────
   # "You may play 1 yellow Digimon card with 2000 DP or less from your trash
   # without paying the cost. Then, add this card to the hand."
-  # optional: true — "you may" gates the trash play; the add-to-hand tail is
-  # mandatory and runs regardless (G-OPTIONAL-SELECTION-CONTINUE-TAIL closed).
+  # Mandatory at clause level (CR §16 / DCGO LM_029.cs:250 `isOptional: false`):
+  # only the trash play is optional (`select_trash { optional: true }`), and the
+  # add-to-hand tail always runs regardless.
   - text: "[Security] You may play 1 yellow Digimon card with 2000 DP or less from your trash without paying the cost. Then, add this card to the hand."
     scope: inherited
     when: on_security
-    optional: true
     summary: "[Security][Inherited] You may play 1 yellow Digimon (≤2000 DP) from trash free; then add this card to hand"
     process:
       # Step 1: optional trash selection — yellow Digimon with DP ≤ 2000.
@@ -179,6 +180,7 @@ effects:
               - kind: digimon
               - color_is: yellow
               - dp_lte: 2000
+              - can_play_from_effect_without_cost: true
           prompt: "You may play 1 yellow Digimon with 2000 DP or less from your trash without paying its cost"
       # Step 2: play the selected card from trash without paying the cost.
       - play_from_trash_free:

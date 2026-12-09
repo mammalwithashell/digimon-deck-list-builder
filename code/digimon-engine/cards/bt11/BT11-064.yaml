@@ -1,0 +1,253 @@
+# BT11-064 Greymon (X Antibody) — Digimon, Lv.4, Black/Red, DP 6000, Cost 5.
+# Traits: Dinosaur, X Antibody. Form: Champion. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-064.md):
+#   Black Lv.3 / cost 3; Red Lv.3 / cost 3.
+# Special digivolution condition: [Digivolve] 0 from [Greymon].
+#
+# Printed text (official):
+#   [Your Turn] When this Digimon would digivolve into a card with [Greymon] in
+#     its name, reduce the cost by 1 for each of that card's colors.
+# Inherited Effect:
+#   [All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would
+#     be deleted or returned to your hand or deck by an effect, by placing 1
+#     [X Antibody] from this Digimon's digivolution cards at the bottom of its
+#     owner's deck, prevent this Digimon from leaving play.
+#
+# Cost reduction note: Digimon TCG has exactly 7 distinct colors (Red, Blue,
+# Yellow, Green, Black, Purple, White). Summing 7 indicator cost_reduction
+# clauses gated by `self_color_count_gte: 1..=7` equals `distinct_color_count`
+# identically for every card in the game.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Black/BT11_064.cs
+
+card: BT11-064
+name: "Greymon (X Antibody)"
+kind: digimon
+level: 4
+color: [black, red]
+cost: 5
+dp: 6000
+traits: [Dinosaur, X Antibody]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: "Greymon" }
+    cost: 0
+
+effects:
+  - text: "[Your Turn] When this Digimon would digivolve into a card with [Greymon] in its name, reduce the cost by 1 for each of that card's colors."
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 1
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (1st color)"
+
+  - kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 2
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (2nd color)"
+
+  - kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 3
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (3rd color)"
+
+  - kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 4
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (4th color)"
+
+  - kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 5
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (5th color)"
+
+  - kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 6
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (6th color)"
+
+  - kind: cost_reduction
+    reduction_timing: before_pay_cost
+    active_when:
+      all_of:
+        - your_turn: true
+        - source_is_cost_target_permanent: true
+        - cost_target:
+            all_of:
+              - name_contains: "Greymon"
+              - self_color_count_gte: 7
+    amount: 1
+    summary: "[Your Turn] Digivolve into [Greymon]: -1 cost (7th color)"
+
+  - text: "[All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would be deleted or returned to your hand or deck by an effect, by placing 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck, prevent this Digimon from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - any_of:
+            - source_name_contains: "Greymon"
+            - source_name_contains: "Omnimon"
+        - self_source_count:
+            filter: { name_is: "X Antibody" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns] When this Greymon/Omnimon would be deleted by an effect, place 1 [X Antibody] source on deck bottom to prevent it"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: returned_x
+          min: 0
+          max: 1
+          filter: { name_is: "X Antibody" }
+          prompt: "Place 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_x
+              n: 1
+          then:
+            - return_selected_sources_to_deck:
+                source_refs: returned_x
+                position: bottom
+            - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would be deleted or returned to your hand or deck by an effect, by placing 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck, prevent this Digimon from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_returned_to_hand
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - any_of:
+            - source_name_contains: "Greymon"
+            - source_name_contains: "Omnimon"
+        - self_source_count:
+            filter: { name_is: "X Antibody" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns] When this Greymon/Omnimon would be returned to hand by an effect, place 1 [X Antibody] source on deck bottom to prevent it"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: returned_x
+          min: 0
+          max: 1
+          filter: { name_is: "X Antibody" }
+          prompt: "Place 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_x
+              n: 1
+          then:
+            - return_selected_sources_to_deck:
+                source_refs: returned_x
+                position: bottom
+            - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon with [Greymon] or [Omnimon] in its name would be deleted or returned to your hand or deck by an effect, by placing 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck, prevent this Digimon from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_returned_to_deck
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - any_of:
+            - source_name_contains: "Greymon"
+            - source_name_contains: "Omnimon"
+        - self_source_count:
+            filter: { name_is: "X Antibody" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns] When this Greymon/Omnimon would be returned to deck by an effect, place 1 [X Antibody] source on deck bottom to prevent it"
+    process:
+      - select_own_sources:
+          target: source
+          bind_as: returned_x
+          min: 0
+          max: 1
+          filter: { name_is: "X Antibody" }
+          prompt: "Place 1 [X Antibody] from this Digimon's digivolution cards at the bottom of its owner's deck"
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned_x
+              n: 1
+          then:
+            - return_selected_sources_to_deck:
+                source_refs: returned_x
+                position: bottom
+            - cancel_replacement: {}

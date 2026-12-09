@@ -1,0 +1,88 @@
+# BT11-074 BlackWarGreymon (X Antibody) — Digimon, Lv.6, Black/Red, DP 13000, Cost 13.
+# Traits: Dragonkin, X Antibody. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-074.md):
+#   Black Lv.5 / cost 5; Red Lv.5 / cost 5.
+# Special digivolution condition: [Digivolve] 2 from [BlackWarGreymon].
+#
+# Printed text (official):
+#   ＜Reboot＞
+#   [Opponent's Turn][Once Per Turn] When your opponent's Digimon with the
+#     highest DP attacks, you may switch the target of attack to this Digimon.
+#   [Opponent's Turn][Once Per Turn] When a Digimon becomes unsuspended, if this
+#     Digimon has [BlackWarGreymon] or [X Antibody] in its digivolution cards,
+#     you may delete 1 of your opponent's Digimon with the lowest play cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Black/BT11_074.cs
+
+card: BT11-074
+name: "BlackWarGreymon (X Antibody)"
+kind: digimon
+level: 6
+color: [black, red]
+cost: 13
+dp: 13000
+traits: [Dragonkin, X Antibody]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 5
+  - kind: digivolve
+    from: { any_color: true, name_is: "BlackWarGreymon" }
+    cost: 2
+
+effects:
+  - text: "＜Reboot＞"
+    kind: grant_keyword
+    keyword: Reboot
+    summary: "<Reboot>"
+
+  - text: "[Opponent's Turn][Once Per Turn] When your opponent's Digimon with the highest DP attacks, you may switch the target of attack to this Digimon."
+    when: on_opponent_attack
+    optional: true
+    once_per_turn: true
+    active_when: { opponents_turn: true }
+    trigger_if:
+      event_target_dp_eq:
+        aggregate:
+          selector: highest_dp
+          scope: opponent
+    summary: "[Opponent's Turn][Once Per Turn] When opponent's highest-DP Digimon attacks, you may switch the attack target to this Digimon"
+    process:
+      - redirect_attack_target:
+          optional: false
+          new_target: source
+
+  - text: "[Opponent's Turn][Once Per Turn] When a Digimon becomes unsuspended, if this Digimon has [BlackWarGreymon] or [X Antibody] in its digivolution cards, you may delete 1 of your opponent's Digimon with the lowest play cost."
+    when: on_unsuspend
+    optional: true
+    once_per_turn: true
+    active_when: { opponents_turn: true }
+    trigger_if: { event_target_kind: digimon }
+    condition:
+      all_of:
+        - self_source_count:
+            filter:
+              any_of:
+                - name_is: "BlackWarGreymon"
+                - name_is: "X Antibody"
+            op: gte
+            value: 1
+        - any_permanent:
+            of: opponent
+            zone: [battle_area]
+            kind: digimon
+    summary: "[Opponent's Turn][Once Per Turn] When a Digimon unsuspends, if [BlackWarGreymon]/[X Antibody] in sources, you may delete 1 opponent Digimon with lowest play cost"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          selector: lowest_play_cost
+          filter: { kind: digimon }
+          prompt: "Delete 1 of your opponent's Digimon with the lowest play cost"
+      - delete_permanent: { target: victim }

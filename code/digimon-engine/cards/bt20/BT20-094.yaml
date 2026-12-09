@@ -1,0 +1,101 @@
+# BT20-094 Emperor Dragon of Calamity — Option, Red/Purple, Cost 3.
+#
+# Printed text (data/cards.json; DCGO BT20_094.cs cross-checked):
+#   [Main] You may play 1 [Free] trait Digimon card from your trash with the
+#   play cost reduced by 5. Then, place this card in the battle area.
+#   [All Turns] When your opponent's security stack is removed from, <Delay>
+#   ・You may play 1 [Imperialdramon: Dragon Mode] from any of your
+#   [Imperialdramon: Fighter Mode]'s digivolution cards without paying the cost.
+#   [Security] You may play 1 level 3 Digimon card with the [Free] trait from
+#   your hand or trash without paying the cost. Then, add this card to the hand.
+
+card: BT20-094
+name: Emperor Dragon of Calamity
+kind: option
+color: [red, purple]
+cost: 3
+
+effects:
+  - text: "[Main] You may play 1 [Free] trait Digimon card from your trash with the play cost reduced by 5. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] You may play 1 [Free] trait Digimon card from trash with play cost reduced by 5; then place this card in the battle area"
+    process:
+      - select_trash:
+          of: you
+          bind_as: play_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Free
+              - can_play_from_effect_without_cost: true
+              - affordable_with_cost: { reduce: 5 }
+          prompt: "You may play 1 [Free] trait Digimon card from your trash with the play cost reduced by 5"
+      - if:
+          condition: { binding_present: play_pick }
+          then:
+            - play_from_trash:
+                of: you
+                hand_index: play_pick
+                cost_delta: { reduce: 5 }
+      - place_self_as_delay_option: {}
+
+  - text: "[All Turns] When your opponent's security stack is removed from, ＜Delay＞ ・You may play 1 [Imperialdramon: Dragon Mode] from any of your [Imperialdramon: Fighter Mode]'s digivolution cards without paying the cost."
+    kind: delay
+    trigger: on_opponent_security_removed
+    active_when: { all_turns: true }
+    summary: "[All Turns] When opponent's security is removed, <Delay> you may play 1 [Imperialdramon: Dragon Mode] from any of your [Imperialdramon: Fighter Mode]'s digivolution cards free"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Imperialdramon: Fighter Mode"
+              - source_count:
+                  filter:
+                    all_of:
+                      - name_is: "Imperialdramon: Dragon Mode"
+                      - can_play_from_effect_without_cost: true
+                  at_least: 1
+          prompt: "Choose 1 of your [Imperialdramon: Fighter Mode] to play [Imperialdramon: Dragon Mode] from its digivolution cards"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - select_material:
+                optional: true
+                of_permanent: host
+                bind_as: dragon
+                filter:
+                  all_of:
+                    - name_is: "Imperialdramon: Dragon Mode"
+                    - can_play_from_effect_without_cost: true
+                prompt: "Choose 1 [Imperialdramon: Dragon Mode] digivolution card to play without paying the cost"
+            - if:
+                condition: { binding_present: dragon }
+                then:
+                  - play_from_materials:
+                      target: host
+                      source_index: dragon
+                      cost_delta: free
+
+  - text: "[Security] You may play 1 level 3 Digimon card with the [Free] trait from your hand or trash without paying the cost. Then, add this card to the hand."
+    when: on_security
+    summary: "[Security] You may play 1 level 3 [Free] trait Digimon card from your hand or trash free; then add this card to hand"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: true
+          bind_as: picked
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - trait_has: Free
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 3 Digimon card with the [Free] trait from your hand or trash without paying the cost"
+      - play_union_bound_free:
+          binding: picked
+      - add_this_option_to_hand: {}

@@ -78,6 +78,7 @@ fn delay_clause() -> CompiledClause {
             of: digimon_dsl::compiled::CompiledPlayerRef::You,
             count: 1,
         }],
+        main_places_in_battle_area: false,
         summary: None,
         summary_key: None,
     })

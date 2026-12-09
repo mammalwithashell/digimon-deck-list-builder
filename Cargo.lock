@@ -22,6 +22,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "digimon-engine",
+ "flate2",
  "serde",
  "serde_json",
 ]

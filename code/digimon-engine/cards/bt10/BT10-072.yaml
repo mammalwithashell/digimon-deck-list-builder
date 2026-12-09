@@ -1,0 +1,70 @@
+card: BT10-072
+name: Soundbirdmon
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 1000
+traits: [Avian]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "[When Attacking] By placing 1 purple Digimon card from your hand under one of your Tamers, ＜Draw 1＞. (Draw 1 card from your deck.)"
+    when: when_attacking
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              color_is: purple
+            n: 1
+    summary: "[When Attacking] By placing 1 purple Digimon card from your hand under one of your Tamers, Draw 1"
+    process:
+      - select_hand:
+          of: you
+          bind_as: tucked_card
+          optional: true
+          cost: true
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: purple
+          prompt: "Place 1 purple Digimon card from your hand under one of your Tamers"
+      - select_own_permanent:
+          bind_as: target_tamer
+          optional: true
+          filter: { kind: tamer }
+          prompt: "Choose one of your Tamers to place the card under"
+      - place_selected_card_under_tamer:
+          card: tucked_card
+          tamer: target_tamer
+      - draw: { of: you, count: 1 }
+
+  - text: "[On Deletion] ＜Save＞ (You may place this card under one of your Tamers.)"
+    kind: grant_keyword
+    keyword: Save
+    summary: "[On Deletion] <Save>"
+
+  - text: "[Opponent's Turn] When an effect trashes this digivolution card, gain 1 memory."
+    scope: inherited
+    when: on_digivolution_card_trashed
+    active_when: { opponents_turn: true }
+    condition:
+      trashed_source_card_id_is: BT10-072
+    trigger_if:
+      event_target_owner: you
+    summary: "Inherited [Opponent's Turn] When an effect trashes this digivolution card, gain 1 memory"
+    process:
+      - gain_memory: 1

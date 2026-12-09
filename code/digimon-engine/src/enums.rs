@@ -292,6 +292,10 @@ pub enum EffectTiming {
     OnAddToHand,
     OnReveal,
     OnPlaceSecurity,
+    /// Fires when a player's face-up security count increases (face-up placement
+    /// or flipping a face-down security card face up). Scans both players' battle
+    /// areas with `affected_player` set to the security owner (EX11-004).
+    OnFaceUpSecurityIncreased,
     /// Fires when an attack declaration's target changes mid-combat (e.g.
     /// Blocker redirect). Observer timing for effects that react to the
     /// new target.
@@ -540,6 +544,9 @@ pub enum DelayTrigger {
     /// (`compute_delay_trash_turn` yields `turn_count + 1`, which is also the
     /// first window after the placing turn).
     EndOfAllTurns,
+    /// Printed `[End of Opponent's Turn] <Delay>` (EX10-072): the window opens
+    /// at the end of the opponent's turns after the placing turn, optional (16-17-2).
+    EndOfOpponentsTurn,
     OnEvent(EffectTiming),
     /// The `<Delay>`'s activation window is NOT owned by the delay machinery.
     ///
@@ -1098,6 +1105,15 @@ pub enum ModifierType {
     /// attackers, non-Option Security effects, and security-removal timings
     /// are unaffected. Appended to preserve existing modifier IDs.
     DoesNotActivateOptionSecurityEffects,
+    /// Permanent-scoped: cards checked by this attacking Digimon do not
+    /// activate their [Security] effects (EX6-010 Durandamon).
+    DoesNotActivateSecurityEffects,
+    /// Player-scoped flood gate: players can't ignore digivolution
+    /// requirements (BT8-059 Kokuwamon).
+    CannotIgnoreDigivolutionRequirements,
+    /// Permanent-scoped: cannot leave the battle area other than by controller's
+    /// effects or deletion (EX6-044 BryweLudramon).
+    CannotLeaveBattleAreaExceptDeletion,
     /// Supplement to `CannotDigivolve` when the restriction also names Tamers.
     CannotDigivolveAsTamer,
 }

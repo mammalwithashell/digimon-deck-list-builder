@@ -1,0 +1,24 @@
+# Official Bandai DB (data/card_bundles/BT21-003.md) + DCGO BT21/Blue/BT21_003.cs.
+card: BT21-003
+name: Yokomon
+kind: digi_egg
+level: 2
+color: [blue]
+cost: 0
+traits: [Bulb, WG]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When any of your [WG] trait Digimon are played, ＜Draw 1＞."
+    scope: inherited
+    when: on_enter_field_anyone
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: WG
+    summary: "[Your Turn][OPT] When any of your [WG] trait Digimon are played, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

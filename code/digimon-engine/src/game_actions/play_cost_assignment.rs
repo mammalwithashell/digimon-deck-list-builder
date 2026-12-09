@@ -229,9 +229,17 @@ impl Game {
         target: CostTargetContext,
         total: &mut PlayCostAdjustments,
     ) {
-        // Successful continuation settles this provisional credit. Failed
-        // completion removes it before this normal finalizer runs.
-        total.pending_reduction = None;
+        let aborted = std::mem::take(&mut self.dsl_clause_aborted);
+        if aborted {
+            if let Some(current) = total.pending_reduction.take() {
+                total.reduction -= current;
+            }
+            self.pending_cost_reduction_amount_override = None;
+        } else {
+            // Successful continuation settles this provisional credit. Failed
+            // completion removes it before this normal finalizer runs.
+            total.pending_reduction = None;
+        }
         let Some(id) = total.pending_payment.take() else {
             return;
         };
@@ -243,7 +251,7 @@ impl Game {
             return;
         };
         let receipt = self.cost_payment_receipts.remove(index);
-        if receipt.completed {
+        if receipt.completed && !aborted {
             total.assigned_base = Some(receipt.assignment);
             if receipt.record_activation {
                 let mut key = receipt.key;

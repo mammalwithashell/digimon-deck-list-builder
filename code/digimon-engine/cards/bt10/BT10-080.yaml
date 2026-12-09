@@ -1,0 +1,118 @@
+# BT10-080 SkullBaluchimon — Digimon, Lv.5, Purple, DP 7000, Cost 7.
+# Traits: Undead, X Antibody. Form: Ultimate. Attribute: Data.
+# Standard digivolve (authoritative Bandai DB bundle data/card_bundles/BT10-080.md):
+#   Purple Lv.4 / cost 3.
+#
+# Printed text (official Bandai DB):
+#   When one of your effects trashes this card in your hand, if it's your turn,
+#     1 of your Digimon may digivolve into 1 purple Digimon card with [Undead]
+#     or [Dark Animal] in its traits from your trash for its digivolution cost.
+#   [When Digivolving] If digivolving from the trash, this Digimon gains
+#     "[On Deletion] Delete 1 of your opponent's Digimon." until the end of your
+#     opponent's turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT10/Purple/BT10_080.cs
+
+card: BT10-080
+name: SkullBaluchimon
+kind: digimon
+level: 5
+color: [purple]
+cost: 7
+dp: 7000
+traits: [Undead, X Antibody]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "When one of your effects trashes this card in your hand, if it's your turn, 1 of your Digimon may digivolve into 1 purple Digimon card with [Undead] or [Dark Animal] in its traits from your trash for its digivolution cost."
+    scope: trash
+    when: on_discard_hand
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if: { event_caused_by_own_effect: true }
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        has_digivolve_candidate:
+          of: you
+          zone: [trash]
+          cost: printed
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: purple
+              - any_of:
+                  - trait_has: Undead
+                  - trait_has: "Dark Animal"
+    summary: "When one of your effects trashes this card in your hand on your turn, 1 of your Digimon may digivolve into a purple [Undead]/[Dark Animal] Digimon card in your trash for its digivolution cost"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - zone: [battle_area]
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [trash]
+                  cost: printed
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - color_is: purple
+                      - any_of:
+                          - trait_has: Undead
+                          - trait_has: "Dark Animal"
+          prompt: "Select 1 of your Digimon to digivolve from your trash"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - select_trash:
+                of: you
+                optional: true
+                bind_as: evo_card
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - color_is: purple
+                    - any_of:
+                        - trait_has: Undead
+                        - trait_has: "Dark Animal"
+                    - can_digivolve_onto_with_cost:
+                        target: host
+                        cost: printed
+                prompt: "Digivolve into 1 purple [Undead] or [Dark Animal] Digimon card from your trash for its digivolution cost"
+            - if:
+                condition: { binding_present: evo_card }
+                then:
+                  - effect_initiated_digivolve:
+                      target: host
+                      source: evo_card
+                      cost: printed
+                      ignore_requirements: false
+
+  - text: '[When Digivolving] If digivolving from the trash, this Digimon gains "[On Deletion] Delete 1 of your opponent''s Digimon." until the end of your opponent''s turn.'
+    when: when_digivolving
+    condition: { digivolved_from_trash: true }
+    summary: "[When Digivolving] If digivolving from trash, this Digimon gains '[On Deletion] Delete 1 of your opponent's Digimon.' until the end of your opponent's turn"
+    process:
+      - grant_triggered_effect:
+          target: source
+          timing: on_deletion
+          expiry: end_of_opponents_turn
+          body:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter: { kind: digimon }
+                prompt: "Delete 1 of your opponent's Digimon"
+            - delete_permanent: { target: victim }

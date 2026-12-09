@@ -1,0 +1,107 @@
+# BT20-075 Loudmon — Digimon, Lv.5, Purple/Red, DP 8000, Cost 8.
+# Traits: Cyborg, LIBERATOR, Dark Dragon. Attribute: Virus.
+#
+# Printed text (data/cards.json; DCGO BT20_075.cs cross-checked):
+#   Evo box: Purple Lv.4 / cost 4; Red Lv.4 / cost 4.
+#   Alt evo: [Digivolve] Lv.4 w/[Dark Dragon]/[Evil Dragon] trait: Cost 3.
+#   [On Play] [When Digivolving] Trash 2 cards in your hand. Then, for the
+#   turn, 1 of your Digimon gains <Raid> and <Piercing> and gets +4000 DP.
+#   Inherited Effect:
+#   [Your Turn] While you have 4 or fewer cards in your hand, all of your
+#   Digimon with the [Dark Dragon] or [Evil Dragon] trait gain
+#   <Security A. +1>.
+
+card: BT20-075
+name: Loudmon
+kind: digimon
+level: 5
+color: [purple, red]
+cost: 8
+dp: 8000
+traits: [Cyborg, LIBERATOR, Dark Dragon]
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - any_of:
+            - trait_has: "Dark Dragon"
+            - trait_has: "Evil Dragon"
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] Trash 2 cards in your hand. Then, for the turn, 1 of your Digimon gains ＜Raid＞ and ＜Piercing＞ and gets +4000 DP."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Trash 2 cards in hand; then for the turn 1 of your Digimon gains <Raid>, <Piercing>, and +4000 DP"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard_1
+          optional: false
+          filter: {}
+          prompt: "Trash the 1st card from your hand"
+      - if:
+          condition: { binding_present: discard_1 }
+          then:
+            - trash_from_hand_by_index:
+                of: you
+                hand_index: discard_1
+      - select_hand:
+          of: you
+          bind_as: discard_2
+          optional: false
+          filter: {}
+          prompt: "Trash the 2nd card from your hand"
+      - if:
+          condition: { binding_present: discard_2 }
+          then:
+            - trash_from_hand_by_index:
+                of: you
+                hand_index: discard_2
+      - select_own_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gains <Raid>, <Piercing>, and +4000 DP for the turn"
+      - if:
+          condition: { binding_present: target }
+          then:
+            - grant_keyword:
+                target: target
+                keyword: Raid
+                expiry: end_of_turn
+            - grant_keyword:
+                target: target
+                keyword: Piercing
+                expiry: end_of_turn
+            - add_dp_modifier:
+                target: target
+                value: 4000
+                expiry: end_of_turn
+
+  - text: "[Your Turn] While you have 4 or fewer cards in your hand, all of your Digimon with the [Dark Dragon] or [Evil Dragon] trait gain ＜Security A. +1＞."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - count_lte:
+            filter: { of: you, zone: [hand] }
+            n: 4
+    target:
+      of: you
+      kind: digimon
+      any_of:
+        - trait_has: "Dark Dragon"
+        - trait_has: "Evil Dragon"
+    security_attack: 1
+    summary: "[Inherited][Your Turn] While you have 4 or fewer cards in hand, your [Dark Dragon]/[Evil Dragon] Digimon gain <Security A. +1>"

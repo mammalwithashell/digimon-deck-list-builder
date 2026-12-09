@@ -1,0 +1,68 @@
+# BT19-082 Yao Qinglan — Tamer, Blue, Cost 4.
+# Traits: LIBERATOR.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT19-082.md):
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [Your Turn] When one of your Digimon with [Aqua] or [Sea Animal] in any of
+#   its traits attacks, by suspending this Tamer, you may place 1 level 5 or
+#   lower Digimon card with [Aqua] or [Sea Animal] in any of its traits from
+#   your hand as its bottom digivolution card.
+# Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Blue/BT19_082.cs
+
+card: BT19-082
+name: "Yao Qinglan"
+kind: tamer
+color: [blue]
+cost: 4
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[Your Turn] When one of your Digimon with [Aqua] or [Sea Animal] in any of its traits attacks, by suspending this Tamer, you may place 1 level 5 or lower Digimon card with [Aqua] or [Sea Animal] in any of its traits from your hand as its bottom digivolution card."
+    when: on_ally_attack
+    active_when: { your_turn: true }
+    optional: true
+    condition: { source_is_unsuspended: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - any_of:
+            - event_target_trait_contains: "Aqua"
+            - event_target_trait_contains: "Sea Animal"
+    summary: "[Your Turn] When your [Aqua]/[Sea Animal] Digimon attacks, suspend this Tamer to optionally tuck a Lv.5 or lower [Aqua]/[Sea Animal] Digimon from hand as its bottom source"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_hand:
+          of: you
+          bind_as: tuck_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 5
+              - any_of:
+                  - trait_contains: "Aqua"
+                  - trait_contains: "Sea Animal"
+          prompt: "You may place 1 level 5 or lower Digimon card with [Aqua] or [Sea Animal] in any of its traits from your hand as the attacking Digimon's bottom digivolution card"
+      - if:
+          condition: { binding_present: tuck_card }
+          then:
+            - place_as_bottom_source:
+                source: tuck_card
+                target: event_target
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

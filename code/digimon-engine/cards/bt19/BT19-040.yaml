@@ -1,0 +1,63 @@
+# BT19-040 Sakuyamon — Digimon, Lv.6, Yellow, DP 11000, Cost 11.
+# Traits: Shaman. Form: Mega. Attribute: Data.
+# Standard digivolve: Yellow Lv.5 / Cost 3.
+# Special digivolve: [Digivolve] [Sakuyamon: Maid Mode]: Cost 1.
+#
+# Printed text (official Bandai DB — data/card_bundles/BT19-040.md):
+#   [When Digivolving] ＜Draw 2＞. Then, you may use 1 single-color Option card
+#   with a use cost of 5 or less from your hand without paying the cost.
+#   [Your Turn] [Once Per Turn] When you use Option cards with a use cost of 2
+#   or more, play 1 [Pipe Fox] Token. (Digimon/yellow/6000 DP/＜Blocker＞)
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Yellow/BT19_040.cs
+
+card: BT19-040
+name: Sakuyamon
+kind: digimon
+level: 6
+color: [yellow]
+cost: 11
+dp: 11000
+traits: [Shaman]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from: { name_is: "Sakuyamon: Maid Mode" }
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] ＜Draw 2＞. Then, you may use 1 single-color Option card with a use cost of 5 or less from your hand without paying the cost."
+    when: when_digivolving
+    summary: "[When Digivolving] Draw 2; then you may use 1 single-color Option with use cost 5 or less from hand free"
+    process:
+      - draw: { of: you, count: 2 }
+      - use_option_from_hand:
+          of: you
+          optional: true
+          filter:
+            all_of:
+              - kind: option
+              - self_color_count_gte: 1
+              - self_color_count_lte: 1
+              - play_or_use_cost_lte: 5
+          prompt: "You may use 1 single-color Option card with a use cost of 5 or less from your hand without paying the cost"
+
+  - text: "[Your Turn] [Once Per Turn] When you use Option cards with a use cost of 2 or more, play 1 [Pipe Fox] Token. (Digimon/yellow/6000 DP/＜Blocker＞)"
+    when: on_use_option
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: option
+        - event_card_use_cost_gte: 2
+    summary: "[Your Turn][OPT] When you use an Option with use cost 2+, play 1 [Pipe Fox] Token"
+    process:
+      - play_token:
+          controller: you
+          token_name: pipe_fox

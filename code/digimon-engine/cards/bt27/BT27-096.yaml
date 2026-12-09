@@ -24,11 +24,20 @@ effects:
     summary: "[All Turns] When hands are trashed from, by suspending this Tamer, you may place the top 2 cards of your deck face down under this Tamer"
     process:
       - activation_cost: { suspend_self: true }
-      - place_deck_top_under:
-          of: you
-          count: 2
-          target: source
-          face_down: true
+      - select_effect_choice:
+          bind_as: place_choice
+          labels:
+            - "Place the top 2 cards of your deck face down under this Tamer"
+            - "Do not place"
+          prompt: "You may place the top 2 cards of your deck face down under this Tamer"
+      - if:
+          condition: { equals: [place_choice, 0] }
+          then:
+            - place_deck_top_under:
+                of: you
+                count: 2
+                target: source
+                face_down: true
 
   - text: "[Main] [Once Per Turn] By trashing 5 bottom face-down cards from under any of your Tamers, you may use 1 Option card with [Ravemon] in its text from your trash without paying the cost."
     when: main_on_field

@@ -1,0 +1,119 @@
+# BT18-023 Lanamon — Digimon, Lv.4, Blue, DP 5000, Cost 5.
+# Form: Hybrid. Attribute: Variable. Traits: Fairy, Aquatic ((Rule) Trait: Has [Aquatic] Type).
+# Digivolve circles (official bundle + DCGO BT18_023.cs):
+#   Blue Lv.3: cost 2; Blue Tamer: cost 2; [Calmaramon]: cost 0.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-023.md):
+#   [On Play] [When Digivolving] Reveal the top 3 cards of your deck. Among
+#     them, add to the hand or place as any of your blue Digimon's bottom
+#     digivolution card 1 Digimon card with [Aqua] or [Sea Animal] in any of
+#     its traits. Return the rest to the bottom of the deck.
+#   (Rule) Trait: Has [Aquatic] Type.
+# Inherited Effect:
+#   [When Attacking] [Once Per Turn] You may return 1 level 3 Digimon to the hand.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Blue/BT18_023.cs
+
+card: BT18-023
+name: Lanamon
+kind: digimon
+level: 4
+color: [blue]
+cost: 5
+dp: 5000
+form: Hybrid
+attribute: Variable
+traits: [Fairy, Aquatic]
+
+alt_paths:
+  - kind: digivolve
+    from: { kind: digimon, level_eq: 3, color_is: blue }
+    cost: 2
+  - kind: digivolve
+    from: { kind: tamer, color_is: blue }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, name_is: "Calmaramon" }
+    cost: 0
+
+effects:
+  - text: "[On Play] [When Digivolving] Reveal the top 3 cards of your deck. Among them, add to the hand or place as any of your blue Digimon's bottom digivolution card 1 Digimon card with [Aqua] or [Sea Animal] in any of its traits. Return the rest to the bottom of the deck."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Reveal top 3; add to hand or place under a blue Digimon 1 Digimon with [Aqua]/[Sea Animal] in any trait; rest to deck bottom"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: aqua_picks
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - any_of:
+                      - trait_contains: "Aqua"
+                      - trait_contains: "Sea Animal"
+          prompt: "Choose 1 Digimon card with [Aqua] or [Sea Animal] in any of its traits"
+      - per_selected:
+          selection: aqua_picks
+          bind_as: chosen_card
+          body:
+            - if:
+                condition:
+                  any_permanent:
+                    of: you
+                    zone: [battle_area]
+                    all_of:
+                      - kind: digimon
+                      - none_of: [{ kind: token }]
+                      - color_is: blue
+                then:
+                  - select_effect_choice:
+                      bind_as: dest_choice
+                      labels: ["Add to hand", "Place as bottom digivolution card of 1 of your blue Digimon"]
+                      prompt: "Add to your hand or place as any of your blue Digimon's bottom digivolution card?"
+                  - if:
+                      condition: { equals: [dest_choice, 0] }
+                      then:
+                        - add_to_hand_from_reveal: { of: you, card: chosen_card }
+                      else:
+                        - select_own_permanent:
+                            optional: false
+                            bind_as: host_blue
+                            filter:
+                              all_of:
+                                - kind: digimon
+                                - none_of: [{ kind: token }]
+                                - color_is: blue
+                            prompt: "Choose 1 of your blue Digimon to place the card under"
+                        - place_as_bottom_source:
+                            source: chosen_card
+                            target: host_blue
+                else:
+                  - add_to_hand_from_reveal: { of: you, card: chosen_card }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[When Attacking] [Once Per Turn] You may return 1 level 3 Digimon to the hand."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition:
+      any_permanent:
+        of: any
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - level_eq: 3
+    summary: "Inherited [When Attacking][Once Per Turn] You may return 1 level 3 Digimon to the hand"
+    process:
+      - select_any_permanent:
+          optional: true
+          bind_as: target_lv3
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+          prompt: "You may return 1 level 3 Digimon to the hand"
+      - return_to_hand: { target: target_lv3 }

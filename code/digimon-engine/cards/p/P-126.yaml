@@ -1,0 +1,109 @@
+# P-126 Yolei Inoue — Tamer, Red, Cost 3.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-126.md):
+#   [Start of Your Main Phase] If you have a Digimon with the [Free] trait,
+#     gain 1 memory.
+#   [On Play] Activate 1 of the effects below:
+#     ・You may play 1 [Hawkmon] from your hand without paying the cost.
+#     ・1 of your Digimon may digivolve into [Aquilamon] in the hand without
+#       paying the cost.
+#   Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Red/P_126.cs
+
+card: P-126
+name: Yolei Inoue
+kind: tamer
+color: [red]
+cost: 3
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a Digimon with the [Free] trait, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        attribute_is: Free
+    summary: "[Start of Your Main Phase] If you have a Digimon with the [Free] trait, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[On Play] Activate 1 of the effects below: ・You may play 1 [Hawkmon] from your hand without paying the cost. ・1 of your Digimon may digivolve into [Aquilamon] in the hand without paying the cost."
+    when: on_play
+    summary: "[On Play] Choose: play 1 [Hawkmon] from hand free, or 1 own Digimon may digivolve into [Aquilamon] in hand free"
+    process:
+      - select_effect_choice:
+          labels:
+            - "You may play 1 [Hawkmon] from your hand without paying the cost"
+            - "1 of your Digimon may digivolve into [Aquilamon] in the hand without paying the cost"
+          bind_as: branch
+          prompt: "Activate 1 of the effects below"
+      - if:
+          condition: { equals: [branch, 0] }
+          then:
+            - select_hand:
+                of: you
+                bind_as: hawkmon
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: Hawkmon
+                    - can_play_from_effect_without_cost: true
+                prompt: "Play 1 [Hawkmon] from your hand without paying the cost"
+            - if:
+                condition: { binding_present: hawkmon }
+                then:
+                  - play_from_hand_free:
+                      of: you
+                      hand_index: hawkmon
+      - if:
+          condition: { equals: [branch, 1] }
+          then:
+            - select_own_permanent:
+                bind_as: evo_base
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - has_digivolve_candidate:
+                        of: you
+                        zone: [hand]
+                        filter:
+                          all_of:
+                            - kind: digimon
+                            - name_is: Aquilamon
+                        cost: free
+                prompt: "Select 1 of your Digimon to digivolve into [Aquilamon]"
+            - if:
+                condition: { binding_present: evo_base }
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: aquilamon
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_is: Aquilamon
+                          - can_digivolve_onto_with_cost:
+                              target: evo_base
+                              cost: free
+                      prompt: "Digivolve into [Aquilamon] in your hand without paying the cost"
+                  - if:
+                      condition: { binding_present: aquilamon }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: evo_base
+                            from_hand: aquilamon
+                            cost: free
+                            ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

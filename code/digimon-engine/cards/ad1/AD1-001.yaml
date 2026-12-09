@@ -94,12 +94,12 @@ effects:
     optional: true
     active_when: { all_turns: true }
     summary: "[All Turns] On Garurumon/Tai Kamiya play or digivolve, may free-digivolve self into a Greymon-named hand card"
-    condition:
-      any_of:
-        - event_card_name_contains: Garurumon
-        - event_card_name_contains: Tai Kamiya
     trigger_if:
-      event_target_owner: you
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_card_name_contains: Garurumon
+            - event_card_name_contains: Tai Kamiya
     process:
       - select_hand:
           of: you
@@ -109,12 +109,15 @@ effects:
             all_of:
               - kind: digimon
               - name_contains: "Greymon"
+              - can_digivolve_onto_with_cost: { target: source, cost: free }
           prompt: "Free-digivolve into a Greymon-named Digimon card"
-      - effect_initiated_digivolve:
-          target: source
-          from_hand: evo
-          cost: 0
-          ignore_requirements: true
+      - if:
+          condition: { binding_present: evo }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                from_hand: evo
+                cost: free
 
   # ─── Clause 3 — Inherited <Raid> ─────────────────────────────────────────────
   #

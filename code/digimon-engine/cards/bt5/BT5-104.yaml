@@ -1,0 +1,46 @@
+# BT5-104 Catastrophe Cannon — Option, Black, Cost 4.
+#
+# Printed text (official Bandai DB data/card_bundles/BT5-104.md):
+#   [Main] Trigger <De-Digivolve 2> on 1 of your opponent's Digimon. Then, if
+#     you have a [Diaboromon] in play, you may play 1 [Diaboromon] Token
+#     without paying its memory cost.
+#   Security Effect: [Security] Activate this card's [Main] effect.
+card: BT5-104
+name: "Catastrophe Cannon"
+kind: option
+color: [black]
+cost: 4
+
+effects:
+  - text: "[Main] Trigger ＜De-Digivolve 2＞ on 1 of your opponent's Digimon. Then, if you have a [Diaboromon] in play, you may play 1 [Diaboromon] Token without paying its memory cost."
+    when: [main_from_hand, on_security]
+    summary: "[Main][Security] <De-Digivolve 2> 1 opponent Digimon; then if you have [Diaboromon], may play 1 [Diaboromon] Token free"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Trigger <De-Digivolve 2> on 1 of your opponent's Digimon"
+      - de_digivolve:
+          target: victim
+          amount: 2
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              name_is: Diaboromon
+          then:
+            - select_effect_choice:
+                bind_as: play_token_choice
+                labels:
+                  - "Play 1 [Diaboromon] Token"
+                  - "Don't play a token"
+                prompt: "You may play 1 [Diaboromon] Token without paying its memory cost"
+            - if:
+                condition: { equals: [play_token_choice, 0] }
+                then:
+                  - play_token:
+                      controller: you
+                      token_name: diaboromon

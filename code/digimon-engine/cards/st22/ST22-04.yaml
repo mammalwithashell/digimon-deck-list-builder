@@ -1,0 +1,168 @@
+# ST22-04 Taomon — Digimon, Lv.5, Yellow, DP 7000, Cost 7.
+# Traits: Wizard. Form: Ultimate. Attribute: Data.
+# Standard digivolve: Yellow Lv.4 / Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST22-04.md):
+#   [On Play] [When Digivolving] Until your opponent's turn ends, 1 of their
+#   Digimon can't activate [When Digivolving] effects and gets -3000 DP.
+#   [When Attacking] [Once Per Turn] You may use 1 Option card with the
+#   [Onmyōjutsu] or [Plug-In] trait from your hand or under your Tamers without
+#   paying the cost.
+#   Inherited Effect:
+#   [End of Attack] [Once Per Turn] By trashing your top security card, 1 of
+#   your Digimon with [Sakuyamon] in its name unsuspends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Yellow/ST22_04.cs
+
+card: ST22-04
+name: Taomon
+kind: digimon
+level: 5
+color: [yellow]
+cost: 7
+dp: 7000
+traits: [Wizard]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] Until your opponent's turn ends, 1 of their Digimon can't activate [When Digivolving] effects and gets -3000 DP."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Until opponent's turn ends, 1 opp Digimon can't activate [When Digivolving] effects and gets -3000 DP"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon that can't activate [When Digivolving] effects and gets -3000 DP"
+      - add_modifier:
+          target: target
+          modifier: CannotActivateWhenDigivolvingEffects
+          value: 1
+          expiry: end_of_opponents_turn
+      - add_dp_modifier:
+          target: target
+          value: -3000
+          expiry: end_of_opponents_turn
+
+  - text: "[When Attacking] [Once Per Turn] You may use 1 Option card with the [Onmyōjutsu] or [Plug-In] trait from your hand or under your Tamers without paying the cost."
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    condition:
+      any_of:
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              all_of:
+                - kind: option
+                - any_of:
+                    - trait_has: "Onmyōjutsu"
+                    - trait_has: "Plug-In"
+                - can_play_or_use_from_effect: true
+            n: 1
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+            source_count:
+              at_least: 1
+              filter:
+                all_of:
+                  - kind: option
+                  - any_of:
+                      - trait_has: "Onmyōjutsu"
+                      - trait_has: "Plug-In"
+                  - can_play_or_use_from_effect: true
+    summary: "[When Attacking][Once Per Turn] You may use 1 [Onmyōjutsu]/[Plug-In] Option from your hand or under your Tamers without paying the cost"
+    process:
+      - select_effect_choice:
+          labels: ["From hand", "From under your Tamers"]
+          legal_when:
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - trait_has: "Onmyōjutsu"
+                        - trait_has: "Plug-In"
+                    - can_play_or_use_from_effect: true
+                n: 1
+            - any_permanent:
+                of: you
+                zone: [battle_area]
+                kind: tamer
+                source_count:
+                  at_least: 1
+                  filter:
+                    all_of:
+                      - kind: option
+                      - any_of:
+                          - trait_has: "Onmyōjutsu"
+                          - trait_has: "Plug-In"
+                      - can_play_or_use_from_effect: true
+          bind_as: origin
+          prompt: "From which area do you use an [Onmyōjutsu] or [Plug-In] Option card?"
+      - if:
+          condition: { equals: [origin, 0] }
+          then:
+            - use_option_from_hand:
+                of: you
+                optional: true
+                filter:
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - trait_has: "Onmyōjutsu"
+                        - trait_has: "Plug-In"
+                prompt: "Use 1 Option card with the [Onmyōjutsu] or [Plug-In] trait from your hand without paying the cost"
+      - if:
+          condition: { equals: [origin, 1] }
+          then:
+            - select_under_tamer_sources:
+                min: 0
+                max: 1
+                bind_as: tamer_opt
+                filter:
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - trait_has: "Onmyōjutsu"
+                        - trait_has: "Plug-In"
+                    - can_play_or_use_from_effect: true
+                prompt: "Use 1 Option card with the [Onmyōjutsu] or [Plug-In] trait from under your Tamers without paying the cost"
+            - use_option_from_sources:
+                of: you
+                card: tamer_opt
+
+  - text: "[End of Attack] [Once Per Turn] By trashing your top security card, 1 of your Digimon with [Sakuyamon] in its name unsuspends."
+    scope: inherited
+    when: end_of_attack
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    condition: { security_count_gte: 1 }
+    summary: "[Inherited][End of Attack][OPT] By trashing your top security card, unsuspend 1 of your [Sakuyamon] Digimon"
+    process:
+      - trash_top_security: { of: you, bind_count_as: paid_security }
+      - if:
+          condition: { equals: [paid_security, 1] }
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: sakuyamon
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_contains: Sakuyamon
+                prompt: "Unsuspend 1 of your Digimon with [Sakuyamon] in its name"
+            - unsuspend: { target: sakuyamon }

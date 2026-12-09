@@ -1,0 +1,88 @@
+# BT22-102 Sayo — Tamer, Purple/Blue, Cost 4.
+# Traits: Night Claw, CS.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-102.md):
+#   [Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory.
+#   [Your Turn] When one of your Digimon with 2 or more same-level cards in its
+#     stack attacks, by suspending this Tamer, digivolve it into a Digimon card
+#     with the [Night Claw], [Light Fang], [Galaxy] or [CS] trait in the trash
+#     with the digivolution cost reduced by 2.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT22/Purple/BT22_102.cs
+
+card: BT22-102
+name: Sayo
+kind: tamer
+color: [purple, blue]
+cost: 4
+traits: [Night Claw, CS]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Your Turn] When one of your Digimon with 2 or more same-level cards in its stack attacks, by suspending this Tamer, digivolve it into a Digimon card with the [Night Claw], [Light Fang], [Galaxy] or [CS] trait in the trash with the digivolution cost reduced by 2."
+    when: on_ally_attack
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_stack_same_level_count_gte: 2
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            is_source: true
+            can_change_orientation: true
+    summary: "[Your Turn] When one of your Digimon with 2+ same-level cards in its stack attacks, by suspending this Tamer, digivolve it into a [Night Claw]/[Light Fang]/[Galaxy]/[CS] Digimon in trash with digivolution cost -2"
+    process:
+      - suspend: { target: source }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              is_source: true
+              is_suspended: true
+          then:
+            - select_trash:
+                of: you
+                optional: true
+                bind_as: evo_card
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Night Claw"
+                        - trait_has: "Light Fang"
+                        - trait_has: "Galaxy"
+                        - trait_has: "CS"
+                    - can_digivolve_onto_with_cost:
+                        target: event_target
+                        cost: { reduce: 2 }
+                prompt: "Digivolve the attacking Digimon into a Digimon card with the [Night Claw], [Light Fang], [Galaxy] or [CS] trait in the trash with the digivolution cost reduced by 2"
+            - if:
+                condition: { binding_present: evo_card }
+                then:
+                  - effect_initiated_digivolve:
+                      target: event_target
+                      source: evo_card
+                      cost: { reduce: 2 }
+                      ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

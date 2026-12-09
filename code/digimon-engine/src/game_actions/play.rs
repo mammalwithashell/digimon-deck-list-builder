@@ -210,6 +210,16 @@ impl Game {
         trash_index: usize,
         source: PlaySource,
     ) -> Option<&'static str> {
+        self.trash_play_refusal_inner(player_id, trash_index, source, false)
+    }
+
+    pub(crate) fn trash_play_refusal_inner(
+        &self,
+        player_id: PlayerId,
+        trash_index: usize,
+        source: PlaySource,
+        bypass_trash_lock: bool,
+    ) -> Option<&'static str> {
         let player = self.player(player_id);
         let Some(card) = player.trash.get(trash_index) else {
             return Some("the card is no longer in the trash");
@@ -223,7 +233,9 @@ impl Game {
         } else {
             player_id
         };
-        if self.trash_play_lock_applies(controller, card.card_kind(&self.card_data)) {
+        if !bypass_trash_lock
+            && self.trash_play_lock_applies(controller, card.card_kind(&self.card_data))
+        {
             return Some("playing Digimon or Tamers from the trash is prohibited");
         }
         if player.battle_area.len() >= self.rules.field_slots as usize {
@@ -275,7 +287,29 @@ impl Game {
         source: PlaySource,
         suppress_on_play: bool,
     ) -> PlayFromHandCostResult {
-        if self.trash_play_refusal(player_id, trash_index, source).is_some() {
+        self.play_from_trash_with_cost_result_inner(
+            player_id,
+            trash_index,
+            cost_delta,
+            source,
+            suppress_on_play,
+            false,
+        )
+    }
+
+    pub(crate) fn play_from_trash_with_cost_result_inner(
+        &mut self,
+        player_id: PlayerId,
+        trash_index: usize,
+        cost_delta: crate::enums::CostDelta,
+        source: PlaySource,
+        suppress_on_play: bool,
+        bypass_trash_lock: bool,
+    ) -> PlayFromHandCostResult {
+        if self
+            .trash_play_refusal_inner(player_id, trash_index, source, bypass_trash_lock)
+            .is_some()
+        {
             return PlayFromHandCostResult::Failed;
         }
 
@@ -370,19 +404,15 @@ impl Game {
             .top_card()
             .handle();
 
-        // Judge-quiz Q28: the [On Play] suppression is itself an EFFECT of
-        // the suppressor on the played Digimon. When the suppressor's
-        // identity is recorded, a played permanent protected from that
-        // effect (Gankoomon X's "none of your Digimon are affected by your
-        // opponent's Digimon's effects") still fires its [On Play]. Tick
-        // first so continuous protections materialize on the new entrant.
+        // Tick declarative effects BEFORE checking [On Play] suppression or
+        // enqueueing [On Play] triggers so continuous protections (Q28
+        // Gankoomon X) and continuous [On Play] locks (EX8-029 Aegisdramon)
+        // materialize onto the newly played permanent first.
+        self.tick_declarative_effects();
         let suppressor = self.on_play_suppressor.take();
         let suppress_on_play = if suppress_on_play {
             match suppressor {
-                Some((sp, sk)) => {
-                    self.tick_declarative_effects();
-                    !self.permanent_is_unaffected_by_effect(entered, sp, sk)
-                }
+                Some((sp, sk)) => !self.permanent_is_unaffected_by_effect(entered, sp, sk),
                 // No recorded suppressor (raw-rust / legacy callers):
                 // preserve the unconditional skip.
                 None => true,

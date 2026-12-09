@@ -1,0 +1,116 @@
+# EX6-042 RaijiLudomon — Digimon, Lv.5, Black, Cost 7, 7000 DP.
+# Traits: Armor, Legend-Arms. Form: Ultimate. Attribute: Data.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-042.md):
+#   Digivolve: Black Lv.4 / cost 3; [Digivolve] Lv.4 w/[Legend-Arms] trait: Cost 3.
+#   {Hand} [Main] By paying 2 cost and placing this card as 1 of your
+#     [Legend-Arms] trait or 1 of your level 5 Digimon's bottom digivolution
+#     card, until the end of your opponent's turn, 1 of their Digimon gains
+#     "[Start of Your Main Phase] This Digimon attacks."
+#   [Your Turn] [Once Per Turn] When an effect adds to this Digimon's
+#     digivolution cards, it gains <Blocker> and <Reboot> until the end of
+#     your opponent's turn.
+#   Inherited: [All Turns] [Once Per Turn] When this Digimon would be deleted
+#     other than by one of your effects, by trashing 1 card with the
+#     [Legend-Arms] trait from this Digimon's digivolution cards, prevent
+#     that deletion.
+
+card: EX6-042
+name: RaijiLudomon
+kind: digimon
+level: 5
+color: [black]
+cost: 7
+dp: 7000
+traits: [Armor, Legend-Arms]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: "Legend-Arms" }
+    cost: 3
+
+effects:
+  - text: '{Hand} [Main] By paying 2 cost and placing this card as 1 of your [Legend-Arms] trait or 1 of your level 5 Digimon''s bottom digivolution card, until the end of your opponent''s turn, 1 of their Digimon gains "[Start of Your Main Phase] This Digimon attacks."'
+    when: main_from_hand
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - level_eq: 5
+              - trait_has: "Legend-Arms"
+    summary: "[Hand][Main] Pay 2 and place this card under a Lv.5 or [Legend-Arms] Digimon; give 1 opponent Digimon '[Start of Your Main Phase] This Digimon attacks.' until end of opponent's turn"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - level_eq: 5
+                  - trait_has: "Legend-Arms"
+          prompt: "Select 1 of your level 5 or [Legend-Arms] trait Digimon to place this card under"
+      - lose_memory: 2
+      - place_as_bottom_source:
+          source: self
+          target: host
+      - select_opponent_permanent:
+          optional: false
+          bind_as: taunt_target
+          filter: { kind: digimon }
+          prompt: "Select 1 of your opponent's Digimon to gain '[Start of Your Main Phase] This Digimon attacks.'"
+      - grant_triggered_effect:
+          target: taunt_target
+          timing: start_of_your_main_phase
+          expiry: end_of_opponents_turn
+          body:
+            - force_attack:
+                attacker: carrier
+                targets: any
+                prompt: "This Digimon attacks"
+
+  - text: "[Your Turn] [Once Per Turn] When an effect adds to this Digimon's digivolution cards, it gains ＜Blocker＞ and ＜Reboot＞ until the end of your opponent's turn."
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_host_permanent_is_source: true
+    summary: "[Your Turn][Once Per Turn] When an effect adds to this Digimon's digivolution cards, gain <Blocker> and <Reboot> until end of opponent's turn"
+    process:
+      - grant_keyword: { target: source, keyword: Blocker, expiry: end_of_opponents_turn }
+      - grant_keyword: { target: source, keyword: Reboot, expiry: end_of_opponents_turn }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon would be deleted other than by one of your effects, by trashing 1 card with the [Legend-Arms] trait from this Digimon's digivolution cards, prevent that deletion."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - none_of:
+            - replacement_cause: own_effect
+        - self_source_count:
+            filter: { trait_has: "Legend-Arms" }
+            op: gte
+            value: 1
+    summary: "Inherited [All Turns][Once Per Turn] Trash 1 [Legend-Arms] digivolution card to prevent deletion other than by your effects"
+    process:
+      - select_own_sources:
+          from: source
+          filter: { trait_has: "Legend-Arms" }
+          min: 1
+          max: 1
+          bind_as: legend_src
+          prompt: "Trash 1 [Legend-Arms] card from this Digimon's digivolution cards to prevent deletion"
+          then:
+            - trash_selected_sources_as_cost: { source_refs: legend_src }
+            - cancel_replacement: {}

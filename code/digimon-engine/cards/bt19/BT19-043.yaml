@@ -1,0 +1,109 @@
+# BT19-043 Lucemon (X Antibody) — Digimon, Lv.6, Yellow/Purple, DP 14000, Cost 14.
+# Traits: Demon Lord, X Antibody, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-043.md):
+#   Yellow Lv.5 / cost 6; Purple Lv.5 / cost 6.
+# Special digivolution condition:
+#   [Digivolve] Lv.5 or higher w/[Lucemon] in name: Cost 3.
+#
+# Printed text (official):
+#   [All Turns] [Once Per Turn] When this Digimon would leave the battle area,
+#   if a card with [Lucemon] in its name is in this Digimon's digivolution
+#   cards, by trashing both players' top security cards, it doesn't leave.
+#   [End of Your Turn] [Once Per Turn] Your opponent may trash their top
+#   security card. If this effect didn't trash, <Recovery +1 (Deck)> and delete
+#   1 of their Digimon or Tamers.
+#
+# Official Q&A: A "by doing X" condition can't be met if only some of the
+# required actions are performed (both players must have >= 1 security card and
+# both trashes must succeed).
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Yellow/BT19_043.cs
+
+card: BT19-043
+name: "Lucemon (X Antibody)"
+kind: digimon
+level: 6
+color: [yellow, purple]
+cost: 14
+dp: 14000
+traits: [Demon Lord, X Antibody, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 6
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 6
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_gte: 5
+        - name_contains: "Lucemon"
+    cost: 3
+
+effects:
+  - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area, if a card with [Lucemon] in its name is in this Digimon's digivolution cards, by trashing both players' top security cards, it doesn't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - is_source: true
+        - self_source_count:
+            filter: { name_contains: "Lucemon" }
+            op: gte
+            value: 1
+        - security_count_gte: 1
+        - opponent_security_count_gte: 1
+    summary: "[All Turns][Once Per Turn] When this Digimon with [Lucemon] in sources would leave, trash both top security so it doesn't leave"
+    process:
+      - trash_top_security: { of: you, count: 1, bind_count_as: own_trashed }
+      - trash_top_security: { of: opponent, count: 1, bind_count_as: opp_trashed }
+      - if:
+          condition:
+            all_of:
+              - equals: [own_trashed, 1]
+              - equals: [opp_trashed, 1]
+          then:
+            - cancel_replacement: {}
+
+  - text: "[End of Your Turn] [Once Per Turn] Your opponent may trash their top security card. If this effect didn't trash, ＜Recovery +1 ≪Deck≫＞ and delete 1 of their Digimon or Tamers."
+    when: end_of_your_turn
+    once_per_turn: true
+    summary: "[End of Your Turn][Once Per Turn] Opponent may trash top security; if not, Recovery +1 and delete 1 opponent Digimon or Tamer"
+    process:
+      - if:
+          condition: { opponent_security_count_gte: 1 }
+          then:
+            - as_selecting_player:
+                of: opponent
+                body:
+                  - select_effect_choice:
+                      bind_as: opp_choice
+                      labels: ["Trash top security card", "Do not trash"]
+                      prompt: "You may trash your top security card"
+                  - if:
+                      condition: { equals: [opp_choice, 0] }
+                      then:
+                        - trash_top_security: { of: opponent, count: 1, bind_count_as: opp_trashed }
+      - if:
+          condition:
+            any_of:
+              - binding_absent: opp_trashed
+              - equals: [opp_trashed, 0]
+          then:
+            - recover: { of: you, count: 1 }
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "Delete 1 of your opponent's Digimon or Tamers"
+            - delete_permanent: { target: victim }

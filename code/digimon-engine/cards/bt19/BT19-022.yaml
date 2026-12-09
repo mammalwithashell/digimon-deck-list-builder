@@ -1,0 +1,89 @@
+# BT19-022 MailBirdramon — Digimon, Lv.4, Blue/Black, DP 5000, Cost 5.
+# Traits: Machine, Blue Flare. Form: Champion. Attribute: Data.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-022.md):
+#   Blue Lv.3 / cost 3; Black Lv.3 / cost 3.
+#
+# Printed text (official):
+#   <Blocker>
+#   [On Deletion] You may place 1 Digimon card with the [Blue Flare] trait from
+#   your trash under any of your Tamers. Then, <Save>.
+# Inherited Effect:
+#   <Blocker>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Blue/BT19_022.cs
+
+card: BT19-022
+name: MailBirdramon
+kind: digimon
+level: 4
+color: [blue, black]
+cost: 5
+dp: 5000
+traits: [Machine, Blue Flare]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Deletion] You may place 1 Digimon card with the [Blue Flare] trait from your trash under any of your Tamers. Then, ＜Save＞."
+    when: on_deletion
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+    summary: "[On Deletion] May place 1 [Blue Flare] Digimon from trash under any of your Tamers; then <Save>"
+    process:
+      - select_trash:
+          of: you
+          bind_as: trash_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Blue Flare"
+          prompt: "You may place 1 [Blue Flare] trait Digimon card from your trash under a Tamer"
+      - if:
+          condition: { binding_present: trash_card }
+          then:
+            - select_own_permanent:
+                bind_as: dest_tamer
+                optional: true
+                continue_on_decline: true
+                filter: { kind: tamer }
+                prompt: "Choose 1 of your Tamers to place the chosen card under"
+            - if:
+                condition: { binding_present: dest_tamer }
+                then:
+                  - place_as_bottom_source:
+                      source: trash_card
+                      target: dest_tamer
+      - select_own_permanent:
+          bind_as: save_tamer
+          optional: true
+          filter: { kind: tamer }
+          prompt: "<Save>: you may place this card under one of your Tamers"
+      - if:
+          condition: { binding_present: save_tamer }
+          then:
+            - place_as_bottom_source:
+                source: event_card
+                target: save_tamer
+
+  - text: "＜Blocker＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "[Inherited] <Blocker>"

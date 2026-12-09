@@ -49,7 +49,7 @@ card: BT23-057
 name: Gankoomon
 kind: digimon
 level: 6
-color: [purple]
+color: [black]
 cost: 11
 dp: 11000
 traits: [Holy Warrior, Royal Knight, CS]
@@ -75,6 +75,16 @@ effects:
     reduction_timing: before_pay_cost
     when_playing_this: true
     amount: 5
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          any_of:
+            - name_contains: "Huckmon"
+            - name_contains: "Sistermon"
+            - name_contains: "Jesmon"
+        n: 3
     summary: "By returning 3 [Huckmon]/[Sistermon]/[Jesmon] cards from trash to deck top or bottom, reduce play cost by 5"
     pay_cost:
       # Cost gate: must return exactly 3 eligible named cards (min == max == 3).

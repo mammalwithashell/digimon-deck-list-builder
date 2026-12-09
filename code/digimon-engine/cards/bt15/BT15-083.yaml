@@ -1,0 +1,60 @@
+# BT15-083 Matt Ishida — Tamer, Blue, Cost 3.
+#
+# Printed card text (data/cards.json & data/card_official.json):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with [Gabumon] or
+#     [Garurumon] in its name among them to the hand. Return the rest to the
+#     bottom of the deck.
+#   [Your Turn] When one of your Digimon's effects adds cards to your hand, by
+#     suspending this Tamer, gain 1 memory.
+#   Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT15/Blue/BT15_083.cs
+
+card: BT15-083
+name: "Matt Ishida"
+kind: tamer
+color: [blue]
+cost: 3
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with [Gabumon] or [Garurumon] in its name among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 card with [Gabumon] or [Garurumon] in its name to hand; bottom the rest"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: add_pick
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - name_contains: "Gabumon"
+                  - name_contains: "Garurumon"
+          prompt: "Add 1 card with [Gabumon] or [Garurumon] in its name to the hand"
+      - add_to_hand_from_reveal: { of: you, card: add_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] When one of your Digimon's effects adds cards to your hand, by suspending this Tamer, gain 1 memory."
+    when: on_add_to_hand
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_add_to_hand_player: you
+        - event_is_effect_initiated: true
+        - event_cause_is_digimon: true
+    condition: { source_is_unsuspended: true }
+    summary: "[Your Turn] When one of your Digimon's effects adds cards to your hand, by suspending this Tamer, gain 1 memory"
+    process:
+      - activation_cost: { suspend_self: true }
+      - gain_memory: 1
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

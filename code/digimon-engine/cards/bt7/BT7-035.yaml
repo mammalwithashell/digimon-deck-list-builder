@@ -1,0 +1,29 @@
+# BT7-035 Kazemon — Digimon, Lv.4, Yellow, DP 5000, Cost 5.
+# Traits: Fairy. Form: Hybrid. Attribute: Variable.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-035.md):
+#   Standard circle: Yellow Lv.3 / Cost 2
+#   You may digivolve this card from your hand onto one of your yellow Tamers
+#     as if the Tamer is a level 3 yellow Digimon.
+
+card: BT7-035
+name: Kazemon
+kind: digimon
+level: 4
+color: [yellow]
+cost: 5
+dp: 5000
+form: Hybrid
+attribute: Variable
+traits: [Fairy]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 2
+  - kind: digivolve
+    from: { kind: tamer, color_is: yellow }
+    source_treated_as: level_3_yellow_digimon_from_hand
+    cost: 2
+
+effects: []

@@ -1,0 +1,96 @@
+# BT22-082 Eater Adam — Digimon, White, DP 10000, Cost 8.
+# Traits: CS. Form: Eater. (No level, no attribute.)
+# Evo: [Digivolve] [Arata Sanada]: Cost 4.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-082.md;
+# DCGO BT22_082.cs cross-checked):
+#   <Security A. +1>
+#   [On Play] [When Digivolving] Delete 1 of your opponent's play cost 7 or
+#   lower Digimon. Then, if this Digimon has no digivolution cards, you may
+#   place 1 [Arata Sanada] from your hand or trash as this Digimon's bottom
+#   digivolution card.
+#   [All Turns] When this Digimon would leave the battle area, you may play 1
+#   [Arata Sanada] from its digivolution cards without paying the cost.
+
+card: BT22-082
+name: "Eater Adam"
+kind: digimon
+color: [white]
+cost: 8
+dp: 10000
+traits: [CS]
+form: Eater
+
+alt_paths:
+  - kind: digivolve
+    from: { any_color: true, kind: tamer, name_is: "Arata Sanada" }
+    source_treated_as: tamer
+    cost: 4
+
+effects:
+  - text: "＜Security A. +1＞"
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "<Security A. +1>"
+
+  - text: "[On Play] [When Digivolving] Delete 1 of your opponent's play cost 7 or lower Digimon. Then, if this Digimon has no digivolution cards, you may place 1 [Arata Sanada] from your hand or trash as this Digimon's bottom digivolution card."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Delete 1 opponent play cost 7 or lower Digimon; then if no digivolution cards, may place 1 [Arata Sanada] from hand or trash as bottom digivolution card"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+              play_cost_lte: 7
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - play_cost_lte: 7
+                prompt: "Delete 1 of your opponent's play cost 7 or lower Digimon"
+            - delete_permanent: { target: victim }
+      - if:
+          condition:
+            self_source_count:
+              op: eq
+              value: 0
+          then:
+            - select_union_zone:
+                of: you
+                zones: [hand, trash]
+                optional: true
+                bind_as: arata
+                filter: { name_is: "Arata Sanada" }
+                prompt: "You may place 1 [Arata Sanada] from your hand or trash as this Digimon's bottom digivolution card"
+            - if:
+                condition: { binding_present: arata }
+                then:
+                  - place_as_bottom_source:
+                      source: arata
+                      target: source
+
+  - text: "[All Turns] When this Digimon would leave the battle area, you may play 1 [Arata Sanada] from its digivolution cards without paying the cost."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    summary: "[All Turns] When this Digimon would leave the battle area, you may play 1 [Arata Sanada] from its digivolution cards without paying the cost"
+    process:
+      - select_material:
+          optional: false
+          of_permanent: replacement_subject
+          bind_as: arata_src
+          filter:
+            all_of:
+              - name_is: "Arata Sanada"
+              - can_play_from_effect_without_cost: true
+          prompt: "Choose 1 [Arata Sanada] from this Digimon's digivolution cards to play without paying the cost"
+      - play_from_materials:
+          target: replacement_subject
+          source_index: arata_src
+          cost_delta: free

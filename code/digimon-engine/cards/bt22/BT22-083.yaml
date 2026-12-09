@@ -1,0 +1,94 @@
+# BT22-083 Yuuko Kamishiro — Tamer, Red/Black, Cost 4.
+# Traits: CS.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-083.md;
+# DCGO BT22_083.cs cross-checked):
+#   [Security] Play this card without paying the cost.
+#   [Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory.
+#   [All Turns] When attack targets change, by suspending this Tamer, for the
+#   turn, your opponent's Digimon's effects don't affect 1 of your Digimon with
+#   [Greymon] in its name or the [CS] trait and it gets +3000 DP.
+#   Inherited Effect: [All Turns] [Once Per Turn] When attack targets change,
+#   if this Digimon is [Eater Eve], 1 of your Digimon gets +3000 DP for the
+#   turn.
+
+card: BT22-083
+name: "Yuuko Kamishiro"
+kind: tamer
+color: [red, black]
+cost: 4
+traits: [CS]
+
+effects:
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}
+
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[All Turns] When attack targets change, by suspending this Tamer, for the turn, your opponent's Digimon's effects don't affect 1 of your Digimon with [Greymon] in its name or the [CS] trait and it gets +3000 DP."
+    when: on_attack_target_change
+    optional: true
+    active_when: { all_turns: true }
+    condition: { source_is_unsuspended: true }
+    summary: "[All Turns] When attack targets change, by suspending this Tamer, for the turn opponent's Digimon's effects don't affect 1 of your [Greymon]-named or [CS] trait Digimon and it gets +3000 DP"
+    process:
+      - suspend: { target: source }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              any_of:
+                - name_contains: Greymon
+                - trait_has: CS
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: protected
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - name_contains: Greymon
+                        - trait_has: CS
+                prompt: "Choose 1 of your Digimon with [Greymon] in its name or the [CS] trait"
+            - grant_effect_immunity:
+                target: protected
+                source_kind: digimon
+                source_controller: opponent
+                expiry: end_of_turn
+            - add_dp_modifier:
+                target: protected
+                value: 3000
+                expiry: end_of_turn
+
+  - text: "[All Turns] [Once Per Turn] When attack targets change, if this Digimon is [Eater Eve], 1 of your Digimon gets +3000 DP for the turn."
+    scope: inherited
+    when: on_attack_target_change
+    once_per_turn: true
+    active_when: { all_turns: true }
+    condition: { source_name_is: "Eater Eve" }
+    summary: "[Inherited][All Turns][Once Per Turn] When attack targets change, if this Digimon is [Eater Eve], 1 of your Digimon gets +3000 DP for the turn"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: buffed
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gets +3000 DP for the turn"
+      - add_dp_modifier:
+          target: buffed
+          value: 3000
+          expiry: end_of_turn

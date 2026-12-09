@@ -1,0 +1,83 @@
+card: ST13-14
+name: BryweLudramon
+kind: digimon
+level: 6
+attribute: Data
+color: [black]
+cost: 11
+dp: 12000
+traits: [Armor, "Legend-Arms"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When one of your effects places a digivolution card under this Digimon, your opponent's effects can't delete this Digimon or return it to its owner's hand or deck until the end of your opponent's turn."
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_host_permanent_is_source: true
+        - event_caused_by_own_effect: true
+    summary: "[Your Turn][OPT] When your effect places a digivolution card under this Digimon, opponent's effects can't delete or bounce it to hand or deck until end of opponent's turn"
+    process:
+      - add_modifier:
+          target: source
+          modifier: CannotBeDestroyedByEffect
+          opponent_only: true
+          value: 1
+          expiry: end_of_opponents_turn
+      - add_modifier:
+          target: source
+          modifier: CannotBeReturnedToHand
+          opponent_only: true
+          value: 1
+          expiry: end_of_opponents_turn
+      - add_modifier:
+          target: source
+          modifier: CannotBeReturnedToDeck
+          opponent_only: true
+          value: 1
+          expiry: end_of_opponents_turn
+
+  - text: "[When Digivolving] Reveal the top 3 cards of your deck. You may play 1 Digimon card with the [Legend-Arms] trait and a play cost of 7 or less among them without paying its memory cost. Place the rest at the bottom of your deck in any order."
+    when: when_digivolving
+    summary: "[When Digivolving] Reveal top 3; may play 1 [Legend-Arms] Digimon with play cost <= 7 free; place the rest at the bottom in any order"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: play_pick
+              min: 0
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - trait_has: "Legend-Arms"
+                  - play_cost_lte: 7
+                  - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Digimon card with the [Legend-Arms] trait and a play cost of 7 or less without paying its memory cost"
+      - play_from_revealed_free: { of: you, card: play_pick }
+      - order_remainder:
+          of: you
+          destinations: [deck_bottom]
+
+  - text: "[Opponent's Turn] While this Digimon is [RagnaLoardmon], it isn't affected by the effects of your opponent's Digimon."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - opponents_turn: true
+        - source_name_is: "RagnaLoardmon"
+    target: {}
+    effect_immunity:
+      source_kind: digimon
+      source_controller: opponent
+    summary: "[Inherited][Opponent's Turn] While this Digimon is [RagnaLoardmon], it isn't affected by opponent's Digimon's effects"

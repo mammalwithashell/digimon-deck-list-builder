@@ -1,0 +1,95 @@
+# BT7-085 Takuya Kanbara — Tamer, Red, Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-085.md):
+#   [Security] Play this card without paying its memory cost.
+#   [Main][Once Per Turn] You may place 5 cards with [Hybrid] in their traits
+#     from your trash under this Tamer in any order to digivolve it into an
+#     [EmperorGreymon] in your hand for its digivolution cost as if this Tamer
+#     is a level 5 red Digimon.
+#   Inherited: [Your Turn] This Digimon gets +2000 DP. While this Digimon has
+#     10000 DP or more, it gains <Security Attack +1>.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT7/Red/BT7_085.cs
+
+card: BT7-085
+name: Takuya Kanbara
+kind: tamer
+color: [red]
+cost: 3
+
+effects:
+  # Clause 1: [Main][Once Per Turn]
+  # Place 5 [Hybrid] cards from trash under this Tamer in any order (pick order
+  # places first pick closest to top, fifth pick at bottom), then may digivolve
+  # this Tamer into an [EmperorGreymon] in hand at printed digivolution cost
+  # treating this Tamer as a level 5 red Digimon.
+  - text: "[Main][Once Per Turn] You may place 5 cards with [Hybrid] in their traits from your trash under this Tamer in any order to digivolve it into an [EmperorGreymon] in your hand for its digivolution cost as if this Tamer is a level 5 red Digimon."
+    when: main_on_field
+    once_per_turn: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          trait_has: Hybrid
+        n: 5
+    summary: "[Main][OPT] Place 5 [Hybrid] cards from trash under this Tamer in any order to digivolve it into [EmperorGreymon] in hand as a Lv.5 red Digimon"
+    process:
+      - select_zone_cards:
+          of: you
+          zones: [trash]
+          filter: { trait_has: Hybrid }
+          min: 5
+          max: 5
+          bind_as: spirits
+          prompt: "Place 5 cards with [Hybrid] in their traits from your trash under this Tamer in any order (first pick on top)"
+      - if:
+          condition: { binding_present: spirits }
+          then:
+            - place_cards_as_bottom_sources: { cards: spirits, target: source }
+            - select_hand:
+                of: you
+                bind_as: evolution
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: EmperorGreymon
+                    - can_digivolve_onto_with_cost:
+                        target: source
+                        cost: printed
+                        source_treated_as: level_5_red_digimon
+                prompt: "You may digivolve this Tamer into an [EmperorGreymon] in your hand for its digivolution cost as if this Tamer is a level 5 red Digimon"
+            - if:
+                condition: { binding_present: evolution }
+                then:
+                  - effect_initiated_digivolve:
+                      target: source
+                      from_hand: evolution
+                      cost: printed
+                      source_treated_as: level_5_red_digimon
+
+  # Clause 2a: Inherited [Your Turn] +2000 DP
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Inherited][Your Turn] This Digimon gets +2000 DP"
+
+  # Clause 2b: Inherited [Your Turn] While 10000+ DP, gain <Security Attack +1>
+  - text: "[Your Turn] While this Digimon has 10000 DP or more, it gains ＜Security Attack +1＞."
+    scope: inherited
+    kind: grant_keyword
+    active_when: { your_turn: true, dp_gte: 10000 }
+    keyword: SecurityAttackPlus
+    value: 1
+    summary: "[Inherited][Your Turn] While this Digimon has 10000 DP or more, it gains <Security Attack +1>"
+
+  # Clause 3: [Security] Play self free
+  - text: "[Security] Play this card without paying its memory cost."
+    when: on_security
+    summary: "[Security] Play this card without paying its memory cost"
+    process:
+      - play_from_security: {}

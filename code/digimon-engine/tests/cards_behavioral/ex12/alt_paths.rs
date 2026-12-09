@@ -293,3 +293,54 @@ fn ex12_printed_color_and_trait_metadata_drift_is_pinned() {
     assert!(ex12_076.colors.contains(&CardColor::Red));
     assert!(ex12_076.traits.iter().any(|trait_name| trait_name == "TS"));
 }
+
+/// Official Bandai Q&A (data/card_bundles/EX12-063.md): "Non-white" means having
+/// a color other than white, so White/Black Lv.4 Puppet (e.g. EX13-066) IS legal
+/// for EX12-063's cost-3 alt-digivolve while pure White Lv.4 Puppet is rejected.
+#[test]
+fn ex12_063_non_white_allows_white_black_multi_color_rejects_pure_white() {
+    use digimon_engine::action::space::encode_digivolve;
+    use digimon_engine::build_action_mask;
+    use digimon_engine::debug_runner::{make_test_card, DebugRunner};
+    use digimon_engine::enums::CardKind;
+
+    let mut white_black = make_test_card("WB-PUP", "Sistermon Noir (Awakened)");
+    white_black.card_kind = CardKind::Digimon;
+    white_black.level = Some(4);
+    white_black.colors = vec![CardColor::White, CardColor::Black];
+    white_black.dp = Some(6000);
+    white_black.traits = vec!["Puppet".into()];
+
+    let mut pure_white = make_test_card("W-PUP", "PureWhitePuppet");
+    pure_white.card_kind = CardKind::Digimon;
+    pure_white.level = Some(4);
+    pure_white.colors = vec![CardColor::White];
+    pure_white.dp = Some(6000);
+    pure_white.traits = vec!["Puppet".into()];
+
+    let mut r = DebugRunner::builder()
+        .dsl_card("EX12-063")
+        .expect("EX12-063 loads")
+        .add_card(white_black)
+        .add_card(pure_white)
+        .add_card(make_test_card("FILLER", "Filler"))
+        .deck(0, &["FILLER"; 10])
+        .deck(1, &["FILLER"; 10])
+        .hand(0, &["EX12-063"])
+        .memory(5)
+        .start();
+    r.skip_mulligan();
+    r.set_first_player(0);
+
+    let wb = r.place_on_field(0, "WB-PUP", Some(0));
+    let pw = r.place_on_field(0, "W-PUP", Some(0));
+    let mask = build_action_mask(&r.game, 0);
+    assert!(
+        mask[encode_digivolve(0, wb.index as u16) as usize] > 0.5,
+        "EX12-063 must alt-digivolve over White/Black Lv.4 Puppet"
+    );
+    assert!(
+        mask[encode_digivolve(0, pw.index as u16) as usize] < 0.5,
+        "EX12-063 must NOT alt-digivolve over pure White Lv.4 Puppet"
+    );
+}

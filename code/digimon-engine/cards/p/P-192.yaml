@@ -1,0 +1,64 @@
+# P-192 Bakemon — Digimon, Lv.4, Purple, DP 5000, Cost 5.
+# Traits: Ghost, LIBERATOR. Form: Champion. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-192.md):
+#   Standard digivolve: Purple Lv.3 / cost 2
+#   [On Play] [When Digivolving] By trashing 1 card in your hand, delete 1 of
+#     your opponent's level 4 or lower Digimon.
+#   Inherited Effect:
+#   <Retaliation>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Purple/P_192.cs
+
+card: P-192
+name: Bakemon
+kind: digimon
+level: 4
+color: [purple]
+cost: 5
+dp: 5000
+traits: [Ghost, LIBERATOR]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 2
+
+effects:
+  - text: "[On Play] [When Digivolving] By trashing 1 card in your hand, delete 1 of your opponent's level 4 or lower Digimon."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[On Play][When Digivolving] By trashing 1 card in your hand, delete 1 of your opponent's level 4 or lower Digimon"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1 card in your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - if:
+          condition: { effect_trashed_any_hand_card: true }
+          then:
+            - select_opponent_permanent:
+                bind_as: victim
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 4
+                prompt: "Delete 1 of your opponent's level 4 or lower Digimon"
+            - delete_permanent: { target: victim }
+
+  - text: "＜Retaliation＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Retaliation
+    summary: "[Inherited] <Retaliation>"

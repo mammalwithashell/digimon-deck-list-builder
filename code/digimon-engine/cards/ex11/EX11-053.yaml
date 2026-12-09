@@ -2,7 +2,7 @@ card: EX11-053
 name: Omekamon
 kind: digimon
 level: 4
-color: [black]
+color: [white]
 cost: 5
 dp: 5000
 traits: [Puppet, X Antibody, LIBERATOR]
@@ -24,9 +24,7 @@ effects:
       all_of:
         - any_field_permanent:
             of: you
-            all_of:
-              - kind: digimon
-              - name_is: "King Drasil_7D6"
+            name_is: "King Drasil_7D6"
         - count_gte:
             filter:
               of: you
@@ -49,13 +47,11 @@ effects:
             all_of:
               - any_permanent:
                   of: you
-                  kind: digimon
                   name_is: "King Drasil_7D6"
               - count_gte:
                   filter:
                     owner: you
                     zone: [breeding]
-                    kind: digimon
                     name_is: "King Drasil_7D6"
                   n: 1
           then:
@@ -70,43 +66,34 @@ effects:
                       optional: false
                       bind_as: king_drasil
                       filter:
-                        all_of:
-                          - kind: digimon
-                          - name_is: "King Drasil_7D6"
+                        name_is: "King Drasil_7D6"
                       prompt: "Choose your King Drasil_7D6"
                 else:
                   - select_own_breeding_permanent:
                       optional: false
                       bind_as: king_drasil
                       filter:
-                        all_of:
-                          - kind: digimon
-                          - name_is: "King Drasil_7D6"
+                        name_is: "King Drasil_7D6"
                       prompt: "Choose your King Drasil_7D6"
           else:
             - if:
                 condition:
                   any_permanent:
                     of: you
-                    kind: digimon
                     name_is: "King Drasil_7D6"
                 then:
                   - select_own_permanent:
                       optional: false
                       bind_as: king_drasil
                       filter:
-                        all_of:
-                          - kind: digimon
-                          - name_is: "King Drasil_7D6"
+                        name_is: "King Drasil_7D6"
                       prompt: "Choose your King Drasil_7D6"
                 else:
                   - select_own_breeding_permanent:
                       optional: false
                       bind_as: king_drasil
                       filter:
-                        all_of:
-                          - kind: digimon
-                          - name_is: "King Drasil_7D6"
+                        name_is: "King Drasil_7D6"
                       prompt: "Choose your King Drasil_7D6"
       - place_as_bottom_source:
           source: royal_knight

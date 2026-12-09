@@ -149,15 +149,25 @@ pub(super) fn is_top_bottom_choice(pending: &crate::selection::PendingSelection)
 /// from-hand / from-trash bool that follows a false is the zone menu); its
 /// YAML `select_effect_choice` labels. Candlemon (EX13-025): "Security Top" =
 /// true, "Security Bottom" = false (EX13_025.cs:46-65, `fromTop =
-/// SelectedBoolValue`); its YAML `select_effect_choice` labels. Add a card
-/// only after reading its C# and YAML.
+/// SelectedBoolValue`); its YAML `select_effect_choice` labels. Omnimon
+/// (BT13-112): "Delete 1 opponent Digimon" = true, "Play Royal Knights from
+/// breeding sources" = false (BT13_112.cs `SetBool(canSelectDelete)`); its
+/// YAML `select_effect_choice` labels. Add a card only after reading its C#
+/// and YAML.
 const DCGO_MODE_BOOLS: &[(&str, &str, &str)] = &[
+    (
+        "BT13-112",
+        "Delete 1 opponent Digimon",
+        "Play Royal Knights from breeding sources",
+    ),
     (
         "EX12-037",
         "1 opponent Digimon gets -13000 DP",
         "Trash opponent top security, then Recovery +1",
     ),
+    ("BT21-013", "From hand", "From trash"),
     ("BT23-013", "Play Atho, Rene & Por Token", "Play Sistermon from hand or trash"),
+    ("BT27-083", "Trash 1 card from your hand", "Trash 1 of your security cards"),
     ("EX13-025", "Trash your top security card", "Trash your bottom security card"),
 ];
 
@@ -174,13 +184,31 @@ pub(super) fn mode_bool_branches(game: &Game, pending: &crate::selection::Pendin
         return None;
     }
     let card = game.card_data_for_handle(pending.source_card)?.card_id.clone();
-    let (yes_label, no_label) = dcgo_mode_bool(&card)?;
     let entries = pending.effect_choices.as_ref()?;
     if entries.len() != 2 || !entries.iter().all(|e| pending.valid_action_ids.contains(&e.action_id)) {
         return None;
     }
-    let find = |label: &str| entries.iter().find(|e| e.label == label).map(|e| e.action_id);
-    Some((find(yes_label)?, find(no_label)?))
+    if let Some((yes_label, no_label)) = dcgo_mode_bool(&card) {
+        let find = |label: &str| entries.iter().find(|e| e.label == label).map(|e| e.action_id);
+        return Some((find(yes_label)?, find(no_label)?));
+    }
+    // Cards whose DCGO script asks a Hand/Trash zone bool (`dcgo_bool_zone_menu`,
+    // e.g. `EX10-064` in `1129-g15` step 80) and whose YAML models that choice
+    // as a 2-branch `EffectChoice` (`["From hand", "From trash"]`).
+    if let Some((Some(hand_val), Some(trash_val), None)) = dcgo_bool_zone_menu(&card) {
+        if hand_val != trash_val {
+            let find_ci = |needle: &str| {
+                entries
+                    .iter()
+                    .find(|e| e.label.trim().eq_ignore_ascii_case(needle))
+                    .map(|e| e.action_id)
+            };
+            if let (Some(hand_id), Some(trash_id)) = (find_ci("from hand"), find_ci("from trash")) {
+                return Some(if hand_val { (hand_id, trash_id) } else { (trash_id, hand_id) });
+            }
+        }
+    }
+    None
 }
 
 /// The `(Yes, No)` action ids of `pending` when it is a keyword <Ascension>'s
@@ -335,14 +363,24 @@ pub(super) fn dcgo_int_zone_menu(card_id: &str) -> Option<(Option<i64>, Option<i
     DCGO_INT_ZONE_MENUS.iter().find(|m| m.0 == card_id).map(|m| (m.1, m.2, m.3))
 }
 
-/// The values of `card_id`'s DCGO "From hand" / "From trash" BOOL menu (a
-/// `SelectionElement<bool>` list, answered through `SetBoolSelection`):
-/// `(hand, trash)`, built like [`dcgo_int_zone_menu`]. Most cards use From
-/// hand = true / From trash = false (Asuna Shiroki (BT25-092), BT25_092.cs:
-/// 220-227), but not all: Lucemon (BT17-025) offers "From trash" = true /
-/// "From digivolution cards" = false (BT17_025.cs:89-90).
-pub(super) fn dcgo_bool_zone_menu(card_id: &str) -> Option<(Option<bool>, Option<bool>)> {
-    DCGO_BOOL_ZONE_MENUS.iter().find(|m| m.0 == card_id).map(|m| (m.1, m.2))
+/// The values of `card_id`'s DCGO "From hand" / "From trash" / "From
+/// digivolution cards" BOOL menu (a `SelectionElement<bool>` list, answered
+/// through `SetBoolSelection`): `(hand, trash, material)`, built like
+/// [`dcgo_int_zone_menu`]. Most cards use From hand = true / From trash =
+/// false (Asuna Shiroki (BT25-092), BT25_092.cs:220-227), and some offer
+/// From hand = true / From digivolution cards = false (BT25-092 Asuna Shiroki
+/// [Main], BT25_092.cs:127-131), or From digivolution cards = true / From hand
+/// = false (BT24-065 Diaboromon (X Antibody), BT24_065.cs:177-178), while
+/// Lucemon (BT17-025) offers "From trash" = true / "From digivolution cards"
+/// = false (BT17_025.cs:89-90).
+pub(super) fn dcgo_bool_zone_menu(card_id: &str) -> Option<(Option<bool>, Option<bool>, Option<bool>)> {
+    let (hand, trash) = DCGO_BOOL_ZONE_MENUS.iter().find(|m| m.0 == card_id).map(|m| (m.1, m.2))?;
+    let material = match card_id {
+        "BT24-065" => Some(true),
+        "BT25-092" => Some(false),
+        _ => None,
+    };
+    Some((hand, trash, material))
 }
 
 /// Cards whose DCGO script asks a "do it?" BOOL in front of its zone menu
@@ -371,7 +409,7 @@ const DCGO_INT_MENU_DECLINE_VALUES: &[(&str, i64)] = &[
     ("BT25-094", 3), ("BT25-095", 3), ("BT25-096", 3), ("BT25-097", 3), ("BT25-099", 3), ("BT25-102", 3),
     ("BT26-007", 3), ("BT26-016", 3), ("BT26-026", 3), ("BT26-030", 3), ("BT26-031", 3), ("BT26-043", 2),
     ("BT26-072", 3), ("BT26-073", 3), ("BT26-081", 3), ("BT26-082", 3), ("BT26-085", 3), ("BT26-096", 3),
-    ("BT26-097", 3), ("BT26-098", 3), ("BT26-100", 3), ("BT26-101", 3), ("BT26-102", 4), ("EX11-027", 3),
+    ("BT26-097", 3), ("BT26-098", 3), ("BT26-100", 3), ("BT26-101", 3), ("BT26-102", 4), ("BT27-009", 3), ("BT27-016", 0), ("EX11-027", 3),
     ("EX11-029", 3), ("EX11-033", 3), ("EX11-040", 3), ("EX11-042", 3), ("EX12-014", 3), ("EX12-018", 3),
     ("EX12-034", 3), ("EX12-059", 3), ("EX12-060", 3), ("EX12-066", 4), ("EX12-067", 4), ("EX12-068", 4),
     ("EX12-074", 3), ("EX12-077", 3), ("EX13-013", 3), ("EX13-030", 3), ("EX13-031", 3), ("EX13-032", 3),
@@ -406,7 +444,7 @@ const DCGO_INT_ZONE_MENUS: &[(&str, Option<i64>, Option<i64>, Option<i64>)] = &[
     ("BT26-007", Some(1), None, Some(3)), ("BT26-030", Some(1), Some(2), Some(3)), ("BT26-073", Some(1), Some(2), Some(3)),
     ("BT26-081", Some(1), Some(2), Some(3)), ("BT26-085", Some(1), Some(2), Some(3)), ("BT26-096", Some(1), Some(2), Some(3)),
     ("BT26-097", Some(1), Some(2), Some(3)), ("BT26-098", Some(1), Some(2), Some(3)), ("BT26-100", Some(1), Some(2), Some(3)),
-    ("BT26-101", Some(1), Some(2), Some(3)), ("BT26-102", Some(1), Some(2), Some(3)), ("EX11-022", Some(0), Some(1), Some(2)),
+    ("BT26-101", Some(1), Some(2), Some(3)), ("BT26-102", Some(1), Some(2), Some(3)), ("BT27-009", Some(1), Some(2), Some(3)), ("EX11-022", Some(0), Some(1), Some(2)),
     ("EX11-029", Some(1), None, Some(3)), ("EX11-034", Some(0), Some(1), Some(2)), ("EX11-038", Some(0), None, Some(2)),
     ("EX11-040", Some(1), None, Some(3)), ("EX11-053", Some(0), None, Some(2)), ("EX11-065", Some(0), Some(1), Some(2)),
     ("EX11-067", Some(0), Some(1), Some(2)), ("EX11-073", Some(1), Some(2), None), ("EX12-014", Some(1), Some(2), Some(3)),
@@ -456,7 +494,7 @@ const DCGO_BOOL_ZONE_MENUS: &[(&str, Option<bool>, Option<bool>)] = &[
     ("BT23-033", None, Some(false)), ("BT23-040", Some(true), Some(false)), ("BT23-045", Some(true), Some(false)),
     ("BT23-076", Some(true), Some(false)), ("BT23-086", Some(true), Some(false)), ("BT23-098", Some(true), Some(false)),
     ("BT23-099", Some(true), Some(false)), ("BT23-100", Some(true), Some(false)), ("BT23-102", Some(true), Some(false)),
-    ("BT24-038", Some(true), None), ("BT24-058", Some(true), None), ("BT24-089", Some(true), Some(false)),
+    ("BT24-038", Some(true), None), ("BT24-058", Some(true), None), ("BT24-065", Some(false), None), ("BT24-089", Some(true), Some(false)),
     ("BT24-093", Some(true), Some(false)), ("BT25-078", Some(true), None), ("BT25-082", Some(true), Some(false)),
     ("BT25-092", Some(true), Some(false)), ("BT5-083", Some(true), Some(false)), ("BT6-016", Some(true), Some(false)),
     ("BT6-093", Some(true), Some(false)), ("BT7-017", Some(true), Some(false)), ("BT7-063", Some(true), Some(false)),
@@ -995,6 +1033,39 @@ pub(super) fn fresh_zone_card_pick_stands_for_zone_menu(game: &Game) -> bool {
             .is_some_and(|d| dcgo_zone_menu_asked_for_either_zone(&d.card_id))
 }
 
+/// Does an in-flight `CountCappedMultiSelect` DSL zone-card pick still stand
+/// for a DCGO "From which area?" int menu (e.g. `AD1-007`'s 3-card hand/trash
+/// loop emitting a second `generic_int` zone switch like `2 = trash` after
+/// already picking from hand)?
+pub(super) fn inflight_zone_card_pick_stands_for_zone_menu(game: &Game) -> bool {
+    use crate::action::space::{PLAY_HAND_END, PLAY_HAND_START, TRASH_EFFECT_END, TRASH_EFFECT_START};
+    let Some(state) = pending_zone_card_pick(game) else {
+        return false;
+    };
+    if state.picked.is_empty() {
+        return false;
+    }
+    let Some(p) = game.pending_selection.as_ref() else {
+        return false;
+    };
+    if !matches!(p.kind, SelectionKind::CountCappedMultiSelect { .. }) {
+        return false;
+    }
+    let has_hand = p
+        .valid_action_ids
+        .iter()
+        .any(|id| (PLAY_HAND_START..PLAY_HAND_END).contains(id));
+    let has_trash = p
+        .valid_action_ids
+        .iter()
+        .any(|id| (TRASH_EFFECT_START..TRASH_EFFECT_END).contains(id));
+    (has_hand && has_trash)
+        || ((has_hand || has_trash)
+            && game
+                .card_data_for_handle(p.source_card)
+                .is_some_and(|d| d.card_id == "AD1-007" || dcgo_zone_menu_asked_for_either_zone(&d.card_id)))
+}
+
 pub(crate) fn pending_frame_card_candidates(game: &Game) -> Option<Vec<(u16, String)>> {
     let pending = game.pending_selection.as_ref()?;
     let valid = &pending.valid_action_ids;
@@ -1242,7 +1313,9 @@ pub(super) fn source_card_matches_dcgo_chosen_card(
 ) -> bool {
     if game
         .card_data_for_handle(source_card)
-        .is_some_and(|d| d.card_id == card_id)
+        .is_some_and(|d| {
+            d.card_id == card_id || (card_id.is_empty() && d.card_id.starts_with("TOKEN_"))
+        })
     {
         return true;
     }
@@ -1388,14 +1461,17 @@ fn dcgo_breeding_field_target(
     let breeding_id = breeding.top_card().card_id(&game.card_data).to_string();
     let n = player.battle_area.len();
     let mut dcgo_battle: Vec<&str> = board.iter().take(n).map(String::as_str).collect();
-    let mut engine_battle: Vec<String> = player
+    let mut engine_battle: Vec<&str> = player
         .battle_area
         .iter()
-        .map(|p| p.top_card().card_id(&game.card_data).to_string())
+        .map(|p| {
+            let cid = p.top_card().card_id(&game.card_data);
+            if cid.starts_with("TOKEN_") { "" } else { cid }
+        })
         .collect();
     dcgo_battle.sort_unstable();
     engine_battle.sort_unstable();
-    let same_battle = dcgo_battle.len() == n && dcgo_battle.iter().zip(&engine_battle).all(|(a, b)| *a == b);
+    let same_battle = dcgo_battle.len() == n && dcgo_battle.iter().zip(&engine_battle).all(|(a, b)| *a == *b);
     let last_is_breeding = board.len() == n + 1 && board[n] == breeding_id;
     if !same_battle || !last_is_breeding || t.frame != n as i32 {
         return Err(format!(
@@ -1549,9 +1625,13 @@ fn resolve_next_with_provenance(
         // error the dedicated cancel branch below used to raise before
         // pure-cancel payloads counted 0 picks (task_69f10a66 Family 3a).
         if declined && n_picks == 0 && picks_done == 0 && !pass_legal {
+            let src = game
+                .card_data_for_handle(pending.source_card)
+                .map(|d| d.card_id.as_str())
+                .unwrap_or("?");
             return Err(format!(
-                "recorded cancel on a non-optional {:?} prompt",
-                pending.kind
+                "recorded cancel on a non-optional {:?} prompt (P{}, {src}, '{}')",
+                pending.kind, pending.selecting_player, pending.prompt
             ));
         }
         if (multiselectish || declined || n_picks == 0) && pass_legal {
@@ -1572,9 +1652,13 @@ fn resolve_next_with_provenance(
                 return Ok(Some(no));
             }
         }
+        let src = game
+            .card_data_for_handle(pending.source_card)
+            .map(|d| d.card_id.as_str())
+            .unwrap_or("?");
         return Err(format!(
-            "recorded cancel on a non-optional {:?} prompt",
-            pending.kind
+            "recorded cancel on a non-optional {:?} prompt (P{}, {src}, '{}')",
+            pending.kind, pending.selecting_player, pending.prompt
         ));
     }
 
@@ -1847,40 +1931,71 @@ fn resolve_next_with_provenance(
         // paired (e.g. "1 other Digimon", which never offers the source), the
         // engine's own legality names the sibling: take it only when EXACTLY one
         // same-card sibling is offered, otherwise the mismatch surfaces below.
-        if let Some(perm) = game
-            .players
-            .get(t.player as usize)
-            .and_then(|p| p.battle_area.get(slot as usize))
-        {
-            let top = perm.top_card().card_id(&game.card_data).to_string();
-            let siblings: Vec<u16> = game.players[t.player as usize]
-                .battle_area
-                .iter()
-                .enumerate()
-                .filter(|(i, other)| {
-                    *i != slot as usize && other.top_card().card_id(&game.card_data) == top
-                })
-                .flat_map(|(i, _)| {
-                    let s = i as u16;
-                    let side = ATTACK_START + s;
-                    let abs = ATTACK_START + (t.player as u16) * TARGETS_PER_ATTACKER + s;
-                    if pending.kind == SelectionKind::AnyField {
-                        vec![abs]
-                    } else {
-                        vec![side, abs]
-                    }
-                })
-                .filter(|cand| accepts(*cand))
-                .collect();
-            let mut distinct = siblings.clone();
-            distinct.sort_unstable();
-            distinct.dedup();
-            if let [only] = distinct.as_slice() {
-                return Ok(Some(*only));
+        // Never swap onto a different copy when DCGO's recorder pinned this
+        // target's exact `card_index` (`1129-g2` step 104 `AD1-023` card_index
+        // 56 vs 64): if the pinned copy isn't legal, surface the mismatch so
+        // upstream trigger-order lookahead refutes the wrong branch.
+        if t.card_index_source != Some(crate::dcgo_recording::CardIndexSource::Recorder) {
+            if let Some(perm) = game
+                .players
+                .get(t.player as usize)
+                .and_then(|p| p.battle_area.get(slot as usize))
+            {
+                let top = perm.top_card().card_id(&game.card_data).to_string();
+                let siblings: Vec<u16> = game.players[t.player as usize]
+                    .battle_area
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, other)| {
+                        *i != slot as usize && other.top_card().card_id(&game.card_data) == top
+                    })
+                    .flat_map(|(i, _)| {
+                        let s = i as u16;
+                        let side = ATTACK_START + s;
+                        let abs = ATTACK_START + (t.player as u16) * TARGETS_PER_ATTACKER + s;
+                        if pending.kind == SelectionKind::AnyField {
+                            vec![abs]
+                        } else {
+                            vec![side, abs]
+                        }
+                    })
+                    .filter(|cand| accepts(*cand))
+                    .collect();
+                let mut distinct = siblings.clone();
+                distinct.sort_unstable();
+                distinct.dedup();
+                if let [only] = distinct.as_slice() {
+                    return Ok(Some(*only));
+                }
             }
         }
+        let choices_note = if matches!(pending.kind, SelectionKind::TriggerOrder) {
+            describe_choices(pending)
+        } else if matches!(pending.kind, SelectionKind::Material) {
+            pending
+                .card_choice
+                .as_ref()
+                .map(|owner| {
+                    let rows: Vec<String> = owner
+                        .view(game, pending.selecting_player)
+                        .rows
+                        .into_iter()
+                        .filter(|r| pending.valid_action_ids.contains(&r.action_id))
+                        .map(|r| {
+                            format!(
+                                "{}:{:?}@slot{:?}={:?}",
+                                r.action_id, r.zone, r.carrier_slot, r.card_id
+                            )
+                        })
+                        .collect();
+                    format!(" [material_rows: {}]", rows.join(", "))
+                })
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
         return Err(format!(
-            "frame target (player {}, slot {}) matches none of {:?} (kind {:?})",
+            "frame target (player {}, slot {}) matches none of {:?} (kind {:?}){choices_note}",
             t.player, slot, valid, pending.kind
         ));
     }
@@ -2032,8 +2147,13 @@ fn resolve_next_with_provenance(
                     return Ok(Some(sec_matches[0].0));
                 }
             }
-            return Err(format!("card pick '{}' not found in {:?} visible legal physical rows on page {} of '{}'",
-                want, pending.kind, view.page_index, pending.prompt));
+            let vis: Vec<String> = view
+                .rows
+                .iter()
+                .map(|r| format!("{:?}:{:?}:{}({})", r.operation, r.zone, r.card_id.as_deref().unwrap_or("?"), r.action_id))
+                .collect();
+            return Err(format!("card pick '{}' not found in {:?} visible legal physical rows on page {} of '{}' [rows: {}]",
+                want, pending.kind, view.page_index, pending.prompt, vis.join(", ")));
         }
         // A zone-card pick (hand / trash / stack / link cards in one prompt)
         // carries its own candidate list; it is answered from the parked frame
@@ -2213,9 +2333,37 @@ fn resolve_next_with_provenance(
                             }
                         }
                     }
+                    // Identical physical copies of the same card sitting in the
+                    // same unordered zone (hand or trash) with identical
+                    // `EffectChoice` labels (`1124-g39` step 98: `["30 =>
+                    // Ryugumon", "31 => Ryugumon", ...]`, two copies of
+                    // `EX12-036` in hand) are interchangeable — pick the first
+                    // occurrence, matching `SelectionKind::Hand`/`Trash`.
+                    if let Some(entries) = pending.effect_choices.as_ref() {
+                        let matched_entries: Vec<&crate::selection::EffectChoiceEntry> = entries
+                            .iter()
+                            .filter(|e| matching.contains(&e.action_id))
+                            .collect();
+                        if matched_entries.len() == matching.len()
+                            && matched_entries.iter().all(|e| e.label == matched_entries[0].label)
+                        {
+                            let owner = game.player(pending.selecting_player);
+                            let all_in_hand = matched_entries.iter().all(|e| {
+                                e.source_card.is_some_and(|h| owner.hand.iter().any(|c| c.handle() == h))
+                            });
+                            let all_in_trash = matched_entries.iter().all(|e| {
+                                e.source_card.is_some_and(|h| owner.trash.iter().any(|c| c.handle() == h))
+                            });
+                            if all_in_hand || all_in_trash {
+                                return Ok(Some(matching[0]));
+                            }
+                        }
+                    }
                     return Err(format!(
-                        "card pick '{}' is ambiguous among effect choices {:?}",
-                        want, matching
+                        "card pick '{}' is ambiguous among effect choices {:?}{}",
+                        want,
+                        matching,
+                        describe_choices(pending)
                     ));
                 }
                 // Entries that stand for a CARD (e.g. "Choose 1 Option to trash")
@@ -2260,8 +2408,17 @@ fn resolve_next_with_provenance(
         if let Some(id) = hit {
             return Ok(Some(id));
         }
+        let hand_note = if matches!(pending.kind, SelectionKind::Hand) {
+            let p = game.player(zone_owner);
+            let h = zone_card_ids(&p.hand);
+            let d_top: Vec<String> = p.deck.iter().take(4).map(|c| c.card_id(&game.card_data).to_string()).collect();
+            let sec: Vec<String> = p.security.iter().map(|c| c.card_id(&game.card_data).to_string()).collect();
+            format!(" [hand={h:?} deck_top={d_top:?} sec={sec:?}]")
+        } else {
+            String::new()
+        };
         return Err(format!(
-            "card pick '{}' not found in {:?} prompt '{}' (zone owner {}, valid {:?})",
+            "card pick '{}' not found in {:?} prompt '{}' (zone owner {}, valid {:?}){hand_note}",
             want, pending.kind, pending.prompt, zone_owner, valid
         ));
     }
@@ -2349,6 +2506,19 @@ fn resolve_next_with_provenance(
     // error; the dangerous half was `count: 0` resolving to branch 0 and
     // replaying clean while meaning something entirely different.
     if let Some(c) = payload.count {
+        // A count payload (`SelectCountEffect`, e.g. `<De-Digivolve 1>` count 1)
+        // can NEVER answer a trigger-order or replacement-order prompt: a
+        // trigger's display label like `"P-217 slot 1 (optional)"` embeds a
+        // slot index, not a count value (`raw-20261123T023100Z#g4` step 48).
+        if matches!(pending.kind, SelectionKind::TriggerOrder)
+            || (matches!(pending.kind, SelectionKind::EffectChoice)
+                && pending.prompt == "Choose the next immediate replacement effect")
+        {
+            return Err(format!(
+                "count payload {c} cannot answer {:?} '{}'",
+                pending.kind, pending.prompt
+            ));
+        }
         // DCGO selects the printed digivolution route before an effect's
         // cost reduction is applied. The engine labels this prompt with the
         // payable cost, so match the retained route, not its display label.
@@ -2525,9 +2695,10 @@ fn resolve_next_with_provenance(
                     .iter()
                     .filter(|e| accepts(e.action_id))
                     .filter(|e| {
-                        e.source_card.is_some_and(|c| {
-                            source_card_matches_dcgo_chosen_card(game, c, card_id)
-                        })
+                        (card_id.is_empty() && e.label.starts_with("TOKEN_"))
+                            || e.source_card.is_some_and(|c| {
+                                source_card_matches_dcgo_chosen_card(game, c, card_id)
+                            })
                     })
                     .map(|e| e.action_id)
                     .collect();
@@ -2689,31 +2860,49 @@ fn resolve_next_with_provenance(
         // a value that is an option in one of the card's menus and a decline in
         // another (BT26-102's 3: "Trash" at BT26_102.cs:112, "Don't play a card"
         // at :324) names no grounded branch.
-        if v >= 1
+        if v >= 0
             && matches!(pending.kind, SelectionKind::EffectChoice)
             && game
                 .card_data_for_handle(pending.source_card)
                 .is_some_and(|d| dcgo_menu_is_one_based(&d.card_id))
         {
             if let Some(entries) = &pending.effect_choices {
-                let original = (v - 1) as u16;
-                if let Some(e) = entries
-                    .iter()
-                    .find(|e| accepts(e.action_id) && e.action_id.wrapping_sub(30) == original)
-                {
-                    return Ok(Some(e.action_id));
-                }
-                let is_cards_decline = game
-                    .card_data_for_handle(pending.source_card)
-                    .and_then(|d| dcgo_int_menu_decline_value(&d.card_id))
-                    == Some(v);
-                if let Some(last) = entries.last() {
-                    if is_cards_decline
-                        && last.action_id.wrapping_sub(30) < original
-                        && last_label_is_decline(&last.label)
-                        && accepts(last.action_id)
+                if v >= 1 {
+                    let original = (v - 1) as u16;
+                    if let Some(e) = entries
+                        .iter()
+                        .find(|e| accepts(e.action_id) && e.action_id.wrapping_sub(30) == original)
                     {
-                        return Ok(Some(last.action_id));
+                        return Ok(Some(e.action_id));
+                    }
+                    let is_cards_decline = game
+                        .card_data_for_handle(pending.source_card)
+                        .and_then(|d| dcgo_int_menu_decline_value(&d.card_id))
+                        == Some(v);
+                    if let Some(last) = entries.last() {
+                        if is_cards_decline
+                            && last.action_id.wrapping_sub(30) < original
+                            && last_label_is_decline(&last.label)
+                            && accepts(last.action_id)
+                        {
+                            return Ok(Some(last.action_id));
+                        }
+                    }
+                } else {
+                    // Cards whose DCGO one-based menu uses `0` for "Don't ..."
+                    // (e.g. `BT27-016` Jesmon (X Antibody): 1 = other Digimon,
+                    // 2 = digivolution card, 0 = Don't return a card;
+                    // `1205T155013Z-g3` L48 + `1205T143206Z-g5` L57).
+                    let is_cards_decline = game
+                        .card_data_for_handle(pending.source_card)
+                        .and_then(|d| dcgo_int_menu_decline_value(&d.card_id))
+                        == Some(0);
+                    if is_cards_decline {
+                        if let Some(last) = entries.last() {
+                            if last_label_is_decline(&last.label) && accepts(last.action_id) {
+                                return Ok(Some(last.action_id));
+                            }
+                        }
                     }
                 }
             }
@@ -2723,18 +2912,59 @@ fn resolve_next_with_provenance(
         // = 0 / From trash = 1 / Don't = 2, EX11_022.cs:72-76). So the surviving
         // entry whose original index is `v` - never the entry that now sits at
         // position `v` after the engine dropped a branch.
+        // EX8-054 Justimon (X Antibody) `[When Attacking]` refires a `[Justimon]`
+        // digivolution card's `[When Digivolving]` effect "as an effect of this
+        // Digimon" (`EX8_054.cs:99-175`), so `pending.source_card` is `EX8-054`
+        // while DCGO runs the refired card's menu (e.g. `EX2-038`'s 0-based
+        // `SetIntSelection`, `1119-g6` step 71). Recognize a zero-based menu when
+        // `EX8-054`'s permanent holds a zero-based `[Justimon]` digivolution card
+        // and no one-based `[Justimon]` digivolution card.
+        let refired_justimon_zero_based = game
+            .card_data_for_handle(pending.source_card)
+            .is_some_and(|d| d.card_id == "EX8-054")
+            && game.players.iter().any(|pl| {
+                pl.battle_area.iter().any(|perm| {
+                    perm.top_card().handle() == pending.source_card && {
+                        let sources = &perm.card_sources[..perm.card_sources.len().saturating_sub(1)];
+                        let has_zero = sources.iter().any(|cs| {
+                            cs.card_name(&game.card_data).contains("Justimon")
+                                && dcgo_menu_is_zero_based(cs.card_id(&game.card_data))
+                        });
+                        let has_one = sources.iter().any(|cs| {
+                            cs.card_name(&game.card_data).contains("Justimon")
+                                && dcgo_menu_is_one_based(cs.card_id(&game.card_data))
+                        });
+                        has_zero && !has_one
+                    }
+                })
+            });
         if v >= 0
             && payload.prompt == "generic_int"
             && matches!(pending.kind, SelectionKind::EffectChoice)
-            && game
+            && (game
                 .card_data_for_handle(pending.source_card)
                 .is_some_and(|d| dcgo_menu_is_zero_based(&d.card_id))
+                || refired_justimon_zero_based)
         {
+            // BT22-026 MetalGarurumon [When Digivolving]: DCGO's `BT22_026.cs`
+            // lists 0 = bounce lowest-level / 1 = digivolve Agumon -> WarGreymon,
+            // while `BT22-026.yaml` follows printed bullet order (0 = digivolve,
+            // 1 = bounce). Remap 0 <-> 1 for BT22-026's 2-branch choice.
+            let target_idx = if game
+                .card_data_for_handle(pending.source_card)
+                .is_some_and(|d| d.card_id == "BT22-026")
+                && (v == 0 || v == 1)
+                && pending.effect_choices.as_ref().is_some_and(|es| es.len() == 2)
+            {
+                (1 - v) as u16
+            } else {
+                v as u16
+            };
             if let Some(e) = pending
                 .effect_choices
                 .iter()
                 .flatten()
-                .find(|e| accepts(e.action_id) && e.action_id.wrapping_sub(30) == v as u16)
+                .find(|e| accepts(e.action_id) && e.action_id.wrapping_sub(30) == target_idx)
             {
                 return Ok(Some(e.action_id));
             }
@@ -3661,6 +3891,7 @@ mod tests {
             target_permanent: None,
             target_carrier_identity: None,
             target_resolution_failed: false,
+            include_tamers: false,
             eval_on_card: false,
             prompt: "Choose sources to trash".to_string(),
             bind_as: None,

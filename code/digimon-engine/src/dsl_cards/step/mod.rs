@@ -716,7 +716,7 @@ pub(crate) fn cleanup_aborted_steps(game: &mut crate::game::Game, steps: &[Compi
             CompiledStep::DeleteReceiptFinalize { receipt, .. }
             | CompiledStep::PaidDeletionPreventionFinalize { receipt, .. }
             | CompiledStep::PaidDeletionBatchPreventionFinalize { receipt, .. } => game.deletion_receipts.retain(|(id, _)| id != receipt),
-            CompiledStep::SecurityPlayFinalize { receipt, player, card } => {
+            CompiledStep::SecurityPlayFinalize { receipt, player, card, .. } => {
                 game.security_play_receipts.retain(|r| !(r.id == *receipt && r.player == *player && r.card.0 == *card));
             }
             CompiledStep::SourcePlayFinalize { receipt, .. } => {
@@ -1116,7 +1116,7 @@ pub fn run_step_with_runtime(
     match step {
         CompiledStep::PlayCardsFree { cards } => {
             if let Some(list) = resolve_card_list(cards, ctx, bindings) {
-                zone_cards::play_cards_free(ctx, &list);
+                zone_cards::play_cards_free(ctx, &list, bindings);
             }
             return;
         }

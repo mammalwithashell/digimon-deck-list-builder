@@ -1,0 +1,77 @@
+# BT17-087 Marcus Damon — Tamer, Yellow/Red, Cost 4.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-087.md):
+#   [On Play] Until the end of your opponent's turn, 1 of your [Marcus Damon]s
+#     is also treated as a 3000 DP Digimon, can't digivolve and gains <Blocker>.
+#   [All Turns] When this Tamer becomes suspended, 1 of your Digimon gets
+#     +3000 DP for the turn. If you have a Digimon with [Agumon] or [Greymon]
+#     in its name, gain 1 memory.
+#   Security Effect: [Security] Play this card without paying the cost.
+
+card: BT17-087
+name: Marcus Damon
+kind: tamer
+color: [yellow, red]
+cost: 4
+
+effects:
+  - text: "[On Play] Until the end of your opponent's turn, 1 of your [Marcus Damon]s is also treated as a 3000 DP Digimon, can't digivolve and gains ＜Blocker＞."
+    when: on_play
+    summary: "[On Play] Until end of opponent's turn, 1 of your [Marcus Damon]s is also a 3000 DP Digimon, can't digivolve, and gains <Blocker>"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: marcus
+          filter:
+            name_is: Marcus Damon
+          prompt: "Choose 1 of your [Marcus Damon]s to treat as a 3000 DP Digimon with <Blocker> that can't digivolve"
+      - add_modifier:
+          target: marcus
+          modifier: TreatAsDigimon
+          value: 0
+          expiry: end_of_opponents_turn
+          synth_identity:
+            dp: 3000
+      - add_modifier:
+          target: marcus
+          modifier: CannotDigivolve
+          value: 0
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: marcus
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+
+  - text: "[All Turns] When this Tamer becomes suspended, 1 of your Digimon gets +3000 DP for the turn. If you have a Digimon with [Agumon] or [Greymon] in its name, gain 1 memory."
+    when: on_suspend
+    active_when: { all_turns: true }
+    trigger_if:
+      event_permanent_is_source: true
+    summary: "[All Turns] When this Tamer suspends, 1 of your Digimon gets +3000 DP for the turn; if you have an [Agumon]/[Greymon]-named Digimon, gain 1 memory"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: buffed
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your Digimon to get +3000 DP for the turn"
+      - add_dp_modifier:
+          target: buffed
+          value: 3000
+          expiry: end_of_turn
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              any_of:
+                - name_contains: Agumon
+                - name_contains: Greymon
+          then:
+            - gain_memory: 1
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

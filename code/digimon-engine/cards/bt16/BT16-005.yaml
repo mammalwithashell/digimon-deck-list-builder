@@ -1,0 +1,32 @@
+# BT16-005 Dorimon — Digi-Egg, Lv.2, Black, Cost 0.
+# Traits: Lesser, X Antibody. Form: In-Training.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT16-005.md):
+#   Inherited Effect: [All Turns] [Once Per Turn] When another Digimon with
+#     ＜Blocker＞ is deleted, gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT16/Black/BT16_005.cs
+
+card: BT16-005
+name: Dorimon
+kind: digi_egg
+level: 2
+color: [black]
+cost: 0
+traits: [Lesser, X Antibody]
+form: In-Training
+
+effects:
+  - text: "[All Turns] [Once Per Turn] When another Digimon with ＜Blocker＞ is deleted, gain 1 memory."
+    scope: inherited
+    when: on_any_deletion
+    active_when: { all_turns: true }
+    once_per_turn: true
+    trigger_if:
+      all_of:
+        - event_target_kind: digimon
+        - event_permanent_is_source: false
+        - event_target_has_keyword: "Blocker"
+    summary: "[Inherited][All Turns][Once Per Turn] When another Digimon with <Blocker> is deleted, gain 1 memory"
+    process:
+      - gain_memory: 1

@@ -1,0 +1,65 @@
+# LM-046 Navy Memory Boost! — Option, Blue, use cost 3.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-046.md):
+#   Purple also meets this card's color requirements.
+#   [Main] Reveal the top 3 cards of your deck. Add 1 blue or purple Digimon
+#     card among them to the hand. Return the rest to the bottom of the deck.
+#     Then, place this card in the battle area.
+#   [Main] ＜Delay＞ ・Gain 2 memory.
+#   Security Effect:
+#   [Security] Place this card in the battle area.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Blue/LM_046.cs
+# Mirrors LM-045 Vermilion Memory Boost!
+
+card: LM-046
+name: "Navy Memory Boost!"
+kind: option
+color: [blue]
+cost: 3
+
+# Purple Digimon or Tamers, including breeding, also satisfy this card's color requirement.
+use_requirement:
+  any_field_permanent:
+    of: you
+    zone: [battle_area, breeding]
+    all_of:
+      - color_is: purple
+      - any_of:
+          - kind: digimon
+          - kind: tamer
+
+effects:
+  - when: main_from_hand
+    optional: false
+    summary: "[Main] Reveal 3; add 1 blue or purple Digimon; bottom the rest; place in battle area"
+    process:
+      - reveal_top_deck: { of: you, count: 3 }
+      - select_reveal:
+          of: you
+          bind_as: picked
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - color_is: blue
+                  - color_is: purple
+          prompt: "Add 1 blue or purple Digimon card to your hand"
+      - add_to_hand_from_reveal: { of: you, card: picked }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "Purple also meets this card's color requirements."
+    kind: delay
+    trigger: delayed
+    summary: "[Main] <Delay> Gain 2 memory"
+    process:
+      - gain_memory: 2
+
+  - text: "[Security] Place this card in the battle area."
+    scope: inherited
+    when: on_security
+    optional: false
+    summary: "[Security] Place this card in the battle area"
+    process:
+      - place_self_as_delay_option: {}

@@ -1,0 +1,99 @@
+# P-168 Yao Qinglan — Tamer, Blue, Cost 3.
+# Traits: LIBERATOR.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-168.md):
+#   [Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory.
+#   [Your Turn] When effects add digivolution cards to any of your Digimon with
+#     [Aqua] or [Sea Animal] in any of their traits, by suspending this Tamer,
+#     one of those Digimon may digivolve into a Digimon card with [Aqua] or
+#     [Sea Animal] in any of its traits in the hand with the digivolution cost
+#     reduced by 1.
+#   Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Blue/P_168.cs
+
+card: P-168
+name: Yao Qinglan
+kind: tamer
+color: [blue]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Your Turn] When effects add digivolution cards to any of your Digimon with [Aqua] or [Sea Animal] in any of their traits, by suspending this Tamer, one of those Digimon may digivolve into a Digimon card with [Aqua] or [Sea Animal] in any of its traits in the hand with the digivolution cost reduced by 1."
+    when: on_add_digivolution_cards
+    active_when: { your_turn: true }
+    optional: true
+    condition:
+      source_is_unsuspended: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - any_of:
+            - event_target_trait_contains: Aqua
+            - event_target_trait_contains: "Sea Animal"
+    summary: "[Your Turn] When effects add digivolution cards to your [Aqua]/[Sea Animal] Digimon, by suspending this Tamer, 1 of them may digivolve into an [Aqua]/[Sea Animal] Digimon in hand with cost -1"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          bind_as: evo_base
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - is_event_host: true
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - any_of:
+                          - trait_contains: Aqua
+                          - trait_contains: "Sea Animal"
+                  cost: { reduce: 1 }
+          prompt: "Select 1 of those Digimon to digivolve into an [Aqua] or [Sea Animal] Digimon in your hand"
+      - if:
+          condition: { binding_present: evo_base }
+          then:
+            - select_hand:
+                of: you
+                bind_as: evo_card
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_contains: Aqua
+                        - trait_contains: "Sea Animal"
+                    - can_digivolve_onto_with_cost:
+                        target: evo_base
+                        cost: { reduce: 1 }
+                prompt: "Digivolve into a Digimon card with [Aqua] or [Sea Animal] in its traits with the digivolution cost reduced by 1"
+            - if:
+                condition: { binding_present: evo_card }
+                then:
+                  - effect_initiated_digivolve:
+                      target: evo_base
+                      from_hand: evo_card
+                      cost: { reduce: 1 }
+                      ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

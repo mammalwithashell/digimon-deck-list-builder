@@ -240,10 +240,10 @@ effects:
               - name_contains: "Garurumon"
           prompt: "Free-digivolve into a [Garurumon]-named Digimon card"
       - effect_initiated_digivolve:
-          target: self
+          target: source
           from_hand: evo
           cost: 0
-          ignore_requirements: true
+          ignore_requirements: false
 
   # ─── Clause 3 — [Your Turn] Greymon-name digivolve observer ────────────────
   #
@@ -282,10 +282,10 @@ effects:
               - name_contains: "Garurumon"
           prompt: "Free-digivolve into a [Garurumon]-named Digimon card"
       - effect_initiated_digivolve:
-          target: self
+          target: source
           from_hand: evo
           cost: 0
-          ignore_requirements: true
+          ignore_requirements: false
 
   # ─── Clause 4 — [Inherited][When Attacking][OPT] <De-Digivolve 1> ──────────
   #

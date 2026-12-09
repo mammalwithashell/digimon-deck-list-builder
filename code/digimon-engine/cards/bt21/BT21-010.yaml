@@ -1,0 +1,58 @@
+# Official Bandai DB (data/card_bundles/BT21-010.md) + DCGO BT21/Red/BT21_010.cs.
+# Sibling of BT21-040 Agumon: special Lv.2/Hero digivolve + conditional warp
+# into [Siriusmon] in hand (cost 4, ignoring digivolution requirements) +
+# inherited [Your Turn] +2000 DP.
+card: BT21-010
+name: Gammamon
+kind: digimon
+level: 3
+color: [red, purple]
+cost: 3
+dp: 1000
+traits: [Ceratopsian, Hero]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: red }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 1
+  - kind: digivolve
+    from:
+      any_color: true
+      any_of:
+        - name_is: Gurimon
+        - all_of:
+            - level_eq: 2
+            - trait_has: Hero
+    cost: 0
+  - kind: digivolve
+    direction: into
+    from:
+      zone: [hand]
+      of: you
+      kind: digimon
+      name_is: Siriusmon
+    cost: 4
+    ignore_requirements: true
+    condition:
+      all_of:
+        - your_turn: true
+        - any_of:
+            - security_count_lte: 2
+            - distinct_named_count_gte:
+                of: you
+                n: 3
+                filter: { kind: tamer, trait_has: Hero }
+
+effects:
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "[Your Turn] This Digimon gets +2000 DP"

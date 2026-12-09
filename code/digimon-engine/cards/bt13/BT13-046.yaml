@@ -1,0 +1,76 @@
+# BT13-046 Kentaurosmon — Digimon, Lv.6, Yellow, Cost 13, DP 13000.
+# Traits: Holy Warrior, Royal Knight. Form: Mega. Attribute: Vaccine.
+# Digivolve: Yellow Lv.5 / Cost 5.
+#
+# Printed text (data/card_bundles/BT13-046.md — official Bandai DB):
+#   [On Play][When Digivolving] If there're 6 or fewer total cards in both
+#   players' security stacks, gain 3 memory, and reveal 1 card in your hand.
+#   If it's yellow, place it on top of your security stack face down. If it's
+#   not, return it to the hand.
+#   [When Attacking][Once Per Turn] By trashing the top card of your security
+#   stack, unsuspend this Digimon, and 1 of your opponent's Digimon gets -7000
+#   DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT13/Yellow/BT13_046.cs
+
+card: BT13-046
+name: Kentaurosmon
+kind: digimon
+level: 6
+color: [yellow]
+cost: 13
+dp: 13000
+form: Mega
+attribute: Vaccine
+traits: [Holy Warrior, Royal Knight]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 5
+
+effects:
+  - text: "[On Play][When Digivolving] If there're 6 or fewer total cards in both players' security stacks, gain 3 memory, and reveal 1 card in your hand. If it's yellow, place it on top of your security stack face down. If it's not, return it to the hand."
+    when: [on_play, when_digivolving]
+    condition: { total_security_count_lte: 6 }
+    summary: "[On Play][When Digivolving] If total security <= 6, gain 3 memory and reveal 1 card in hand; if yellow, place on top of security face down"
+    process:
+      - gain_memory: 3
+      - select_zone_cards:
+          zones: [hand]
+          min: 1
+          max: 1
+          bind_as: revealed_list
+          filter: {}
+          prompt: "Reveal 1 card in your hand"
+      - per_selected:
+          selection: revealed_list
+          bind_as: revealed
+          body:
+            - if:
+                condition: { binding_card_color: { binding: revealed, color_is: yellow } }
+                then:
+                  - place_on_security:
+                      source: { card: revealed }
+                      of: you
+                      position: top
+                      face_up: false
+
+  - text: "[When Attacking][Once Per Turn] By trashing the top card of your security stack, unsuspend this Digimon, and 1 of your opponent's Digimon gets -7000 DP for the turn."
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition: { security_count_gte: 1 }
+    summary: "[When Attacking][OPT] By trashing top card of your security stack, unsuspend this Digimon and 1 opponent Digimon gets -7000 DP for the turn"
+    process:
+      - trash_top_security: { of: you, count: 1 }
+      - unsuspend: { target: source }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -7000 DP for the turn"
+      - add_dp_modifier:
+          target: victim
+          value: -7000
+          expiry: end_of_turn

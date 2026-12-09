@@ -1,0 +1,95 @@
+# EX8-054 Justimon (X Antibody) — Digimon, Black, Lv.6, cost 12, 12000 DP.
+# Traits: Cyborg, X Antibody. Attribute: Vaccine (form Mega).
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-054.md):
+#   [Digivolve] Black Lv.5: Cost 4
+#   [Digivolve] Lv.6 w/[Justimon] in name w/o [X Antibody] trait: Cost 1
+#   ＜Rush＞ ＜Piercing＞ ＜Security A. +1＞
+#   [When Attacking] [Once Per Turn] Activate 1 [When Digivolving] effect of 1
+#     Digimon card with [Justimon] in its name in this Digimon's digivolution
+#     cards as an effect of this Digimon.
+#   [End of Your Turn] [Once Per Turn] If your opponent has an unsuspended
+#     Digimon, this Digimon may attack a player.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Black/EX8_054.cs
+
+card: EX8-054
+name: "Justimon (X Antibody)"
+kind: digimon
+level: 6
+color: [black]
+cost: 12
+dp: 12000
+traits: [Cyborg, X Antibody]
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 6
+        - name_contains: "Justimon"
+        - none_of:
+            - trait_has: "X Antibody"
+    cost: 1
+
+effects:
+  - text: "＜Rush＞"
+    kind: grant_keyword
+    keyword: Rush
+    summary: "<Rush>"
+
+  - text: "＜Piercing＞"
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - text: "＜Security A. +1＞"
+    kind: aura
+    target: {}
+    security_attack: 1
+    summary: "<Security A. +1>"
+
+  - text: "[When Attacking] [Once Per Turn] Activate 1 [When Digivolving] effect of 1 Digimon card with [Justimon] in its name in this Digimon's digivolution cards as an effect of this Digimon."
+    when: when_attacking
+    once_per_turn: true
+    summary: "[When Attacking][Once Per Turn] Activate 1 [When Digivolving] effect of 1 [Justimon]-named Digimon card in this Digimon's digivolution cards as an effect of this Digimon"
+    process:
+      - select_material:
+          of_permanent: source
+          optional: false
+          bind_as: justimon_source
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: "Justimon"
+              - has_refireable_effect: when_digivolving
+          prompt: "Select 1 Digimon card with [Justimon] in its name in this Digimon's digivolution cards to activate its [When Digivolving] effect"
+      - refire_card_effect:
+          card: justimon_source
+          timing: when_digivolving
+
+  - text: "[End of Your Turn] [Once Per Turn] If your opponent has an unsuspended Digimon, this Digimon may attack a player."
+    when: end_of_your_turn
+    once_per_turn: true
+    optional: true
+    condition:
+      all_of:
+        - any_permanent:
+            of: opponent
+            zone: [battle_area]
+            kind: digimon
+            is_unsuspended: true
+        - can_attack:
+            targets: player
+    summary: "[End of Your Turn][Once Per Turn] If your opponent has an unsuspended Digimon, this Digimon may attack a player"
+    process:
+      - may_attack_now:
+          attacker: source
+          targets: player
+          optional: true
+          prompt: "This Digimon may attack a player"

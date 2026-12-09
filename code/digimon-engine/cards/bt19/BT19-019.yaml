@@ -1,0 +1,60 @@
+# BT19-019 Shellmon — Digimon, Lv.4, Blue, DP 4000, Cost 4.
+# Traits: Mollusk, LIBERATOR + (Rule) Trait: Has [Aquatic] Type.
+# Form: Champion. Attribute: Data.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-019.md):
+#   Blue Lv.3 / cost 2.
+#
+# Printed text (official):
+#   [When Digivolving] If you have 1 or fewer Tamers, you may play 1
+#   [Yao Qinglan] from your hand without paying the cost.
+#   (Rule) Trait: Has [Aquatic] Type.
+# Inherited Effect:
+#   [End of Attack] [Once Per Turn] Gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Blue/BT19_019.cs
+
+card: BT19-019
+name: Shellmon
+kind: digimon
+level: 4
+color: [blue]
+cost: 4
+dp: 4000
+traits: [Mollusk, LIBERATOR, Aquatic]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+
+effects:
+  - text: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Yao Qinglan] from your hand without paying the cost."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_lte:
+        filter: { of: you, zone: [battle_area], kind: tamer }
+        n: 1
+    summary: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Yao Qinglan] from hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: yao_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - name_is: "Yao Qinglan"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Yao Qinglan] from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: yao_pick }
+
+  - text: "[End of Attack] [Once Per Turn] Gain 1 memory."
+    scope: inherited
+    when: end_of_attack
+    once_per_turn: true
+    summary: "[Inherited][End of Attack][Once Per Turn] Gain 1 memory"
+    process:
+      - gain_memory: 1

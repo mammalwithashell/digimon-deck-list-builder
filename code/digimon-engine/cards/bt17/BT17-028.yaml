@@ -1,0 +1,101 @@
+# BT17-028 AncientGarurumon — Digimon, Lv.6, Blue/Yellow, DP 12000, Cost 12.
+# Traits: Ancient Animal, Ten Warriors. Form: Mega. Attribute: Data.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-028.md):
+#   Standard circles: Blue Lv.5 / Cost 4, Yellow Lv.5 / Cost 4
+#   DigiXros -3: [Lobomon] x [KendoGarurumon]
+#   [On Play] [When Digivolving] Return 1 of your opponent's Digimon with the
+#     lowest level to the hand.
+#   [Your Turn] [Once Per Turn] When an effect adds cards to your or your
+#     opponent's hand, your opponent adds the top card of their security stack
+#     to the hand.
+#   [On Deletion] You may return 1 Tamer card and 1 [Hybrid] trait Digimon card
+#     from your trash to the hand. Then, you may play 1 Tamer card from your
+#     hand without paying the cost.
+
+card: BT17-028
+name: AncientGarurumon
+kind: digimon
+level: 6
+color: [blue, yellow]
+cost: 12
+dp: 12000
+form: Mega
+attribute: Data
+traits: [Ancient Animal, Ten Warriors]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digixros
+    materials:
+      - filter: { kind: digimon, name_is: Lobomon }
+        zones: [hand, battle_area]
+        cost_delta: -3
+      - filter: { kind: digimon, name_is: KendoGarurumon }
+        zones: [hand, battle_area]
+        cost_delta: -3
+    cost: 12
+
+effects:
+  - text: "[On Play] [When Digivolving] Return 1 of your opponent's Digimon with the lowest level to the hand."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Return 1 of your opponent's lowest-level Digimon to the hand"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate: { selector: lowest_level, of: opponent }
+          prompt: "Return 1 of your opponent's Digimon with the lowest level to the hand"
+      - return_to_hand: { target: victim }
+
+  - text: "[Your Turn] [Once Per Turn] When an effect adds cards to your or your opponent's hand, your opponent adds the top card of their security stack to the hand."
+    when: on_add_to_hand
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_is_effect_initiated: true
+    condition:
+      opponent_security_count_gte: 1
+    summary: "[Your Turn][OPT] When an effect adds cards to either player's hand, opponent adds their top security card to hand"
+    process:
+      - add_top_security_to_hand: { of: opponent }
+
+  - text: "[On Deletion] You may return 1 Tamer card and 1 [Hybrid] trait Digimon card from your trash to the hand. Then, you may play 1 Tamer card from your hand without paying the cost."
+    when: on_deletion
+    summary: "[On Deletion] May return 1 Tamer and 1 [Hybrid] Digimon from trash to hand; then may play 1 Tamer from hand free"
+    process:
+      - select_trash:
+          of: you
+          bind_as: tamer_return
+          optional: true
+          filter: { kind: tamer }
+          prompt: "You may return 1 Tamer card from your trash to your hand"
+      - add_to_hand_from_trash: { of: you, card: tamer_return }
+      - select_trash:
+          of: you
+          bind_as: hybrid_return
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hybrid
+          prompt: "You may return 1 [Hybrid] trait Digimon card from your trash to your hand"
+      - add_to_hand_from_trash: { of: you, card: hybrid_return }
+      - select_hand:
+          of: you
+          bind_as: played_tamer
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: played_tamer }

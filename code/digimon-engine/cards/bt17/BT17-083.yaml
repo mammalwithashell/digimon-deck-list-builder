@@ -1,0 +1,44 @@
+# BT17-083 Koji Minamoto — Tamer, Blue, Cost 4.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-083.md):
+#   [Security] Play this card without paying the cost.
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   Inherited: [Your Turn] [Once Per Turn] When an effect adds cards to your
+#     hand, gain 1 memory. Then, this Digimon gains <Jamming> for the turn.
+
+card: BT17-083
+name: Koji Minamoto
+kind: tamer
+color: [blue]
+cost: 4
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[Your Turn] [Once Per Turn] When an effect adds cards to your hand, gain 1 memory. Then, this Digimon gains ＜Jamming＞ for the turn."
+    scope: inherited
+    when: on_add_to_hand
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_add_to_hand_player: you
+        - event_is_effect_initiated: true
+    summary: "[Inherited][Your Turn][OPT] When an effect adds cards to your hand, gain 1 memory and this Digimon gains <Jamming> for the turn"
+    process:
+      - gain_memory: 1
+      - grant_keyword:
+          target: source
+          keyword: Jamming
+          expiry: end_of_turn
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

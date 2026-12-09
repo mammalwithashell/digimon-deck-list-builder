@@ -1,0 +1,51 @@
+# BT12-088 Takuya Kanbara — Tamer, Red, Cost 4.
+#
+# Printed text (official Bandai DB data/card_bundles/BT12-088.md):
+#   [Security] Play this card without paying the cost.
+#   [Start of Your Turn] If you have 2 memory or less, set your memory to 3.
+#   Inherited Effect: [Your Turn] This Digimon gets +2000 DP. While this
+#     Digimon has 10000 DP or more, it gains "[Your Turn][Once Per Turn] When
+#     this Digimon checks an opponent's security, gain 2 memory."
+card: BT12-088
+name: "Takuya Kanbara"
+kind: tamer
+color: [red]
+cost: 4
+
+effects:
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}
+
+  - text: "[Start of Your Turn] If you have 2 memory or less, set your memory to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If memory <= 2, set memory to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[Your Turn] This Digimon gets +2000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    target: {}
+    dp_modifier: 2000
+    summary: "Inherited [Your Turn] This Digimon gets +2000 DP"
+
+  - text: 'While this Digimon has 10000 DP or more, it gains "[Your Turn][Once Per Turn] When this Digimon checks an opponent''s security, gain 2 memory."'
+    scope: inherited
+    when: on_security_check
+    active_when: { your_turn: true }
+    once_per_turn: true
+    trigger_if: { event_target_is_source: true }
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        is_source: true
+        dp_gte: 10000
+    summary: "Inherited [Your Turn][OPT] While this Digimon has 10000+ DP, when it checks opponent's security, gain 2 memory"
+    process:
+      - gain_memory: 2

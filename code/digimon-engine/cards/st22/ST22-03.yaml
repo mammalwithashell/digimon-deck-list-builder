@@ -1,0 +1,63 @@
+# ST22-03 Kyubimon — Digimon, Lv.4, Yellow, DP 6000, Cost 5.
+# Traits: Mysterious Beast. Form: Champion. Attribute: Data.
+# Standard digivolve: Yellow Lv.3 / Cost 2.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST22-03.md):
+#   [When Moving] [When Digivolving] Reveal the top 3 cards of your deck. Add 1
+#   card with [Renamon], [Kyubimon], [Taomon], [Sakuyamon] or [Rika Nonaka] in
+#   its name or the [Onmyōjutsu] or [Plug-In] trait among them to the hand.
+#   Return the rest to the bottom of the deck.
+#   Inherited Effect:
+#   ＜Barrier＞ (When this Digimon would be deleted in battle, by trashing your
+#   top security card, it isn't deleted.)
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Yellow/ST22_03.cs
+
+card: ST22-03
+name: Kyubimon
+kind: digimon
+level: 4
+color: [yellow]
+cost: 5
+dp: 6000
+traits: ["Mysterious Beast"]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: yellow }
+    cost: 2
+
+effects:
+  - text: "[When Moving] [When Digivolving] Reveal the top 3 cards of your deck. Add 1 card with [Renamon], [Kyubimon], [Taomon], [Sakuyamon] or [Rika Nonaka] in its name or the [Onmyōjutsu] or [Plug-In] trait among them to the hand. Return the rest to the bottom of the deck."
+    when: [on_move, when_digivolving]
+    timing_conditions:
+      - when: on_move
+        condition: { event_permanent_is_source: true }
+    summary: "[When Moving][When Digivolving] Reveal top 3; add 1 [Renamon]/[Kyubimon]/[Taomon]/[Sakuyamon]/[Rika Nonaka] or [Onmyōjutsu]/[Plug-In] card to hand; rest to bottom"
+    process:
+      - reveal_search:
+          of: you
+          count: 3
+          buckets:
+            - filter:
+                any_of:
+                  - name_contains: Renamon
+                  - name_contains: Kyubimon
+                  - name_contains: Taomon
+                  - name_contains: Sakuyamon
+                  - name_contains: "Rika Nonaka"
+                  - trait_has: "Onmyōjutsu"
+                  - trait_has: "Plug-In"
+              to: hand
+              max: 1
+              optional: false
+              prompt: "Add 1 card with [Renamon], [Kyubimon], [Taomon], [Sakuyamon], or [Rika Nonaka] in its name or the [Onmyōjutsu] or [Plug-In] trait to your hand"
+          remainder: bottom
+
+  - text: "＜Barrier＞ (When this Digimon would be deleted in battle, by trashing your top security card, it isn't deleted.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Barrier
+    summary: "Inherited <Barrier>"

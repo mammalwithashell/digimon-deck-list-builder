@@ -1,0 +1,85 @@
+# P-185 EmperorGreymon — Digimon, Lv.6, Green/Red/Blue, DP 12000, Cost 12.
+# Traits: Dragon Warrior. Form: Hybrid. Attribute: Variable.
+#
+# Printed text (official Bandai DB, data/card_bundles/P-185.md):
+#   Standard digivolve: Green Lv.5 / cost 4; Red Lv.5 / cost 4; Blue Lv.5 / cost 4
+#   [Digivolve] [Takuya Kanbara] w/5 [Hybrid] trait cards under: Cost 4
+#   <Blocker>
+#   [When Digivolving] Delete 1 of your opponent's Digimon with as much or less
+#     DP as this Digimon.
+#   [All Turns] This Digimon gets +1000 DP for each color in its digivolution
+#     cards.
+#   [End of Your Turn] [Once Per Turn] This Digimon unsuspends.
+#
+# Official Q&A: Digivolves from the Tamer as-is (`source_treated_as: tamer`).
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Green/P_185.cs
+
+card: P-185
+name: EmperorGreymon
+kind: digimon
+level: 6
+color: [green, red, blue]
+cost: 12
+dp: 12000
+traits: [Dragon Warrior]
+form: Hybrid
+attribute: Variable
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - kind: tamer
+        - name_is: Takuya Kanbara
+        - source_count:
+            filter: { trait_has: Hybrid }
+            at_least: 5
+    source_treated_as: tamer
+    cost: 4
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[When Digivolving] Delete 1 of your opponent's Digimon with as much or less DP as this Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] Delete 1 of your opponent's Digimon with DP <= this Digimon's DP"
+    process:
+      - select_opponent_permanent:
+          bind_as: victim
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: { source_dp: {} }
+          prompt: "Delete 1 of your opponent's Digimon with as much or less DP as this Digimon"
+      - delete_permanent: { target: victim }
+
+  - text: "[All Turns] This Digimon gets +1000 DP for each color in its digivolution cards."
+    kind: aura
+    target: {}
+    active_when: { all_turns: true }
+    dp_modifier:
+      base: 0
+      per: source_color_count
+      delta: 1000
+    summary: "[All Turns] This Digimon gets +1000 DP for each color in its digivolution cards"
+
+  - text: "[End of Your Turn] [Once Per Turn] This Digimon unsuspends."
+    when: end_of_your_turn
+    once_per_turn: true
+    summary: "[End of Your Turn][OPT] This Digimon unsuspends"
+    process:
+      - unsuspend: { target: source }

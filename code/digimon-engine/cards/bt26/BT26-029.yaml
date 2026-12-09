@@ -72,7 +72,7 @@ effects:
     summary: "<Decode ([Aegiomon])> play 1 [Aegiomon] from sources when this would leave outside battle"
     process:
       - select_material:
-          optional: false
+          optional: true
           of_permanent: replacement_subject
           bind_as: decode_source
           filter:
@@ -80,10 +80,13 @@ effects:
               - kind: digimon
               - name_is: "Aegiomon"
           prompt: "Choose an [Aegiomon] source to play"
-      - play_from_materials:
-          target: replacement_subject
-          source_index: decode_source
-          cost_delta: free
+      - if:
+          condition: { binding_present: decode_source }
+          then:
+            - play_from_materials:
+                target: replacement_subject
+                source_index: decode_source
+                cost_delta: free
 
   # ─── <Ascension> ───────────────────────────────────────────────────────────
   - kind: grant_keyword

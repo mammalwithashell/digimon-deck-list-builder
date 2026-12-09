@@ -47,6 +47,7 @@ impl Game {
         // CR 4.3 15-14-1-5-1: a new turn; nothing of the main-declaration
         // guard survives it (`game::main_declare_guard`).
         self.main_declare_guard = Default::default();
+        self.turn_started_with_nonnegative_memory = self.memory >= 0;
 
         // CR 4.3 15-14-1-5-1: reset when the turn changes, before
         // start-turn effects (and their derived events) can spend new uses.
@@ -120,6 +121,19 @@ impl Game {
             turn_count: self.turn_count,
         });
 
+        // CR 4.3 §6-1-4-1 / §6-6-1: if [Start of Your Turn] / start-turn delay
+        // processing finishes with memory on the opponent's side (`memory < 0`),
+        // the turn ends immediately without entering Unsuspend/Draw/Breeding/Main.
+        if self.turn_started_with_nonnegative_memory
+            && self.pending_selection.is_none()
+            && self.pending_attack.is_none()
+            && !self.game_over
+            && self.memory < 0
+        {
+            self.end_turn();
+            return;
+        }
+
         // Pending processing due at the turn player's next unsuspend phase
         // (§18-1-1). Several due at once are one simultaneous pool (§18-1-2).
         // A decision in it (a `TriggerOrder`, a body's own pick) holds the
@@ -137,6 +151,15 @@ impl Game {
     }
 
     fn continue_begin_turn_after_until_next_unsuspend(&mut self) {
+        if self.turn_started_with_nonnegative_memory
+            && self.pending_selection.is_none()
+            && self.pending_attack.is_none()
+            && !self.game_over
+            && self.memory < 0
+        {
+            self.end_turn();
+            return;
+        }
         let tp = self.turn_player();
 
         // Unsuspend phase. The bulk turn-start unsuspend honors the
@@ -308,6 +331,15 @@ impl Game {
     /// `OnUnsuspend` observer fired by the unsuspend-phase batch can park the
     /// turn machine and resume here (G-ENGINE-PHASE-UNSUSPEND-NO-ONUNSUSPEND).
     pub(crate) fn continue_begin_turn_after_unsuspend_phase(&mut self) {
+        if self.turn_started_with_nonnegative_memory
+            && self.pending_selection.is_none()
+            && self.pending_attack.is_none()
+            && !self.game_over
+            && self.memory < 0
+        {
+            self.end_turn();
+            return;
+        }
         let tp = self.turn_player();
 
         // Draw phase
@@ -1421,6 +1453,13 @@ impl Game {
                 EffectTiming::EndOfOpponentsTurn,
                 crate::selection::TriggerSource::PlayerBattleArea(opp),
             );
+            // CR 4.3 §3-4-7-4: `[Breeding] [End of Opponent's Turn]` effects
+            // (e.g. EX6-006 Gate of Deadly Sins). `enqueue_from_breeding_permanent`
+            // filters strictly to `effect.breeding_zone == true`.
+            self.enqueue_triggered(
+                EffectTiming::EndOfOpponentsTurn,
+                crate::selection::TriggerSource::PlayerBreedingArea(opp),
+            );
             let security_cards: Vec<_> = self
                 .player(opp)
                 .security
@@ -1505,7 +1544,7 @@ impl Game {
         // of this timing too, so they join the same pool.
         self.enqueue_scheduled_for_timing(EffectTiming::EndOfYourTurn);
         self.enqueue_scheduled_for_timing(EffectTiming::EndOfYourNextTurn);
-        self.enqueue_provenance_deletions_at_turn_end();
+        self.enqueue_provenance_deletions_at_turn_end(player);
     }
 
     /// Phase 8 Task 3: fire and trash every Delayed Option (across all
@@ -1543,6 +1582,7 @@ impl Game {
                 DelayTrigger::EndOfThisTurn,
                 DelayTrigger::EndOfYourNextTurn,
                 DelayTrigger::EndOfAllTurns,
+                DelayTrigger::EndOfOpponentsTurn,
             ],
             DelayedOptionLifecycleResumeKind::EndTurn { ending_player },
             None,
@@ -1973,6 +2013,7 @@ impl Game {
                             DelayTrigger::EndOfThisTurn,
                             DelayTrigger::EndOfYourNextTurn,
                             DelayTrigger::EndOfAllTurns,
+                            DelayTrigger::EndOfOpponentsTurn,
                         ],
                         resume.kind,
                         resume.skip_key,
@@ -2009,6 +2050,7 @@ impl Game {
                     DelayTrigger::EndOfThisTurn,
                     DelayTrigger::EndOfYourNextTurn,
                     DelayTrigger::EndOfAllTurns,
+                    DelayTrigger::EndOfOpponentsTurn,
                 ]
             }
             DelayedOptionLifecycleResumeKind::Event { .. }

@@ -69,7 +69,7 @@ alt_paths:
       any_color: true
       all_of:
         - level_eq: 4
-        - effect_text_contains: "Knightmon"
+        - in_text_contains: "Knightmon"
     cost: 3
   - kind: digixros
     materials:

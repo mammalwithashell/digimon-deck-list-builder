@@ -1,0 +1,70 @@
+# BT24-052 Keramon (X Antibody) — Digimon, Lv.3, Black, DP 3000, Cost 4.
+# Traits: Unidentified, X Antibody. Form: Rookie. Attribute: Unknown.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT24-052.md):
+#   Standard digivolve: Black Lv.2 / cost 1.
+#   [Digivolve] [Keramon]: Cost 0.
+#   [When Moving] [When Digivolving] You may play 1 [Diaboromon] Token without
+#     paying the cost. (Digimon/Cost 14/Lv. 6/White/Mega/Unknown/Unidentified/3000 DP)
+#   Inherited: [All Turns] [Once Per Turn] When this Digimon with [Diaboromon]
+#     in its text would leave the battle area, by deleting 1 of your other
+#     [Diaboromon], it doesn't leave.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT24/Black/BT24_052.cs
+
+card: BT24-052
+name: "Keramon (X Antibody)"
+kind: digimon
+level: 3
+color: [black]
+cost: 4
+dp: 3000
+traits: [Unidentified, "X Antibody"]
+form: Rookie
+attribute: Unknown
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 1
+  - kind: digivolve
+    from: { name_is: "Keramon" }
+    cost: 0
+
+effects:
+  - text: "[When Moving] [When Digivolving] You may play 1 [Diaboromon] Token without paying the cost. (Digimon/Cost 14/Lv. 6/White/Mega/Unknown/Unidentified/3000 DP)"
+    when: [on_move, when_digivolving]
+    optional: true
+    timing_conditions:
+      - when: on_move
+        condition: { event_permanent_is_source: true }
+    summary: "[When Moving][When Digivolving] You may play 1 [Diaboromon] Token without paying the cost"
+    process:
+      - play_token:
+          controller: you
+          token_name: diaboromon
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon with [Diaboromon] in its text would leave the battle area, by deleting 1 of your other [Diaboromon], it doesn't leave."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - in_text_contains: "Diaboromon"
+    summary: "[Inherited][All Turns][Once Per Turn] When this Digimon with [Diaboromon] in its text would leave the battle area, by deleting 1 of your other [Diaboromon], it doesn't leave"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: sac
+          filter:
+            all_of:
+              - kind: digimon
+              - other: true
+              - name_is: "Diaboromon"
+          prompt: "Delete 1 of your other [Diaboromon] to prevent this Digimon from leaving the battle area"
+      - delete_permanent: { target: sac }
+      - cancel_replacement: {}

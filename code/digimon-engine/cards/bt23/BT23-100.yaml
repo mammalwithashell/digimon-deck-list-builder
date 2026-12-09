@@ -1,0 +1,76 @@
+# BT23-100 Hudie Net Café — Option, White, Cost 3.
+# Traits: Hudie, CS.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-100.md):
+#   While you have a Digimon or Tamer with the [CS] trait on the field, you can
+#   ignore this card's color requirements.
+#   [Main] <Draw 1>. Then, place this card in the battle area.
+#   [Main] <Delay>
+#   ・You may play 1 Tamer card with the [CS] trait from your hand without
+#     paying the cost.
+#   [Security] You may play 1 level 3 Digimon card with the [CS] trait from
+#   your hand or trash without paying the cost. Then, place this card in the
+#   battle area.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/White/BT23_100.cs
+
+card: BT23-100
+name: "Hudie Net Café"
+kind: option
+color: [white]
+cost: 3
+traits: [Hudie, CS]
+
+use_requirement:
+  any_field_permanent:
+    of: you
+    trait_has: CS
+    any_of:
+      - kind: digimon
+      - kind: tamer
+
+effects:
+  - when: main_from_hand
+    optional: false
+    summary: "[Main] <Draw 1>. Then, place this card in the battle area"
+    process:
+      - draw: { of: you, count: 1 }
+      - place_self_as_delay_option: {}
+
+  - text: "[Main] ＜Delay＞ ・You may play 1 Tamer card with the [CS] trait from your hand without paying the cost."
+    kind: delay
+    trigger: delayed
+    summary: "[Main] <Delay>: you may play 1 [CS] trait Tamer card from your hand without paying the cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: tamer_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - trait_has: CS
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 Tamer card with the [CS] trait from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: tamer_pick }
+
+  - text: "[Security] You may play 1 level 3 Digimon card with the [CS] trait from your hand or trash without paying the cost. Then, place this card in the battle area."
+    scope: inherited
+    when: on_security
+    optional: false
+    summary: "[Security] You may play 1 level 3 [CS] trait Digimon card from hand or trash free; then place this card in the battle area"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: sec_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - trait_has: CS
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 3 Digimon card with the [CS] trait from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: sec_pick }
+      - place_self_as_delay_option: {}

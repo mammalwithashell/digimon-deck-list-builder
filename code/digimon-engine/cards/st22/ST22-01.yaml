@@ -1,0 +1,61 @@
+# ST22-01 Viximon — Digi-Egg, Lv.2, Yellow, Cost 0.
+# Traits: Lesser. Form: In-Training.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST22-01.md):
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When you use Option cards with the [Onmyōjutsu]
+#   or [Plug-In] trait, this Digimon may digivolve into a Digimon card with
+#   [Kyubimon], [Taomon] or [Sakuyamon] in its name in the hand with the
+#   digivolution cost reduced by 3.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Yellow/ST22_01.cs
+
+card: ST22-01
+name: Viximon
+kind: digi_egg
+level: 2
+color: [yellow]
+cost: 0
+traits: [Lesser]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When you use Option cards with the [Onmyōjutsu] or [Plug-In] trait, this Digimon may digivolve into a Digimon card with [Kyubimon], [Taomon] or [Sakuyamon] in its name in the hand with the digivolution cost reduced by 3."
+    scope: inherited
+    when: on_use_option
+    once_per_turn: true
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: option
+        - any_of:
+            - event_card_trait_has: "Onmyōjutsu"
+            - event_card_trait_has: "Plug-In"
+    summary: "[Inherited][Your Turn][OPT] When you use an [Onmyōjutsu]/[Plug-In] Option, this Digimon may digivolve into [Kyubimon]/[Taomon]/[Sakuyamon] from hand (cost -3)"
+    process:
+      - select_hand:
+          of: you
+          bind_as: evo_card
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_contains: Kyubimon
+                  - name_contains: Taomon
+                  - name_contains: Sakuyamon
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: { reduce: 3 }
+          prompt: "Digivolve this Digimon into a [Kyubimon], [Taomon], or [Sakuyamon] in your hand with the digivolution cost reduced by 3"
+      - if:
+          condition: { binding_present: evo_card }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                from_hand: evo_card
+                cost: { reduce: 3 }
+          else:
+            - refund_opt: {}

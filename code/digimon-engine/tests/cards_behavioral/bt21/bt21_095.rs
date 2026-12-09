@@ -66,11 +66,11 @@ fn bt21_095_yaml_compiles_with_correct_printed_face() {
         compiled.traits.iter().any(|t| t == "WG"),
         "BT21-095 must carry the [WG] trait"
     );
-    // Compile asserts: a single declarative aura clause with scope=Security.
+    // Full BT21-095 has [Main], [Security][All Turns] aura, and [Security] play clauses.
     assert_eq!(
         compiled.effects.len(),
-        1,
-        "fixture authors only the [Security] [All Turns] aura clause"
+        3,
+        "BT21-095 has [Main], [Security][All Turns] aura, and [Security] play clauses"
     );
 }
 

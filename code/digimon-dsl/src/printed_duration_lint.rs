@@ -42,11 +42,6 @@ pub const PRINTED_DURATION_EXEMPT: &[(&str, &str)] = &[
          so the phrase is printed once (one end_of_opponents_turn is authored).",
     ),
     (
-        "EX11-074",
-        "Vortexdramon: readiness slice; the [When Digivolving]/[When Attacking] clause that \
-         prints \"until your opponent's turn ends\" is not implemented yet (YAML header).",
-    ),
-    (
         "ST17-07",
         "Rapidmon: the green-Tamer protection rider (\"until the end of your opponent's turn\") \
          is omitted as BLOCKED on G-OPPONENT-SCOPED-EFFECT-PROTECTION-DSL (YAML header).",

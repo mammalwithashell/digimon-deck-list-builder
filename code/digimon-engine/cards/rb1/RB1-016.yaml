@@ -1,0 +1,171 @@
+# RB1-016 Amphimon — Digimon, Lv.6, Blue, DP 12000, Cost 12.
+# Traits: Cyborg. Attribute: Data. Form: Mega.
+# Digivolve: Blue Lv.5 / cost 4 (printed evo_costs).
+#
+# Printed text (data/cards.json; DCGO RB1_016.cs cross-checked):
+#   [When Digivolving] [When Attacking] You may trash up to 2 blue cards in your
+#   hand. For each one, trash any 1 card under your opponent's Digimon or Tamers.
+#   Then, you may return 1 of your opponent's Digimon with no digivolution cards
+#   to the bottom of the deck.
+#   [All Turns] [Once Per Turn] When one of your blue Digimon would be deleted,
+#   by returning 3 cards with [Jellymon] in their texts from your trash to the
+#   bottom of your deck in any order, prevent its deletion.
+
+card: RB1-016
+name: Amphimon
+kind: digimon
+level: 6
+color: [blue]
+cost: 12
+dp: 12000
+form: Mega
+attribute: Data
+traits: [Cyborg]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+
+effects:
+  - text: "[When Digivolving] [When Attacking] You may trash up to 2 blue cards in your hand. For each one, trash any 1 card under your opponent's Digimon or Tamers. Then, you may return 1 of your opponent's Digimon with no digivolution cards to the bottom of the deck."
+    when: [when_digivolving, when_attacking]
+    summary: "[When Digivolving][When Attacking] May trash up to 2 blue hand cards; for each, trash 1 card under opp Digimon/Tamer; then may bottom-deck 1 opp Digimon with no digivolution cards"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trash_1
+          optional: true
+          filter: { color_is: blue }
+          prompt: "You may trash up to 2 blue cards in your hand (card 1 of 2)"
+      - if:
+          condition: { binding_present: trash_1 }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trash_1 }
+            - select_hand:
+                of: you
+                bind_as: trash_2
+                optional: true
+                filter: { color_is: blue }
+                prompt: "You may trash a second blue card in your hand (card 2 of 2)"
+            - if:
+                condition: { binding_present: trash_2 }
+                then:
+                  - trash_from_hand_by_index: { of: you, hand_index: trash_2 }
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    all_of:
+                      - any_of:
+                          - kind: digimon
+                          - kind: tamer
+                      - source_count:
+                          filter: {}
+                          at_least: 1
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: host_1
+                      filter:
+                        all_of:
+                          - any_of:
+                              - kind: digimon
+                              - kind: tamer
+                          - source_count:
+                              filter: {}
+                              at_least: 1
+                      prompt: "Choose an opponent's Digimon or Tamer to trash 1 card under it (1st)"
+                      then:
+                        - select_opponent_sources:
+                            target: host_1
+                            min: 1
+                            max: 1
+                            bind_as: src_1
+                            prompt: "Trash 1 card under the chosen opponent's Digimon or Tamer"
+                            then:
+                              - trash_selected_sources: { source_refs: src_1 }
+            - if:
+                condition:
+                  all_of:
+                    - binding_present: trash_2
+                    - any_permanent:
+                        of: opponent
+                        zone: [battle_area]
+                        all_of:
+                          - any_of:
+                              - kind: digimon
+                              - kind: tamer
+                          - source_count:
+                              filter: {}
+                              at_least: 1
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: host_2
+                      filter:
+                        all_of:
+                          - any_of:
+                              - kind: digimon
+                              - kind: tamer
+                          - source_count:
+                              filter: {}
+                              at_least: 1
+                      prompt: "Choose an opponent's Digimon or Tamer to trash 1 card under it (2nd)"
+                      then:
+                        - select_opponent_sources:
+                            target: host_2
+                            min: 1
+                            max: 1
+                            bind_as: src_2
+                            prompt: "Trash 1 card under the chosen opponent's Digimon or Tamer"
+                            then:
+                              - trash_selected_sources: { source_refs: src_2 }
+      - select_opponent_permanent:
+          bind_as: bounced
+          optional: true
+          continue_on_decline: true
+          filter:
+            all_of:
+              - kind: digimon
+              - not:
+                  source_count:
+                    filter: {}
+                    at_least: 1
+          prompt: "You may return 1 of your opponent's Digimon with no digivolution cards to the bottom of the deck"
+          then:
+            - return_to_deck: { target: bounced, position: bottom }
+
+  - text: "[All Turns] [Once Per Turn] When one of your blue Digimon would be deleted, by returning 3 cards with [Jellymon] in their texts from your trash to the bottom of your deck in any order, prevent its deletion."
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - all_turns: true
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - color_is: blue
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              in_text_contains: Jellymon
+            n: 3
+    summary: "[All Turns][Once Per Turn] When one of your blue Digimon would be deleted, by returning 3 [Jellymon]-text cards from trash to deck bottom in any order, prevent its deletion"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          min: 3
+          max: 3
+          filter: { in_text_contains: Jellymon }
+          bind_as: returned
+          optional_zero: false
+          prompt: "Return 3 cards with [Jellymon] in their texts from your trash to the bottom of your deck in any order"
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: returned
+      - cancel_replacement: {}

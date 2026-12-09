@@ -1,0 +1,46 @@
+# ST15-14 Tai Kamiya — Black Tamer, Cost 4
+# Official Bandai DB (data/card_bundles/ST15-14.md) & DCGO ST15/Black/ST15_14.cs:
+#   [Start of Your Turn] If you have 2 or fewer memory, set it to 3.
+#   [All Turns] When an attack target is switched, by suspending this Tamer,
+#     <Draw 1> and 1 of your Digimon gets +2000 DP until the end of the turn.
+#   [Security] Play this card without paying the cost.
+card: ST15-14
+name: "Tai Kamiya"
+kind: tamer
+color: [black]
+cost: 4
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or fewer memory, set it to 3."
+    when: start_of_your_turn
+    condition:
+      memory_lte: 2
+    summary: "[Start of Your Turn] If memory <= 2, set memory to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[All Turns] When an attack target is switched, by suspending this Tamer, ＜Draw 1＞ and 1 of your Digimon gets +2000 DP until the end of the turn."
+    when: on_attack_target_change
+    active_when: { all_turns: true }
+    optional: true
+    condition:
+      source_is_unsuspended: true
+    summary: "[All Turns] When attack target switches, suspend this Tamer to Draw 1 and give 1 own Digimon +2000 DP"
+    process:
+      - suspend: { target: source }
+      - draw: { of: you, count: 1 }
+      - select_own_permanent:
+          bind_as: buffed
+          optional: false
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gets +2000 DP until the end of the turn"
+      - add_dp_modifier:
+          target: buffed
+          value: 2000
+          expiry: end_of_turn
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

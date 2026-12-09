@@ -18,16 +18,11 @@ effects:
     optional: true
     active_when: { your_turn: true }
     summary: "[Your Turn] When one of your Digimon attacks an opponent Digimon, suspend this Tamer to change the target"
-    condition:
-      any_permanent:
-        of: you
-        zone: [battle_area]
-        card_number_is: ST18-14
-        is_unsuspended: true
+    condition: { source_is_unsuspended: true }
     trigger_if:
       event_target_is_player: false
     process:
-      - suspend: { target: source }
+      - activation_cost: { suspend_self: true }
       - redirect_attack_target:
           targets: any
           optional: true

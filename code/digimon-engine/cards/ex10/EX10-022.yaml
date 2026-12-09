@@ -1,0 +1,105 @@
+# EX10-022 Belphemon: Rage Mode — Digimon, Lv.6, Green/Purple, DP 14000, Cost 14.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+# Standard digivolve: Green Lv.5 / Cost 6, Purple Lv.5 / Cost 6.
+# Special digivolve: [Digivolve] [Belphemon: Sleep Mode]: Cost 1.
+#
+# Printed text (data/cards.json / data/card_bundles/EX10-022.md):
+#   ＜Fortitude＞ (When this Digimon with digivolution cards is deleted, play
+#     this card without paying the cost.)
+#   [Start of Your Main Phase] Suspend all of your opponent's level 5 or lower
+#     Digimon. Then, if you have 6 or fewer cards in your hand, this Digimon
+#     gains ＜Piercing＞, ＜Security A. +2＞ and +3000 DP for the turn.
+#   [Start of Your Main Phase] [On Play] [When Digivolving] Delete 1 of your
+#     opponent's suspended Digimon or Tamers.
+#
+#   Inherited Effect:
+#   [End of Opponent's Turn] If this Digimon is [Belphemon: Sleep Mode], trash
+#     this Digimon's top stacked card.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Green/EX10_022.cs
+
+card: EX10-022
+name: "Belphemon: Rage Mode"
+kind: digimon
+level: 6
+color: [green, purple]
+cost: 14
+dp: 14000
+traits: [Demon Lord, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 6
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 6
+  - kind: digivolve
+    from: { name_is: "Belphemon: Sleep Mode" }
+    cost: 1
+
+effects:
+  - text: "＜Fortitude＞"
+    kind: grant_keyword
+    keyword: Fortitude
+    summary: "<Fortitude>"
+
+  - text: "[Start of Your Main Phase] Suspend all of your opponent's level 5 or lower Digimon. Then, if you have 6 or fewer cards in your hand, this Digimon gains ＜Piercing＞, ＜Security A. +2＞ and +3000 DP for the turn."
+    when: start_of_your_main_phase
+    summary: "[Start of Your Main Phase] Suspend all opponent level 5 or lower Digimon; then if 6 or fewer cards in hand, gain <Piercing>, <Security A. +2>, and +3000 DP for the turn"
+    process:
+      - for_each:
+          over:
+            all_of:
+              - of: opponent
+              - zone: [battle_area]
+              - kind: digimon
+              - level_lte: 5
+          bind_as: opp_low
+          body:
+            - suspend: { target: opp_low }
+      - if:
+          condition:
+            count_lte:
+              filter: { of: you, zone: [hand] }
+              n: 6
+          then:
+            - grant_keyword:
+                target: source
+                keyword: Piercing
+                expiry: end_of_turn
+            - add_modifier:
+                target: source
+                modifier: SecurityAttackChange
+                value: 2
+                expiry: end_of_turn
+            - add_dp_modifier:
+                target: source
+                value: 3000
+                expiry: end_of_turn
+
+  - text: "[Start of Your Main Phase] [On Play] [When Digivolving] Delete 1 of your opponent's suspended Digimon or Tamers."
+    when: [start_of_your_main_phase, on_play, when_digivolving]
+    summary: "[Start of Your Main Phase][On Play][When Digivolving] Delete 1 of your opponent's suspended Digimon or Tamers"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - is_suspended: true
+              - any_of:
+                  - kind: digimon
+                  - kind: tamer
+          prompt: "Delete 1 of your opponent's suspended Digimon or Tamers"
+      - delete_permanent: { target: victim }
+
+  - text: "[End of Opponent's Turn] If this Digimon is [Belphemon: Sleep Mode], trash this Digimon's top stacked card."
+    scope: inherited
+    when: end_of_opponents_turn
+    condition: { source_name_is: "Belphemon: Sleep Mode" }
+    summary: "Inherited [End of Opponent's Turn] If this Digimon is [Belphemon: Sleep Mode], trash this Digimon's top stacked card"
+    process:
+      - trash_top_source: { target: source }

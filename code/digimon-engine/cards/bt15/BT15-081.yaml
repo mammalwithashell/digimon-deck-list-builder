@@ -1,0 +1,137 @@
+# BT15-081 Leviamon (X Antibody) — Digimon, Lv.6, Purple, DP 14000, Cost 14.
+# Traits: Demon Lord, Seven Great Demon Lords, X Antibody. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB): Purple Lv.5 / cost 6.
+# Special digivolve: [Digivolve] [Leviamon]: Cost 2.
+#
+# Printed card text (data/cards.json & data/card_official.json):
+#   [Trash] [All Turns] When an effect plays an opponent's Digimon or Tamer,
+#     1 of your [Leviamon] or Digimon with [X Antibody] in their digivolution
+#     cards may digivolve into this card without paying the cost.
+#   ＜Security A. +2＞ (This Digimon checks 2 additional security cards.)
+#   [When Digivolving] If your opponent has as many or more total Digimon and
+#     Tamers as you, delete 1 of their Tamers. Then, delete 1 of your
+#     opponent's level 3, 1 of their level 5 and 1 of their level 7 Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT15/Purple/BT15_081.cs
+
+card: BT15-081
+name: "Leviamon (X Antibody)"
+kind: digimon
+level: 6
+color: [purple]
+cost: 14
+dp: 14000
+traits: ["Demon Lord", "Seven Great Demon Lords", "X Antibody"]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 6
+  - kind: digivolve
+    from: { name_is: "Leviamon" }
+    cost: 2
+
+effects:
+  - text: "[Trash] [All Turns] When an effect plays an opponent's Digimon or Tamer, 1 of your [Leviamon] or Digimon with [X Antibody] in their digivolution cards may digivolve into this card without paying the cost."
+    scope: trash
+    when: on_enter_field_anyone
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: opponent
+        - any_of:
+            - event_target_kind: digimon
+            - event_target_kind: tamer
+        - event_is_effect_initiated: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - name_is: "Leviamon"
+              - source_count:
+                  filter: { name_is: "X Antibody" }
+                  at_least: 1
+          - this_card_can_digivolve_onto: { cost: free }
+    summary: "[Trash][All Turns] When an effect plays an opponent's Digimon or Tamer, 1 of your [Leviamon] or Digimon with [X Antibody] in its digivolution cards may digivolve into this card free"
+    process:
+      - select_own_permanent:
+          bind_as: host
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - name_is: "Leviamon"
+                  - source_count:
+                      filter: { name_is: "X Antibody" }
+                      at_least: 1
+              - this_card_can_digivolve_onto: { cost: free }
+          prompt: "1 of your [Leviamon] or Digimon with [X Antibody] in its digivolution cards may digivolve into this card without paying the cost"
+      - if:
+          condition: { binding_present: host }
+          then:
+            - effect_initiated_digivolve:
+                target: host
+                source: self
+                cost: free
+
+  - text: "＜Security A. +2＞ (This Digimon checks 2 additional security cards.)"
+    kind: grant_keyword
+    keyword: SecurityAttackPlus
+    value: 2
+    summary: "<Security A. +2>"
+
+  - text: "[When Digivolving] If your opponent has as many or more total Digimon and Tamers as you, delete 1 of their Tamers. Then, delete 1 of your opponent's level 3, 1 of their level 5 and 1 of their level 7 Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] If opponent has >= your total Digimon and Tamers, delete 1 opponent Tamer; then delete 1 Lv.3, 1 Lv.5, and 1 Lv.7 opponent Digimon"
+    process:
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: opponent
+                zone: [battle_area]
+                any_of:
+                  - kind: digimon
+                  - kind: tamer
+              n:
+                formula:
+                  base: 0
+                  per:
+                    card_count_in_zone:
+                      of: you
+                      zone: battle_area
+                      filter:
+                        any_of:
+                          - kind: digimon
+                          - kind: tamer
+                  delta: 1
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: tamer_victim
+                filter: { kind: tamer }
+                prompt: "Delete 1 of your opponent's Tamers"
+            - delete_permanent: { target: tamer_victim }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: lv3_victim
+          filter: { kind: digimon, level_eq: 3 }
+          prompt: "Delete 1 of your opponent's level 3 Digimon"
+      - select_opponent_permanent:
+          optional: false
+          bind_as: lv5_victim
+          filter: { kind: digimon, level_eq: 5 }
+          prompt: "Delete 1 of your opponent's level 5 Digimon"
+      - select_opponent_permanent:
+          optional: false
+          bind_as: lv7_victim
+          filter: { kind: digimon, level_eq: 7 }
+          prompt: "Delete 1 of your opponent's level 7 Digimon"
+      - delete_permanents: { targets: [lv3_victim, lv5_victim, lv7_victim] }

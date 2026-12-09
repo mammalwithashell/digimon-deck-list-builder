@@ -128,6 +128,7 @@ fn pick_filters<'a>(body: &'a [CompiledStep], binding: &str) -> Vec<&'a Compiled
         use CompiledStep as S;
         if let S::SelectHand { bind_as: Some(b), filter, .. }
         | S::SelectTrash { bind_as: Some(b), filter, .. }
+        | S::SelectSecurity { bind_as: Some(b), filter, .. }
         | S::SelectZoneCards { bind_as: Some(b), filter, .. }
         | S::SelectReveal { bind_as: Some(b), filter, .. }
         | S::SelectUnionZone { bind_as: Some(b), filter, .. }

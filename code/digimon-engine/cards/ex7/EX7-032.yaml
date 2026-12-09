@@ -1,0 +1,56 @@
+card: EX7-032
+name: Galemon
+kind: digimon
+level: 4
+color: [green]
+cost: 4
+dp: 4000
+traits: [Bird Dragon, LIBERATOR]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 2
+
+effects:
+  - text: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Shoto Kazama] from your hand without paying the cost."
+    when: when_digivolving
+    condition:
+      count_lte:
+        filter:
+          of: you
+          zone: [battle_area]
+          kind: tamer
+        n: 1
+    summary: "[When Digivolving] If you have 1 or fewer Tamers, you may play 1 [Shoto Kazama] from your hand without paying the cost"
+    process:
+      - select_hand:
+          of: you
+          bind_as: shoto_card
+          optional: true
+          filter:
+            all_of:
+              - name_is: "Shoto Kazama"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Shoto Kazama] from your hand without paying the cost"
+      - if:
+          condition: { binding_present: shoto_card }
+          then:
+            - play_from_hand_free: { of: you, hand_index: shoto_card }
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, gain 1 memory."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_winner_is_source: true
+        - event_battle_deleter:
+            owner: you
+            kind: digimon
+    summary: "Inherited [All Turns][Once Per Turn] When this Digimon deletes an opponent's Digimon in battle, gain 1 memory"
+    process:
+      - gain_memory: 1

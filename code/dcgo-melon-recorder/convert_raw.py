@@ -1052,6 +1052,16 @@ def convert(rows, cards, allow_truncated=False):
                     operand_k = tk
             action(actor, action_id, "Main", "main_phase", card_id=card, boards=r.get("boards"), card_index=played_index,
                    operand_card_index=operand_k, board_indexes=r.get("board_indexes"))
+            # Multi-cost digivolve (e.g. BT19-008 Shoutmon onto BT19-001 Pickmons: cost 0 vs 1):
+            # DCGO logs SelectCountEffect.SetCount between QueueMainPhaseAction_Internal and
+            # PlayCardClass.PlayCard; the engine asks the cost choice AFTER the digivolve action.
+            if (digivolve_field is not None and burst is None and len(out) >= 2
+                    and out[-2].get("type") == "selection"
+                    and out[-2].get("prompt") == "SelectCountEffect"
+                    and out[-2].get("actor") == actor
+                    and ridx > 0
+                    and rows[ridx - 1].get("method") == "SelectCountEffect.SetCount"):
+                move_last_before(1)
             if burst is not None and burst_named is not None:
                 # A REMOTE seat's pick ran on its own client and left no row: write it from the frame model's certain
                 # naming of the packet's BurstTamerFrameID, right after the digivolve action (where the engine asks it).
@@ -1108,6 +1118,15 @@ def convert(rows, cards, allow_truncated=False):
                             "TurnPlayerId()" % (p, step, r.get("seq"), unknown_why.get(p)))
                         break
                     inferred.append("P%d breeding HATCH at step %d: its occupancy was unknown, then %s" % (p, step, seen))
+                    moving = False
+                elif occ[p] is True and top[p] and all(is_egg(cards, c) for c in top[p]):
+                    # CR 4.3 4-17-2: a Digi-Egg has no DP and can never move from the breeding area;
+                    # doBreeding=True proves the egg already left breeding (e.g. deleted by BT27-075
+                    # ProtoGizmon's cost reduction) and this decision is a HATCH.
+                    inferred.append(
+                        "P%d breeding HATCH at step %d: previous breeding card %s was a Digi-Egg (cannot move)"
+                        % (p, step, "/".join(sorted(top[p])))
+                    )
                     moving = False
                 else:
                     moving = occ[p] is True
@@ -1281,7 +1300,7 @@ def convert(rows, cards, allow_truncated=False):
                    "int_value": a[1]}
             if "engine_action" in r:
                 row["engine_action"] = r["engine_action"]
-            if r.get("chosen_effect_card"):
+            if r.get("chosen_effect_card") is not None:
                 row["chosen_effect_card"] = r["chosen_effect_card"]
             out.append(row)
             step += 1

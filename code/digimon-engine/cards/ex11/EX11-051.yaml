@@ -1,0 +1,111 @@
+# EX11-051 Necromon — Digimon, Lv.6, Purple, DP 12000, Cost 11.
+# Traits: Ghost, LIBERATOR. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-051.md;
+# DCGO EX11_051.cs cross-checked):
+#
+#   Standard digivolve: Purple Lv.5 / Cost 3.
+#
+#   <Piercing> <Execute>
+#   [On Play] [When Digivolving] [On Deletion] Delete 1 of your opponent's
+#   Digimon with the lowest level. Then, you may play 1 level 4 or lower [Ghost]
+#   trait Digimon card from your trash without paying the cost.
+#   [On Deletion] 1 of your [Ghost] trait Digimon may digivolve into a [Ghost]
+#   trait Digimon card in the hand without paying the cost.
+
+card: EX11-051
+name: Necromon
+kind: digimon
+level: 6
+color: [purple]
+cost: 11
+dp: 12000
+traits: [Ghost, LIBERATOR]
+attribute: Virus
+form: Mega
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+
+effects:
+  - kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - kind: grant_keyword
+    keyword: Execute
+    summary: "<Execute>"
+
+  - text: "[On Play] [When Digivolving] [On Deletion] Delete 1 of your opponent's Digimon with the lowest level. Then, you may play 1 level 4 or lower [Ghost] trait Digimon card from your trash without paying the cost."
+    when: [on_play, when_digivolving, on_deletion]
+    summary: "[On Play][When Digivolving][On Deletion] Delete 1 opp lowest-level Digimon; may play 1 Lv.4- [Ghost] Digimon from trash free"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: del_target
+          filter:
+            all_of:
+              - kind: digimon
+              - level_matches_aggregate:
+                  selector: lowest_level
+                  of: opponent
+          prompt: "Delete 1 of your opponent's Digimon with the lowest level"
+      - delete_permanent: { target: del_target }
+      - select_trash:
+          of: you
+          bind_as: ghost_play
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: Ghost
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 or lower [Ghost] trait Digimon card from your trash without paying the cost"
+      - if:
+          condition: { binding_present: ghost_play }
+          then:
+            - play_from_trash_free: { of: you, hand_index: ghost_play }
+
+  - text: "[On Deletion] 1 of your [Ghost] trait Digimon may digivolve into a [Ghost] trait Digimon card in the hand without paying the cost."
+    when: on_deletion
+    summary: "[On Deletion] 1 of your [Ghost] Digimon may digivolve into a [Ghost] Digimon card in hand without paying the cost"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: ghost_host
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Ghost
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  cost: free
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - trait_has: Ghost
+          prompt: "Choose 1 of your [Ghost] trait Digimon to digivolve"
+      - if:
+          condition: { binding_present: ghost_host }
+          then:
+            - select_hand:
+                of: you
+                bind_as: ghost_evo
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: Ghost
+                    - can_digivolve_onto_with_cost:
+                        target: ghost_host
+                        cost: free
+                prompt: "Choose a [Ghost] trait Digimon card in your hand to digivolve into without paying the cost"
+            - effect_initiated_digivolve:
+                target: ghost_host
+                from_hand: ghost_evo
+                cost: free
+                ignore_requirements: false

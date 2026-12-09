@@ -87,7 +87,7 @@ effects:
     summary: "[Inherited] <Decode (Lv.4 or lower w/[Gabumon]/[Garurumon] in name or [NSo]/[VB])>"
     process:
       - select_material:
-          optional: false
+          optional: true
           of_permanent: replacement_subject
           bind_as: decode_source
           filter:
@@ -100,7 +100,10 @@ effects:
                   - trait_has: NSo
                   - trait_has: VB
           prompt: "Decode: play 1 level 4 or lower [Gabumon]/[Garurumon]/[NSo]/[VB] source"
-      - play_from_materials:
-          target: replacement_subject
-          source_index: decode_source
-          cost_delta: free
+      - if:
+          condition: { binding_present: decode_source }
+          then:
+            - play_from_materials:
+                target: replacement_subject
+                source_index: decode_source
+                cost_delta: free

@@ -1,0 +1,99 @@
+# BT18-086 Lucemon: Larva — Digimon, Lv.6, White, DP 0, Cost 6.
+# Traits: Demon God. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT18-086.md):
+#   None.
+#
+# Printed text (official):
+#   [Security] You may play 1 [Lucemon] from your trash without paying the cost.
+#   [Breeding] [All Turns] When any of your [Lucemon: Satan Mode] would leave
+#     the battle area, by moving this Digimon to the battle area, they don't
+#     leave.
+#   [All Turns] While you have a non-white Digimon with [Lucemon] in its name,
+#     none of your 0 DP Digimon can be deleted.
+#
+# Official Q&A:
+#   - This effect prevents all of your 0 DP Digimon from being deleted. It
+#     prevents deletion from effects as well as deletion from the rules
+#     (including the rules that delete 0 DP Digimon upon a rule check and
+#     deletion upon losing a battle).
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/White/BT18_086.cs
+
+card: BT18-086
+name: "Lucemon: Larva"
+kind: digimon
+level: 6
+color: [white]
+cost: 6
+dp: 0
+traits: [Demon God]
+form: Mega
+attribute: Virus
+
+effects:
+  - text: "[Security] You may play 1 [Lucemon] from your trash without paying the cost."
+    when: on_security
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - name_is: "Lucemon"
+            - can_play_from_effect_without_cost: true
+        n: 1
+    summary: "[Security] You may play 1 [Lucemon] from your trash without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: lucemon
+          filter:
+            all_of:
+              - name_is: "Lucemon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Lucemon] from your trash without paying the cost"
+      - play_from_trash_free:
+          of: you
+          hand_index: lucemon
+
+  - text: "[Breeding] [All Turns] When any of your [Lucemon: Satan Mode] would leave the battle area, by moving this Digimon to the battle area, they don't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - all_turns: true
+        - source_in_breeding: true
+        - replacement_subject_is_mine: true
+        - name_is: "Lucemon: Satan Mode"
+    summary: "[Breeding][All Turns] When any of your [Lucemon: Satan Mode] would leave the battle area, by moving this Digimon to the battle area, they don't leave"
+    process:
+      - move_breeding_self_and_cancel_all_matching_leaves:
+          filter:
+            all_of:
+              - replacement_subject_is_mine: true
+              - name_is: "Lucemon: Satan Mode"
+
+  - text: "[All Turns] While you have a non-white Digimon with [Lucemon] in its name, none of your 0 DP Digimon can be deleted."
+    kind: aura
+    active_when:
+      all_of:
+        - all_turns: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            all_of:
+              - kind: digimon
+              - not: { color_is: white }
+              - name_contains: "Lucemon"
+    target:
+      of: you
+      zone: [battle_area]
+      all_of:
+        - kind: digimon
+        - dp_eq: 0
+    modifier: CannotBeDestroyed
+    modifier_value: 1
+    summary: "[All Turns] While you have a non-white Digimon with [Lucemon] in its name, none of your 0 DP Digimon can be deleted"

@@ -19,7 +19,7 @@ effects:
     when: on_play
     summary: "[On Play] Reveal top 4; add 1 [Growlmon]/[Gallantmon]-named card and 1 [Takato Matsuki] to hand; rest to bottom"
     process:
-      - reveal_top_deck: { of: you, count: 4 }
+      - reveal_top_deck: { of: you, count: 4, bind_as: revealed }
       - select_reveal_buckets:
           from: revealed
           no_duplicate_cards: true

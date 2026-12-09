@@ -1,0 +1,108 @@
+# BT11-083 LadyDevimon — Digimon, Lv.5, Purple, DP 6000, Cost 7.
+# Traits: Fallen Angel. Form: Ultimate. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT11-083.md):
+#   Purple Lv.4 / cost 3; Yellow Lv.4 / cost 3.
+#
+# Printed text (official):
+#   [When Digivolving] You may trash 1 card in your hand. If you do, you may
+#     return 1 [Mirei Mikagura] or 1 card with [Angel], [Archangel], or
+#     [Fallen Angel] in its traits from your trash to your hand.
+#   [Your Turn][Once Per Turn] When you play [Angewomon] or [Mirei Mikagura],
+#     gain 1 memory.
+# Inherited Effect:
+#   [Opponent's Turn] While you have a yellow Digimon in play, all of your
+#     Digimon with [Angel], [Archangel], or [Fallen Angel] in their traits gain
+#     ＜Retaliation＞.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT11/Purple/BT11_083.cs
+
+card: BT11-083
+name: LadyDevimon
+kind: digimon
+level: 5
+color: [purple]
+cost: 7
+dp: 6000
+traits: [Fallen Angel]
+form: Ultimate
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] You may trash 1 card in your hand. If you do, you may return 1 [Mirei Mikagura] or 1 card with [Angel], [Archangel], or [Fallen Angel] in its traits from your trash to your hand."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[When Digivolving] You may trash 1 card in hand; if you do, may return 1 [Mirei Mikagura] or [Angel]/[Archangel]/[Fallen Angel] card from trash to hand"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "You may trash 1 card in your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: recover
+          filter:
+            any_of:
+              - name_is: "Mirei Mikagura"
+              - trait_has: "Angel"
+              - trait_has: "Archangel"
+              - trait_has: "Fallen Angel"
+          prompt: "You may return 1 [Mirei Mikagura] or [Angel]/[Archangel]/[Fallen Angel] card from your trash to your hand"
+      - if:
+          condition: { binding_present: recover }
+          then:
+            - add_to_hand_from_trash: { of: you, card: recover }
+
+  - text: "[Your Turn][Once Per Turn] When you play [Angewomon] or [Mirei Mikagura], gain 1 memory."
+    when: on_ally_played
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - any_of:
+            - event_card_name_is: "Angewomon"
+            - event_card_name_is: "Mirei Mikagura"
+    summary: "[Your Turn][Once Per Turn] When you play [Angewomon] or [Mirei Mikagura], gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Opponent's Turn] While you have a yellow Digimon in play, all of your Digimon with [Angel], [Archangel], or [Fallen Angel] in their traits gain ＜Retaliation＞."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - opponents_turn: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            all_of:
+              - kind: digimon
+              - color_is: yellow
+    target:
+      of: you
+      zone: [battle_area]
+      all_of:
+        - kind: digimon
+        - any_of:
+            - trait_has: "Angel"
+            - trait_has: "Archangel"
+            - trait_has: "Fallen Angel"
+    grant_keyword: { keyword: Retaliation }
+    summary: "Inherited [Opponent's Turn] While you have a yellow Digimon in play, your [Angel]/[Archangel]/[Fallen Angel] Digimon gain <Retaliation>"

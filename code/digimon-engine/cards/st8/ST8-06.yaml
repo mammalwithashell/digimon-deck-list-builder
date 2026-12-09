@@ -1,0 +1,31 @@
+# ST8-06 Coredramon — Digimon, Lv.4, Blue, DP 5000, Cost 6.
+# Traits: Dragon. Attribute: Vaccine. Form: Champion.
+# Digivolve: Blue Lv.3 / cost 2 (printed evo_costs).
+#
+# Printed text (data/cards.json; DCGO ST8_06.cs cross-checked):
+#   [Security] At the end of the battle, play this card without paying the cost.
+#   [On Play] <Draw 2> (Draw 2 cards from your deck.)
+
+card: ST8-06
+name: Coredramon
+kind: digimon
+level: 4
+color: [blue]
+cost: 6
+dp: 5000
+form: Champion
+attribute: Vaccine
+traits: [Dragon]
+
+effects:
+  - text: "[Security] At the end of the battle, play this card without paying the cost."
+    when: on_security
+    summary: "[Security] At the end of the battle, play this card without paying the cost"
+    process:
+      - play_from_security: {}
+
+  - text: "[On Play] ＜Draw 2＞ (Draw 2 cards from your deck.)"
+    when: on_play
+    summary: "[On Play] <Draw 2>"
+    process:
+      - draw: { of: you, count: 2 }

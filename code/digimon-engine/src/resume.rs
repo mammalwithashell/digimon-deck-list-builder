@@ -1371,6 +1371,9 @@ pub struct SourceMultiState {
     /// Stable identity of a restricted carrier; its field slot can compact.
     pub target_carrier_identity: Option<u64>,
     pub target_resolution_failed: bool,
+    /// When `true`, cross-permanent opponent source selections also include
+    /// cards tucked under opponent Tamers (e.g. EX12-033).
+    pub include_tamers: bool,
     /// Both `select_own_sources` and `select_opponent_sources` evaluate the
     /// predicate on `PredicateSubject::Source` (a digivolution card is on the
     /// field, §4-6-3); this flag is kept only for frame compatibility.

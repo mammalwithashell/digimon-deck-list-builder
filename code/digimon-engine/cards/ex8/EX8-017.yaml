@@ -1,0 +1,54 @@
+# EX8-017 Crabmon — Digimon, Blue, Lv.3, cost 3, 1000 DP. Traits: Crustacean, DS.
+# Attribute: Data (form Rookie).
+#
+# Printed text (official Bandai DB, data/card_bundles/EX8-017.md):
+#   [Digivolve] Blue Lv.2: Cost 0
+#   [Digivolve] Lv.2 w/[DS] trait: Cost 0
+#   [On Play] 1 of your Digimon gains ＜Blocker＞ until the end of your opponent's turn.
+#   Inherited Effect
+#   ＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX8/Blue/EX8_017.cs
+
+card: EX8-017
+name: Crabmon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Crustacean, DS]
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 2
+        - trait_has: DS
+    cost: 0
+
+effects:
+  - text: "[On Play] 1 of your Digimon gains ＜Blocker＞ until the end of your opponent's turn."
+    when: on_play
+    summary: "[On Play] 1 of your Digimon gains <Blocker> until the end of your opponent's turn"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: blocker_target
+          filter: { kind: digimon }
+          prompt: "1 of your Digimon gains <Blocker> until the end of your opponent's turn"
+      - grant_keyword:
+          target: blocker_target
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+
+  - text: "＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "[Inherited] <Jamming>"

@@ -1,0 +1,73 @@
+# LM-039 Valkyrimon — Digimon, Red/Blue, Lv.6, cost 12, 12000 DP. Traits: Warrior.
+# Attribute: Free (form Mega).
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-039.md):
+#   [Digivolve] Red Lv.5 / Blue Lv.5: Cost 4
+#   [Digivolve] [Silphymon]: Cost 3
+#   [When Digivolving] ＜Blitz＞
+#   [When Digivolving] [When Attacking] [Once Per Turn] Return 1 of your
+#     opponent's Digimon with 8000 DP or less to the bottom of the deck. If this
+#     effect didn't return, this Digimon gains ＜Security A. +1＞ for the turn.
+#   [Your Turn] This Digimon's attack target can't change.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Red/LM_039.cs
+
+card: LM-039
+name: Valkyrimon
+kind: digimon
+level: 6
+color: [red, blue]
+cost: 12
+dp: 12000
+traits: [Warrior]
+attribute: Free
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "Silphymon" }
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] ＜Blitz＞"
+    kind: grant_keyword
+    keyword: Blitz
+    summary: "[When Digivolving] <Blitz>"
+
+  - text: "[When Digivolving] [When Attacking] [Once Per Turn] Return 1 of your opponent's Digimon with 8000 DP or less to the bottom of the deck. If this effect didn't return, this Digimon gains ＜Security A. +1＞ for the turn."
+    when: [when_digivolving, when_attacking]
+    once_per_turn: true
+    summary: "[When Digivolving][When Attacking][Once Per Turn] Return 1 opp Digimon (<=8000 DP) to deck bottom; if this effect didn't return, this Digimon gains <Security A. +1> for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: bounced
+          filter:
+            all_of:
+              - kind: digimon
+              - dp_lte: 8000
+          prompt: "Return 1 of your opponent's Digimon with 8000 DP or less to the bottom of the deck"
+      - return_to_deck:
+          target: bounced
+          position: bottom
+      - if:
+          condition: { effect_returned_any_card: false }
+          then:
+            - add_modifier:
+                target: source
+                modifier: SecurityAttackChange
+                value: 1
+                expiry: end_of_turn
+
+  - text: "[Your Turn] This Digimon's attack target can't change."
+    kind: aura
+    target: {}
+    active_when: { your_turn: true }
+    modifier: CannotSwitchAttackTarget
+    modifier_value: 1
+    summary: "[Your Turn] This Digimon's attack target can't change"

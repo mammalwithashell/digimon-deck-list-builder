@@ -65,3 +65,13 @@ mod bt24_036;
 mod bt24_068;
 
 mod bt24_065;
+mod bt24_015;
+mod bt24_044;
+mod bt24_048;
+mod bt24_050;
+mod bt24_052;
+mod bt24_066;
+mod bt24_070;
+mod bt24_076;
+mod bt24_080;
+mod bt24_092;

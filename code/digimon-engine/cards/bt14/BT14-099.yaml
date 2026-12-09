@@ -1,0 +1,31 @@
+# BT14-099 Dark Wings Delusion — Option, Purple, Cost 1.
+#
+# Printed text (official Bandai DB data/card_bundles/BT14-099.md):
+#   [Main] Trash the top 3 cards of your deck. Then, 1 of your Digimon with
+#     [Devimon] in its name gains <Security A. +1> for the turn.
+#   Security Effect: [Security] Activate this card's [Main] effect.
+card: BT14-099
+name: "Dark Wings Delusion"
+kind: option
+color: [purple]
+cost: 1
+
+effects:
+  - text: "[Main] Trash the top 3 cards of your deck. Then, 1 of your Digimon with [Devimon] in its name gains ＜Security A. +1＞ for the turn."
+    when: [main_from_hand, on_security]
+    summary: "[Main][Security] Trash top 3 cards of your deck; then 1 of your [Devimon]-name Digimon gains <Security A. +1> for the turn"
+    process:
+      - trash_from_top: { of: you, count: 3 }
+      - select_own_permanent:
+          optional: false
+          bind_as: devimon
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Devimon
+          prompt: "1 of your Digimon with [Devimon] in its name gains <Security A. +1> for the turn"
+      - add_modifier:
+          target: devimon
+          modifier: SecurityAttackChange
+          value: 1
+          expiry: end_of_turn

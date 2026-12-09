@@ -57,6 +57,7 @@ pub fn lower(
         active_when,
         trigger,
         process_steps,
+        true,
         Arc::new(EngineRawRustRegistry::new()),
     )
 }
@@ -67,6 +68,7 @@ pub fn lower_with_raw(
     active_when: Option<&CompiledPredicate>,
     trigger: CompiledTiming,
     process_steps: &[CompiledStep],
+    main_places_in_battle_area: bool,
     raw: Arc<EngineRawRustRegistry>,
 ) -> Effect {
     let delay_trigger = match trigger {
@@ -77,6 +79,7 @@ pub fn lower_with_raw(
         // Printed "[End of All Turns] <Delay>" (P-193): every turn's end after
         // the placing turn, optional (16-17-2).
         CompiledTiming::EndOfAllTurns => DelayTrigger::EndOfAllTurns,
+        CompiledTiming::EndOfOpponentsTurn => DelayTrigger::EndOfOpponentsTurn,
         CompiledTiming::StartOfYourTurn => DelayTrigger::StartOfYourNextTurn,
         CompiledTiming::EndOfYourNextTurn => DelayTrigger::EndOfYourNextTurn,
         // EVERY other timing is an event-gated `<Delay>`: park indefinitely and
@@ -122,6 +125,7 @@ pub fn lower_with_raw(
     let pays_own_cost = !process_steps.is_empty();
     let mut builder = EffectBuilder::new(card, EffectTiming::DelayEffect)
         .delay(delay_trigger)
+        .delay_main_places_in_battle_area(main_places_in_battle_area)
         .delay_cost_in_body()
         .process(move |ctx| {
             if pays_own_cost {
@@ -191,6 +195,7 @@ pub fn lower_with_raw(
             DelayTrigger::OnEvent(_)
                 | DelayTrigger::EndOfThisTurn
                 | DelayTrigger::EndOfAllTurns
+                | DelayTrigger::EndOfOpponentsTurn
                 | DelayTrigger::EndOfYourNextTurn
                 | DelayTrigger::StartOfYourNextTurn
         )

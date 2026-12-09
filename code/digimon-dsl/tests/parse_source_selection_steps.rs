@@ -206,6 +206,7 @@ effects:
             bind_as,
             prompt,
             then,
+            include_tamers: _,
         } => {
             assert_eq!(target, Some(CompiledBindingRef::Named("opp_stack".into())));
             assert_eq!(filter, CompiledPredicate::default());

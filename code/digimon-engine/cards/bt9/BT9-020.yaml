@@ -1,0 +1,55 @@
+# BT9-020 Gabumon (X Antibody) — Digimon, Lv.3, Blue, DP 2000, Cost 3.
+# Traits: Beast, X Antibody. Attribute: Vaccine. Form: Rookie.
+# Digivolve: Blue Lv.2 / cost 0; [Digivolve] [Gabumon]: Cost 0.
+#
+# Printed text (data/cards.json; DCGO BT9_020.cs cross-checked):
+#   [On Play] [When Digivolving] Reveal the top 3 cards of your deck. Add 1 card
+#   with [Garurumon] or [Omnimon] in its name and 1 [X Antibody] among them to
+#   your hand. Place the remaining cards at the bottom of your deck in any order.
+
+card: BT9-020
+name: Gabumon (X Antibody)
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 2000
+form: Rookie
+attribute: Vaccine
+traits: [Beast, "X Antibody"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+  - kind: digivolve
+    from:
+      any_color: true
+      name_is: Gabumon
+    cost: 0
+
+effects:
+  - text: "[On Play] [When Digivolving] Reveal the top 3 cards of your deck. Add 1 card with [Garurumon] or [Omnimon] in its name and 1 [X Antibody] among them to your hand. Place the remaining cards at the bottom of your deck in any order."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Reveal 3; add 1 [Garurumon]/[Omnimon] card and 1 [X Antibody]; bottom the rest in any order"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: garuru_omni
+              filter:
+                any_of:
+                  - name_contains: Garurumon
+                  - name_contains: Omnimon
+              min: 1
+              max: 1
+            - bind_as: x_antibody
+              filter: { name_is: "X Antibody" }
+              min: 1
+              max: 1
+          prompt: "Add 1 card with [Garurumon] or [Omnimon] in its name and 1 [X Antibody] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: garuru_omni }
+      - add_to_hand_from_reveal: { of: you, card: x_antibody }
+      - place_remainder_on_deck: { of: you, position: bottom }

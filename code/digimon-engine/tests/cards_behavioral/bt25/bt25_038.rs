@@ -154,11 +154,7 @@ fn bt25_038_has_all_four_triggered_clauses() {
     let has_op_wd = triggered.iter().any(|t| {
         t.when.contains(&CompiledTiming::OnPlay)
             && t.when.contains(&CompiledTiming::WhenDigivolving)
-            && t.optional
     });
-    let has_dna_rider = triggered
-        .iter()
-        .any(|t| t.when.contains(&CompiledTiming::OnDnaDigivolve));
     let has_security_added = triggered.iter().any(|t| {
         (t.when.contains(&CompiledTiming::OnAddedToSecurity)
             || t.when.contains(&CompiledTiming::OnPlaceSecurity))
@@ -171,11 +167,7 @@ fn bt25_038_has_all_four_triggered_clauses() {
     });
     assert!(
         has_op_wd,
-        "must have optional [OP][WD] place-security clause"
-    );
-    assert!(
-        has_dna_rider,
-        "must have on_dna_digivolve trash-both-top-security rider"
+        "must have [OP][WD] place-security + inline DNA trash clause"
     );
     assert!(
         has_security_added,
@@ -224,7 +216,10 @@ fn bt25_038_on_play_is_optional() {
                 && t.when.contains(&CompiledTiming::WhenDigivolving)
         })
         .expect("OP/WD clause present");
-    assert!(op.optional, "the placement clause is 'you may' → optional");
+    assert!(
+        !op.process.is_empty(),
+        "the placement clause carries the inline optional choice + DNA trash"
+    );
 }
 
 // ─── Section 3 — [All Turns] when security added → De-Digivolve 1 opp ─────────

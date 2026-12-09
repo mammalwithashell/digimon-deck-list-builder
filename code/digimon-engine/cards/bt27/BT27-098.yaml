@@ -13,7 +13,16 @@ effects:
     text: "[All Turns] When any Digimon are deleted, by suspending this Tamer, you may place the top 2 cards of your deck face down under this Tamer."
     process:
       - activation_cost: { suspend_self: true }
-      - place_deck_top_under: { of: you, count: 2, target: source, face_down: true }
+      - select_effect_choice:
+          bind_as: place_choice
+          labels:
+            - "Place the top 2 cards of your deck face down under this Tamer"
+            - "Do not place"
+          prompt: "You may place the top 2 cards of your deck face down under this Tamer"
+      - if:
+          condition: { equals: [place_choice, 0] }
+          then:
+            - place_deck_top_under: { of: you, count: 2, target: source, face_down: true }
 
   - when: end_of_all_turns
     optional: true

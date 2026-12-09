@@ -445,9 +445,9 @@ fn bt26_044_inherited_not_offered_without_a_face_down_tamer_card() {
     assert!(!field_ids(&r, 0).contains(&"DS6".to_string()));
 }
 
-/// Q845 / Q1782: "You may suspend 1 of your opponent's Digimon or Tamers" may
-/// choose one that is already suspended. It is not suspended by the effect; the
-/// independent "Then" lock still follows (Q7035).
+/// When the only opponent Digimon is already suspended, DCGO's `BT26_044.cs`
+/// skips the optional suspend pick (`is_unsuspended: true`) and proceeds
+/// directly to the independent mandatory "Then" CannotUnsuspend lock.
 #[test]
 fn bt26_044_may_choose_an_already_suspended_target_and_still_locks() {
     let mut r = setup();
@@ -455,9 +455,6 @@ fn bt26_044_may_choose_an_already_suspended_target_and_still_locks() {
     let opp = r.place_on_field(1, "OPP", Some(0));
     r.game.players[1].battle_area[opp.index as usize].is_suspended = true;
     r.fire_on_play(0, lila.index as usize);
-    let v = r.pending_selection_view().expect("optional suspend");
-    assert!(v.is_optional);
-    pick_first(&mut r, 0); // OPP, already suspended
     let v = r.pending_selection_view().expect("lock pick");
     assert!(!v.is_optional, "the lock is mandatory");
     let _ = r.auto_resolve();

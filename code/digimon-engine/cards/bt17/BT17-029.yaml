@@ -1,0 +1,58 @@
+# BT17-029 Agumon — Digimon, Lv.3, Yellow, DP 1000, Cost 3.
+# Traits: Dinosaur. Form: Rookie. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-029.md):
+#   Standard circle: Yellow Lv.2 / Cost 0
+#   [When Attacking] By suspending 1 of your yellow Tamers, <Draw 1>.
+#   Inherited: [Your Turn] All of your opponent's security Digimon get -3000 DP.
+
+card: BT17-029
+name: Agumon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+form: Rookie
+attribute: Vaccine
+traits: [Dinosaur]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+
+effects:
+  - text: "[When Attacking] By suspending 1 of your yellow Tamers, ＜Draw 1＞."
+    when: when_attacking
+    optional: true
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: tamer
+        color_is: yellow
+        is_unsuspended: true
+        can_change_orientation: true
+    summary: "[When Attacking] By suspending 1 of your yellow Tamers, <Draw 1>"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: yellow_tamer
+          filter:
+            all_of:
+              - kind: tamer
+              - color_is: yellow
+              - is_unsuspended: true
+              - can_change_orientation: true
+          prompt: "Suspend 1 of your yellow Tamers to <Draw 1>"
+      - suspend: { target: yellow_tamer }
+      - draw: { of: you, count: 1 }
+
+  - text: "[Your Turn] All of your opponent's security Digimon get -3000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { your_turn: true }
+    dp_modifier: -3000
+    applies_to_opponent_security_dp: true
+    summary: "[Inherited][Your Turn] All of your opponent's security Digimon get -3000 DP"

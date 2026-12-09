@@ -291,7 +291,9 @@ fn event_target_trait_contains_reads_deletion_snapshot_traits() {
             traits_just_before: vec!["Holy Beast Sovereign".to_string()],
             source_count_just_before: 2,
             digisources_just_before: Vec::new(),
+            keywords_just_before: Vec::new(),
             is_token: false,
+            battle_opponent_identity: None,
         }); __fixture_trigger_context });
     let rctx = EffectReadContext::new(&game, source_card, None, 0);
     assert!(
@@ -374,7 +376,9 @@ fn event_target_has_digivolution_cards_reads_deletion_snapshot_source_count() {
         traits_just_before: Vec::new(),
         source_count_just_before: source_count,
         digisources_just_before: Vec::new(),
+        keywords_just_before: Vec::new(),
         is_token: false,
+        battle_opponent_identity: None,
     };
 
     // 1 source below top → stack size 2 → has a digivolution card.
@@ -750,7 +754,9 @@ fn play_cost_eq_binding_reads_event_target_deletion_cost() {
             traits_just_before: Vec::new(),
             source_count_just_before: 0,
             digisources_just_before: Vec::new(),
+            keywords_just_before: Vec::new(),
             is_token: false,
+            battle_opponent_identity: None,
         }); __fixture_trigger_context });
     let rctx = EffectReadContext::new(&game, source_card, None, 0);
     assert!(

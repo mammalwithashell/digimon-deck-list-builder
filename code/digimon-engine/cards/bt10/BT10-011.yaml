@@ -1,0 +1,78 @@
+# BT10-011 Canoweissmon — Digimon, Lv.5, Red, DP 8000, Cost 8.
+# Traits: Sky Dragon. Form: Ultimate. Attribute: Vaccine.
+# Standard digivolve: Red Lv.4 / cost 4.
+# Special digivolve: [Digivolve] 3 from Lv.4 w/[Gammamon] in name.
+#
+# Printed text (official Bandai DB — data/card_official.json):
+#   [Your Turn][Once Per Turn] When one of your Tamers becomes suspended, this
+#   Digimon gets +2000 DP for the turn. Then, if this Digimon has 12000 DP or
+#   more, it gains <Security Attack +1> for the turn. (This Digimon checks 1
+#   additional security card.)
+#   [All Turns] This Digimon gains all effects of cards with [Gammamon] in
+#   their names in this Digimon's digivolution cards.
+#   Inherited:
+#   [All Turns] This Digimon gains all effects of cards with [Gammamon] in
+#   their names in this Digimon's digivolution cards.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT10/Red/BT10_011.cs
+
+card: BT10-011
+name: Canoweissmon
+kind: digimon
+level: 5
+color: [red]
+cost: 8
+dp: 8000
+traits: [Sky Dragon]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, name_contains: Gammamon }
+    cost: 3
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When one of your Tamers becomes suspended, this Digimon gets +2000 DP for the turn. Then, if this Digimon has 12000 DP or more, it gains ＜Security A. +1＞ for the turn. (This Digimon checks 1 additional security card.)"
+    when: on_suspend
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: tamer
+    summary: "[Your Turn][Once Per Turn] When one of your Tamers becomes suspended, +2000 DP for the turn; then if 12000+ DP, gain <Security A. +1> for the turn"
+    process:
+      - add_dp_modifier:
+          target: source
+          value: 2000
+          expiry: end_of_turn
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              is_source: true
+              dp_gte: 12000
+          then:
+            - add_modifier:
+                target: source
+                modifier: SecurityAttackChange
+                value: 1
+                expiry: end_of_turn
+
+  - text: "[All Turns] This Digimon gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards."
+    kind: succession
+    all_matching: true
+    filter: { name_contains: Gammamon }
+    summary: "[All Turns] Gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards"
+
+  - text: "[All Turns] This Digimon gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards."
+    kind: succession
+    scope: inherited
+    all_matching: true
+    filter: { name_contains: Gammamon }
+    summary: "[Inherited][All Turns] Gains all effects of cards with [Gammamon] in their names in this Digimon's digivolution cards"

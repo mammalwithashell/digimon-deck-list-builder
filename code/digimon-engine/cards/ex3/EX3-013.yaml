@@ -1,0 +1,178 @@
+# EX3-013 Chaosdramon — Digimon, Lv.6, Red/Black, DP 12000, Cost 12.
+# Traits: Machine. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB): Red Lv.5 / cost 4; Black Lv.5 / cost 4.
+# Special digivolve: [Digivolve] 1 from [Machinedramon].
+#
+# Printed text (official Bandai DB — data/card_bundles/EX3-013.md):
+#   [On Play][When Digivolving] By placing up to 3 red and/or black level 5
+#     cards with [Cyborg] in their traits and different card numbers from your
+#     hand and/or trash under this Digimon as its bottom digivolution cards,
+#     ＜De-Digivolve 1＞ 1 of your opponent's Digimon for each card placed by
+#     this effect.
+#   [All Turns] When this Digimon would be deleted or returned to your hand or
+#     deck, you may trash 2 level 5 cards in this Digimon's digivolution cards
+#     to prevent it from leaving play.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX3/Red/EX3_013.cs
+
+card: EX3-013
+name: Chaosdramon
+kind: digimon
+level: 6
+color: [red, black]
+cost: 12
+dp: 12000
+traits: [Machine]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "Machinedramon" }
+    cost: 1
+
+effects:
+  - text: "[On Play][When Digivolving] By placing up to 3 red and/or black level 5 cards with [Cyborg] in their traits and different card numbers from your hand and/or trash under this Digimon as its bottom digivolution cards, ＜De-Digivolve 1＞ 1 of your opponent's Digimon for each card placed by this effect."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand, trash]
+          kind: digimon
+          level_eq: 5
+          trait_has: "Cyborg"
+          any_of:
+            - color_is: red
+            - color_is: black
+        n: 1
+    summary: "[On Play][When Digivolving] By placing up to 3 red/black Lv.5 [Cyborg] cards with different card numbers from hand/trash as bottom sources, <De-Digivolve 1> 1 opponent Digimon per card placed"
+    process:
+      - select_zone_cards:
+          of: you
+          zones: [hand, trash]
+          min: 0
+          max: 3
+          distinct_by: card_number
+          bind_as: placed_cyborgs
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 5
+              - trait_has: "Cyborg"
+              - any_of:
+                  - color_is: red
+                  - color_is: black
+          prompt: "Place up to 3 red and/or black level 5 [Cyborg] cards with different card numbers from your hand and/or trash under this Digimon as its bottom digivolution cards"
+      - if:
+          condition:
+            not:
+              binding_count_eq:
+                binding: placed_cyborgs
+                n: 0
+          then:
+            - place_cards_as_bottom_sources:
+                cards: placed_cyborgs
+                target: source
+            - if:
+                condition:
+                  any_permanent:
+                    of: opponent
+                    zone: [battle_area]
+                    kind: digimon
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: dd_target
+                      filter: { kind: digimon }
+                      prompt: "Select 1 of your opponent's Digimon to <De-Digivolve 1> for each card placed"
+                  - per_selected:
+                      selection: placed_cyborgs
+                      bind_as: placed_card
+                      body:
+                        - de_digivolve:
+                            target: dd_target
+                            amount: 1
+                            stop_at_level: 3
+
+  - text: "[All Turns] When this Digimon would be deleted or returned to your hand or deck, you may trash 2 level 5 cards in this Digimon's digivolution cards to prevent it from leaving play."
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - self_source_count:
+            filter: { level_eq: 5 }
+            op: gte
+            value: 2
+    summary: "[All Turns] When this Digimon would be deleted, may trash 2 Lv.5 digivolution cards to prevent it from leaving play"
+    process:
+      - select_own_sources:
+          from: source
+          filter: { level_eq: 5 }
+          min: 2
+          max: 2
+          bind_as: lv5_sources
+          prompt: "Trash 2 level 5 cards from this Digimon's digivolution cards to prevent deletion"
+          then:
+            - trash_selected_sources_as_cost: { source_refs: lv5_sources }
+            - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon would be deleted or returned to your hand or deck, you may trash 2 level 5 cards in this Digimon's digivolution cards to prevent it from leaving play."
+    kind: replacement
+    trigger: when_would_be_returned_to_hand
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - self_source_count:
+            filter: { level_eq: 5 }
+            op: gte
+            value: 2
+    summary: "[All Turns] When this Digimon would be returned to hand, may trash 2 Lv.5 digivolution cards to prevent it from leaving play"
+    process:
+      - select_own_sources:
+          from: source
+          filter: { level_eq: 5 }
+          min: 2
+          max: 2
+          bind_as: lv5_sources
+          prompt: "Trash 2 level 5 cards from this Digimon's digivolution cards to prevent returning to hand"
+          then:
+            - trash_selected_sources_as_cost: { source_refs: lv5_sources }
+            - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon would be deleted or returned to your hand or deck, you may trash 2 level 5 cards in this Digimon's digivolution cards to prevent it from leaving play."
+    kind: replacement
+    trigger: when_would_be_returned_to_deck
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - self_source_count:
+            filter: { level_eq: 5 }
+            op: gte
+            value: 2
+    summary: "[All Turns] When this Digimon would be returned to deck, may trash 2 Lv.5 digivolution cards to prevent it from leaving play"
+    process:
+      - select_own_sources:
+          from: source
+          filter: { level_eq: 5 }
+          min: 2
+          max: 2
+          bind_as: lv5_sources
+          prompt: "Trash 2 level 5 cards from this Digimon's digivolution cards to prevent returning to deck"
+          then:
+            - trash_selected_sources_as_cost: { source_refs: lv5_sources }
+            - cancel_replacement: {}

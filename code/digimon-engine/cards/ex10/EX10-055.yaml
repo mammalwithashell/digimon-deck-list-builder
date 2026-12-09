@@ -1,0 +1,112 @@
+# EX10-055 Tactimon — Digimon, Lv.6, Purple/Black, DP 12000, Cost 12.
+# Traits: Wizard / Bagra Army. Form: Mega. Attribute: Data.
+# Standard digivolve (official DB + cards.json evo_costs):
+#   Purple Lv.5 / Cost 4, Black Lv.5 / Cost 4.
+# DigiXros -2: 2 Digimon cards w/[Bagra Army] trait (hand / battle area).
+#
+# Printed card text (data/card_bundles/EX10-055.md + data/cards.json):
+#   [On Play] [When Digivolving] You may choose 1 of your Digimon. Delete the
+#     chosen Digimon and 1 of your opponent's Digimon with as high or lower a
+#     level as it.
+#   [All Turns] [Once Per Turn] When any of your [Bagra Army] trait Digimon
+#     would leave the battle area by effects, by trashing any 2 of this
+#     Digimon's digivolution cards, they don't leave.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_055.cs
+
+card: EX10-055
+name: "Tactimon"
+kind: digimon
+level: 6
+color: [purple, black]
+cost: 12
+dp: 12000
+traits: [Wizard, Bagra Army]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digixros
+    materials:
+      - filter:
+          all_of:
+            - kind: digimon
+            - trait_has: "Bagra Army"
+        repeat: { min: 2, max: 2 }
+        zones: [hand, battle_area]
+        cost_delta: -2
+    cost: 12
+
+effects:
+  # ─── Clause 1 — [On Play][When Digivolving] choose own; delete both ───────
+  - text: "[On Play] [When Digivolving] You may choose 1 of your Digimon. Delete the chosen Digimon and 1 of your opponent's Digimon with as high or lower a level as it."
+    when: [on_play, when_digivolving]
+    optional: true
+    summary: "[On Play][When Digivolving] You may choose 1 of your Digimon; delete it and 1 opponent Digimon with level <= its level"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: own_pick
+          filter: { kind: digimon }
+          prompt: "You may choose 1 of your Digimon to delete along with 1 opponent Digimon of equal or lower level"
+      - if:
+          condition: { binding_present: own_pick }
+          then:
+            - bind_permanent_property:
+                from: own_pick
+                property: level
+                bind_as: own_level
+            - select_opponent_permanent:
+                optional: false
+                bind_as: opp_pick
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte_binding: own_level
+                prompt: "Delete 1 of your opponent's Digimon with level <= the chosen Digimon's level"
+            - delete_permanents:
+                targets: [own_pick, opp_pick]
+
+  # ─── Clause 2 — [All Turns][OPT] trash 2 sources → Bagra Army don't leave ─
+  - text: "[All Turns] [Once Per Turn] When any of your [Bagra Army] trait Digimon would leave the battle area by effects, by trashing any 2 of this Digimon's digivolution cards, they don't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: "Bagra Army"
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - self_source_count:
+            filter: {}
+            op: gte
+            value: 2
+    summary: "[All Turns][Once Per Turn] When any of your [Bagra Army] Digimon would leave by effects, by trashing any 2 of this Digimon's digivolution cards, they don't leave"
+    process:
+      - select_own_sources:
+          target: source
+          filter: {}
+          min: 2
+          max: 2
+          bind_as: paid_sources
+          prompt: "Trash any 2 of this Digimon's digivolution cards so they don't leave"
+          then:
+            - trash_selected_sources_as_cost:
+                source_refs: paid_sources
+                min_count: 2
+            - cancel_all_matching_leaves:
+                filter:
+                  all_of:
+                    - replacement_subject_is_mine: true
+                    - kind: digimon
+                    - trait_has: "Bagra Army"

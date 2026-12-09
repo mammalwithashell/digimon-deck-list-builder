@@ -1,0 +1,133 @@
+# EX11-050 Loudmon — Digimon, Lv.5, Purple/Red, DP 7000, Cost 7.
+# Traits: Cyborg, LIBERATOR + (Rule) Trait: Dark Dragon.
+# Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-050.md;
+# DCGO EX11_050.cs cross-checked):
+#
+#   Standard digivolve: Purple Lv.4 / Cost 4 OR Red Lv.4 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.4 w/[Dark Dragon]/[Evil Dragon] trait: Cost 3.
+#
+#   [On Play] [When Digivolving] Trash 2 cards in your hand. Then, delete 1 of
+#   your opponent's Digimon with as much or less DP as 1 of your [Dark Dragon]
+#   or [Evil Dragon] trait Digimon.
+#   [All Turns] While you have 4 or fewer cards in your hand, all of your
+#   [Dark Dragon] or [Evil Dragon] trait Digimon gain <Scapegoat>.
+#   (Rule) Trait: Has [Dark Dragon] Type.
+#
+#   Inherited Effect: [Your Turn] While you have 4 or fewer cards in your hand,
+#   all of your Digimon with the [Dark Dragon] or [Evil Dragon] trait gain
+#   <Security A. +1>.
+
+card: EX11-050
+name: Loudmon
+kind: digimon
+level: 5
+color: [purple, red]
+cost: 7
+dp: 7000
+traits: [Cyborg, LIBERATOR, Dark Dragon]
+attribute: Virus
+form: Ultimate
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - any_of:
+            - trait_has: Dark Dragon
+            - trait_has: Evil Dragon
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] Trash 2 cards in your hand. Then, delete 1 of your opponent’s Digimon with as much or less DP as 1 of your [Dark Dragon] or [Evil Dragon] trait Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Trash 2 cards in hand; delete 1 opp Digimon with DP <= 1 of your [Dark Dragon]/[Evil Dragon] Digimon"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_a
+          filter: {}
+          prompt: "Trash 2 cards in your hand (1 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_a }
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_b
+          filter: {}
+          prompt: "Trash 2 cards in your hand (2 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_b }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+          then:
+            - select_own_permanent:
+                optional: false
+                bind_as: ally
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: Dark Dragon
+                        - trait_has: Evil Dragon
+                prompt: "Choose 1 of your [Dark Dragon] or [Evil Dragon] trait Digimon (DP comparator)"
+            - select_opponent_permanent:
+                optional: false
+                bind_as: del_target
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - dp_lte:
+                        formula:
+                          binding_dp: ally
+                prompt: "Delete 1 of your opponent's Digimon with as much or less DP as your chosen Digimon"
+            - delete_permanent: { target: del_target }
+
+  - text: "[All Turns] While you have 4 or fewer cards in your hand, all of your [Dark Dragon] or [Evil Dragon] trait Digimon gain ＜Scapegoat＞."
+    kind: aura
+    active_when:
+      all_of:
+        - all_turns: true
+        - count_lte:
+            filter: { of: you, zone: [hand] }
+            n: 4
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      any_of:
+        - trait_has: Dark Dragon
+        - trait_has: Evil Dragon
+    grant_keyword: { keyword: Scapegoat }
+    summary: "[All Turns] While you have 4 or fewer cards in hand, all of your [Dark Dragon]/[Evil Dragon] Digimon gain <Scapegoat>"
+
+  - text: "[Your Turn] While you have 4 or fewer cards in your hand, all of your Digimon with the [Dark Dragon] or [Evil Dragon] trait gain ＜Security A. +1＞."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - count_lte:
+            filter: { of: you, zone: [hand] }
+            n: 4
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      any_of:
+        - trait_has: Dark Dragon
+        - trait_has: Evil Dragon
+    security_attack: 1
+    summary: "[Inherited][Your Turn] While you have 4 or fewer cards in hand, all of your [Dark Dragon]/[Evil Dragon] Digimon gain <Security A. +1>"

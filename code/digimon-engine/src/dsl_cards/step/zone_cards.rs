@@ -80,6 +80,8 @@ pub(crate) struct ZoneCardPickState {
     pub distinct_by: Option<DistinctByMode>,
     /// Remaining "play cost's total worth" budget, if any.
     pub budget: Option<i32>,
+    /// Exact total level sum required across picked cards (`BT20-098`).
+    pub exact_level_sum: Option<u16>,
     pub prompt: String,
     pub terminal: ZoneCardTerminal,
     pub inner_tail: Arc<Vec<CompiledStep>>,
@@ -176,6 +178,22 @@ fn collect_zone_candidates(
                     );
                 }
             }
+            ZoneCardZone::SelfMaterials => {
+                if let Some(source) = ctx.source_permanent {
+                    if let Some(perm) = game
+                        .player(source.player)
+                        .battle_area
+                        .get(source.index as usize)
+                    {
+                        let n = perm.card_sources.len().saturating_sub(1);
+                        for src in perm.card_sources.iter().take(n) {
+                            if !src.face_down && matches(src.handle()) {
+                                out.push(src.handle());
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     out
@@ -211,6 +229,7 @@ pub(crate) fn try_install(
             optional_zero,
             distinct_by,
             play_cost_budget,
+            exact_level_sum,
             exclude,
             bind_as,
             prompt,
@@ -284,6 +303,7 @@ pub(crate) fn try_install(
                 optional_zero: *optional_zero,
                 distinct_by,
                 budget,
+                exact_level_sum: *exact_level_sum,
                 prompt: prompt.clone(),
                 terminal: ZoneCardTerminal::Bind {
                     bind_as: bind_as.clone(),
@@ -358,6 +378,7 @@ pub(crate) fn try_install(
                 optional_zero: false,
                 distinct_by: None,
                 budget: None,
+                exact_level_sum: None,
                 prompt: prompt.clone(),
                 terminal: ZoneCardTerminal::ReturnToDeck {
                     position: super::map_stack_position(*position),
@@ -396,6 +417,41 @@ fn stack_return_blocked(ctx: &EffectContext<'_>, target: PermanentHandle) -> boo
         })
 }
 
+fn level_of(game: &crate::game::Game, card: CardHandle) -> Option<u16> {
+    game.card_data_for_handle(card)
+        .and_then(|d| d.level)
+        .map(u16::from)
+}
+
+fn can_reach_level_sum(levels: &[u16], target: u16, max_picks: usize) -> bool {
+    if target == 0 {
+        return true;
+    }
+    if max_picks == 0 || levels.is_empty() {
+        return false;
+    }
+    let t = target as usize;
+    let k = max_picks.min(levels.len());
+    // dp[s] = bitmask of reachable counts (or min picks to reach sum s).
+    let mut dp = vec![usize::MAX; t + 1];
+    dp[0] = 0;
+    for &lvl in levels {
+        let w = lvl as usize;
+        if w == 0 || w > t {
+            continue;
+        }
+        for s in (w..=t).rev() {
+            if dp[s - w] < k {
+                let next = dp[s - w] + 1;
+                if next < dp[s] {
+                    dp[s] = next;
+                }
+            }
+        }
+    }
+    dp[t] <= k
+}
+
 /// Live candidates: still locatable, encodable, not yet picked, within budget.
 fn live_options(game: &crate::game::Game, state: &ZoneCardPickState) -> Vec<(u16, CardHandle)> {
     let picked_data: Vec<_> = state
@@ -403,6 +459,16 @@ fn live_options(game: &crate::game::Game, state: &ZoneCardPickState) -> Vec<(u16
         .iter()
         .filter_map(|card| game.card_data_for_handle(*card))
         .collect();
+    if let Some(target_sum) = state.exact_level_sum {
+        let picked_sum: u16 = state
+            .picked
+            .iter()
+            .filter_map(|c| level_of(game, *c))
+            .sum();
+        if picked_sum >= target_sum {
+            return Vec::new();
+        }
+    }
     let mut options: Vec<_> = state
         .candidates
         .iter()
@@ -417,6 +483,45 @@ fn live_options(game: &crate::game::Game, state: &ZoneCardPickState) -> Vec<(u16
         .filter(|c| state.budget.is_none_or(|b| play_cost_of(game, *c) <= b))
         .filter_map(|c| encode_zone_card(game, c).map(|id| (id, c)))
         .collect();
+    if let Some(target_sum) = state.exact_level_sum {
+        let picked_sum: u16 = state
+            .picked
+            .iter()
+            .filter_map(|c| level_of(game, *c))
+            .sum();
+        let rem = target_sum.saturating_sub(picked_sum);
+        let max_more = usize::from(state.max).saturating_sub(state.picked.len());
+        if max_more == 0 {
+            return Vec::new();
+        }
+        let leveled: Vec<(u16, CardHandle, u16)> = options
+            .iter()
+            .filter_map(|&(id, card)| {
+                let lvl = level_of(game, card)?;
+                (lvl > 0 && lvl <= rem).then_some((id, card, lvl))
+            })
+            .collect();
+        let mut feasible = Vec::with_capacity(leveled.len());
+        for (i, &(id, card, lvl)) in leveled.iter().enumerate() {
+            if lvl == rem {
+                feasible.push((id, card));
+                continue;
+            }
+            if max_more <= 1 {
+                continue;
+            }
+            let rest: Vec<u16> = leveled
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, &(_, _, l))| l)
+                .collect();
+            if can_reach_level_sum(&rest, rem - lvl, max_more - 1) {
+                feasible.push((id, card));
+            }
+        }
+        return feasible;
+    }
     let (Some(mode), Some(budget)) = (state.distinct_by, state.budget) else {
         return options;
     };
@@ -471,9 +576,14 @@ fn step_or_finish(game: &mut crate::game::Game, state: ZoneCardPickState) {
     use crate::selection::{PendingSelection, SelectionKind};
     let options = live_options(game, &state);
     let picked = state.picked.len() as u8;
+    let exact_met = state.exact_level_sum.is_none_or(|target| {
+        let sum: u16 = state.picked.iter().filter_map(|c| level_of(game, *c)).sum();
+        sum == target
+    });
+    let committable = (picked >= state.min && exact_met) || (state.optional_zero && picked == 0);
     if picked >= state.max || options.is_empty() {
-        // An all-or-nothing count that can no longer be met pays nothing.
-        if picked < state.min && !(state.optional_zero && picked == 0) {
+        // An all-or-nothing count/sum that can no longer be met pays nothing.
+        if !committable {
             let mut state = state;
             state.picked.clear();
             finish(game, state);
@@ -482,7 +592,7 @@ fn step_or_finish(game: &mut crate::game::Game, state: ZoneCardPickState) {
         finish(game, state);
         return;
     }
-    let is_optional = picked >= state.min || (state.optional_zero && picked == 0);
+    let is_optional = committable;
     let mut valid_action_ids: Vec<u16> = options.iter().map(|(id, _)| *id).collect();
     if is_optional {
         valid_action_ids.push(PASS);
@@ -544,7 +654,11 @@ pub(crate) fn run_zone_card_pick_step(
 ) {
     if is_pass {
         let picked = state.picked.len() as u8;
-        if picked < state.min && !(state.optional_zero && picked == 0) {
+        let exact_met = state.exact_level_sum.is_none_or(|target| {
+            let sum: u16 = state.picked.iter().filter_map(|c| level_of(game, *c)).sum();
+            sum == target
+        });
+        if !(picked >= state.min && exact_met) && !(state.optional_zero && picked == 0) {
             // PASS is only offered when committable; stay defensive.
             step_or_finish(game, state);
             return;
@@ -656,7 +770,11 @@ fn return_cards_to_deck(
 /// Mervamon playing `BT26-073` Aegiochusmon: Dark from hand or trash with
 /// Assembly -2). Multi-card plays preserve simultaneous physical entry before
 /// play triggers fire (`play_cards_from_zones_free`).
-pub(crate) fn play_cards_free(ctx: &mut EffectContext<'_>, cards: &[CardHandle]) {
+pub(crate) fn play_cards_free(
+    ctx: &mut EffectContext<'_>,
+    cards: &[CardHandle],
+    bindings: &mut Bindings,
+) {
     let controller = ctx.player;
     if let [card] = cards {
         let card = *card;
@@ -668,16 +786,27 @@ pub(crate) fn play_cards_free(ctx: &mut EffectContext<'_>, cards: &[CardHandle])
         }
         match ctx.game.locate_card_source_ref(card) {
             Some(CardSourceRef::Hand(p, idx)) if p == controller => {
-                let _ = ctx.play_from_hand_free(controller, idx);
+                if let Some(handle) = ctx.play_from_hand_free(controller, idx) {
+                    bindings.record_played(handle);
+                }
             }
             Some(CardSourceRef::Trash(p, _)) if p == controller => {
-                let _ = ctx.play_from_trash_free_unsuspended(card);
+                if let Some(handle) = ctx.play_from_trash_free_unsuspended(card) {
+                    bindings.record_played(handle);
+                }
+            }
+            Some(CardSourceRef::Material(h, _)) if h.player == controller => {
+                for handle in ctx.game.play_cards_from_zones_free_handles(controller, &[card]) {
+                    bindings.record_played(handle);
+                }
             }
             _ => {}
         }
         return;
     }
-    ctx.game.play_cards_from_zones_free(controller, cards);
+    for handle in ctx.game.play_cards_from_zones_free_handles(controller, cards) {
+        bindings.record_played(handle);
+    }
 }
 
 /// `place_cards_as_bottom_sources` — place each listed card under `target`.

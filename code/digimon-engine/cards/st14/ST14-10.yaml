@@ -1,0 +1,65 @@
+# ST14-10 Beelzemon: Blast Mode — Digimon, Lv.7, Purple, DP 14000, Cost 14.
+# Traits: Demon Lord. Form: Mega. Attribute: Virus.
+# Standard digivolve (official Bandai DB): Purple Lv.6 / cost 4.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST14-10.md):
+#   When this card is trashed from your deck, delete 1 of your opponent's level
+#     3 or lower Digimon. For every 10 cards in your trash, increase the
+#     highest level this effect can choose by 1.
+#   [When Digivolving] Unsuspend this Digimon. If you have 20 or more cards in
+#     your trash, gain 3 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST14/Purple/ST14_10.cs
+
+card: ST14-10
+name: "Beelzemon: Blast Mode"
+kind: digimon
+level: 7
+color: [purple]
+cost: 14
+dp: 14000
+traits: [Demon Lord]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: purple }
+    cost: 4
+
+effects:
+  - text: "When this card is trashed from your deck, delete 1 of your opponent's level 3 or lower Digimon. For every 10 cards in your trash, increase the highest level this effect can choose by 1."
+    scope: trash
+    when: on_discard_deck
+    summary: "When trashed from your deck, delete 1 opponent Digimon of Lv <= 3 + floor(trash/10)"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte:
+                  formula:
+                    base: 3
+                    per:
+                      card_count_in_zone:
+                        of: you
+                        zone: trash
+                    bucket: 10
+                    delta: 1
+          prompt: "Delete 1 of your opponent's Digimon with level <= 3 (+1 per 10 cards in your trash)"
+      - delete_permanent: { target: victim }
+
+  - text: "[When Digivolving] Unsuspend this Digimon. If you have 20 or more cards in your trash, gain 3 memory."
+    when: when_digivolving
+    summary: "[When Digivolving] Unsuspend this Digimon; if you have 20 or more cards in your trash, gain 3 memory"
+    process:
+      - unsuspend: { target: source }
+      - if:
+          condition:
+            count_gte:
+              filter: { of: you, zone: [trash] }
+              n: 20
+          then:
+            - gain_memory: 3

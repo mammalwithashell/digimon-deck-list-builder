@@ -133,22 +133,20 @@ effects:
     when: [on_play, when_digivolving]
     summary: "[On Play][When Digivolving] Reveal top 3; add 1 [Vemmon]-in-text card to hand; trash the rest. Then you may place up to 2 [Vemmon] from trash as 1 Digimon's bottom digivolution cards"
     process:
-      - reveal_search:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal:
           of: you
-          count: 3
-          buckets:
-            - filter:
-                in_text_contains: "Vemmon"
-              to: hand
-              max: 1
-              optional: false
-              prompt: "Add 1 card with [Vemmon] in its text to your hand"
-            - filter: {}
-              to: trash
-              max: 3
-              optional: false
-              prompt: "Trash the rest"
-          remainder: bottom
+          bind_as: picked
+          optional: false
+          filter:
+            in_text_contains: "Vemmon"
+          prompt: "Add 1 card with [Vemmon] in its text to your hand"
+      - add_to_hand_from_reveal: { of: you, card: picked }
+      - per_selected:
+          selection: revealed
+          bind_as: rest
+          body:
+            - trash_from_reveal: { of: you, card: rest }
       # "Then, you may place up to 2 [Vemmon] from your trash as 1 of your
       # Digimon's bottom digivolution cards." DCGO gates the ENTIRE select
       # block on `HasMatchConditionOwnersCardInTrash(card, IsVemmon)` — with

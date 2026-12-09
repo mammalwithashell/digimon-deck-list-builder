@@ -1,0 +1,77 @@
+# ST22-13 GrandGalemon — Digimon, Lv.5, Green, DP 7000, Cost 7.
+# Traits: Bird Dragon, Vortex Warriors, LIBERATOR. Form: Ultimate. Attribute: Data.
+# Standard digivolve: Green Lv.4 / Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST22-13.md):
+#   ＜Fortitude＞ ＜Vortex＞
+#   [On Play] [When Digivolving] [When Attacking] You may suspend 1 Digimon.
+#   Then, this Digimon gets +3000 DP for the turn.
+#   Inherited Effect:
+#   [When Attacking] [Once Per Turn] If your opponent has no unsuspended
+#   Digimon, this Digimon with the [Vortex Warriors] trait may unsuspend.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Green/ST22_13.cs
+
+card: ST22-13
+name: GrandGalemon
+kind: digimon
+level: 5
+color: [green]
+cost: 7
+dp: 7000
+traits: ["Bird Dragon", "Vortex Warriors", LIBERATOR]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 3
+
+effects:
+  - text: "＜Fortitude＞"
+    kind: grant_keyword
+    keyword: Fortitude
+    summary: "<Fortitude>"
+
+  - text: "＜Vortex＞"
+    kind: grant_keyword
+    keyword: Vortex
+    summary: "<Vortex>"
+
+  - text: "[On Play] [When Digivolving] [When Attacking] You may suspend 1 Digimon. Then, this Digimon gets +3000 DP for the turn."
+    when: [on_play, when_digivolving, when_attacking]
+    summary: "[On Play][When Digivolving][When Attacking] You may suspend 1 Digimon; then this Digimon gets +3000 DP for the turn"
+    process:
+      - select_any_permanent:
+          optional: true
+          continue_on_decline: true
+          bind_as: suspend_target
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+      - if:
+          condition: { binding_present: suspend_target }
+          then:
+            - suspend: { target: suspend_target }
+      - add_dp_modifier:
+          target: source
+          value: 3000
+          expiry: end_of_turn
+
+  - text: "[When Attacking] [Once Per Turn] If your opponent has no unsuspended Digimon, this Digimon with the [Vortex Warriors] trait may unsuspend."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    condition:
+      all_of:
+        - source_permanent_trait_has: "Vortex Warriors"
+        - not:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+              is_suspended: false
+    summary: "[Inherited][When Attacking][OPT] If opponent has no unsuspended Digimon, this [Vortex Warriors] Digimon may unsuspend"
+    process:
+      - unsuspend: { target: source }

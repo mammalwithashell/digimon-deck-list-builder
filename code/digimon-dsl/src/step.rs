@@ -90,7 +90,7 @@ pub enum StepSpec {
     /// prior `select_security` step). G-PLAY-SELECTED-SECURITY-CARD. Used by
     /// BT13-012 ("you may play 1 red or yellow Tamer card among it without
     /// paying its cost").
-    PlaySecurityCard(HandleMoveArgs),
+    PlaySecurityCard(PlaySecurityCardArgs),
     /// Trash a specific bound card FROM a player's security stack. The `card`
     /// binding is a `CardHandle` (typically produced by a prior
     /// `select_security` step). G-TRASH-SELECTED-SECURITY. Used by BT24-018
@@ -442,6 +442,18 @@ pub enum StepSpec {
     Recover(DrawArgs),
     MarkSecurityFaceUp(MarkSecurityArgs),
     FlipSecurityFaceUp(PlayerArg),
+    FlipTopFaceUpSecurityFaceDown(PlayerArg),
+    FlipTopFaceUpSecurityFaceDownAndCancelReplacement(PlayerArg),
+    ReturnSelectedMaterialsToDeck(ReturnSelectedMaterialsArgs),
+    PlaySelfFromHand(PlaySelfFromHandArgs),
+    CancelAllMatchingLeaves(CancelAllMatchingLeavesArgs),
+    ReturnSelfFromTrashToDeck(ReturnSelfFromTrashArgs),
+    TrashSelfFromSecurityAndCancelReplacement(EmptyArgs),
+    TrashBreedingSelfAndCancelReplacement(EmptyArgs),
+    MoveBreedingSelfAndCancelAllMatchingLeaves(CancelAllMatchingLeavesArgs),
+    TrashHandList(TrashHandListArgs),
+    ScheduleDeleteAllPlayedAtTurnEnd(ScheduleDeleteAllPlayedArgs),
+    GrantKeywordToAllPlayed(GrantKeywordToAllPlayedArgs),
 
     // Modifiers
     AddDpModifier(AddDpModifierArgs),
@@ -800,6 +812,34 @@ impl Serialize for StepSpec {
             StepSpec::Recover(v) => kv!(s, "recover", v),
             StepSpec::MarkSecurityFaceUp(v) => kv!(s, "mark_security_face_up", v),
             StepSpec::FlipSecurityFaceUp(v) => kv!(s, "flip_security_face_up", v),
+            StepSpec::FlipTopFaceUpSecurityFaceDown(v) => {
+                kv!(s, "flip_top_face_up_security_face_down", v)
+            }
+            StepSpec::FlipTopFaceUpSecurityFaceDownAndCancelReplacement(v) => {
+                kv!(s, "flip_top_face_up_security_face_down_and_cancel_replacement", v)
+            }
+            StepSpec::ReturnSelectedMaterialsToDeck(v) => {
+                kv!(s, "return_selected_materials_to_deck", v)
+            }
+            StepSpec::PlaySelfFromHand(v) => kv!(s, "play_self_from_hand", v),
+            StepSpec::CancelAllMatchingLeaves(v) => kv!(s, "cancel_all_matching_leaves", v),
+            StepSpec::ReturnSelfFromTrashToDeck(v) => {
+                kv!(s, "return_self_from_trash_to_deck", v)
+            }
+            StepSpec::TrashSelfFromSecurityAndCancelReplacement(v) => {
+                kv!(s, "trash_self_from_security_and_cancel_replacement", v)
+            }
+            StepSpec::TrashBreedingSelfAndCancelReplacement(v) => {
+                kv!(s, "trash_breeding_self_and_cancel_replacement", v)
+            }
+            StepSpec::MoveBreedingSelfAndCancelAllMatchingLeaves(v) => {
+                kv!(s, "move_breeding_self_and_cancel_all_matching_leaves", v)
+            }
+            StepSpec::TrashHandList(v) => kv!(s, "trash_hand_list", v),
+            StepSpec::ScheduleDeleteAllPlayedAtTurnEnd(v) => {
+                kv!(s, "schedule_delete_all_played_at_turn_end", v)
+            }
+            StepSpec::GrantKeywordToAllPlayed(v) => kv!(s, "grant_keyword_to_all_played", v),
             // Modifiers
             StepSpec::AddDpModifier(v) => kv!(s, "add_dp_modifier", v),
             StepSpec::AddModifier(v) => kv!(s, "add_modifier", v),
@@ -1113,6 +1153,36 @@ impl<'de> Visitor<'de> for StepSpecVisitor {
             "recover" => StepSpec::Recover(map.next_value()?),
             "mark_security_face_up" => StepSpec::MarkSecurityFaceUp(map.next_value()?),
             "flip_security_face_up" => StepSpec::FlipSecurityFaceUp(map.next_value()?),
+            "flip_top_face_up_security_face_down" => {
+                StepSpec::FlipTopFaceUpSecurityFaceDown(map.next_value()?)
+            }
+            "flip_top_face_up_security_face_down_and_cancel_replacement" => {
+                StepSpec::FlipTopFaceUpSecurityFaceDownAndCancelReplacement(map.next_value()?)
+            }
+            "return_selected_materials_to_deck" => {
+                StepSpec::ReturnSelectedMaterialsToDeck(map.next_value()?)
+            }
+            "play_self_from_hand" => StepSpec::PlaySelfFromHand(map.next_value()?),
+            "cancel_all_matching_leaves" => StepSpec::CancelAllMatchingLeaves(map.next_value()?),
+            "return_self_from_trash_to_deck" => {
+                StepSpec::ReturnSelfFromTrashToDeck(map.next_value()?)
+            }
+            "trash_self_from_security_and_cancel_replacement" => {
+                StepSpec::TrashSelfFromSecurityAndCancelReplacement(map.next_value()?)
+            }
+            "trash_breeding_self_and_cancel_replacement" => {
+                StepSpec::TrashBreedingSelfAndCancelReplacement(map.next_value()?)
+            }
+            "move_breeding_self_and_cancel_all_matching_leaves" => {
+                StepSpec::MoveBreedingSelfAndCancelAllMatchingLeaves(map.next_value()?)
+            }
+            "trash_hand_list" => StepSpec::TrashHandList(map.next_value()?),
+            "schedule_delete_all_played_at_turn_end" => {
+                StepSpec::ScheduleDeleteAllPlayedAtTurnEnd(map.next_value()?)
+            }
+            "grant_keyword_to_all_played" => {
+                StepSpec::GrantKeywordToAllPlayed(map.next_value()?)
+            }
 
             // Modifiers
             "add_dp_modifier" => StepSpec::AddDpModifier(map.next_value()?),
@@ -1951,11 +2021,32 @@ pub struct SuspendAllPreventionArgs {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct CancelAllMatchingLeavesArgs {
+    pub filter: PredicateSpec,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReturnSelfFromTrashArgs {
+    pub position: StackPosition,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TrashHandListArgs {
+    pub of: PlayerRef,
+    pub cards: BindingRef,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct TrashBottomSourcesArgs {
     pub target: BindingRef,
     pub count: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bind_trashed_as: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<PredicateSpec>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -2197,6 +2288,26 @@ pub struct TrashFromTopArgs {
 pub struct HandleMoveArgs {
     pub of: PlayerRef,
     pub card: BindingRef,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlaySecurityCardArgs {
+    pub of: PlayerRef,
+    pub card: BindingRef,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_delta: Option<CostDelta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bind_as: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlaySelfFromHandArgs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_delta: Option<CostDelta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bind_as: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -2521,6 +2632,8 @@ pub struct PlaceOnSecurityArgs {
     /// placement fails or is replaced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bind_placed_as: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all_matching: Option<PredicateSpec>,
 }
 
 /// What `place_on_security` puts onto the security stack.
@@ -2686,6 +2799,8 @@ pub struct PlaceAsBottomSourceArgs {
     /// trash/hand index bound by the upstream select step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bind_placed_as: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all_matching: Option<PredicateSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -2712,6 +2827,8 @@ pub struct PlaceAsTopSourceArgs {
     /// exists for args-shape parity with `place_as_bottom_source`).
     #[serde(default)]
     pub face_down: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bind_placed_as: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -2738,6 +2855,14 @@ pub struct TrashSelectedSourcesCostArgs {
 pub struct TrashSelectedMaterialsArgs {
     pub target: BindingRef,
     pub cards: BindingRef,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReturnSelectedMaterialsArgs {
+    pub target: BindingRef,
+    pub cards: BindingRef,
+    pub position: StackPosition,
 }
 
 /// Pick-set "all the same" constraint for `select_materials` (`same_by:`).
@@ -3182,6 +3307,8 @@ pub struct EffectDigivolveArgs {
     /// G-DIGIVOLVE-IGNORE-LEVEL-PRINTED-COST.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ignore_level: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_treated_as: Option<String>,
 }
 
 /// Source zone for the result (fusing-in) card in an `app_fuse` step.
@@ -3891,6 +4018,8 @@ pub struct SelectOpponentSourcesArgs {
     /// this default.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub clamp_to_available: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub include_tamers: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bind_as: Option<String>,
     #[serde(default = "default_select_sources_prompt")]
@@ -3953,6 +4082,9 @@ pub enum ZoneCardZone {
     BattleArea,
     /// Every link card of the player's battle-area permanents.
     LinkCards,
+    /// Below-top digivolution cards of the effect's own `source_permanent`
+    /// (`EX8-029` Aegisdramon, `EX10-061` Apocalymon).
+    SelfMaterials,
 }
 
 fn zone_cards_unbounded() -> u8 {
@@ -4002,6 +4134,11 @@ pub struct SelectZoneCardsArgs {
     /// remaining budget.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub play_cost_budget: Option<crate::formula::FormulaSpec>,
+    /// Exact level sum required across all picked cards (e.g. `BT20-098`
+    /// "returning 9 levels' total worth of Digimon cards"). Uses exact
+    /// subset-sum feasibility filtering on each pick.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact_level_sum: Option<u16>,
     /// Exclude this permanent as a `battle_area` pick (e.g. the Digimon the
     /// materials go under). Its link cards stay eligible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4359,6 +4496,7 @@ pub enum DeleteTurnBoundary {
     #[default]
     YourTurn,
     OpponentsTurn,
+    ControllerTurn,
 }
 
 /// `schedule_delete_played_at_turn_end:` args — PUPPETS-G003. Schedules the
@@ -4382,6 +4520,22 @@ pub struct ScheduleDeletePlayedAtTurnEndArgs {
     /// Which turn boundary triggers the deletion. Defaults to `your_turn`.
     #[serde(default, skip_serializing_if = "is_default_turn_boundary")]
     pub at: DeleteTurnBoundary,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduleDeleteAllPlayedArgs {
+    #[serde(default, skip_serializing_if = "is_default_turn_boundary")]
+    pub at: DeleteTurnBoundary,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GrantKeywordToAllPlayedArgs {
+    pub keyword: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<i32>,
+    pub expiry: String,
 }
 
 fn is_default_turn_boundary(v: &DeleteTurnBoundary) -> bool {

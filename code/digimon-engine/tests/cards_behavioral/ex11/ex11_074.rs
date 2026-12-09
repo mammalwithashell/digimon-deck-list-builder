@@ -86,6 +86,20 @@ fn ex11_074_effect_battle_deletes_defender_without_piercing_security_check() {
         .enqueue_triggered(EffectTiming::OnSuspend, TriggerSource::Permanent(attacker));
     runner.game.drain_effect_queue();
 
+    // Accept the outer optional activation gate ("may unsuspend ... may battle").
+    let (gate_player, gate_action) = {
+        let pending = runner
+            .game
+            .pending_selection
+            .as_ref()
+            .expect("optional activation gate");
+        assert!(pending.is_optional);
+        (pending.selecting_player, pending.valid_action_ids[0])
+    };
+    runner
+        .execute_action(gate_player, gate_action)
+        .expect("accept EX11-074 optional trigger");
+
     let (selecting_player, action_id) = {
         let pending = runner
             .game

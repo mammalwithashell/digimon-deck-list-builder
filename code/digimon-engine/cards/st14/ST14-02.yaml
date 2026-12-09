@@ -1,0 +1,94 @@
+# ST14-02 Impmon — Digimon, Lv.3, Purple, DP 1000, Cost 3.
+# Traits: Evil. Form: Rookie. Attribute: Virus.
+# Standard digivolve (official Bandai DB): Purple Lv.2 / cost 0.
+#
+# Printed card text (data/cards.json & data/card_official.json):
+#   [When Attacking] If you have 20 or more cards in your trash, this Digimon
+#     may digivolve into [Beelzemon] from your trash for a digivolution cost
+#     of 3, ignoring its digivolution requirements.
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When a card is trashed from your deck, delete
+#     1 of your opponent's level 3 Digimon.
+#
+# Official Q&A: allows digivolution only into a Digimon card whose name is
+#   exactly [Beelzemon] (not [Beelzemon: Blast Mode] or [Beelzemon (X Antibody)]).
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST14/Purple/ST14_02.cs
+
+card: ST14-02
+name: Impmon
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 1000
+traits: [Evil]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "[When Attacking] If you have 20 or more cards in your trash, this Digimon may digivolve into [Beelzemon] from your trash for a digivolution cost of 3, ignoring its digivolution requirements."
+    when: when_attacking
+    optional: true
+    condition:
+      all_of:
+        - count_gte:
+            filter: { of: you, zone: [trash] }
+            n: 20
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              all_of:
+                - kind: digimon
+                - name_is: "Beelzemon"
+                - can_digivolve_onto_with_cost:
+                    target: source
+                    cost: 3
+                    ignore_requirements: true
+            n: 1
+    summary: "[When Attacking] If 20+ cards in trash, this Digimon may digivolve into [Beelzemon] from trash for cost 3 ignoring requirements"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: beelzemon
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Beelzemon"
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: 3
+                  ignore_requirements: true
+          prompt: "This Digimon may digivolve into [Beelzemon] from your trash for a digivolution cost of 3, ignoring its digivolution requirements"
+      - if:
+          condition: { binding_present: beelzemon }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                source: beelzemon
+                cost: 3
+                ignore_requirements: true
+
+  - text: "[Your Turn] [Once Per Turn] When a card is trashed from your deck, delete 1 of your opponent's level 3 Digimon."
+    scope: inherited
+    when: on_discard_deck
+    once_per_turn: true
+    active_when: { your_turn: true }
+    summary: "[Inherited][Your Turn][OPT] When a card is trashed from your deck, delete 1 of your opponent's level 3 Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+          prompt: "Delete 1 of your opponent's level 3 Digimon"
+      - delete_permanent: { target: victim }

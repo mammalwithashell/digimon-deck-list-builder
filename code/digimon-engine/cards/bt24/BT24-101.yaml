@@ -80,4 +80,12 @@ effects:
         - security_count_gte: 1
     summary: "[All Turns][OPT] By trashing top security, a TS Digimon or Tamer does not leave"
     process:
-      - trash_top_security_and_cancel_replacement: { of: you }
+      - trash_top_security_and_cancel_replacement:
+          of: you
+          all_matching:
+            all_of:
+              - replacement_subject_is_mine: true
+              - any_of:
+                  - kind: digimon
+                  - kind: tamer
+              - trait_has: TS

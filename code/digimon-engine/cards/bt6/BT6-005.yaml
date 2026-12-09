@@ -1,0 +1,32 @@
+# BT6-005 Pagumon — Digi-Egg, Lv.2, Black.
+# Traits: Lesser. Form: In-Training.
+#
+# Printed text (official Bandai DB data/card_bundles/BT6-005.md):
+#   Inherited Effect: [On Deletion] Reveal the top card of your deck. Add it to
+#     your hand if it's a black Digimon card. Otherwise, place it at the bottom
+#     of your deck.
+card: BT6-005
+name: Pagumon
+kind: digi_egg
+level: 2
+color: [black]
+cost: 0
+traits: [Lesser]
+form: In-Training
+
+effects:
+  - text: "[On Deletion] Reveal the top card of your deck. Add it to your hand if it's a black Digimon card. Otherwise, place it at the bottom of your deck."
+    scope: inherited
+    when: on_deletion
+    summary: "Inherited [On Deletion] Reveal top card of deck; add to hand if black Digimon, otherwise bottom of deck"
+    process:
+      - reveal_top_deck: { of: you, count: 1, bind_as: revealed }
+      - if:
+          condition:
+            all_of:
+              - binding_card_kind: { binding: revealed, kind: digimon }
+              - binding_card_color: { binding: revealed, color_is: black }
+          then:
+            - add_to_hand_from_reveal: { of: you, card: revealed }
+          else:
+            - return_to_deck_from_reveal: { of: you, card: revealed, position: bottom }

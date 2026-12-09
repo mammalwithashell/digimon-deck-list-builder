@@ -1,0 +1,109 @@
+# BT9-096 Startling Thunder — Option, Blue, Cost 4.
+#
+# Printed text (data/cards.json; DCGO BT9_096.cs cross-checked):
+#   [Main] Return 1 of your opponent's level 4 or lower Digimon to its owner's
+#   hand. Then, if you have a Digimon in play with [Jellymon] in its name or
+#   with [Jellymon] in its digivolution cards, return 1 of your opponent's
+#   Tamers to its owner's hand.
+#   Security Effect [Security] Activate this card's [Main] effects.
+
+card: BT9-096
+name: Startling Thunder
+kind: option
+color: [blue]
+cost: 4
+
+effects:
+  - text: "[Main] Return 1 of your opponent's level 4 or lower Digimon to its owner's hand. Then, if you have a Digimon in play with [Jellymon] in its name or with [Jellymon] in its digivolution cards, return 1 of your opponent's Tamers to its owner's hand."
+    when: main_from_hand
+    summary: "[Main] Return 1 opp Lv.4 or lower Digimon to hand; then if you have a Digimon with [Jellymon] in name or sources, return 1 opp Tamer to hand"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              all_of:
+                - kind: digimon
+                - level_lte: 4
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounced_digimon
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 4
+                prompt: "Return 1 of your opponent's level 4 or lower Digimon to its owner's hand"
+            - return_to_hand: { target: bounced_digimon }
+      - if:
+          condition:
+            all_of:
+              - any_permanent:
+                  of: you
+                  zone: [battle_area]
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - name_contains: Jellymon
+                        - source_count:
+                            filter: { name_is: Jellymon }
+                            at_least: 1
+              - any_permanent:
+                  of: opponent
+                  zone: [battle_area]
+                  kind: tamer
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounced_tamer
+                filter: { kind: tamer }
+                prompt: "Return 1 of your opponent's Tamers to its owner's hand"
+            - return_to_hand: { target: bounced_tamer }
+
+  - text: "[Security] Activate this card's [Main] effects."
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effects"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              all_of:
+                - kind: digimon
+                - level_lte: 4
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounced_digimon
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 4
+                prompt: "Return 1 of your opponent's level 4 or lower Digimon to its owner's hand"
+            - return_to_hand: { target: bounced_digimon }
+      - if:
+          condition:
+            all_of:
+              - any_permanent:
+                  of: you
+                  zone: [battle_area]
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - name_contains: Jellymon
+                        - source_count:
+                            filter: { name_is: Jellymon }
+                            at_least: 1
+              - any_permanent:
+                  of: opponent
+                  zone: [battle_area]
+                  kind: tamer
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounced_tamer
+                filter: { kind: tamer }
+                prompt: "Return 1 of your opponent's Tamers to its owner's hand"
+            - return_to_hand: { target: bounced_tamer }

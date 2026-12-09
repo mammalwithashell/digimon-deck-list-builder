@@ -1,0 +1,163 @@
+# ST22-06 Sakuyamon: Maid Mode — Digimon, Lv.6, Yellow, DP 12000, Cost 11.
+# Traits: Shaman. Form: Mega. Attribute: Data.
+# Standard digivolve: Yellow Lv.5 / Cost 4.
+# Special digivolve: [Digivolve] [Sakuyamon]: Cost 1.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST22-06.md):
+#   [On Play] [When Digivolving] You may use 1 Option card with the
+#   [Onmyōjutsu] or [Plug-In] trait from your hand or under your Tamers without
+#   paying the cost.
+#   [All Turns] [Once Per Turn] When you use Option cards or your security
+#   stack is removed from, by placing 1 of your opponent's Digimon with the
+#   lowest DP as the bottom security card, trash their top security card.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Yellow/ST22_06.cs
+
+card: ST22-06
+name: "Sakuyamon: Maid Mode"
+kind: digimon
+level: 6
+color: [yellow]
+cost: 11
+dp: 12000
+traits: [Shaman]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from: { name_is: Sakuyamon }
+    cost: 1
+
+effects:
+  - text: "[On Play] [When Digivolving] You may use 1 Option card with the [Onmyōjutsu] or [Plug-In] trait from your hand or under your Tamers without paying the cost."
+    when: [on_play, when_digivolving]
+    optional: true
+    outer_prompt: true
+    condition:
+      any_of:
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              all_of:
+                - kind: option
+                - any_of:
+                    - trait_has: "Onmyōjutsu"
+                    - trait_has: "Plug-In"
+                - can_play_or_use_from_effect: true
+            n: 1
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: tamer
+            source_count:
+              at_least: 1
+              filter:
+                all_of:
+                  - kind: option
+                  - any_of:
+                      - trait_has: "Onmyōjutsu"
+                      - trait_has: "Plug-In"
+                  - can_play_or_use_from_effect: true
+    summary: "[On Play][When Digivolving] You may use 1 [Onmyōjutsu]/[Plug-In] Option from your hand or under your Tamers without paying the cost"
+    process:
+      - select_effect_choice:
+          labels: ["From hand", "From under your Tamers"]
+          legal_when:
+            - count_gte:
+                filter:
+                  of: you
+                  zone: [hand]
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - trait_has: "Onmyōjutsu"
+                        - trait_has: "Plug-In"
+                    - can_play_or_use_from_effect: true
+                n: 1
+            - any_permanent:
+                of: you
+                zone: [battle_area]
+                kind: tamer
+                source_count:
+                  at_least: 1
+                  filter:
+                    all_of:
+                      - kind: option
+                      - any_of:
+                          - trait_has: "Onmyōjutsu"
+                          - trait_has: "Plug-In"
+                      - can_play_or_use_from_effect: true
+          bind_as: origin
+          prompt: "From which area do you use an [Onmyōjutsu] or [Plug-In] Option card?"
+      - if:
+          condition: { equals: [origin, 0] }
+          then:
+            - use_option_from_hand:
+                of: you
+                optional: true
+                filter:
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - trait_has: "Onmyōjutsu"
+                        - trait_has: "Plug-In"
+                prompt: "Use 1 Option card with the [Onmyōjutsu] or [Plug-In] trait from your hand without paying the cost"
+      - if:
+          condition: { equals: [origin, 1] }
+          then:
+            - select_under_tamer_sources:
+                min: 0
+                max: 1
+                bind_as: tamer_opt
+                filter:
+                  all_of:
+                    - kind: option
+                    - any_of:
+                        - trait_has: "Onmyōjutsu"
+                        - trait_has: "Plug-In"
+                    - can_play_or_use_from_effect: true
+                prompt: "Use 1 Option card with the [Onmyōjutsu] or [Plug-In] trait from under your Tamers without paying the cost"
+            - use_option_from_sources:
+                of: you
+                card: tamer_opt
+
+  - text: "[All Turns] [Once Per Turn] When you use Option cards or your security stack is removed from, by placing 1 of your opponent's Digimon with the lowest DP as the bottom security card, trash their top security card."
+    when: [on_use_option, on_own_security_removed]
+    active_when: { all_turns: true }
+    once_per_turn: true
+    optional: true
+    timing_conditions:
+      - when: on_use_option
+        condition: { event_target_owner: you }
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[All Turns][OPT] When you use an Option or your security is removed from, place 1 opponent lowest-DP Digimon as bottom security to trash their top security"
+    process:
+      - select_opponent_permanent:
+          optional: true
+          bind_as: lowest
+          selector: lowest_dp
+          filter: { kind: digimon }
+          prompt: "Place 1 of your opponent's Digimon with the lowest DP as their bottom security card"
+      - if:
+          condition: { binding_present: lowest }
+          then:
+            - place_on_security:
+                source: { permanent: lowest }
+                of: opponent
+                position: bottom
+                bind_placed_as: placed
+            - if:
+                condition: { binding_present: placed }
+                then:
+                  - trash_top_security: { of: opponent }
+          else:
+            - refund_opt: {}

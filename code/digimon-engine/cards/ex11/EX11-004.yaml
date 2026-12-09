@@ -1,0 +1,38 @@
+# EX11-004 Kapurimon — Digi-Egg, Lv.2, Black, Cost 0.
+# Traits: Lesser, LIBERATOR. Form: In-Training.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-004.md;
+# DCGO EX11_004.cs cross-checked):
+#
+#   Inherited Effect:
+#   [Your Turn] [Once Per Turn] When face-up cards are added to your
+#   opponent's security stack, <Draw 1>.
+#
+# Official Q&A & DCGO EX11_004.cs:
+#   Triggers both when a face-up card is placed in the opponent's security
+#   stack AND when a face-down card in the opponent's security stack is
+#   flipped face up (`OnFaceUpSecurityIncreased`).
+#   On `TriggerSource::SecurityPlaced`, `TriggerContext.affected_player` holds
+#   the security stack's owner (while `target_permanent` holds the observing
+#   permanent's handle). `event_add_to_hand_player: opponent` reads
+#   `TriggerContext.affected_player` directly relative to the observer.
+
+card: EX11-004
+name: Kapurimon
+kind: digi_egg
+level: 2
+color: [black]
+cost: 0
+traits: [Lesser, LIBERATOR]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When face-up cards are added to your opponent's security stack, ＜Draw 1＞."
+    scope: inherited
+    when: on_face_up_security_increased
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if: { event_add_to_hand_player: opponent }
+    summary: "[Inherited][Your Turn][Once Per Turn] When face-up cards are added to your opponent's security stack, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

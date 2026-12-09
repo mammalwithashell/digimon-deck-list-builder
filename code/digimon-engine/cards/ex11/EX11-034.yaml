@@ -1,0 +1,129 @@
+# EX11-034 QueenBeemon — Digimon, Lv.6, Green/Black, DP 12000, Cost 12.
+# Traits: Cyborg, X Antibody, Royal Base, LIBERATOR + (Rule) Trait: Insectoid.
+# Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-034.md;
+# DCGO EX11_034.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.5 / Cost 4 OR Black Lv.5 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.5 w/[Royal Base] trait: Cost 3.
+#
+#   [On Play] [When Digivolving] [When Attacking] [Once Per Turn] You may place
+#   1 [Royal Base] trait card from your hand or trash face up as the top or
+#   bottom security card. Then, delete up to 8 play cost's total worth of your
+#   opponent's Digimon. For each of your face-up security cards, add 2 to this
+#   effect's play cost maximum.
+#
+#   [When Digivolving] [When Attacking] [Once Per Turn] You may play 1 card with
+#   [Royal Base] in its text from your hand. For each of your face-up security
+#   cards, reduce this effect's paid play cost by 1.
+#
+#   (Rule) Trait: Has [Insectoid] Type.
+
+card: EX11-034
+name: QueenBeemon
+kind: digimon
+level: 6
+color: [green, black]
+cost: 12
+dp: 12000
+traits: [Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid]
+attribute: Virus
+form: Mega
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: Royal Base }
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] [When Attacking] [Once Per Turn] You may place 1 [Royal Base] trait card from your hand or trash face up as the top or bottom security card. Then, delete up to 8 play cost's total worth of your opponent's Digimon. For each of your face-up security cards, add 2 to this effect's play cost maximum."
+    when: [on_play, when_digivolving, when_attacking]
+    once_per_turn: true
+    summary: "[On Play][When Digivolving][When Attacking][OPT] May place 1 [Royal Base] card from hand or trash face up top/bottom security; then delete up to 8 (+2 per face-up security) play cost total of opp Digimon"
+    process:
+      - if:
+          condition: { controller_can_add_security: true }
+          then:
+            - select_union_zone:
+                of: you
+                zones: [hand, trash]
+                optional: true
+                bind_as: rb_card
+                filter: { trait_has: Royal Base }
+                prompt: "You may place 1 [Royal Base] trait card from your hand or trash face up as the top or bottom security card"
+                then:
+                  - place_on_security:
+                      of: you
+                      source: { card: rb_card }
+                      position: choice
+                      face_up: true
+      - select_opponent_play_cost_budget:
+          play_cost_budget:
+            base: 8
+            per: { face_up_security_count: { of: you } }
+            delta: 2
+          min_picks: 0
+          filter:
+            all_of:
+              - kind: digimon
+              - none_of: [{ kind: token }]
+          bind_as: victims
+          prompt: "Delete up to 8 play cost's total worth of your opponent's Digimon (+2 per face-up security card)"
+          then:
+            - delete_bound_permanents: { binding: victims }
+
+  - text: "[When Digivolving] [When Attacking] [Once Per Turn] You may play 1 card with [Royal Base] in its text from your hand. For each of your face-up security cards, reduce this effect's paid play cost by 1."
+    when: [when_digivolving, when_attacking]
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - any_of:
+                - kind: digimon
+                - kind: tamer
+            - in_text_contains: "Royal Base"
+            - can_play_from_effect_without_cost: true
+            - affordable_with_cost:
+                reduce:
+                  base: 0
+                  per: { face_up_security_count: { of: you } }
+                  delta: 1
+        n: 1
+    summary: "[When Digivolving][When Attacking][OPT] May play 1 card with [Royal Base] in its text from hand with cost reduced by 1 per face-up security card"
+    process:
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: play_pick
+          filter:
+            all_of:
+              - any_of:
+                  - kind: digimon
+                  - kind: tamer
+              - in_text_contains: "Royal Base"
+              - can_play_from_effect_without_cost: true
+              - affordable_with_cost:
+                  reduce:
+                    base: 0
+                    per: { face_up_security_count: { of: you } }
+                    delta: 1
+          prompt: "Play 1 card with [Royal Base] in its text from your hand (cost -1 per face-up security card)"
+      - play_from_hand:
+          of: you
+          hand_index: play_pick
+          cost_delta:
+            reduce:
+              base: 0
+              per: { face_up_security_count: { of: you } }
+              delta: 1

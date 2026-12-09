@@ -1,0 +1,55 @@
+# Official Bandai DB (data/card_bundles/BT21-085.md) + DCGO BT21/Blue/BT21_085.cs.
+card: BT21-085
+name: Davis Motomiya
+kind: tamer
+color: [blue, red]
+cost: 4
+traits: [Hero]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Main] By suspending this Tamer and trashing the top stacked card of 1 of your [Armor Form] trait Digimon, ＜Draw 1＞ and gain 1 memory."
+    when: main_on_field
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            trait_has: "Armor Form"
+            materials_count_gte: 1
+    summary: "[Main] By suspending this Tamer and trashing the top stacked card of 1 of your [Armor Form] Digimon, <Draw 1> and gain 1 memory"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: armor_target
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: "Armor Form"
+              - materials_count_gte: 1
+          prompt: "Choose 1 of your [Armor Form] trait Digimon to trash its top stacked card"
+      - trash_top_stacked_sources:
+          target: armor_target
+          count: 1
+          include_top_card: true
+      - draw: { of: you, count: 1 }
+      - gain_memory: 1
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

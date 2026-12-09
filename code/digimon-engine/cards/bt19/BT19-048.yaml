@@ -1,0 +1,94 @@
+# BT19-048 ForgeBeemon — Digimon, Lv.4, Green/Black, DP 4000, Cost 4.
+# Traits: Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid
+#         ((Rule) Trait: Has [Insectoid] Type).
+# Form: Champion. Attribute: Virus.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT19-048.md):
+#   Green Lv.3 / cost 3; Black Lv.3 / cost 3.
+# Special digivolution condition:
+#   [Digivolve] Lv.3 w/[Royal Base] trait: Cost 2.
+#
+# Printed text (official Bandai DB & BT19-048 card image):
+#   {Security} [All Turns] All of your [Royal Base] trait Digimon get +1000 DP.
+#   [All Turns] When any of your other Digimon with the [Royal Base] trait would
+#   leave the battle area by effects, by placing this Digimon face up as the
+#   bottom security card, they don't leave.
+#   (Rule) Trait: Has [Insectoid] Type.
+# Inherited Effect:
+#   [All Turns] This Digimon gets +1000 DP.
+#
+# Official Q&A:
+#   "Yes, all of those Digimon are prevented from leaving. This card's
+#   [All Turns] effect affects all Digimon without having to choose them."
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Green/BT19_048.cs
+
+card: BT19-048
+name: ForgeBeemon
+kind: digimon
+level: 4
+color: [green, black]
+cost: 4
+dp: 4000
+traits: [Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 3, trait_has: "Royal Base" }
+    cost: 2
+
+effects:
+  - kind: aura
+    scope: security
+    active_when: { all_turns: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: "Royal Base"
+    dp_modifier: 1000
+    summary: "{Security}[All Turns] All of your [Royal Base] trait Digimon get +1000 DP"
+
+  - text: "[All Turns] When any of your other Digimon with the [Royal Base] trait would leave the battle area by effects, by placing this Digimon face up as the bottom security card, they don't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - other: true
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: "Royal Base"
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+        - controller_can_add_security: true
+    summary: "[All Turns] When any of your other [Royal Base] Digimon would leave the battle area by effects, by placing this Digimon face up as the bottom security card, they don't leave"
+    process:
+      - place_on_security:
+          source: { permanent: source }
+          of: you
+          position: bottom
+          face_up: true
+          disposition: cancel
+          all_matching:
+            all_of:
+              - other: true
+              - replacement_subject_is_mine: true
+              - kind: digimon
+              - trait_has: "Royal Base"
+
+  - text: "[All Turns] This Digimon gets +1000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { all_turns: true }
+    target: {}
+    dp_modifier: 1000
+    summary: "[Inherited][All Turns] This Digimon gets +1000 DP"

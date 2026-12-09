@@ -1,0 +1,83 @@
+card: BT10-069
+name: "DarkKnightmon (X Antibody)"
+kind: digimon
+level: 6
+color: [black, purple]
+cost: 13
+dp: 12000
+traits: [Dark Knight, X Antibody]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 5
+  - kind: digivolve
+    from: { any_color: true, name_is: "DarkKnightmon" }
+    cost: 4
+
+effects:
+  - text: "[When Digivolving] Return 1 black or purple Digimon card other than [DarkKnightmon (X Antibody)] from your trash to your hand. Then, if [DarkKnightmon] or [X Antibody] is in this Digimon's digivolution cards, delete 1 Tamer, and unsuspend this Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] Return 1 black/purple non-[DarkKnightmon (X Antibody)] Digimon from trash to hand; if [DarkKnightmon]/[X Antibody] in sources, delete 1 Tamer and unsuspend this Digimon"
+    process:
+      - select_trash:
+          of: you
+          bind_as: returned_card
+          optional: false
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - color_is: black
+                  - color_is: purple
+              - not: { name_is: "DarkKnightmon (X Antibody)" }
+          prompt: "Return 1 black or purple Digimon card other than [DarkKnightmon (X Antibody)] from your trash to your hand"
+      - if:
+          condition: { binding_present: returned_card }
+          then:
+            - add_to_hand_from_trash: { of: you, card: returned_card }
+      - if:
+          condition:
+            any_of:
+              - self_source_count:
+                  filter: { name_is: "DarkKnightmon" }
+                  op: gte
+                  value: 1
+              - self_source_count:
+                  filter: { name_is: "X Antibody" }
+                  op: gte
+                  value: 1
+          then:
+            - select_any_permanent:
+                optional: false
+                bind_as: victim_tamer
+                filter: { kind: tamer }
+                prompt: "Delete 1 Tamer"
+            - if:
+                condition: { binding_present: victim_tamer }
+                then:
+                  - delete_permanent: { target: victim_tamer }
+            - unsuspend: { target: source }
+
+  - text: "[On Deletion] You may play 1 [DarkKnightmon] from your trash without paying its play cost."
+    when: on_deletion
+    summary: "[On Deletion] You may play 1 [DarkKnightmon] from your trash without paying its play cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: dk_card
+          optional: true
+          filter:
+            all_of:
+              - name_is: "DarkKnightmon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [DarkKnightmon] from your trash without paying its play cost"
+      - if:
+          condition: { binding_present: dk_card }
+          then:
+            - play_from_trash_free: { of: you, hand_index: dk_card }

@@ -1,0 +1,84 @@
+# LM-043 Darkdramon — Digimon, Black/Purple, Lv.6, cost 7, 12000 DP.
+# Traits: Cyborg, D-Brigade, ACCEL. Attribute: Virus (form Mega). ACE.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-043.md):
+#   [Digivolve] Black Lv.5 / Purple Lv.5: Cost 4
+#   [Digivolve] Lv.5 w/[D-Brigade]/[ACCEL] trait: Cost 3
+#   {Hand} [Counter] ＜Blast Digivolve＞
+#   ＜Scapegoat＞
+#   [On Play] [When Digivolving] ＜De-Digivolve 1＞ 1 of your opponent's Digimon.
+#     Then, delete all of their Digimon with the lowest play cost.
+#   Special Rule: ＜Overflow (-4)＞
+#   Inherited Effect
+#   ＜Collision＞ (During this Digimon's attack, give all of your opponent's
+#     Digimon ＜Blocker＞, and the opponent blocks if able.)
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Black/LM_043.cs
+
+card: LM-043
+name: Darkdramon
+kind: digimon
+level: 6
+color: [black, purple]
+cost: 7
+dp: 12000
+traits: [Cyborg, D-Brigade, ACCEL]
+attribute: Virus
+ace_overflow: -4
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - any_of:
+            - trait_has: D-Brigade
+            - trait_has: ACCEL
+    cost: 3
+
+effects:
+  - text: "{Hand} [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+    summary: "{Hand} [Counter] <Blast Digivolve>"
+
+  - text: "＜Scapegoat＞"
+    kind: grant_keyword
+    keyword: Scapegoat
+    summary: "<Scapegoat>"
+
+  - text: "[On Play] [When Digivolving] ＜De-Digivolve 1＞ 1 of your opponent's Digimon. Then, delete all of their Digimon with the lowest play cost."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] <De-Digivolve 1> 1 of your opponent's Digimon; then delete all of their Digimon with the lowest play cost"
+    process:
+      - if:
+          condition:
+            any_permanent: { of: opponent, zone: [battle_area], kind: digimon }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: dedigi
+                filter: { kind: digimon }
+                prompt: "<De-Digivolve 1> 1 of your opponent's Digimon"
+            - de_digivolve:
+                target: dedigi
+                amount: 1
+      - delete_all_permanents:
+          over:
+            of: opponent
+            zone: [battle_area]
+            kind: digimon
+          selector: lowest_play_cost
+
+  - text: "＜Collision＞ (During this Digimon's attack, give all of your opponent's Digimon ＜Blocker＞, and the opponent blocks if able.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Collision
+    summary: "[Inherited] <Collision>"

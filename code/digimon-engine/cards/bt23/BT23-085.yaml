@@ -1,0 +1,90 @@
+# BT23-085 Ryuji Mishima — Tamer, Black, Cost 4.
+# Traits: Hudie, CS.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-085.md):
+#   [Start of Your Main Phase] If you have a [CS] trait Digimon, gain 1 memory.
+#   [On Play] Until your opponent's turn ends, their effects can't reduce the DP
+#   of 1 of your [Hudie] trait Digimon, and it gains <Reboot> and <Blocker>.
+#   [All Turns] When any of your [Hudie] trait Digimon suspend, by suspending
+#   this Tamer, you may use 1 single-color [CS] trait Option card from your hand
+#   without paying the cost.
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Black/BT23_085.cs
+
+card: BT23-085
+name: Ryuji Mishima
+kind: tamer
+color: [black]
+cost: 4
+traits: [Hudie, CS]
+
+effects:
+  - text: "[Start of Your Main Phase] If you have a [CS] trait Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        trait_has: CS
+    summary: "[Start of Your Main Phase] If you have a [CS] trait Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[On Play] Until your opponent's turn ends, their effects can't reduce the DP of 1 of your [Hudie] trait Digimon, and it gains ＜Reboot＞ and ＜Blocker＞."
+    when: on_play
+    summary: "[On Play] Until opponent's turn ends, opponent effects can't reduce DP of 1 [Hudie] Digimon, and it gains <Reboot> and <Blocker>"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: protected_hudie
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hudie
+          prompt: "Choose 1 of your [Hudie] trait Digimon to gain opponent DP-reduction immunity, <Reboot>, and <Blocker>"
+      - add_modifier:
+          target: protected_hudie
+          modifier: ImmuneFromDPMinus
+          value: 1
+          opponent_only: true
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: protected_hudie
+          keyword: Reboot
+          expiry: end_of_opponents_turn
+      - grant_keyword:
+          target: protected_hudie
+          keyword: Blocker
+          expiry: end_of_opponents_turn
+
+  - text: "[All Turns] When any of your [Hudie] trait Digimon suspend, by suspending this Tamer, you may use 1 single-color [CS] trait Option card from your hand without paying the cost."
+    when: on_suspend
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_trait_has: Hudie
+    condition: { source_is_unsuspended: true }
+    summary: "[All Turns] When any of your [Hudie] Digimon suspend, by suspending this Tamer, you may use 1 single-color [CS] Option from hand free"
+    process:
+      - activation_cost: { suspend_self: true }
+      - use_option_from_hand:
+          of: you
+          optional: true
+          filter:
+            all_of:
+              - kind: option
+              - trait_has: CS
+              - self_color_count_gte: 1
+              - self_color_count_lte: 1
+          prompt: "You may use 1 single-color [CS] trait Option card from your hand without paying the cost"
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

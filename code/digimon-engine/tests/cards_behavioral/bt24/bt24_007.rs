@@ -66,7 +66,7 @@ fn bt24_007_structure_single_inherited_opt_discard_observer() {
     assert_eq!(clause.scope, CompiledScope::Inherited);
     assert_eq!(clause.when, vec![CompiledTiming::OnDiscardHand]);
     assert!(clause.once_per_turn);
-    assert!(!clause.optional, "the pick is the optional part (decline refunds)");
+    assert!(clause.optional, "printed 'you may' makes the trigger optional in TriggerOrder");
 }
 
 #[test]

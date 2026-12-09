@@ -1,0 +1,86 @@
+# EX6-056 Beelzemon — Digimon, Lv.6, Purple/Black, Cost 11, 11000 DP.
+# Traits: Demon Lord, Seven Great Demon Lords. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-056.md):
+#   Digivolve: Purple Lv.5 / cost 3; Black Lv.5 / cost 3.
+#   <Rush>
+#   [On Play] [When Digivolving] Trash the top 4 cards of your deck. Then, if
+#     you have 10 or more cards in your trash, <De-Digivolve 2> 1 of your
+#     opponent's Digimon.
+#   [All Turns] When this Digimon would leave the battle area other than by
+#     battle, place 1 [Seven Great Demon Lords] trait card from your trash as
+#     the bottom digivolution card of your [Gate of Deadly Sins] in the
+#     breeding area.
+
+card: EX6-056
+name: Beelzemon
+kind: digimon
+level: 6
+color: [purple, black]
+cost: 11
+dp: 11000
+traits: [Demon Lord, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 3
+
+effects:
+  - text: "＜Rush＞"
+    kind: grant_keyword
+    keyword: Rush
+
+  - text: "[On Play] [When Digivolving] Trash the top 4 cards of your deck. Then, if you have 10 or more cards in your trash, ＜De-Digivolve 2＞ 1 of your opponent's Digimon."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Trash top 4 cards of deck; if 10+ cards in trash, De-Digivolve 2 one opponent Digimon"
+    process:
+      - trash_from_top: { of: you, count: 4 }
+      - if:
+          condition:
+            count_gte:
+              filter: { of: you, zone: [trash] }
+              n: 10
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: target
+                filter: { kind: digimon }
+                prompt: "Select 1 of your opponent's Digimon to <De-Digivolve 2>"
+            - de_digivolve:
+                target: target
+                amount: 2
+                stop_at_level: 3
+
+  - text: "[All Turns] When this Digimon would leave the battle area other than by battle, place 1 [Seven Great Demon Lords] trait card from your trash as the bottom digivolution card of your [Gate of Deadly Sins] in the breeding area."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: false
+    active_when:
+      all_of:
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - none_of:
+            - replacement_cause: battle
+    summary: "[All Turns] When this Digimon would leave battle area other than by battle, place 1 [Seven Great Demon Lords] card from trash under [Gate of Deadly Sins] in breeding"
+    process:
+      - select_own_breeding_permanent:
+          optional: false
+          bind_as: gate
+          filter: { name_is: "Gate of Deadly Sins" }
+          prompt: "Select your [Gate of Deadly Sins] in the breeding area"
+          then:
+            - select_trash:
+                of: you
+                optional: false
+                bind_as: sgdl_card
+                filter: { trait_has: "Seven Great Demon Lords" }
+                prompt: "Select 1 [Seven Great Demon Lords] trait card from your trash to place under [Gate of Deadly Sins]"
+            - place_as_bottom_source:
+                source: sgdl_card
+                target: gate

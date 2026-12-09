@@ -30,8 +30,7 @@ fn keywords(exhaustive: bool) -> Vec<Keyword> {
 fn expected_count(keyword: Keyword) -> usize {
     // No wildcard: a newly added enum variant must receive an explicit review.
     match keyword {
-        Keyword::Execute => 2,
-        Keyword::Alliance | Keyword::ArmorPurge | Keyword::Ascension | Keyword::Barrier | Keyword::BlastDigivolve | Keyword::Blitz | Keyword::Decoy(_) | Keyword::Engage | Keyword::Evade | Keyword::Fortitude | Keyword::Fragment(_) | Keyword::Guard | Keyword::MaterialSave(_) | Keyword::MindLink | Keyword::Overclock | Keyword::Partition | Keyword::Piercing | Keyword::Raid | Keyword::Retaliation | Keyword::Save | Keyword::Scapegoat | Keyword::Training | Keyword::Vortex => 1,
+        Keyword::Alliance | Keyword::ArmorPurge | Keyword::Ascension | Keyword::Barrier | Keyword::BlastDigivolve | Keyword::Blitz | Keyword::Decoy(_) | Keyword::Engage | Keyword::Evade | Keyword::Execute | Keyword::Fortitude | Keyword::Fragment(_) | Keyword::Guard | Keyword::MaterialSave(_) | Keyword::MindLink | Keyword::Overclock | Keyword::Partition | Keyword::Piercing | Keyword::Raid | Keyword::Retaliation | Keyword::Save | Keyword::Scapegoat | Keyword::Training | Keyword::Vortex => 1,
         Keyword::Blocker | Keyword::SecurityAttackPlus(_) | Keyword::SecurityAttackMinus(_) | Keyword::Rush | Keyword::Jamming | Keyword::Reboot | Keyword::DeDigivolve(_) | Keyword::DrawX(_) | Keyword::DigiBurst(_) | Keyword::Digisorption(_) | Keyword::Collision | Keyword::Decode | Keyword::Progress | Keyword::Iceclad | Keyword::ArtsDigivolve | Keyword::ArtsDnaDigivolve => 0,
     }
 }
@@ -70,7 +69,7 @@ fn every_keyword_payload_constructs_and_preserves_reviewed_metadata() {
         }
         cases+=1;
     } }
-    assert_eq!(cases,7005);assert_eq!(effects,2370);
+    assert_eq!(cases,7005);assert_eq!(effects,2367);
     println!("constructor_cases={cases} returned_effects={effects} all40variants all_payload_values");
 }
 fn reject<T>(run:impl FnOnce()->T) {

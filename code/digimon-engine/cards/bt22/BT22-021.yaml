@@ -1,0 +1,104 @@
+# BT22-021 Shellmon — Digimon, Lv.4, Blue, DP 5000, Cost 5.
+# Traits: Mollusk, LIBERATOR, Aquatic (Rule: Trait: Has [Aquatic] Type).
+# Form: Champion. Attribute: Data.
+# Evo: Blue Lv.3 / cost 2.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-021.md;
+# DCGO BT22_021.cs cross-checked):
+#   <Decode (Lv.3 w/[Aqua]/[Sea Animal] in any trait)>
+#   [On Play] [When Digivolving] You may place 1 level 5 or lower Digimon card
+#   with [Aqua] or [Sea Animal] in any of its traits from your hand as any of
+#   your Digimon's bottom digivolution card. (Rule) Trait: Has [Aquatic] Type.
+#   Inherited Effect: <Jamming>
+
+card: BT22-021
+name: Shellmon
+kind: digimon
+level: 4
+color: [blue]
+cost: 5
+dp: 5000
+traits: [Mollusk, LIBERATOR, Aquatic]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: blue }
+    cost: 2
+
+effects:
+  - text: "＜Decode (Lv.3 w/[Aqua]/[Sea Animal] in any trait)＞"
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      none_of:
+        - replacement_cause: battle
+    summary: "<Decode (Lv.3 w/[Aqua]/[Sea Animal] in any trait)> play 1 matching Lv.3 source when this Digimon would leave outside battle"
+    process:
+      - select_material:
+          optional: false
+          of_permanent: replacement_subject
+          bind_as: decode_source
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+              - can_play_from_effect_without_cost: true
+          prompt: "Choose a level 3 Digimon card with [Aqua] or [Sea Animal] in any of its traits from this Digimon's digivolution cards to play"
+      - play_from_materials:
+          target: replacement_subject
+          source_index: decode_source
+          cost_delta: free
+
+  - text: "[On Play] [When Digivolving] You may place 1 level 5 or lower Digimon card with [Aqua] or [Sea Animal] in any of its traits from your hand as any of your Digimon's bottom digivolution card."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      all_of:
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              level_lte: 5
+              any_of:
+                - trait_contains: Aqua
+                - trait_contains: "Sea Animal"
+            n: 1
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+    summary: "[On Play][When Digivolving] You may place 1 Lv.5 or lower [Aqua]/[Sea Animal] Digimon from hand as any of your Digimon's bottom digivolution card"
+    process:
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: card_to_place
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 5
+              - any_of:
+                  - trait_contains: Aqua
+                  - trait_contains: "Sea Animal"
+          prompt: "Choose 1 level 5 or lower Digimon card with [Aqua] or [Sea Animal] in any of its traits from your hand"
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your Digimon to place the card under as its bottom digivolution card"
+      - place_as_bottom_source:
+          source: card_to_place
+          target: host
+
+  - text: "＜Jamming＞ (This Digimon can't be deleted in battles against Security Digimon.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "Inherited <Jamming>"

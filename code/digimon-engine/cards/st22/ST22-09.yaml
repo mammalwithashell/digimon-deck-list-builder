@@ -1,0 +1,105 @@
+# ST22-09 High-Speed Plug-In H — Option, Blue, Cost 3.
+# Traits: Plug-In.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST22-09.md):
+#   While you have a Tamer, you can ignore this card's color requirements.
+#   [Security] Until your turn ends, 1 of your opponent's Digimon or Tamers
+#   can't suspend. Then, add this card to the hand.
+#   [Main] You may link this card to 1 of your Digimon without paying the cost.
+#   Then, 1 of your opponent's Digimon or Tamers can't suspend until their turn
+#   ends.
+#   Link DP: +2000 DP
+#   Link Condition: <Link> Lv.3 or higher: Cost 2
+#   Link Effect: <Jamming>
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/ST22/Blue/ST22_09.cs
+
+card: ST22-09
+name: "High-Speed Plug-In H"
+kind: option
+color: [blue]
+cost: 3
+traits: [Plug-In]
+
+use_requirement:
+  any_permanent:
+    of: you
+    zone: [battle_area]
+    kind: tamer
+
+effects:
+  - text: "While you have a Tamer, you can ignore this card's color requirements."
+    kind: flood_gate
+    active_when:
+      any_permanent:
+        of: you
+        kind: tamer
+    modifier: IgnoreColorRequirement
+    target: { card_number_is: "ST22-09" }
+    summary: "While you have a Tamer, ignore this card's color requirements"
+
+  - text: "[Security] Until your turn ends, 1 of your opponent's Digimon or Tamers can't suspend. Then, add this card to the hand."
+    when: on_security
+    summary: "[Security] Until your turn ends, 1 opponent Digimon or Tamer can't suspend; then add this card to hand"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: locked
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          prompt: "Choose 1 of your opponent's Digimon or Tamers that can't suspend until your turn ends"
+      - add_modifier:
+          target: locked
+          modifier: CannotSuspend
+          value: 1
+          expiry: end_of_your_turn
+      - add_this_option_to_hand: {}
+
+  - text: "[Main] You may link this card to 1 of your Digimon without paying the cost. Then, 1 of your opponent's Digimon or Tamers can't suspend until their turn ends."
+    when: main_from_hand
+    summary: "[Main] You may link this card free to a Lv.3+ Digimon; then 1 opponent Digimon or Tamer can't suspend until their turn ends"
+    process:
+      - link_to_own_digimon:
+          optional: true
+          free: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_gte: 3
+      - select_opponent_permanent:
+          optional: false
+          bind_as: locked
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          prompt: "Choose 1 of your opponent's Digimon or Tamers that can't suspend until their turn ends"
+      - add_modifier:
+          target: locked
+          modifier: CannotSuspend
+          value: 1
+          expiry: end_of_opponents_turn
+
+  - kind: link_requirement
+    scope: inherited
+    cost: 2
+    filter:
+      all_of:
+        - kind: digimon
+        - level_gte: 3
+    summary: "[Link] Lv.3 or higher: Cost 2"
+
+  - text: "＜Jamming＞"
+    kind: grant_keyword
+    scope: linked
+    keyword: Jamming
+    summary: "[Link] <Jamming>"
+
+  - text: "+2000 DP"
+    scope: linked
+    kind: aura
+    target: {}
+    dp_modifier: 2000
+    summary: "[Link] +2000 DP to the linked Digimon"

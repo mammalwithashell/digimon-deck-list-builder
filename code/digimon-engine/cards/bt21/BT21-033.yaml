@@ -1,0 +1,50 @@
+# Official Bandai DB (data/card_bundles/BT21-033.md) + DCGO BT21/Blue/BT21_033.cs.
+card: BT21-033
+name: Floramon
+kind: digimon
+level: 3
+color: [blue]
+cost: 3
+dp: 1000
+traits: [Vegetation, WG]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: blue }
+    cost: 0
+  - kind: digivolve
+    from: { any_color: true, level_eq: 2, trait_has: WG }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with [Avian] or [Bird] in any of its traits and 1 card with the [WG] trait among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 [Avian]/[Bird]-in-traits card and 1 [WG] card to hand; rest to deck bottom"
+    process:
+      - reveal_top_deck: { of: you, count: 3 }
+      - select_reveal:
+          of: you
+          bind_as: bird_pick
+          optional: false
+          filter:
+            any_of:
+              - trait_contains: Avian
+              - trait_contains: Bird
+          prompt: "Add 1 card with [Avian] or [Bird] in any of its traits to your hand"
+      - add_to_hand_from_reveal: { of: you, card: bird_pick }
+      - select_reveal:
+          of: you
+          bind_as: wg_pick
+          optional: false
+          filter: { trait_has: WG }
+          prompt: "Add 1 card with the [WG] trait to your hand"
+      - add_to_hand_from_reveal: { of: you, card: wg_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "＜Jamming＞"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Jamming
+    summary: "<Jamming>"

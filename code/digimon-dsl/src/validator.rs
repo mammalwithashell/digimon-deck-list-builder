@@ -386,18 +386,16 @@ pub fn validate(spec: &CardSpec, ctx: &ValidationContext<'_>) -> Result<(), Vec<
                                         });
                                     }
                                 }
-                                // `effect_immunity` only lowers on the
-                                // self-aura declarative-tick path
-                                // (G-DSL-AURA-EFFECT-IMMUNITY).
+                                // `effect_immunity` lowers on both self-aura and
+                                // filtered-target declarative-tick paths
+                                // (G-DSL-AURA-EFFECT-IMMUNITY, EX8-029).
                                 if b.effect_immunity.is_some() {
-                                    let is_self_target =
-                                        b.target.as_ref().map(|t| t.is_empty()).unwrap_or(true);
-                                    if !is_self_target || b.target_player.is_some() {
+                                    if b.target_player.is_some() {
                                         errors.push(ValidationError {
                                             card_id: spec.card.clone(),
                                             path: format!("{prefix}.effect_immunity"),
                                             message:
-                                                "effect_immunity is a self-aura payload: use target: {} and no target_player"
+                                                "effect_immunity is a permanent-aura payload: omit target_player"
                                                     .to_string(),
                                         });
                                     }
@@ -735,6 +733,14 @@ fn validate_predicate(
         (
             "face_up_security_count_gte",
             &pred.face_up_security_count_gte,
+        ),
+        (
+            "opponent_face_up_security_count_lte",
+            &pred.opponent_face_up_security_count_lte,
+        ),
+        (
+            "opponent_face_up_security_count_gte",
+            &pred.opponent_face_up_security_count_gte,
         ),
     ] {
         if let Some(crate::predicate::DpConstraint::Formula(formula)) = dp {
@@ -1840,14 +1846,18 @@ fn validate_post_payment_plural_filter(
                         "effect_suspended_any_own_digimon"
                         | "effect_suspended_any_opponent_digimon" | "effect_returned_any_card"
                         | "effect_trashed_any_hand_card" | "effect_deleted_any_own_digimon"
-                        | "effect_deleted_any_opponent_digimon" | "effect_played_any_digimon"
+                        | "effect_deleted_any_opponent_digimon"
+                        | "effect_deleted_any_opponent_permanent"
+                        | "effect_trashed_any_source"
+                        | "effect_played_any_digimon"
                         | "effect_digivolved_any_digimon" | "effect_added_any_card_to_hand"
                         | "color_matches_returned_card" | "name_matches_returned_card"
                         | "returned_card_matching"
                         | "trashed_hand_card_matching" | "effect_deleted_opponent_digimon_dp_gte" => true,
                         // These two per-selectors read the same lost result log.
                         "per" => matches!(value.as_str(),
-                            Some("returned_card_color_count" | "returned_card_count" | "effect_suspended_count")),
+                            Some("returned_card_color_count" | "returned_card_count" | "effect_suspended_count" | "effect_deleted_count")),
+                        "last_deleted_dp" => true,
                         // Formula targets may explicitly name the carrier or
                         // current subject; other target names require bindings.
                         "source_stack_count" | "source_stack_dp_sum" => {
@@ -2500,6 +2510,16 @@ fn validate_step_binding_scope(
         StepSpec::PlayOrUseFromSources(args) => {
             validate_binding_ref(&args.card, &format!("{prefix}.card"), card_id, errors);
         }
+        StepSpec::PlaySecurityCard(args) => {
+            validate_binding_ref(&args.card, &format!("{prefix}.card"), card_id, errors);
+            declare_optional_binding(scope, &args.bind_as);
+        }
+        StepSpec::PlaySelfFromHand(args) => {
+            declare_optional_binding(scope, &args.bind_as);
+        }
+        StepSpec::PlaceAsTopSource(args) => {
+            declare_optional_binding(scope, &args.bind_placed_as);
+        }
         StepSpec::BindPermanentProperty(args) => {
             scope.insert(args.bind_as.clone());
         }
@@ -3033,6 +3053,7 @@ fn validate_formula_binding_scope(
         }
         FormulaSpec::Literal(_)
         | FormulaSpec::SourceDp { .. }
+        | FormulaSpec::LastDeletedDp { .. }
         | FormulaSpec::SourceMaterialCount { .. }
         | FormulaSpec::EventTargetLevel { .. }
         | FormulaSpec::SourceColorCount { .. }
@@ -3229,6 +3250,7 @@ fn validate_formula(
         }
         FormulaSpec::Literal(_)
         | FormulaSpec::SourceDp { .. }
+        | FormulaSpec::LastDeletedDp { .. }
         | FormulaSpec::SourceMaterialCount { .. }
         | FormulaSpec::EventTargetLevel { .. }
         | FormulaSpec::SourceColorCount { .. }
@@ -3286,6 +3308,7 @@ fn formula_uses_dp_aggregate(formula: &crate::formula::FormulaSpec) -> bool {
         FormulaSpec::SourceStackCount { .. } | FormulaSpec::SourceStackDpSum { .. } => false,
         FormulaSpec::Literal(_)
         | FormulaSpec::SourceDp { .. }
+        | FormulaSpec::LastDeletedDp { .. }
         | FormulaSpec::SourceMaterialCount { .. }
         | FormulaSpec::EventTargetLevel { .. }
         | FormulaSpec::SourceColorCount { .. }
@@ -3447,6 +3470,9 @@ pub const KNOWN_MODIFIER_KEYS: &[&str] = &[
     "CannotActivateWhenAttackingEffects",
     "CannotActivateSecurityEffects",
     "DoesNotActivateOptionSecurityEffects",
+    "DoesNotActivateSecurityEffects",
+    "CannotIgnoreDigivolutionRequirements",
+    "CannotLeaveBattleAreaExceptDeletion",
     "CannotDigivolveDigimonByEffect",
     "CannotDrawByEffect",
     "CannotAddSecurityByEffect",

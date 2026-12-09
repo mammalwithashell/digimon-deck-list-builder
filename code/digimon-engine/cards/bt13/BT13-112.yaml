@@ -119,11 +119,7 @@ effects:
                       condition: { effect_played_any_digimon: true }
                       then:
                         - trash_breeding_permanent: { target: breeding_digimon }
-                        - for_each:
-                            over: { of: you, zone: [battle_area], kind: digimon }
-                            bind_as: ally
-                            body:
-                              - grant_keyword:
-                                  target: ally
-                                  keyword: Rush
-                                  expiry: end_of_turn
+                        - grant_keyword_continuous:
+                            targets: { of: you, zone: [battle_area], kind: digimon }
+                            keyword: Rush
+                            expiry: end_of_turn

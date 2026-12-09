@@ -1,0 +1,27 @@
+# BT23-002 Yokomon — Digi-Egg, Lv.2, Green.
+# Traits: Bulb, CS. Form: In-Training.
+#
+# Printed inherited text (data/cards.json / data/card_bundles/BT23-002.md):
+#   [When Attacking] [Once Per Turn] If this Digimon has the [CS] trait, <Draw 1>.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Green/BT23_002.cs
+
+card: BT23-002
+name: Yokomon
+kind: digi_egg
+level: 2
+color: [green]
+cost: 0
+traits: [Bulb, CS]
+form: In-Training
+
+effects:
+  - text: "[When Attacking] [Once Per Turn] If this Digimon has the [CS] trait, ＜Draw 1＞."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition:
+      source_permanent_trait_has: CS
+    summary: "[Inherited][When Attacking][OPT] If this Digimon has the [CS] trait, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

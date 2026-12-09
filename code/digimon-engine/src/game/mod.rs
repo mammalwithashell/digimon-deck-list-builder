@@ -1085,6 +1085,11 @@ pub struct Game {
     /// data: cloned, hashed into the verification digest when non-empty,
     /// re-stamped by determinization. See `game::main_declare_guard`.
     pub(crate) main_declare_guard: main_declare_guard::MainDeclareGuard,
+    /// True when `begin_turn()` entered with `memory >= 0` (always true in
+    /// legal games; false only when a test calls `end_turn()` directly from
+    /// positive memory without `pass_turn()`). Guards the CR 4.3 §6-1-4-1 /
+    /// §6-6-1 negative-memory turn-end check during Start/Unsuspend phases.
+    pub(crate) turn_started_with_nonnegative_memory: bool,
     /// Marks the pending prompt as an optional decision when it is not
     /// `is_optional` (DSL choose-one, `<Ascension>` Yes/No); consumed when the
     /// next decision resolves. See `game::infinite_loop::OptionalDecisionMark`.
@@ -1221,6 +1226,10 @@ pub struct Game {
     /// `WhenWouldLink` replacement parked an interactive selection.
     #[doc(hidden)]
     pub(crate) pending_digimon_link: Option<PendingDigimonLink>,
+    /// Fire-site continuation for an effect-driven paid `link_cards` step whose
+    /// `WhenWouldLink` replacement parked an interactive selection.
+    #[doc(hidden)]
+    pub(crate) pending_effect_link_would: Option<crate::dsl_cards::step::link_cards::PendingEffectLinkWould>,
     /// The host a card is about to link ONTO during the active `WhenWouldLink`
     /// replacement window. Set by `begin_digimon_link` right before
     /// `try_replace`, cleared when the link resolves/aborts. Read by a
@@ -1457,6 +1466,8 @@ pub struct Game {
     pub(crate) effect_source_card: Option<crate::card_source::CardHandle>,
     #[doc(hidden)]
     pub(crate) effect_source_permanent: Option<crate::permanent::PermanentHandle>,
+    #[doc(hidden)]
+    pub(crate) current_effect_source_kind: Option<crate::enums::EffectSourceKind>,
 
     /// Runtime metadata for the trigger whose effect is currently resolving.
     /// DSL event predicates and `event_target` / `event_card` bindings read
@@ -1839,7 +1850,9 @@ pub struct Game {
     /// hand plays and digivolutions. Mirrors DCGO `CardEffectCommons.IsByEffect`.
     pub(crate) pending_play_effect_initiated: bool,
     pub(crate) pending_play_from_trash: bool,
+    pub(crate) pending_play_by_decode: bool,
     pub(crate) pending_digi_burst_source_trash: bool,
+    pub(crate) pending_digivolve_from_trash: bool,
 
     /// Transient: `true` while the self `[When Digivolving]` triggers of a
     /// digivolution performed BY AN EFFECT are being enqueued
@@ -2529,6 +2542,15 @@ impl Game {
         controller: PlayerId,
         cards: &[crate::card_source::CardHandle],
     ) -> usize {
+        self.play_cards_from_zones_free_handles(controller, cards)
+            .len()
+    }
+
+    pub fn play_cards_from_zones_free_handles(
+        &mut self,
+        controller: PlayerId,
+        cards: &[crate::card_source::CardHandle],
+    ) -> Vec<PermanentHandle> {
         use crate::enums::{CardKind, CardSourceRef};
         let mut taken_cards: Vec<CardSource> = Vec::new();
         let mut required_slots = 0usize;
@@ -2539,6 +2561,9 @@ impl Game {
             let in_own_zone = matches!(
                 src,
                 CardSourceRef::Hand(p, _) | CardSourceRef::Trash(p, _) if p == controller
+            ) || matches!(
+                src,
+                CardSourceRef::Material(h, _) if h.player == controller
             );
             if !in_own_zone {
                 continue;
@@ -2552,7 +2577,6 @@ impl Game {
             if !self.can_play_card_from_effect_without_cost(controller, card, required_slots + 1) {
                 continue;
             }
-            let _ = src;
             if let Some(taken) = self.take_card_by_handle(card) {
                 required_slots += 1;
                 taken_cards.push(taken);
@@ -2561,6 +2585,7 @@ impl Game {
 
         let turn = self.turn_count;
         let mut entered = Vec::with_capacity(taken_cards.len());
+        let mut handles = Vec::with_capacity(taken_cards.len());
         for card_source in taken_cards {
             let emitted_card_id = card_source.card_id(&self.card_data).to_string();
             let emitted_card_name = card_source.card_name(&self.card_data).to_string();
@@ -2583,12 +2608,15 @@ impl Game {
                 effect_initiated: true,
             });
             entered.push(field_index);
+            handles.push(PermanentHandle {
+                player: controller,
+                index: field_index as u8,
+            });
         }
-        let n = entered.len();
         for field_index in entered {
             self.fire_play_event_triggers(controller, field_index, true, false);
         }
-        n
+        handles
     }
 
     pub fn can_play_card_from_effect_without_cost(

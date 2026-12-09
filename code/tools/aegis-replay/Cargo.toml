@@ -2,7 +2,7 @@
 name = "aegis-replay"
 version = "0.1.0"
 edition = "2021"
-description = "Converts Aegis Digimon TCG normalized replay traces into canonical RecordingV1 JSONL aligned with digimon-engine and dcgo-replay."
+description = "Converts Aegis normalized traces into RecordingV1 JSONL (aegis-replay) and natively replays .aegis-replay recordings through digimon-engine (aegis-native-replay)."
 
 [lib]
 path = "src/lib.rs"
@@ -11,8 +11,13 @@ path = "src/lib.rs"
 name = "aegis-replay"
 path = "src/main.rs"
 
+[[bin]]
+name = "aegis-native-replay"
+path = "src/bin/aegis_native_replay.rs"
+
 [dependencies]
 digimon-engine = { path = "../../digimon-engine" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+flate2 = "1"
 clap = { version = "4", features = ["derive"] }

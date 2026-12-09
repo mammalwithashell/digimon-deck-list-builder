@@ -1,0 +1,93 @@
+# BT23-084 Erika Mishima — Tamer, Green, Cost 4.
+# Traits: Hudie, CS.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-084.md):
+#   [Security] Play this card without paying the cost.
+#   [Start of Your Main Phase] If you have a Digimon with the [CS] trait, gain
+#   1 memory.
+#   [End of Your Turn] By suspending this Tamer and returning 1 of your Digimon
+#   with the [Hudie] trait to the hand, you may play 1 level 3 Digimon card with
+#   the [CS] trait from your hand to your empty breeding area without paying the
+#   cost.
+#
+# Inherited effect:
+#   [Your Turn] While this Digimon is [Hudiemon], [Eater Legion] or
+#   [Eater EDEN], it gains <Alliance>.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Green/BT23_084.cs
+
+card: BT23-084
+name: Erika Mishima
+kind: tamer
+color: [green]
+cost: 4
+traits: [Hudie, CS]
+
+effects:
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}
+
+  - text: "[Start of Your Main Phase] If you have a Digimon with the [CS] trait, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        kind: digimon
+        trait_has: CS
+    summary: "[Start of Your Main Phase] If you have a [CS] trait Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[End of Your Turn] By suspending this Tamer and returning 1 of your Digimon with the [Hudie] trait to the hand, you may play 1 level 3 Digimon card with the [CS] trait from your hand to your empty breeding area without paying the cost."
+    when: end_of_your_turn
+    optional: true
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            trait_has: Hudie
+    summary: "[End of Your Turn] By suspending this Tamer and returning 1 [Hudie] Digimon to hand, you may free-play 1 Lv.3 [CS] Digimon from hand to your empty breeding area"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          optional: false
+          bind_as: hudie_bounce
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hudie
+          prompt: "Return 1 of your [Hudie] trait Digimon to the hand"
+      - return_to_hand: { target: hudie_bounce }
+      - select_hand:
+          of: you
+          bind_as: rookie_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+              - trait_has: CS
+              - can_play_to_breeding_from_hand: true
+          prompt: "You may play 1 level 3 [CS] trait Digimon card from your hand to your empty breeding area without paying the cost"
+      - play_to_breeding_from_hand: { of: you, hand_index: rookie_pick }
+
+  - text: "[Your Turn] While this Digimon is [Hudiemon], [Eater Legion] or [Eater EDEN], it gains ＜Alliance＞."
+    scope: inherited
+    kind: aura
+    active_when:
+      all_of:
+        - your_turn: true
+        - any_of:
+            - source_name_is: "Hudiemon"
+            - source_name_is: "Eater Legion"
+            - source_name_is: "Eater EDEN"
+    target: {}
+    grant_keyword: { keyword: Alliance }
+    summary: "[Inherited][Your Turn] While this Digimon is [Hudiemon], [Eater Legion] or [Eater EDEN], it gains <Alliance>"

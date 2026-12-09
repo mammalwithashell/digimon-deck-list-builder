@@ -1,0 +1,22 @@
+# Official Bandai DB (data/card_bundles/BT21-002.md) + DCGO BT21/Red/BT21_002.cs.
+card: BT21-002
+name: Gurimon
+kind: digi_egg
+level: 2
+color: [red]
+cost: 0
+traits: [Lesser, Hero]
+form: In-Training
+
+effects:
+  - text: "[When Attacking] [Once Per Turn] If this Digimon has [Gammamon] in its text or the [Hero] trait, ＜Draw 1＞."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    condition:
+      any_of:
+        - in_text_contains: Gammamon
+        - trait_has: Hero
+    summary: "[When Attacking][OPT] If this Digimon has [Gammamon] in its text or the [Hero] trait, <Draw 1>"
+    process:
+      - draw: { of: you, count: 1 }

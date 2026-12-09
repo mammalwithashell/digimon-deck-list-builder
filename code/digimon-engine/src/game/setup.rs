@@ -240,6 +240,7 @@ impl Game {
             loop_watch: std::collections::BTreeMap::new(),
             loop_watch_steps: 0,
             main_declare_guard: Default::default(),
+            turn_started_with_nonnegative_memory: true,
             optional_decision_mark: None,
             optional_activation_mark: None,
             optional_activation_window: None,
@@ -276,6 +277,7 @@ impl Game {
             pending_security_trashes: Vec::new(),
             pending_option_link_host: None,
             pending_digimon_link: None,
+            pending_effect_link_would: None,
             pending_link_host: None,
             pending_would_digivolve_resume: None,
             effect_digivolve_scopes: Vec::new(),
@@ -304,6 +306,7 @@ impl Game {
             effect_source_player: None,
             effect_source_card: None,
             effect_source_permanent: None,
+            current_effect_source_kind: None,
             current_trigger_context: None,
             current_deletion_cause: None,
             current_deletion_event_cause_override: None,
@@ -350,7 +353,9 @@ impl Game {
             on_play_suppressor: None,
             pending_play_effect_initiated: false,
             pending_play_from_trash: false,
+            pending_play_by_decode: false,
             pending_digi_burst_source_trash: false,
+            pending_digivolve_from_trash: false,
             pending_digivolve_effect_initiated: false,
             pending_hand_discard: None,
             pending_deck_discards: Vec::new(),
@@ -417,6 +422,8 @@ impl Game {
         self.digivolutions_this_turn = [0u32, 0u32];
         self.digisorption_opponent_used_cards.clear();
         self.pending_play_from_trash = false;
+        self.pending_play_by_decode = false;
+        self.pending_digivolve_from_trash = false;
         self.pending_digi_burst_source_trash = false;
         self.current_phase = GamePhase::Mulligan;
         self.memory = 0;
@@ -465,6 +472,7 @@ impl Game {
         self.loop_watch.clear();
         self.loop_watch_steps = 0;
         self.main_declare_guard = Default::default();
+        self.turn_started_with_nonnegative_memory = true;
         self.optional_decision_mark = None;
         self.optional_activation_mark = None;
         self.optional_activation_window = None;
@@ -501,6 +509,7 @@ impl Game {
         self.pending_security_trashes.clear();
         self.pending_option_link_host = None;
         self.pending_digimon_link = None;
+        self.pending_effect_link_would = None;
         self.pending_link_host = None;
         self.pending_would_digivolve_resume = None;
         self.effect_digivolve_scopes.clear();
@@ -526,6 +535,7 @@ impl Game {
         self.effect_source_player = None;
         self.effect_source_card = None;
         self.effect_source_permanent = None;
+        self.current_effect_source_kind = None;
         self.current_trigger_context = None;
         self.current_deletion_cause = None;
         self.current_deletion_event_cause_override = None;

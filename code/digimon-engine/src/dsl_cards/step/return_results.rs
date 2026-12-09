@@ -12,6 +12,7 @@ pub(super) fn expand(
         CompiledStep::ReturnToDeck { target, position, include_sources } => {
             let targets = match crate::dsl_cards::binding_ref::resolve_binding_ref(target, ctx, bindings) {
                 Some(crate::dsl_cards::binding_ref::ResolvedBinding::Permanent(h)) => vec![h],
+                Some(crate::dsl_cards::binding_ref::ResolvedBinding::PermanentList(v)) => v,
                 _ => Vec::new(),
             };
             (targets, Some(*position), *include_sources)

@@ -1,0 +1,74 @@
+# BT22-045 WezenGammamon — Digimon, Lv.4, Green, DP 5000, Cost 4.
+# Traits: Ceratopsian. Form: Champion. Attribute: Data.
+# Evo: Green Lv.3 / 2; [Digivolve] [Gammamon]: Cost 2.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-045.md;
+# DCGO BT22_045.cs cross-checked):
+#   [On Play] [When Digivolving] By placing 1 Digimon card with [Gammamon] in
+#   its name from your hand as this Digimon's bottom digivolution card, it
+#   gains <Blocker> and +3000 DP until your opponent's turn ends.
+#   Inherited Effect: <Piercing>
+
+card: BT22-045
+name: WezenGammamon
+kind: digimon
+level: 4
+color: [green]
+cost: 4
+dp: 5000
+traits: [Ceratopsian]
+form: Champion
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: green }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, name_is: Gammamon }
+    cost: 2
+
+effects:
+  - text: "[On Play] [When Digivolving] By placing 1 Digimon card with [Gammamon] in its name from your hand as this Digimon's bottom digivolution card, it gains ＜Blocker＞ and +3000 DP until your opponent's turn ends."
+    when: [on_play, when_digivolving]
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          kind: digimon
+          name_contains: Gammamon
+        n: 1
+    summary: "[On Play][When Digivolving] By placing 1 [Gammamon]-named Digimon from hand as this Digimon's bottom digivolution card, it gains <Blocker> and +3000 DP until opponent's turn ends"
+    process:
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: tucked
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Gammamon
+          prompt: "Place 1 Digimon card with [Gammamon] in its name from your hand as this Digimon's bottom digivolution card"
+      - place_as_bottom_source:
+          source: tucked
+          target: source
+          bind_placed_as: placed_ok
+      - if:
+          condition: { binding_present: placed_ok }
+          then:
+            - grant_keyword:
+                target: source
+                keyword: Blocker
+                expiry: end_of_opponents_turn
+            - add_dp_modifier:
+                target: source
+                value: 3000
+                expiry: end_of_opponents_turn
+
+  - text: "＜Piercing＞ (When this Digimon attacks and deletes your opponent's Digimon in battle, it checks security before the attack ends.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "Inherited <Piercing>"

@@ -1,0 +1,45 @@
+# BT5-090 Arata Sanada — Tamer, Black, Cost 3.
+#
+# Printed text (official Bandai DB data/card_bundles/BT5-090.md):
+#   [Start of Your Turn] If you have a Digimon card with the [Unidentified]
+#     trait in your trash, gain 1 memory.
+#   [Your Turn] When any of your Digimon digivolve into [Diaboromon], by
+#     suspending this Tamer, play 1 [Diaboromon] Token without paying the cost.
+#   Security Effect: [Security] Play this card without paying the cost.
+card: BT5-090
+name: "Arata Sanada"
+kind: tamer
+color: [black]
+cost: 3
+
+effects:
+  - text: "[Start of Your Turn] If you have a Digimon card with the [Unidentified] trait in your trash, gain 1 memory."
+    when: start_of_your_turn
+    condition:
+      count_gte:
+        filter: { of: you, zone: [trash], kind: digimon, trait_has: Unidentified }
+        n: 1
+    summary: "[Start of Your Turn] If you have an [Unidentified] Digimon in trash, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Your Turn] When any of your Digimon digivolve into [Diaboromon], by suspending this Tamer, play 1 [Diaboromon] Token without paying the cost."
+    when: on_digivolve
+    active_when: { your_turn: true }
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_name_is: Diaboromon
+    summary: "[Your Turn] When your Digimon digivolves into [Diaboromon], by suspending this Tamer, play 1 [Diaboromon] Token free"
+    process:
+      - activation_cost: { suspend_self: true }
+      - play_token:
+          controller: you
+          token_name: diaboromon
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

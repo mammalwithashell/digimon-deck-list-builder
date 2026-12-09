@@ -1,0 +1,118 @@
+# BT9-012 Greymon (X Antibody) — Digimon, Lv.4, Red, DP 6000, Cost 5.
+# Traits: Dinosaur, X Antibody. Attribute: Vaccine. Form: Champion.
+# Digivolve: Red Lv.3 / cost 2; [Digivolve] [Greymon]: Cost 0.
+#
+# Printed text (data/cards.json; DCGO BT9_012.cs cross-checked):
+#   Inherited: [All Turns] When this Digimon has [Greymon] or [Omnimon] in its
+#   name and an effect would delete it or return it to your hand or deck, you
+#   may trash 2 cards of the same level in this Digimon's digivolution cards to
+#   prevent it from leaving play.
+
+card: BT9-012
+name: Greymon (X Antibody)
+kind: digimon
+level: 4
+color: [red]
+cost: 5
+dp: 6000
+form: Champion
+attribute: Vaccine
+traits: [Dinosaur, "X Antibody"]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: red }
+    cost: 2
+  - kind: digivolve
+    from:
+      any_color: true
+      name_is: Greymon
+    cost: 0
+
+effects:
+  - text: "[All Turns] When this Digimon has [Greymon] or [Omnimon] in its name and an effect would delete it or return it to your hand or deck, you may trash 2 cards of the same level in this Digimon's digivolution cards to prevent it from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_deleted
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - any_of:
+            - source_name_contains: Greymon
+            - source_name_contains: Omnimon
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+    summary: "[Inherited][All Turns] When an effect would delete this [Greymon]/[Omnimon], trash 2 same-level digivolution cards to prevent it from leaving play"
+    process:
+      - select_materials:
+          of_permanent: replacement_subject
+          min: 2
+          max: 2
+          same_by: level
+          bind_as: same_level_pair
+          prompt: "Trash 2 cards of the same level from this Digimon's digivolution cards to prevent it from leaving play"
+      - trash_selected_materials:
+          target: replacement_subject
+          cards: same_level_pair
+      - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon has [Greymon] or [Omnimon] in its name and an effect would delete it or return it to your hand or deck, you may trash 2 cards of the same level in this Digimon's digivolution cards to prevent it from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_returned_to_hand
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - any_of:
+            - source_name_contains: Greymon
+            - source_name_contains: Omnimon
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+    summary: "[Inherited][All Turns] When an effect would return this [Greymon]/[Omnimon] to hand, trash 2 same-level digivolution cards to prevent it from leaving play"
+    process:
+      - select_materials:
+          of_permanent: replacement_subject
+          min: 2
+          max: 2
+          same_by: level
+          bind_as: same_level_pair
+          prompt: "Trash 2 cards of the same level from this Digimon's digivolution cards to prevent it from leaving play"
+      - trash_selected_materials:
+          target: replacement_subject
+          cards: same_level_pair
+      - cancel_replacement: {}
+
+  - text: "[All Turns] When this Digimon has [Greymon] or [Omnimon] in its name and an effect would delete it or return it to your hand or deck, you may trash 2 cards of the same level in this Digimon's digivolution cards to prevent it from leaving play."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_be_returned_to_deck
+    optional: true
+    active_when:
+      all_of:
+        - is_source: true
+        - all_turns: true
+        - any_of:
+            - source_name_contains: Greymon
+            - source_name_contains: Omnimon
+        - any_of:
+            - replacement_cause: own_effect
+            - replacement_cause: opponent_effect
+    summary: "[Inherited][All Turns] When an effect would return this [Greymon]/[Omnimon] to deck, trash 2 same-level digivolution cards to prevent it from leaving play"
+    process:
+      - select_materials:
+          of_permanent: replacement_subject
+          min: 2
+          max: 2
+          same_by: level
+          bind_as: same_level_pair
+          prompt: "Trash 2 cards of the same level from this Digimon's digivolution cards to prevent it from leaving play"
+      - trash_selected_materials:
+          target: replacement_subject
+          cards: same_level_pair
+      - cancel_replacement: {}

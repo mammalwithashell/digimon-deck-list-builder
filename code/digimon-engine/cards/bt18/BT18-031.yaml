@@ -1,0 +1,71 @@
+# BT18-031 Neemon — Digimon, Lv.3, Yellow, DP 1000, Cost 3.
+# Traits: Beast. Form: Rookie. Attribute: Data.
+# Standard digivolve (official Bandai DB bundle data/card_bundles/BT18-031.md):
+#   Yellow Lv.2 / cost 0.
+#
+# Printed text (official):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with the [Hybrid]
+#     or [Ten Warriors] trait and 1 yellow Tamer card with inherited effects
+#     among them to the hand. Return the rest to the bottom of the deck.
+#   [Your Turn] [Once Per Turn] When any of your Tamers with inherited effects
+#     are played, gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Yellow/BT18_031.cs
+
+card: BT18-031
+name: Neemon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+traits: [Beast]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with the [Hybrid] or [Ten Warriors] trait and 1 yellow Tamer card with inherited effects among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 [Hybrid]/[Ten Warriors] card and 1 yellow Tamer with inherited effects to hand; rest to deck bottom"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: hybrid_pick
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - trait_has: "Hybrid"
+                  - trait_has: "Ten Warriors"
+            - bind_as: tamer_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: tamer
+                  - color_is: yellow
+                  - has_inherited: {}
+          prompt: "Add 1 [Hybrid]/[Ten Warriors] card and 1 yellow Tamer card with inherited effects to your hand"
+      - add_to_hand_from_reveal: { of: you, card: hybrid_pick }
+      - add_to_hand_from_reveal: { of: you, card: tamer_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] [Once Per Turn] When any of your Tamers with inherited effects are played, gain 1 memory."
+    when: on_ally_played
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: tamer
+        - event_target_has_inherited: true
+    summary: "[Your Turn][Once Per Turn] When any of your Tamers with inherited effects are played, gain 1 memory"
+    process:
+      - gain_memory: 1

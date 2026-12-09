@@ -1,0 +1,75 @@
+# BT20-030 Liollmon — Digimon, Lv.3, Yellow/Black, DP 1000, Cost 3.
+# Traits: Holy Beast, ACCEL. Attribute: Vaccine.
+#
+# Printed text (data/cards.json; DCGO BT20_030.cs cross-checked):
+#   Evo box: Yellow Lv.2 / cost 1; Black Lv.2 / cost 1.
+#   Alt evo: [Digivolve] [Frimon]/Lv.2 w/[ACCEL] trait: Cost 0.
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 Digimon card with
+#   [Chaosmon] in its name or the [ACCEL] trait and 1 Option card with the
+#   [ACCEL] trait among them to the hand. Return the rest to the bottom of the
+#   deck.
+#   Inherited Effect: <Barrier>.
+
+card: BT20-030
+name: Liollmon
+kind: digimon
+level: 3
+color: [yellow, black]
+cost: 3
+dp: 1000
+traits: [Holy Beast, ACCEL]
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 1
+  - kind: digivolve
+    from:
+      any_color: true
+      any_of:
+        - name_is: "Frimon"
+        - all_of:
+            - level_eq: 2
+            - trait_has: ACCEL
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 Digimon card with [Chaosmon] in its name or the [ACCEL] trait and 1 Option card with the [ACCEL] trait among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal 3; add 1 [Chaosmon]/[ACCEL] Digimon and 1 [ACCEL] Option to hand; bottom the rest"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: digimon_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: digimon
+                  - any_of:
+                      - name_contains: "Chaosmon"
+                      - trait_has: ACCEL
+            - bind_as: option_pick
+              min: 1
+              max: 1
+              filter:
+                all_of:
+                  - kind: option
+                  - trait_has: ACCEL
+          no_duplicate_cards: true
+          prompt: "Add 1 Digimon card with [Chaosmon] in its name or the [ACCEL] trait and 1 Option card with the [ACCEL] trait to your hand"
+      - add_to_hand_from_reveal: { of: you, card: digimon_pick }
+      - add_to_hand_from_reveal: { of: you, card: option_pick }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "＜Barrier＞ (When this Digimon would be deleted in battle, by trashing the top card of your security stack, prevent that deletion.)"
+    scope: inherited
+    kind: grant_keyword
+    keyword: Barrier
+    summary: "[Inherited] <Barrier>"

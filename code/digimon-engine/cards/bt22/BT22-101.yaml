@@ -1,0 +1,113 @@
+# BT22-101 Kyoko Kuremi — Tamer, Black/Yellow, Cost 5.
+# Traits: CS.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT22-101.md;
+# DCGO BT22_101.cs cross-checked):
+#   [Start of Your Turn] If you have 2 or less memory, set it to 3.
+#   [All Turns] When any of your level 4 or higher [CS] trait Digimon are
+#   deleted, by suspending this Tamer, return 1 [CS] trait Digimon card from
+#   your trash to the hand.
+#   [Your Turn] [Once Per Turn] When this Tamer unsuspends, if you don't have
+#   [Alphamon], this Tamer may digivolve into [Alphamon] in the hand with the
+#   digivolution cost reduced by 2.
+#   [Security] Play this card without paying the cost.
+
+card: BT22-101
+name: "Kyoko Kuremi"
+kind: tamer
+color: [black, yellow]
+cost: 5
+traits: [CS]
+
+effects:
+  - text: "[Start of Your Turn] If you have 2 or less memory, set it to 3."
+    when: start_of_your_turn
+    condition: { memory_lte: 2 }
+    summary: "[Start of Your Turn] If you have 2 or less memory, set it to 3"
+    process:
+      - set_memory: 3
+
+  - text: "[All Turns] When any of your level 4 or higher [CS] trait Digimon are deleted, by suspending this Tamer, return 1 [CS] trait Digimon card from your trash to the hand."
+    when: on_any_deletion
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_target_kind: digimon
+        - event_target_level_gte: 4
+        - event_target_trait_has: CS
+    condition: { source_is_unsuspended: true }
+    summary: "[All Turns] When any of your Lv.4 or higher [CS] trait Digimon are deleted, by suspending this Tamer, return 1 [CS] trait Digimon card from your trash to the hand"
+    process:
+      - suspend: { target: source }
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: you
+                zone: [trash]
+                kind: digimon
+                trait_has: CS
+              n: 1
+          then:
+            - select_trash:
+                of: you
+                optional: false
+                bind_as: returned
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: CS
+                prompt: "Return 1 [CS] trait Digimon card from your trash to the hand"
+            - add_to_hand_from_trash: { of: you, card: returned }
+
+  - text: "[Your Turn] [Once Per Turn] When this Tamer unsuspends, if you don't have [Alphamon], this Tamer may digivolve into [Alphamon] in the hand with the digivolution cost reduced by 2."
+    when: on_unsuspend
+    once_per_turn: true
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_permanent_is_source: true
+    condition:
+      all_of:
+        - none_of:
+            - any_permanent:
+                of: you
+                zone: [battle_area]
+                name_is: Alphamon
+        - count_gte:
+            filter:
+              of: you
+              zone: [hand]
+              kind: digimon
+              name_is: Alphamon
+              can_digivolve_onto_with_cost:
+                target: source
+                cost: { reduce: 2 }
+            n: 1
+    summary: "[Your Turn][Once Per Turn] When this Tamer unsuspends, if you don't have [Alphamon], this Tamer may digivolve into [Alphamon] in the hand with the digivolution cost reduced by 2"
+    process:
+      - select_hand:
+          of: you
+          optional: false
+          bind_as: alpha
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: Alphamon
+              - can_digivolve_onto_with_cost:
+                  target: source
+                  cost: { reduce: 2 }
+          prompt: "This Tamer may digivolve into [Alphamon] in the hand with the digivolution cost reduced by 2"
+      - effect_initiated_digivolve:
+          target: source
+          from_hand: alpha
+          cost: { reduce: 2 }
+          ignore_requirements: false
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

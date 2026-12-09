@@ -1,0 +1,99 @@
+# EX10-060 Lucemon: Satan Mode — Digimon, Lv.7, Purple, Cost 16, 16000 DP.
+# Traits: Demon God. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX10-060.md):
+#   Digivolve: Purple Lv.6 / cost 6;
+#     [Digivolve] [Lucemon: Chaos Mode]: Cost 6.
+#   [On Play] [When Digivolving] By playing 1 [Lucemon: Larva] from your trash
+#     to your empty breeding area without paying the cost, delete all of your
+#     opponent's Digimon with the highest level.
+#   [When Digivolving] [When Attacking] [Once Per Turn] Your opponent may delete
+#     1 of their Digimon or Tamers. If this effect didn't delete, trash their
+#     top security card and this Digimon unsuspends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX10/Purple/EX10_060.cs
+
+card: EX10-060
+name: "Lucemon: Satan Mode"
+kind: digimon
+level: 7
+color: [purple]
+cost: 16
+dp: 16000
+traits: [Demon God]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: purple }
+    cost: 6
+  - kind: digivolve
+    from: { any_color: true, name_is: "Lucemon: Chaos Mode" }
+    cost: 6
+
+effects:
+  - text: "[On Play] [When Digivolving] By playing 1 [Lucemon: Larva] from your trash to your empty breeding area without paying the cost, delete all of your opponent's Digimon with the highest level."
+    when: [on_play, when_digivolving]
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          all_of:
+            - kind: digimon
+            - name_is: "Lucemon: Larva"
+            - can_play_to_breeding_from_trash: true
+        n: 1
+    summary: "[On Play][When Digivolving] By playing 1 [Lucemon: Larva] from your trash to your empty breeding area free, delete all of your opponent's highest-level Digimon"
+    process:
+      - select_trash:
+          of: you
+          bind_as: larva_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Lucemon: Larva"
+              - can_play_to_breeding_from_trash: true
+          prompt: "You may play 1 [Lucemon: Larva] from your trash to your empty breeding area without paying the cost"
+      - if:
+          condition: { binding_present: larva_pick }
+          then:
+            - play_to_breeding_from_trash: { of: you, trash_index: larva_pick }
+            - delete_all_permanents:
+                over:
+                  all_of:
+                    - of: opponent
+                    - kind: digimon
+                    - level_matches_aggregate:
+                        selector: highest_level
+                        of: opponent
+
+  - text: "[When Digivolving] [When Attacking] [Once Per Turn] Your opponent may delete 1 of their Digimon or Tamers. If this effect didn't delete, trash their top security card and this Digimon unsuspends."
+    when: [when_digivolving, when_attacking]
+    once_per_turn: true
+    optional: false
+    summary: "[When Digivolving][When Attacking][Once Per Turn] Opponent may delete 1 of their Digimon or Tamers; if this effect didn't delete, trash their top security and unsuspend this Digimon"
+    process:
+      - as_selecting_player:
+          of: opponent
+          body:
+            - select_opponent_permanent:
+                optional: true
+                continue_on_decline: true
+                bind_as: opp_victim
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "You may delete 1 of your Digimon or Tamers (otherwise your top security card is trashed and this Digimon unsuspends)"
+            - if:
+                condition: { binding_present: opp_victim }
+                then:
+                  - delete_permanent: { target: opp_victim }
+            - if:
+                condition: { effect_deleted_any_opponent_permanent: false }
+                then:
+                  - trash_top_security: { of: opponent }
+                  - unsuspend: { target: source }

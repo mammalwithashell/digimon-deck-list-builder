@@ -1,0 +1,72 @@
+# RB1-029 GulusGammamon — Digimon, Lv.4, Purple, DP 6000, Cost 6.
+# Traits: Dragonkin. Attribute: Virus. Form: Champion.
+# Digivolve: Purple Lv.3 / cost 3; [Digivolve] 2 from [Gammamon].
+#
+# Printed text (official Bandai DB — data/card_bundles/RB1-029.md):
+#   [End of Attack] By deleting this Digimon, delete 1 of your opponent's
+#   Digimon with DP less than or equal to the deleted Digimon's DP.
+#   [On Deletion] Play 1 [Gammamon] from your trash suspended without paying
+#   the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/RB1/Purple/RB1_029.cs
+
+card: RB1-029
+name: GulusGammamon
+kind: digimon
+level: 4
+color: [purple]
+cost: 6
+dp: 6000
+traits: [Dragonkin]
+form: Champion
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: Gammamon }
+    cost: 2
+
+effects:
+  - text: "[End of Attack] By deleting this Digimon, delete 1 of your opponent's Digimon with DP less than or equal to the deleted Digimon's DP."
+    when: end_of_attack
+    optional: true
+    summary: "[End of Attack] By deleting this Digimon, delete 1 of your opponent's Digimon with DP <= the deleted Digimon's DP"
+    process:
+      - delete_permanent: { target: source }
+      - if:
+          condition: { effect_deleted_any_own_digimon: true }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - dp_lte:
+                        formula: { last_deleted_dp: {} }
+                prompt: "Delete 1 of your opponent's Digimon with DP less than or equal to the deleted Digimon's DP"
+            - delete_permanent: { target: victim }
+
+  - text: "[On Deletion] Play 1 [Gammamon] from your trash suspended without paying the cost."
+    when: on_deletion
+    summary: "[On Deletion] Play 1 [Gammamon] from your trash suspended without paying the cost"
+    process:
+      - select_trash:
+          of: you
+          bind_as: gammamon_pick
+          optional: false
+          filter:
+            all_of:
+              - name_is: Gammamon
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 [Gammamon] from your trash suspended without paying the cost"
+      - if:
+          condition: { binding_present: gammamon_pick }
+          then:
+            - play_from_trash_free:
+                of: you
+                hand_index: gammamon_pick
+                suspended: true

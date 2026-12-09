@@ -1,0 +1,95 @@
+# BT24-048 Deramon — Digimon, Lv.5, Green, DP 6000, Cost 6.
+# Traits: Avian. Form: Ultimate. Attribute: Data.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT24-048.md):
+#   Standard digivolve: Green Lv.4 / cost 3.
+#   ＜Blocker＞
+#   [On Play] [When Digivolving] You may hatch in your breeding area. Then, 1
+#     of your Digimon with [Avian] or [Bird] in any of its traits in the
+#     breeding area may digivolve into a level 5 or lower Digimon card with
+#     [Avian] or [Bird] in any of its traits in the hand without paying the
+#     cost.
+#   Inherited: [All Turns] [Once Per Turn] When this Digimon deletes your
+#     opponent's Digimon in battle, it may unsuspend.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT24/Green/BT24_048.cs
+
+card: BT24-048
+name: Deramon
+kind: digimon
+level: 5
+color: [green]
+cost: 6
+dp: 6000
+traits: [Avian]
+form: Ultimate
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 3
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[On Play] [When Digivolving] You may hatch in your breeding area. Then, 1 of your Digimon with [Avian] or [Bird] in any of its traits in the breeding area may digivolve into a level 5 or lower Digimon card with [Avian] or [Bird] in any of its traits in the hand without paying the cost."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may hatch in your breeding area; then 1 of your [Avian]/[Bird] Digimon in breeding may digivolve into a level 5 or lower [Avian]/[Bird] Digimon in hand free"
+    process:
+      - if:
+          condition: { can_hatch: you }
+          then:
+            - select_effect_choice:
+                bind_as: do_hatch
+                labels: ["Hatch", "Don't hatch"]
+                prompt: "You may hatch in your breeding area"
+            - if:
+                condition: { equals: [do_hatch, 0] }
+                then:
+                  - hatch: { of: you }
+      - select_own_breeding_permanent:
+          bind_as: breed_digimon
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - trait_contains: Avian
+                  - trait_contains: Bird
+          prompt: "1 of your [Avian]/[Bird] Digimon in the breeding area may digivolve"
+          then:
+            - select_hand:
+                of: you
+                bind_as: evo_card
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - level_lte: 5
+                    - any_of:
+                        - trait_contains: Avian
+                        - trait_contains: Bird
+                    - can_digivolve_onto_with_cost:
+                        target: breed_digimon
+                        cost: free
+                prompt: "Digivolve into a level 5 or lower [Avian]/[Bird] Digimon card in your hand without paying the cost"
+            - effect_initiated_digivolve:
+                target: breed_digimon
+                from_hand: evo_card
+                cost: free
+                ignore_requirements: false
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, it may unsuspend."
+    scope: inherited
+    when: [on_any_deletion]
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    condition: { source_deleted_battle_opponent: true }
+    summary: "[Inherited][All Turns][Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, it may unsuspend"
+    process:
+      - unsuspend: { target: source }

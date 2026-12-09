@@ -92,6 +92,7 @@ effects:
   # ─── [OP][WD][WA][OPT] 1 of your Digimon may change orientation ────────────
   - when: [on_play, when_digivolving, when_attacking]
     once_per_turn: true
+    optional: true
     condition:
       any_permanent:
         of: you
@@ -135,7 +136,7 @@ effects:
       any_permanent: { of: opponent, zone: [battle_area], kind: digimon }
     summary: "[On Play][When Digivolving] You may return all of your opponent's Digimon with the fewest digivolution cards to the bottom of the deck"
     process:
-      - for_each:
+      - return_all_to_deck:
           over:
             of: opponent
             zone: [battle_area]
@@ -143,15 +144,11 @@ effects:
             materials_count_matches_aggregate:
               selector: fewest_materials
               of: opponent
-          bind_as: fewest_target
-          body:
-            - return_to_deck:
-                target: fewest_target
-                position: bottom
-                # Printed text has no "and all of their digivolution cards":
-                # top card goes to deck bottom, digivolution cards are trashed
-                # (§4-7-8, DCGO EX13_023.cs:138 `DeckBottomBounceClass`).
-                include_sources: false
+          position: bottom
+          # Printed text has no "and all of their digivolution cards":
+          # top card goes to deck bottom, digivolution cards are trashed
+          # (§4-7-8, DCGO EX13_023.cs:138 `DeckBottomBounceClass`).
+          include_sources: false
 
   # ─── [All Turns] opponent-effect protections while unsuspended ─────────────
   - kind: aura

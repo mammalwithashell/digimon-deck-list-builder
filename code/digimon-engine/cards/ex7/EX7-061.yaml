@@ -1,0 +1,95 @@
+card: EX7-061
+name: "Lilithmon (X Antibody)"
+kind: digimon
+level: 6
+color: [purple]
+cost: 12
+dp: 12000
+traits: [Demon Lord, X Antibody, Seven Great Demon Lords]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "Lilithmon" }
+    cost: 1
+
+effects:
+  - text: "[All Turns] [Once Per Turn] When this Digimon would leave the battle area other than in battle, if [Lilithmon] or [X Antibody] is in this Digimon's digivolution cards, by deleting 1 other Digimon, it doesn't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    once_per_turn: true
+    active_when:
+      all_of:
+        - all_turns: true
+        - is_source: true
+        - replacement_subject_is_mine: true
+        - none_of:
+            - replacement_cause: battle
+        - any_of:
+            - self_source_count:
+                filter: { name_is: "Lilithmon" }
+                op: gte
+                value: 1
+            - self_source_count:
+                filter: { name_is: "X Antibody" }
+                op: gte
+                value: 1
+        - any_permanent:
+            of: any
+            zone: [battle_area]
+            kind: digimon
+            other: true
+    summary: "[All Turns][Once Per Turn] When this Digimon would leave other than in battle, if [Lilithmon]/[X Antibody] in sources, by deleting 1 other Digimon, it doesn't leave"
+    process:
+      - select_any_permanent:
+          bind_as: sac_target
+          optional: true
+          filter: { kind: digimon, other: true }
+          prompt: "Delete 1 other Digimon so this Digimon doesn't leave the battle area"
+      - delete_permanent: { target: sac_target }
+      - if:
+          condition:
+            any_of:
+              - effect_deleted_any_own_digimon: true
+              - effect_deleted_any_opponent_digimon: true
+          then:
+            - cancel_replacement: {}
+
+  - text: "[All Turns] [Once Per Turn] When other Digimon are deleted, if it's your turn, you may play 1 level 4 or lower purple Digimon card from your trash without paying the cost. If it's your opponent's, trash their top security card."
+    when: on_any_deletion
+    once_per_turn: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_target_kind: digimon
+        - none_of:
+            - event_permanent_is_source: true
+    summary: "[All Turns][Once Per Turn] When another Digimon is deleted, on your turn may play 1 Lv.4- purple Digimon from trash free; on opponent's turn trash their top security"
+    process:
+      - if:
+          condition: { your_turn: true }
+          then:
+            - select_trash:
+                of: you
+                bind_as: revived
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - color_is: purple
+                    - level_lte: 4
+                    - can_play_from_effect_without_cost: true
+                prompt: "You may play 1 level 4 or lower purple Digimon card from your trash without paying the cost"
+            - if:
+                condition: { binding_present: revived }
+                then:
+                  - play_from_trash_free: { of: you, hand_index: revived }
+                else:
+                  - refund_opt: {}
+          else:
+            - trash_top_security: { of: opponent, count: 1 }

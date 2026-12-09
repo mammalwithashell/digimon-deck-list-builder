@@ -1,0 +1,192 @@
+# LM-005 Amphimon — Digimon, Blue, Lv.6, cost 6, 11000 DP. Traits: Cyborg.
+# Form: Mega. Attribute: Data. ACE.
+#
+# Printed text (official Bandai DB, data/card_bundles/LM-005.md):
+#   [Digivolve] Blue Lv.5: Cost 3
+#   {Hand} [Counter] ＜Blast Digivolve＞
+#   [On Play] [When Digivolving] You may trash up to 4 blue cards in your hand.
+#     For each one, trash any 1 card under your opponent's Digimon or Tamers.
+#     Then, return 1 of their Digimon or Tamers without cards under it to the hand.
+#   [When Attacking] By returning 3 cards with [Jellymon] in their texts from
+#     your trash to the bottom of the deck, this Digimon gains ＜Security A. +1＞
+#     for the turn.
+#   Special Rule: ＜Overflow (-4)＞
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/LM/Blue/LM_005.cs
+
+card: LM-005
+name: Amphimon
+kind: digimon
+level: 6
+color: [blue]
+cost: 6
+dp: 11000
+traits: [Cyborg]
+form: Mega
+attribute: Data
+ace_overflow: -4
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 3
+
+effects:
+  - text: "{Hand} [Counter] ＜Blast Digivolve＞"
+    kind: grant_keyword
+    keyword: BlastDigivolve
+    summary: "{Hand} [Counter] <Blast Digivolve>"
+
+  - text: "[On Play] [When Digivolving] You may trash up to 4 blue cards in your hand. For each one, trash any 1 card under your opponent's Digimon or Tamers. Then, return 1 of their Digimon or Tamers without cards under it to the hand."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may trash up to 4 blue cards in your hand; for each one, trash any 1 card under opp Digimon/Tamers; then return 1 opp Digimon/Tamer without cards under it to hand"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trashed_1
+          optional: true
+          filter: { color_is: blue }
+          prompt: "You may trash up to 4 blue cards in your hand (1st card)"
+      - if:
+          condition: { binding_present: trashed_1 }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trashed_1 }
+            - select_hand:
+                of: you
+                bind_as: trashed_2
+                optional: true
+                filter: { color_is: blue }
+                prompt: "You may trash up to 4 blue cards in your hand (2nd card)"
+            - if:
+                condition: { binding_present: trashed_2 }
+                then:
+                  - trash_from_hand_by_index: { of: you, hand_index: trashed_2 }
+                  - select_hand:
+                      of: you
+                      bind_as: trashed_3
+                      optional: true
+                      filter: { color_is: blue }
+                      prompt: "You may trash up to 4 blue cards in your hand (3rd card)"
+                  - if:
+                      condition: { binding_present: trashed_3 }
+                      then:
+                        - trash_from_hand_by_index: { of: you, hand_index: trashed_3 }
+                        - select_hand:
+                            of: you
+                            bind_as: trashed_4
+                            optional: true
+                            filter: { color_is: blue }
+                            prompt: "You may trash up to 4 blue cards in your hand (4th card)"
+                        - if:
+                            condition: { binding_present: trashed_4 }
+                            then:
+                              - trash_from_hand_by_index: { of: you, hand_index: trashed_4 }
+      - if:
+          condition: { binding_present: trashed_1 }
+          then:
+            - select_opponent_sources:
+                min: 1
+                max: 1
+                clamp_to_available: true
+                filter:
+                  any_of:
+                    - host_kind_is: digimon
+                    - host_kind_is: tamer
+                bind_as: src_1
+                prompt: "Trash any 1 card under your opponent's Digimon or Tamers (1st)"
+                then:
+                  - trash_selected_sources: { source_refs: src_1 }
+      - if:
+          condition: { binding_present: trashed_2 }
+          then:
+            - select_opponent_sources:
+                min: 1
+                max: 1
+                clamp_to_available: true
+                filter:
+                  any_of:
+                    - host_kind_is: digimon
+                    - host_kind_is: tamer
+                bind_as: src_2
+                prompt: "Trash any 1 card under your opponent's Digimon or Tamers (2nd)"
+                then:
+                  - trash_selected_sources: { source_refs: src_2 }
+      - if:
+          condition: { binding_present: trashed_3 }
+          then:
+            - select_opponent_sources:
+                min: 1
+                max: 1
+                clamp_to_available: true
+                filter:
+                  any_of:
+                    - host_kind_is: digimon
+                    - host_kind_is: tamer
+                bind_as: src_3
+                prompt: "Trash any 1 card under your opponent's Digimon or Tamers (3rd)"
+                then:
+                  - trash_selected_sources: { source_refs: src_3 }
+      - if:
+          condition: { binding_present: trashed_4 }
+          then:
+            - select_opponent_sources:
+                min: 1
+                max: 1
+                clamp_to_available: true
+                filter:
+                  any_of:
+                    - host_kind_is: digimon
+                    - host_kind_is: tamer
+                bind_as: src_4
+                prompt: "Trash any 1 card under your opponent's Digimon or Tamers (4th)"
+                then:
+                  - trash_selected_sources: { source_refs: src_4 }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              all_of:
+                - any_of:
+                    - kind: digimon
+                    - kind: tamer
+                - materials_count_lte: 0
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: bounced
+                filter:
+                  all_of:
+                    - any_of:
+                        - kind: digimon
+                        - kind: tamer
+                    - materials_count_lte: 0
+                prompt: "Return 1 of your opponent's Digimon or Tamers without cards under it to the hand"
+            - return_to_hand: { target: bounced }
+
+  - text: "[When Attacking] By returning 3 cards with [Jellymon] in their texts from your trash to the bottom of the deck, this Digimon gains ＜Security A. +1＞ for the turn."
+    when: when_attacking
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [trash], in_text_contains: "Jellymon" }
+        n: 3
+    summary: "[When Attacking] By returning 3 cards with [Jellymon] in their texts from your trash to the bottom of the deck, this Digimon gains <Security A. +1> for the turn"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          min: 3
+          max: 3
+          optional_zero: false
+          filter: { in_text_contains: "Jellymon" }
+          bind_as: returned_jellymon
+          prompt: "Return 3 cards with [Jellymon] in their texts from your trash to the bottom of the deck"
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: returned_jellymon
+      - add_modifier:
+          target: source
+          modifier: SecurityAttackChange
+          value: 1
+          expiry: end_of_turn

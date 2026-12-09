@@ -1,0 +1,113 @@
+# BT18-018 EmperorGreymon — Digimon, Lv.6, Red/Green/Blue, DP 13000, Cost 13.
+# Form: Hybrid. Attribute: Variable. Traits: Dragon Warrior.
+# Digivolve (official Bandai DB bundle data/card_bundles/BT18-018.md):
+#   Red Lv.5 / cost 5; Green Lv.5 / cost 5; Blue Lv.5 / cost 5;
+#   [Digivolve] [Takuya Kanbara] w/5 [Hybrid] trait cards under: Cost 5.
+#
+# Printed text (official):
+#   [When Digivolving] For each color in this Digimon's digivolution cards,
+#     trash any 1 digivolution card from your opponent's Digimon and suspend 1
+#     of their Digimon. Then, this Digimon may attack.
+#   [Your Turn] [Once Per Turn] When this Digimon deletes your opponent's
+#     Digimon in battle, it gains ＜Security A. +1＞ for the turn and unsuspends.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Red/BT18_018.cs
+
+card: BT18-018
+name: EmperorGreymon
+kind: digimon
+level: 6
+color: [red, green, blue]
+cost: 13
+dp: 13000
+form: Hybrid
+attribute: Variable
+traits: [Dragon Warrior]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: red }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 5
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 5
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - name_is: "Takuya Kanbara"
+        - source_count:
+            filter: { trait_has: "Hybrid" }
+            at_least: 5
+    cost: 5
+
+effects:
+  - text: "[When Digivolving] For each color in this Digimon's digivolution cards, trash any 1 digivolution card from your opponent's Digimon and suspend 1 of their Digimon. Then, this Digimon may attack."
+    when: when_digivolving
+    summary: "[When Digivolving] For each color in digivolution cards, trash 1 opponent source and suspend 1 opponent Digimon; then this Digimon may attack"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              kind: digimon
+          then:
+            - select_opponent_sources:
+                min: { formula: { source_color_count: {} } }
+                max: { formula: { source_color_count: {} } }
+                clamp_to_available: true
+                bind_as: stripped
+                prompt: "Trash 1 digivolution card from your opponent's Digimon for each color in this Digimon's digivolution cards"
+                then:
+                  - trash_selected_sources: { source_refs: stripped }
+            - select_count_capped_multi:
+                of: opponent
+                zone: battle_area
+                max: { formula: { source_color_count: {} } }
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - is_suspended: false
+                bind_as: to_suspend
+                prompt: "Suspend 1 of your opponent's Digimon for each color in this Digimon's digivolution cards"
+                optional_zero: false
+            - per_selected:
+                selection: to_suspend
+                bind_as: victim
+                body:
+                  - suspend: { target: { binding: victim } }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              all_of:
+                - kind: digimon
+                - is_source: true
+                - can_attack: { targets: any }
+          then:
+            - may_attack_now:
+                attacker: source
+                targets: any
+                optional: true
+                prompt: "This Digimon may attack"
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, it gains ＜Security A. +1＞ for the turn and unsuspends."
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_battle_deleter:
+        is_source: true
+    summary: "[Your Turn][Once Per Turn] When this Digimon deletes an opponent's Digimon in battle, gains <Security A. +1> for the turn and unsuspends"
+    process:
+      - grant_keyword:
+          target: source
+          keyword: SecurityAttackPlus
+          value: 1
+          expiry: end_of_turn
+      - unsuspend: { target: source }

@@ -1,0 +1,61 @@
+# EX4-062 Kiriha Aonuma & Nene Amano — Tamer, Blue/Black, Cost 4.
+# Traits: Blue Flare, Twilight.
+# (Rule) The name of this card/Tamer is also treated as [Kiriha Aonuma]/[Nene Amano].
+#
+# Printed text (official Bandai DB — data/card_bundles/EX4-062.md):
+#   The name of this card/Tamer is also treated as [Kiriha Aonuma]/[Nene Amano].
+#   [Start of Your Main Phase] If there are 2 or more Digimon in play, gain 1
+#   memory.
+#   [All Turns] When you would play 1 Digimon card with the [Blue Flare] or
+#   [Twilight] trait with DigiXros requirements, by suspending this Tamer, you
+#   may place 1 card from under your Tamers and 1 card from your trash as
+#   digivolution cards for a DigiXros.
+#   [Security] Play this card without paying its memory cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX4/Blue/EX4_062.cs
+
+card: EX4-062
+name: "Kiriha Aonuma & Nene Amano"
+kind: tamer
+color: [blue, black]
+cost: 4
+traits: ["Blue Flare", Twilight]
+also_treated_as: ["Kiriha Aonuma", "Nene Amano"]
+
+effects:
+  - text: "[Start of Your Main Phase] If there are 2 or more Digimon in play, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      count_gte:
+        filter:
+          owner: any
+          zone: [battle_area]
+          kind: digimon
+        n: 2
+    summary: "[Start of Your Main Phase] If there are 2 or more Digimon in play, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[All Turns] When you would play 1 Digimon card with the [Blue Flare] trait or [Twilight] trait with DigiXros requirements, by suspending this Tamer, you may place 1 card from under your Tamers and 1 card from your trash as digivolution cards for a DigiXros."
+    kind: cost_reduction
+    active_when: { all_turns: true, source_is_unsuspended: true }
+    when_any_ally_played:
+      all_of:
+        - kind: digimon
+        - has_alt_path: digixros
+        - any_of:
+            - trait_has: "Blue Flare"
+            - trait_has: Twilight
+    optional: true
+    amount: 0
+    summary: "[All Turns] Suspend this Tamer to allow 1 card from under your Tamers and 1 card from your trash for a [Blue Flare]/[Twilight] Digimon's DigiXros"
+    pay_cost:
+      - suspend: { target: source }
+      - allow_digixros_material_zone: { zone: material, max_count: 1 }
+      - allow_digixros_material_zone: { zone: trash, max_count: 1 }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,38 @@
+# BT8-059 Kokuwamon — Digimon, Lv.3, Black, DP 3000, Cost 3.
+# Traits: Machine. Attribute: Data. Form: Rookie.
+# Digivolve: Black Lv.2 / cost 0 (official Bandai DB circle).
+#
+# Printed text (official Bandai DB — data/card_bundles/BT8-059.md):
+#   [All Turns] Players can't ignore digivolution requirements.
+#   Official Q&A: This effect prevents players from ignoring digivolution
+#   requirements. This effect affects both players.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT8/Black/BT8_059.cs
+#   EffectTiming.None → CannotIgnoreDigivolutionConditionClass:
+#     CanUseCondition = IsExistOnBattleArea(card)
+#     IgnoreDigivolutionCondition = true (all players) → flood_gate
+#     with modifier: CannotIgnoreDigivolutionRequirements, target_player: any.
+
+card: BT8-059
+name: Kokuwamon
+kind: digimon
+level: 3
+color: [black]
+cost: 3
+dp: 3000
+traits: [Machine]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 0
+
+effects:
+  - text: "[All Turns] Players can't ignore digivolution requirements."
+    kind: flood_gate
+    active_when: { all_turns: true }
+    modifier: CannotIgnoreDigivolutionRequirements
+    target_player: any
+    summary: "[All Turns] Players can't ignore digivolution requirements"

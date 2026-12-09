@@ -1,0 +1,89 @@
+# P-223 Kuzuhamon — Digimon, Lv.6, Purple/Yellow, DP 11000, Cost 11.
+# Traits: Shaman. Form: Mega. Attribute: Data.
+# Standard digivolve (authoritative Bandai DB — data/card_bundles/P-223.md):
+#   Purple Lv.5 / Cost 3, Yellow Lv.5 / Cost 3.
+# Special digivolve:
+#   [Digivolve] Lv.6 w/[Maid Mode] in name: Cost 1.
+#
+# Printed text (official Bandai DB — data/card_bundles/P-223.md):
+#   When this card would be played, if you have 3 or fewer security cards,
+#   reduce the play cost by 4.
+#   [On Play] [When Digivolving] You may use 1 [Onmyōjutsu] or [Plug-In] trait
+#   Option card from your hand or trash without paying the cost.
+#   [All Turns] [Once Per Turn] When you use Option cards, you may play 1
+#   [Pipe Fox] Token. (Digimon/yellow/6000 DP/＜Blocker＞)
+#   (Rule) Name: Also treated as [Sakuyamon].
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/P/Purple/P_223.cs
+
+card: P-223
+name: Kuzuhamon
+kind: digimon
+level: 6
+color: [purple, yellow]
+cost: 11
+dp: 11000
+traits: [Shaman]
+form: Mega
+attribute: Data
+also_treated_as: [Sakuyamon]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 3
+  - kind: digivolve
+    from:
+      all_of:
+        - level_eq: 6
+        - any_color: true
+        - name_contains: "Maid Mode"
+    cost: 1
+
+effects:
+  - text: "When this card would be played, if you have 3 or fewer security cards, reduce the play cost by 4."
+    kind: cost_reduction
+    reduction_timing: before_pay_cost
+    when_playing_this: true
+    condition: { security_count_lte: 3 }
+    amount: 4
+    summary: "Play cost -4 if you have 3 or fewer security cards"
+
+  - text: "[On Play] [When Digivolving] You may use 1 [Onmyōjutsu] or [Plug-In] trait Option card from your hand or trash without paying the cost."
+    when: [on_play, when_digivolving]
+    optional: true
+    summary: "[On Play][When Digivolving] You may use 1 [Onmyōjutsu]/[Plug-In] Option from hand or trash free"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          bind_as: opt_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: option
+              - any_of:
+                  - trait_has: "Onmyōjutsu"
+                  - trait_has: "Plug-In"
+              - can_play_or_use_from_effect: true
+          prompt: "You may use 1 [Onmyōjutsu] or [Plug-In] trait Option card from your hand or trash without paying the cost"
+      - use_option_bound:
+          binding: opt_pick
+
+  - text: "[All Turns] [Once Per Turn] When you use Option cards, you may play 1 [Pipe Fox] Token. (Digimon/yellow/6000 DP/＜Blocker＞)"
+    when: on_use_option
+    active_when: { all_turns: true }
+    once_per_turn: true
+    optional: true
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_kind: option
+    summary: "[All Turns][OPT] When you use Option cards, you may play 1 [Pipe Fox] Token"
+    process:
+      - play_token:
+          controller: you
+          token_name: pipe_fox

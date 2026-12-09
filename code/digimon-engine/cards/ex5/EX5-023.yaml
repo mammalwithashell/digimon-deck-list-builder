@@ -1,0 +1,114 @@
+# EX5-023 WereGarurumon (X Antibody) — Digimon, Lv.5, Blue/Purple, DP 8000, Cost 8.
+# Traits: Beastkin, X Antibody. Form: Ultimate. Attribute: Vaccine.
+# Standard digivolve (official Bandai DB): Blue Lv.4 / cost 4; Purple Lv.4 / cost 4.
+# Special digivolve: [Digivolve] [WereGarurumon]: Cost 1.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX5-023.md):
+#   [When Digivolving] By trashing 2 cards in your hand, unsuspend this Digimon.
+#     Then, if [WereGarurumon] or [X Antibody] is in this Digimon's digivolution
+#     cards, you may return 1 Digimon card with [Garurumon] or [X Antibody] in
+#     its name from your trash to the hand.
+#   Inherited:
+#   [When Attacking][Once Per Turn] If this Digimon has [Garurumon] or [Omnimon]
+#     in its name, by trashing 1 card in your hand, unsuspend this Digimon.
+#
+# Official Q&A (data/card_bundles/EX5-023.md): if you don't trash 2 cards for
+# the "By" cost, the rest of the [When Digivolving] effect doesn't activate.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX5/Blue/EX5_023.cs
+
+card: EX5-023
+name: "WereGarurumon (X Antibody)"
+kind: digimon
+level: 5
+color: [blue, purple]
+cost: 8
+dp: 8000
+traits: [Beastkin, X Antibody]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: purple }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, name_is: "WereGarurumon" }
+    cost: 1
+
+effects:
+  - text: "[When Digivolving] By trashing 2 cards in your hand, unsuspend this Digimon. Then, if [WereGarurumon] or [X Antibody] is in this Digimon's digivolution cards, you may return 1 Digimon card with [Garurumon] or [X Antibody] in its name from your trash to the hand."
+    when: when_digivolving
+    optional: true
+    outer_prompt: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 2
+    summary: "[When Digivolving] By trashing 2 hand cards, unsuspend self; then if [WereGarurumon]/[X Antibody] in sources, may return 1 [Garurumon]/[X Antibody] Digimon from trash to hand"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_1
+          filter: {}
+          prompt: "Trash 2 cards in your hand (1 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_1 }
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_2
+          filter: {}
+          prompt: "Trash 2 cards in your hand (2 of 2)"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_2 }
+      - unsuspend: { target: source }
+      - if:
+          condition:
+            self_source_count:
+              filter:
+                any_of:
+                  - name_is: "WereGarurumon"
+                  - name_is: "X Antibody"
+              op: gte
+              value: 1
+          then:
+            - select_trash:
+                of: you
+                optional: true
+                bind_as: recovered
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - name_contains: "Garurumon"
+                        - name_contains: "X Antibody"
+                prompt: "You may return 1 Digimon card with [Garurumon] or [X Antibody] in its name from your trash to your hand"
+            - add_to_hand_from_trash: { of: you, card: recovered }
+
+  - text: "[When Attacking][Once Per Turn] If this Digimon has [Garurumon] or [Omnimon] in its name, by trashing 1 card in your hand, unsuspend this Digimon."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    outer_prompt: true
+    condition:
+      all_of:
+        - any_of:
+            - source_name_contains: "Garurumon"
+            - source_name_contains: "Omnimon"
+        - count_gte:
+            filter: { of: you, zone: [hand] }
+            n: 1
+    summary: "Inherited [When Attacking][OPT] If this Digimon has [Garurumon]/[Omnimon] in name, by trashing 1 hand card, unsuspend this Digimon"
+    process:
+      - select_hand:
+          optional: false
+          of: you
+          bind_as: discard_inh
+          filter: {}
+          prompt: "Trash 1 card in your hand to unsuspend this Digimon"
+      - trash_from_hand_by_index: { of: you, hand_index: discard_inh }
+      - unsuspend: { target: source }

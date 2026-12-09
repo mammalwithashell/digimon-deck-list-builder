@@ -38,6 +38,7 @@ pub(crate) enum DigivolveRequirementWaiver {
     Color,
     Level,
     All,
+    TreatedAs(crate::dna_digivolve::DigivolveTreatedIdentity),
 }
 
 impl DigivolveRequirementWaiver {
@@ -1838,6 +1839,7 @@ impl Game {
             DigivolveRequirementWaiver::None
                 | DigivolveRequirementWaiver::Level
                 | DigivolveRequirementWaiver::All
+                | DigivolveRequirementWaiver::TreatedAs(_)
         ));
         if !self.effect_digivolve_source_supported(source_ref, target) {
             return false;
@@ -1848,12 +1850,35 @@ impl Game {
         let Some(card) = self.card_source_ref_peek(source_ref) else { return false; };
         let result_card = card.handle();
         let target_top = host.top_card().handle();
+        let waiver = if !matches!(waiver, DigivolveRequirementWaiver::TreatedAs(_))
+            && self.modifiers.player_has(
+                acting_player,
+                crate::enums::ModifierType::CannotIgnoreDigivolutionRequirements,
+            )
+        {
+            DigivolveRequirementWaiver::None
+        } else {
+            waiver
+        };
         let routes: Vec<_> = if waiver == DigivolveRequirementWaiver::All {
             // Same single route the ignore-requirements commit uses.
             vec![crate::dna_digivolve::DigivolveRouteMatch::digivolve(0)]
         } else if waiver == DigivolveRequirementWaiver::Level {
             // Same route set the ignore-level commit searches.
             self.digivolve_routes_ignoring_level(card, target)
+        } else if let DigivolveRequirementWaiver::TreatedAs(identity) = waiver {
+            crate::dna_digivolve::all_matching_evo_costs(
+                card.digivolution_costs(&self.card_data),
+                Some(identity.level),
+                &identity.colors(),
+            )
+            .into_iter()
+            .map(|c| {
+                let mut m = crate::dna_digivolve::DigivolveRouteMatch::digivolve(c);
+                m.treated_as = Some(identity);
+                m
+            })
+            .collect()
         } else {
             self.all_digivolve_routes_for_card(card, target)
         }
@@ -3191,6 +3216,30 @@ impl Game {
         )
     }
 
+    pub fn effect_initiated_digivolve_from_source_treated_as(
+        &mut self,
+        player_id: PlayerId,
+        source_ref: crate::enums::CardSourceRef,
+        target: PermanentHandle,
+        cost_delta: crate::enums::CostDelta,
+        profile: &str,
+        source: PlaySource,
+    ) -> bool {
+        let Some(identity) =
+            crate::dna_digivolve::parse_treated_as_identity_for_base(self, profile, target)
+        else {
+            return false;
+        };
+        self.effect_initiated_digivolve_from_source_inner(
+            player_id,
+            source_ref,
+            target,
+            cost_delta,
+            DigivolveRequirementWaiver::TreatedAs(identity),
+            source,
+        )
+    }
+
     pub(crate) fn effect_initiated_digivolve_from_source_inner(
         &mut self,
         player_id: PlayerId,
@@ -3255,6 +3304,16 @@ impl Game {
         if !self.effect_digivolve_source_supported(source_ref, target) {
             return false;
         }
+        let waiver = if !matches!(waiver, DigivolveRequirementWaiver::TreatedAs(_))
+            && self.modifiers.player_has(
+                player_id,
+                crate::enums::ModifierType::CannotIgnoreDigivolutionRequirements,
+            )
+        {
+            DigivolveRequirementWaiver::None
+        } else {
+            waiver
+        };
         let ignore_color = matches!(
             waiver,
             DigivolveRequirementWaiver::Color | DigivolveRequirementWaiver::All
@@ -3303,6 +3362,23 @@ impl Game {
                     self.digivolve_routes_ignoring_level(card, target)
                         .into_iter()
                         .collect()
+                })
+                .unwrap_or_default()
+        } else if let DigivolveRequirementWaiver::TreatedAs(identity) = waiver {
+            self.card_source_ref_peek(source_ref)
+                .map(|card| {
+                    crate::dna_digivolve::all_matching_evo_costs(
+                        card.digivolution_costs(&self.card_data),
+                        Some(identity.level),
+                        &identity.colors(),
+                    )
+                    .into_iter()
+                    .map(|c| {
+                        let mut m = crate::dna_digivolve::DigivolveRouteMatch::digivolve(c);
+                        m.treated_as = Some(identity);
+                        m
+                    })
+                    .collect()
                 })
                 .unwrap_or_default()
         } else {
@@ -3720,8 +3796,10 @@ impl Game {
                 memory_paid: effective_cost as i16,
             });
             self.n_digivolutions[target.player as usize] += 1;
-            // Q4300/Q4389/Q4429: neither WhenDigivolving nor ordinary
-            // observers trigger. The caller still receives a completed result.
+            // Q4300/Q4389/Q4429: ordinary WhenDigivolving and observers do NOT
+            // trigger in breeding; explicit `[Breeding] [When Digivolving]`
+            // clauses (e.g. EX10-013) do.
+            self.fire_breeding_when_digivolving(target.player);
             return true;
         }
         self.player_mut(target.player).battle_area[target.index as usize].digivolve(taken.card, turn);
@@ -3764,7 +3842,10 @@ impl Game {
         self.emit_eval_digivolve(target, effective_cost as i16, false, false);
 
         // 5. Fire WhenDigivolving triggers.
+        let prev_from_trash = self.pending_digivolve_from_trash;
+        self.pending_digivolve_from_trash = matches!(source_ref, CardSourceRef::Trash(..));
         self.fire_digivolve_event_triggers(target, event_card, true, false);
+        self.pending_digivolve_from_trash = prev_from_trash;
 
         true
     }

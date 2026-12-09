@@ -1,0 +1,96 @@
+# BT13-098 Richard Sampson — Tamer, Yellow, Cost 3.
+#
+# Printed text (data/card_bundles/BT13-098.md — official Bandai DB):
+#   When an effect trashes this card from the security stack, you may play this
+#   card without paying the cost.
+#   [Start of Your Main Phase] If there're 6 or fewer total cards in both
+#   players' security stacks, gain 1 memory.
+#   [Main] If there're 6 or fewer total cards in both players' security stacks,
+#   by suspending this Tamer, 1 of your [Kudamon] may digivolve into
+#   [Kentaurosmon] in the hand for the digivolution cost, ignoring its level.
+#   Security Effect:
+#   [Security] Play this card without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT13/Yellow/BT13_098.cs
+
+card: BT13-098
+name: "Richard Sampson"
+kind: tamer
+color: [yellow]
+cost: 3
+
+effects:
+  - text: "When an effect trashes this card from the security stack, you may play this card without paying the cost."
+    when: on_discard_security
+    scope: security
+    optional: true
+    summary: "[Security-trash] When an effect trashes this card from security, you may play it free"
+    process:
+      - play_from_trash_free: { of: you, hand_index: self }
+
+  - text: "[Start of Your Main Phase] If there're 6 or fewer total cards in both players' security stacks, gain 1 memory."
+    when: start_of_your_main_phase
+    condition: { total_security_count_lte: 6 }
+    summary: "[Start of Your Main Phase] If total security <= 6, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Main] If there're 6 or fewer total cards in both players' security stacks, by suspending this Tamer, 1 of your [Kudamon] may digivolve into [Kentaurosmon] in the hand for the digivolution cost, ignoring its level."
+    when: main_on_field
+    optional: true
+    condition:
+      all_of:
+        - total_security_count_lte: 6
+        - source_is_unsuspended: true
+        - any_permanent:
+            of: you
+            is_source: true
+            can_change_orientation: true
+    summary: "[Main] If total security <= 6, by suspending this Tamer, 1 of your [Kudamon] may digivolve into [Kentaurosmon] in hand ignoring its level"
+    process:
+      - suspend: { target: source }
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              is_source: true
+              is_suspended: true
+          then:
+            - select_own_permanent:
+                optional: true
+                bind_as: kudamon
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - name_is: Kudamon
+                prompt: "Choose 1 of your [Kudamon] to digivolve into [Kentaurosmon] in your hand, ignoring its level"
+            - if:
+                condition: { binding_present: kudamon }
+                then:
+                  - select_hand:
+                      of: you
+                      bind_as: kentaurosmon
+                      optional: true
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - name_is: Kentaurosmon
+                          - can_digivolve_onto_with_cost:
+                              target: kudamon
+                              cost: printed
+                              ignore_level: true
+                      prompt: "Digivolve that [Kudamon] into [Kentaurosmon] in your hand, ignoring its level"
+                  - if:
+                      condition: { binding_present: kentaurosmon }
+                      then:
+                        - effect_initiated_digivolve:
+                            target: kudamon
+                            from_hand: kentaurosmon
+                            cost: printed
+                            ignore_level: true
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

@@ -1,0 +1,69 @@
+# EX2-019 Renamon — Digimon, Lv.3, Yellow, DP 1000, Cost 3.
+# Traits: Beastkin. Attribute: Data. Form: Rookie.
+# Digivolve: Yellow Lv.2 / cost 0 (official Bandai DB circle).
+#
+# Printed text (official Bandai DB — data/card_bundles/EX2-019.md):
+#   [On Play] Reveal the top 4 cards of your deck. Add 1 card with [Kyubimon],
+#   [Taomon], or [Sakuyamon] in its name and 1 [Rika Nonaka] among them to your
+#   hand. Place the remaining cards at the bottom of your deck in any order.
+#   Inherited:
+#   [Your Turn] [Once Per Turn] When you use an Option card with a cost of 2 or
+#   more, gain 1 memory.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX2/Yellow/EX2_019.cs
+
+card: EX2-019
+name: Renamon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+traits: [Beastkin]
+form: Rookie
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 4 cards of your deck. Add 1 card with [Kyubimon], [Taomon], or [Sakuyamon] in its name and 1 [Rika Nonaka] among them to your hand. Place the remaining cards at the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal 4; add 1 [Kyubimon]/[Taomon]/[Sakuyamon]-named card and 1 [Rika Nonaka] to hand; bottom the rest in any order"
+    process:
+      - reveal_top_deck: { of: you, count: 4, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          no_duplicate_cards: true
+          buckets:
+            - bind_as: evo_card
+              filter:
+                any_of:
+                  - name_contains: Kyubimon
+                  - name_contains: Taomon
+                  - name_contains: Sakuyamon
+              min: 1
+              max: 1
+            - bind_as: rika_card
+              filter: { name_is: "Rika Nonaka" }
+              min: 1
+              max: 1
+          prompt: "Add 1 card with [Kyubimon], [Taomon], or [Sakuyamon] in its name and 1 [Rika Nonaka] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: evo_card }
+      - add_to_hand_from_reveal: { of: you, card: rika_card }
+      - place_remainder_on_deck: { of: you, position: bottom }
+
+  - text: "[Your Turn] [Once Per Turn] When you use an Option card with a cost of 2 or more, gain 1 memory."
+    scope: inherited
+    when: on_use_option
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_target_owner: you
+        - event_card_use_cost_gte: 2
+    summary: "[Inherited][Your Turn][Once Per Turn] When you use an Option card with a cost of 2 or more, gain 1 memory"
+    process:
+      - gain_memory: 1

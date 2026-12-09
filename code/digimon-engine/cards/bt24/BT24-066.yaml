@@ -1,0 +1,96 @@
+# BT24-066 Guilmon — Digimon, Lv.3, Purple, DP 1000, Cost 3.
+# Traits: Reptile, Evil (Rule-granted). Form: Rookie. Attribute: Virus.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT24-066.md):
+#   Standard digivolve: Purple Lv.2 / cost 0.
+#   [Digivolve] [Gigimon]: Cost 0.
+#   [On Play] Reveal the top 3 cards of your deck. Among them, add 1 [Evil],
+#     [Dark Dragon], [Evil Dragon] or [Dark Knight] trait card or purple Tamer
+#     card to the hand and trash 1 such card. Return the rest to the bottom of
+#     the deck. Then, trash 1 card in your hand.
+#   (Rule) Trait: Has [Evil] Type.
+#   Inherited: [When Attacking] [Once Per Turn] Delete 1 of your opponent's
+#     level 3 Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT24/Purple/BT24_066.cs
+
+card: BT24-066
+name: Guilmon
+kind: digimon
+level: 3
+color: [purple]
+cost: 3
+dp: 1000
+traits: [Reptile, Evil]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+  - kind: digivolve
+    from: { name_is: "Gigimon" }
+    cost: 0
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Among them, add 1 [Evil], [Dark Dragon], [Evil Dragon] or [Dark Knight] trait card or purple Tamer card to the hand and trash 1 such card. Return the rest to the bottom of the deck. Then, trash 1 card in your hand."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 [Evil]/[Dark Dragon]/[Evil Dragon]/[Dark Knight] card or purple Tamer to hand and trash 1 such card; bottom the rest; then trash 1 card in hand"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: to_hand
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - trait_has: Evil
+                  - trait_has: "Dark Dragon"
+                  - trait_has: "Evil Dragon"
+                  - trait_has: "Dark Knight"
+                  - all_of:
+                      - kind: tamer
+                      - color_is: purple
+            - bind_as: to_trash
+              min: 1
+              max: 1
+              filter:
+                any_of:
+                  - trait_has: Evil
+                  - trait_has: "Dark Dragon"
+                  - trait_has: "Evil Dragon"
+                  - trait_has: "Dark Knight"
+                  - all_of:
+                      - kind: tamer
+                      - color_is: purple
+          no_duplicate_cards: true
+          prompt: "Add 1 qualifying card to hand and trash 1 qualifying card"
+      - add_to_hand_from_reveal: { of: you, card: to_hand }
+      - trash_from_reveal: { of: you, card: to_trash }
+      - place_remainder_on_deck: { of: you, position: bottom }
+      - select_hand:
+          of: you
+          bind_as: discard
+          optional: false
+          filter: {}
+          prompt: "Trash 1 card in your hand"
+      - trash_from_hand_by_index: { of: you, hand_index: discard }
+
+  - text: "[When Attacking] [Once Per Turn] Delete 1 of your opponent's level 3 Digimon."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Inherited][When Attacking][Once Per Turn] Delete 1 of your opponent's level 3 Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_eq: 3
+          prompt: "Delete 1 of your opponent's level 3 Digimon"
+      - delete_permanent: { target: victim }

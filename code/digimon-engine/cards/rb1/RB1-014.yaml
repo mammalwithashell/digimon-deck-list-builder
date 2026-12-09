@@ -1,0 +1,169 @@
+# RB1-014 Thetismon — Digimon, Lv.5, Blue, DP 7000, Cost 7.
+# Traits: Aquabeast. Attribute: Data. Form: Ultimate.
+# Digivolve: Blue Lv.4 / cost 3 (printed evo_costs).
+#
+# Printed text (data/cards.json; DCGO RB1_014.cs cross-checked):
+#   [When Digivolving] You may trash up to 2 blue cards in your hand. For each
+#   one, you may trash any 1 card under your opponent's Digimon or Tamers. Then,
+#   until the end of your opponent's turn, 1 of their Digimon or Tamers without
+#   cards under it can't suspend.
+#   Inherited: [End of Attack] [Once Per Turn] By returning 3 cards with
+#   [Jellymon] in their texts from your trash to the bottom of the deck in any
+#   order, unsuspend this Digimon.
+
+card: RB1-014
+name: Thetismon
+kind: digimon
+level: 5
+color: [blue]
+cost: 7
+dp: 7000
+form: Ultimate
+attribute: Data
+traits: [Aquabeast]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 3
+
+effects:
+  - text: "[When Digivolving] You may trash up to 2 blue cards in your hand. For each one, you may trash any 1 card under your opponent's Digimon or Tamers. Then, until the end of your opponent's turn, 1 of their Digimon or Tamers without cards under it can't suspend."
+    when: when_digivolving
+    summary: "[When Digivolving] May trash up to 2 blue hand cards; for each, may trash 1 card under opp Digimon/Tamer; then 1 opp Digimon/Tamer without cards under it can't suspend until end of opp's turn"
+    process:
+      - select_hand:
+          of: you
+          bind_as: trash_1
+          optional: true
+          filter: { color_is: blue }
+          prompt: "You may trash up to 2 blue cards in your hand (card 1 of 2)"
+      - if:
+          condition: { binding_present: trash_1 }
+          then:
+            - trash_from_hand_by_index: { of: you, hand_index: trash_1 }
+            - select_hand:
+                of: you
+                bind_as: trash_2
+                optional: true
+                filter: { color_is: blue }
+                prompt: "You may trash a second blue card in your hand (card 2 of 2)"
+            - if:
+                condition: { binding_present: trash_2 }
+                then:
+                  - trash_from_hand_by_index: { of: you, hand_index: trash_2 }
+            - select_opponent_permanent:
+                bind_as: host_1
+                optional: true
+                continue_on_decline: true
+                filter:
+                  all_of:
+                    - any_of:
+                        - kind: digimon
+                        - kind: tamer
+                    - source_count:
+                        filter: {}
+                        at_least: 1
+                prompt: "You may choose an opponent's Digimon or Tamer to trash 1 card under it (1st)"
+                then:
+                  - select_opponent_sources:
+                      target: host_1
+                      include_tamers: true
+                      min: 1
+                      max: 1
+                      bind_as: src_1
+                      prompt: "Trash 1 card under the chosen opponent's Digimon or Tamer"
+                      then:
+                        - trash_selected_sources: { source_refs: src_1 }
+            - if:
+                condition: { binding_present: trash_2 }
+                then:
+                  - select_opponent_permanent:
+                      bind_as: host_2
+                      optional: true
+                      continue_on_decline: true
+                      filter:
+                        all_of:
+                          - any_of:
+                              - kind: digimon
+                              - kind: tamer
+                          - source_count:
+                              filter: {}
+                              at_least: 1
+                      prompt: "You may choose an opponent's Digimon or Tamer to trash 1 card under it (2nd)"
+                      then:
+                        - select_opponent_sources:
+                            target: host_2
+                            include_tamers: true
+                            min: 1
+                            max: 1
+                            bind_as: src_2
+                            prompt: "Trash 1 card under the chosen opponent's Digimon or Tamer"
+                            then:
+                              - trash_selected_sources: { source_refs: src_2 }
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              zone: [battle_area]
+              all_of:
+                - any_of:
+                    - kind: digimon
+                    - kind: tamer
+                - not:
+                    source_count:
+                      filter: {}
+                      at_least: 1
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: locked
+                filter:
+                  all_of:
+                    - any_of:
+                        - kind: digimon
+                        - kind: tamer
+                    - not:
+                        source_count:
+                          filter: {}
+                          at_least: 1
+                prompt: "Choose 1 of your opponent's Digimon or Tamers without cards under it that can't suspend until the end of your opponent's turn"
+            - add_modifier:
+                target: locked
+                modifier: CannotSuspend
+                value: 1
+                expiry: end_of_opponents_turn
+
+  - text: "[End of Attack] [Once Per Turn] By returning 3 cards with [Jellymon] in their texts from your trash to the bottom of the deck in any order, unsuspend this Digimon."
+    scope: inherited
+    when: end_of_attack
+    once_per_turn: true
+    optional: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [trash]
+          in_text_contains: Jellymon
+        n: 3
+    summary: "[Inherited][End of Attack][Once Per Turn] By returning 3 [Jellymon]-text cards from trash to deck bottom in any order, unsuspend this Digimon"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          min: 3
+          max: 3
+          filter: { in_text_contains: Jellymon }
+          bind_as: returned
+          optional_zero: false
+          prompt: "Return 3 cards with [Jellymon] in their texts from your trash to the bottom of the deck in any order"
+      - return_trash_list_to_deck_bottom:
+          of: you
+          cards: returned
+      - if:
+          condition:
+            binding_count_eq:
+              binding: returned
+              n: 3
+          then:
+            - unsuspend: { target: source }

@@ -1,0 +1,74 @@
+# BT7-025 Beowolfmon — Digimon, Lv.5, Blue, DP 7000, Cost 7.
+# Traits: Warrior. Form: Hybrid. Attribute: Variable.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-025.md):
+#   Standard circle: Blue Lv.4 / Cost 3
+#   When one of your Digimon with a Tamer card in its digivolution cards
+#     digivolves into this card in your hand, reduce the memory cost of the
+#     digivolution by 2.
+#   [When Attacking] You may return 1 card with [Hybrid] in its traits from
+#     this Digimon's digivolution cards to your hand to return 1 of your
+#     opponent's level 4 or lower Digimon to its owner's hand. Trash all of the
+#     digivolution cards of that Digimon.
+
+card: BT7-025
+name: Beowolfmon
+kind: digimon
+level: 5
+color: [blue]
+cost: 7
+dp: 7000
+form: Hybrid
+attribute: Variable
+traits: [Warrior]
+
+alt_paths:
+  - kind: digivolve
+    from: { kind: digimon, level_eq: 4, color_is: blue }
+    cost: 3
+
+effects:
+  - text: "When one of your Digimon with a Tamer card in its digivolution cards digivolves into this card in your hand, reduce the memory cost of the digivolution by 2."
+    kind: cost_reduction
+    when_digivolving_this: true
+    condition:
+      all_of:
+        - cost_target_from_hand: true
+        - cost_target_permanent:
+            kind: digimon
+            source_count: { filter: { kind: tamer }, at_least: 1 }
+    amount: 2
+    summary: "When a Digimon with a Tamer source digivolves into this card in hand, reduce the cost by 2"
+
+  - text: "[When Attacking] You may return 1 card with [Hybrid] in its traits from this Digimon's digivolution cards to your hand to return 1 of your opponent's level 4 or lower Digimon to its owner's hand. Trash all of the digivolution cards of that Digimon."
+    when: when_attacking
+    optional: true
+    condition:
+      self_source_count:
+        filter: { trait_has: Hybrid }
+        op: gte
+        value: 1
+    summary: "[When Attacking] May return 1 [Hybrid] digivolution card to hand to bounce 1 opponent Lv.4 or lower Digimon"
+    process:
+      - select_own_sources:
+          from: source
+          min: 0
+          max: 1
+          filter: { trait_has: Hybrid }
+          bind_as: hybrid_source
+          prompt: "Return 1 card with [Hybrid] in its traits from this Digimon's digivolution cards to your hand"
+          then:
+            - if:
+                condition:
+                  binding_count_eq: { binding: hybrid_source, n: 1 }
+                then:
+                  - return_selected_sources_to_hand: { source_refs: hybrid_source }
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: victim
+                      filter:
+                        all_of:
+                          - kind: digimon
+                          - level_lte: 4
+                      prompt: "Return 1 of your opponent's level 4 or lower Digimon to its owner's hand"
+                  - return_to_hand: { target: victim }

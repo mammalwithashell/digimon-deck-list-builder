@@ -1,0 +1,49 @@
+# ST10-02 Salamon — Digimon, Lv.3, Yellow, DP 2000, Cost 3.
+# Traits: Mammal. Form: Rookie. Attribute: Vaccine.
+# Standard digivolve (official Bandai DB): Yellow Lv.2 / cost 0; Purple Lv.2 / cost 0.
+#
+# Printed text (official Bandai DB — data/card_bundles/ST10-02.md):
+#   Inherited Effect:
+#   [End of Your Turn] You may DNA digivolve this Digimon and one of your other
+#     Digimon in play into a Digimon card in your hand by paying its DNA
+#     digivolve cost.
+
+card: ST10-02
+name: Salamon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 2000
+traits: [Mammal]
+form: Rookie
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: yellow }
+    cost: 0
+  - kind: digivolve
+    from: { level_eq: 2, color_is: purple }
+    cost: 0
+
+effects:
+  - text: "[End of Your Turn] You may DNA digivolve this Digimon and one of your other Digimon in play into a Digimon card in your hand by paying its DNA digivolve cost."
+    scope: inherited
+    when: end_of_your_turn
+    optional: true
+    summary: "Inherited [End of Your Turn] This Digimon and any of your other Digimon may DNA digivolve into a Digimon card in your hand"
+    process:
+      - may_dna_digivolve_now:
+          partner_filter:
+            all_of:
+              - of: you
+              - kind: digimon
+          target_filter:
+            all_of:
+              - of: you
+              - kind: digimon
+          cost: 0
+          ignore_requirements: false
+          optional: true
+          prompt: "DNA digivolve at end of turn?"

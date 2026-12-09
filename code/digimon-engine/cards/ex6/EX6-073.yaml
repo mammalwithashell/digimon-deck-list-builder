@@ -1,0 +1,109 @@
+# EX6-073 Ogudomon — Digimon, Lv.7, Purple, Cost 16, 16000 DP.
+# Traits: Avatar. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-073.md):
+#   Digivolve: Purple Lv.6 / cost 7;
+#     [Digivolve] Lv.5 or higher w/[Seven Great Demon Lords] trait: Cost 6.
+#   [When Digivolving] [When Attacking] You may place up to 7 [Seven Great
+#     Demon Lords] trait cards with different names from your trash as this
+#     Digimon's bottom digivolution cards. If 4 or more were placed, delete 1
+#     of your opponent's Digimon or Tamers.
+#   [When Attacking] By returning 7 [Seven Great Demon Lords] trait cards with
+#     different names from this Digimon's digivolution cards to the bottom of
+#     the deck, delete 7 of your opponent's Digimon or Tamers. Then, trash the
+#     top 7 cards of their security stack. For each card this effect deleted,
+#     reduce the number of security cards trashed by 1.
+
+card: EX6-073
+name: Ogudomon
+kind: digimon
+level: 7
+color: [purple]
+cost: 16
+dp: 16000
+traits: [Avatar]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 6, color_is: purple }
+    cost: 7
+  - kind: digivolve
+    from: { any_color: true, level_gte: 5, trait_has: "Seven Great Demon Lords" }
+    cost: 6
+
+effects:
+  - text: "[When Digivolving] [When Attacking] You may place up to 7 [Seven Great Demon Lords] trait cards with different names from your trash as this Digimon's bottom digivolution cards. If 4 or more were placed, delete 1 of your opponent's Digimon or Tamers."
+    when: [when_digivolving, when_attacking]
+    summary: "[When Digivolving][When Attacking] May place up to 7 differently named [Seven Great Demon Lords] cards from trash as bottom sources; if 4+, delete 1 opponent Digimon or Tamer"
+    process:
+      - select_count_capped_multi:
+          of: you
+          zone: trash
+          max: 7
+          distinct_by: name
+          optional_zero: true
+          filter: { trait_has: "Seven Great Demon Lords" }
+          bind_as: sgdl_cards
+          prompt: "You may place up to 7 [Seven Great Demon Lords] trait cards with different names from your trash as this Digimon's bottom digivolution cards"
+      - place_cards_as_bottom_sources:
+          cards: sgdl_cards
+          target: source
+      - if:
+          condition:
+            any_of:
+              - binding_count_eq: { binding: sgdl_cards, n: 4 }
+              - binding_count_eq: { binding: sgdl_cards, n: 5 }
+              - binding_count_eq: { binding: sgdl_cards, n: 6 }
+              - binding_count_eq: { binding: sgdl_cards, n: 7 }
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: victim
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                prompt: "Delete 1 of your opponent's Digimon or Tamers"
+            - delete_permanent: { target: victim }
+
+  - text: "[When Attacking] By returning 7 [Seven Great Demon Lords] trait cards with different names from this Digimon's digivolution cards to the bottom of the deck, delete 7 of your opponent's Digimon or Tamers. Then, trash the top 7 cards of their security stack. For each card this effect deleted, reduce the number of security cards trashed by 1."
+    when: when_attacking
+    summary: "[When Attacking] Return 7 differently named [Seven Great Demon Lords] digivolution cards to deck bottom to delete 7 opponent Digimon/Tamers, then trash top (7 - deleted) opponent security"
+    process:
+      - select_materials:
+          of_permanent: source
+          min: 7
+          max: 7
+          uniqueness: name
+          optional_zero: true
+          filter: { trait_has: "Seven Great Demon Lords" }
+          bind_as: returned_sources
+          prompt: "By returning 7 [Seven Great Demon Lords] trait cards with different names from this Digimon's digivolution cards to the bottom of the deck, delete 7 of your opponent's Digimon or Tamers"
+      - if:
+          condition: { binding_count_eq: { binding: returned_sources, n: 7 } }
+          then:
+            - return_selected_materials_to_deck:
+                target: source
+                cards: returned_sources
+                position: bottom
+            - select_count_capped_multi:
+                of: opponent
+                zone: battle_area
+                min: 7
+                max: 7
+                clamp_to_available: true
+                filter:
+                  any_of:
+                    - kind: digimon
+                    - kind: tamer
+                bind_as: victims
+                prompt: "Delete 7 of your opponent's Digimon or Tamers"
+            - delete_bound_permanents: { binding: victims }
+            - trash_top_security:
+                of: opponent
+                count:
+                  base: 7
+                  per: effect_deleted_count
+                  delta: -1

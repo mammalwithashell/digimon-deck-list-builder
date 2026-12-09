@@ -1,0 +1,109 @@
+# BT26-054 Andromon — Digimon, Lv.5, Black/Yellow, DP 7000, Cost 7.
+# Traits: Cyborg, CS. Form: Ultimate. Attribute: Vaccine.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT26-054.md):
+#   Standard digivolve: Black Lv.4 / cost 4; Yellow Lv.4 / cost 4.
+#   [Digivolve] Lv.4 w/[CS] trait: Cost 3.
+#   [On Play] [When Digivolving] You may play 1 [CS] trait Tamer card from your
+#     hand without paying the cost. This effect can't play cards with the same
+#     name as any of your Tamers.
+#   [All Turns] [Once Per Turn] When effects place [CS] trait Digimon cards in
+#     this Digimon's digivolution cards, this Digimon may digivolve into a [CS]
+#     trait Digimon card in the hand without paying the cost.
+#   Inherited: [Opponent's Turn] [Once Per Turn] When one of your opponent's
+#     Digimon attacks, you may change the attack target to this Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT26/Black/BT26_054.cs
+
+card: BT26-054
+name: Andromon
+kind: digimon
+level: 5
+color: [black, yellow]
+cost: 7
+dp: 7000
+traits: [Cyborg, CS]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "[On Play] [When Digivolving] You may play 1 [CS] trait Tamer card from your hand without paying the cost. This effect can't play cards with the same name as any of your Tamers."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] You may play 1 [CS] trait Tamer card from your hand free, excluding names of your Tamers"
+    process:
+      - select_hand:
+          of: you
+          bind_as: tamer_pick
+          optional: true
+          filter:
+            all_of:
+              - kind: tamer
+              - trait_has: CS
+              - name_not_shared_by_field_tamer: { of: you }
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [CS] trait Tamer card from your hand without paying the cost"
+      - play_from_hand_free:
+          of: you
+          hand_index: tamer_pick
+
+  - text: "[All Turns] [Once Per Turn] When effects place [CS] trait Digimon cards in this Digimon's digivolution cards, this Digimon may digivolve into a [CS] trait Digimon card in the hand without paying the cost."
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    optional: true
+    active_when: { all_turns: true }
+    trigger_if:
+      all_of:
+        - event_host_permanent_is_source: true
+        - event_added_card_any:
+            all_of:
+              - kind: digimon
+              - trait_has: CS
+    summary: "[All Turns][Once Per Turn] When effects place [CS] trait Digimon cards in this Digimon's digivolution cards, it may digivolve into a [CS] trait Digimon in hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: evo
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: CS
+              - can_digivolve_onto_with_cost: { target: source, cost: free }
+          prompt: "This Digimon may digivolve into a [CS] trait Digimon card in the hand without paying the cost"
+      - if:
+          condition: { binding_present: evo }
+          then:
+            - effect_initiated_digivolve:
+                target: source
+                from_hand: evo
+                cost: free
+                ignore_requirements: false
+          else:
+            - refund_opt: {}
+
+  - text: "[Opponent's Turn] [Once Per Turn] When one of your opponent's Digimon attacks, you may change the attack target to this Digimon."
+    scope: inherited
+    when: on_opponent_attack
+    optional: true
+    once_per_turn: true
+    active_when: { opponents_turn: true }
+    summary: "[Inherited][Opponent's Turn][Once Per Turn] When one of your opponent's Digimon attacks, you may change the attack target to this Digimon"
+    process:
+      - redirect_attack_target:
+          optional: false
+          new_target: source

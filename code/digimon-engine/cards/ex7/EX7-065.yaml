@@ -1,0 +1,93 @@
+card: EX7-065
+name: Yuuki
+kind: tamer
+color: [purple]
+cost: 3
+traits: [LIBERATOR]
+
+effects:
+  - text: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory."
+    when: start_of_your_main_phase
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+    summary: "[Start of Your Main Phase] If your opponent has a Digimon, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Main] If you have 4 or fewer cards in your hand, by suspending this Tamer, 1 of your Digimon may digivolve into a Digimon card with the [Dark Dragon] or [Evil Dragon] trait in the trash."
+    when: main_on_field
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - can_change_orientation: true
+        - count_lte:
+            filter: { of: you, zone: [hand] }
+            n: 4
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            has_digivolve_candidate:
+              of: you
+              zone: [trash]
+              filter:
+                all_of:
+                  - kind: digimon
+                  - any_of:
+                      - trait_has: "Dark Dragon"
+                      - trait_has: "Evil Dragon"
+              cost: printed
+    summary: "[Main] If hand <= 4, suspend this Tamer: 1 of your Digimon may digivolve into a [Dark Dragon]/[Evil Dragon] Digimon in trash"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_own_permanent:
+          bind_as: evo_target
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [trash]
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - any_of:
+                          - trait_has: "Dark Dragon"
+                          - trait_has: "Evil Dragon"
+                  cost: printed
+          prompt: "Choose 1 of your Digimon to digivolve into a [Dark Dragon] or [Evil Dragon] Digimon card in your trash"
+      - if:
+          condition: { binding_present: evo_target }
+          then:
+            - select_trash:
+                of: you
+                bind_as: evo_card
+                optional: true
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - any_of:
+                        - trait_has: "Dark Dragon"
+                        - trait_has: "Evil Dragon"
+                    - can_digivolve_onto_with_cost:
+                        target: evo_target
+                        cost: printed
+                prompt: "Choose 1 [Dark Dragon] or [Evil Dragon] Digimon card in your trash to digivolve into"
+            - if:
+                condition: { binding_present: evo_card }
+                then:
+                  - effect_initiated_digivolve:
+                      target: evo_target
+                      from_hand: evo_card
+                      cost: printed
+
+  - text: "[Security] Play this card without paying the cost."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

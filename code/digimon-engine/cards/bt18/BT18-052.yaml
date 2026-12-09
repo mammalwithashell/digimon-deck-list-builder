@@ -1,0 +1,82 @@
+# BT18-052 CannonBeemon — Digimon, Lv.5, Green/Black, DP 8000, Cost 8.
+# Traits: Cyborg, X Antibody, Royal Base + (Rule) Trait: Insectoid.
+# Form: Ultimate. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-052.md;
+# DCGO BT18_052.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.4 / Cost 4 OR Black Lv.4 / Cost 4.
+#   Alt digivolve: [Digivolve] Lv.4 w/[Royal Base] trait: Cost 3.
+#
+#   {Security} [Opponent's Turn] All of your [Royal Base] trait Digimon gain
+#   <Blocker>.
+#   [On Play] [When Digivolving] For each of your face-up security cards,
+#   <De-Digivolve 1> 1 of your opponent's Digimon.
+#   (Rule) Trait: Has [Insectoid] Type.
+#
+#   Inherited Effect:
+#   [All Turns] [Once Per Turn] When this Digimon deletes your opponent's
+#   Digimon in battle, trash their top security card.
+
+card: BT18-052
+name: CannonBeemon
+kind: digimon
+level: 5
+color: [green, black]
+cost: 8
+dp: 8000
+traits: [Cyborg, X Antibody, Royal Base, Insectoid]
+attribute: Virus
+form: Ultimate
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: Royal Base }
+    cost: 3
+
+effects:
+  - kind: aura
+    scope: security
+    active_when: { opponents_turn: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: Royal Base
+    grant_keyword: { keyword: Blocker }
+    summary: "{Security}[Opponent's Turn] All of your [Royal Base] trait Digimon gain <Blocker>"
+
+  - text: "[On Play] [When Digivolving] For each of your face-up security cards, ＜De-Digivolve 1＞ 1 of your opponent's Digimon."
+    when: [on_play, when_digivolving]
+    condition: { face_up_security_count_gte: 1 }
+    summary: "[On Play][When Digivolving] For each of your face-up security cards, <De-Digivolve 1> 1 of your opponent's Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your opponent's Digimon to <De-Digivolve 1> for each of your face-up security cards"
+      - de_digivolve:
+          target: victim
+          amount:
+            base: 0
+            per: { face_up_security_count: { of: you } }
+            delta: 1
+
+  - text: "[All Turns] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, trash their top security card."
+    scope: inherited
+    when: on_ally_won_battle
+    active_when: { all_turns: true }
+    once_per_turn: true
+    trigger_if:
+      event_battle_deleter:
+        is_source: true
+    summary: "[Inherited][All Turns][Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, trash their top security card"
+    process:
+      - trash_top_security: { of: opponent, count: 1 }

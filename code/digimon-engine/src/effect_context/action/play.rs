@@ -589,13 +589,36 @@ impl<'a> EffectContext<'a> {
         player: PlayerId,
         card: CardHandle,
     ) -> Option<PermanentHandle> {
+        self.play_from_security_card_with_cost(player, card, crate::enums::CostDelta::Free)
+    }
+
+    pub fn play_from_security_card_with_cost(
+        &mut self,
+        player: PlayerId,
+        card: CardHandle,
+        cost_delta: crate::enums::CostDelta,
+    ) -> Option<PermanentHandle> {
         let security_index = self
             .game
             .player(player)
             .security
             .iter()
             .position(|c| c.handle() == card)?;
-        self.play_from_security_index(player, security_index)
+        self.play_from_security_index_with_cost_and_receipt(player, security_index, cost_delta, None)
+    }
+
+    pub fn play_self_from_hand_with_cost(
+        &mut self,
+        cost_delta: crate::enums::CostDelta,
+    ) -> Option<PermanentHandle> {
+        let player = self.player;
+        let hand_index = self
+            .game
+            .player(player)
+            .hand
+            .iter()
+            .position(|c| c.handle() == self.source_card)?;
+        self.play_from_hand_with_cost(player, hand_index, cost_delta)
     }
 
     /// Play a specific card from the transient reveal pool without paying its
@@ -684,6 +707,21 @@ impl<'a> EffectContext<'a> {
         security_index: usize,
         receipt: Option<u64>,
     ) -> Option<PermanentHandle> {
+        self.play_from_security_index_with_cost_and_receipt(
+            player,
+            security_index,
+            crate::enums::CostDelta::Free,
+            receipt,
+        )
+    }
+
+    pub(crate) fn play_from_security_index_with_cost_and_receipt(
+        &mut self,
+        player: PlayerId,
+        security_index: usize,
+        cost_delta: crate::enums::CostDelta,
+        receipt: Option<u64>,
+    ) -> Option<PermanentHandle> {
         // Opaque-aware: materialize before play — a played card must
         // have a real data_index for cost/effect resolution to work.
         if security_index >= self.game.player(player).security.len() {
@@ -717,7 +755,7 @@ impl<'a> EffectContext<'a> {
             game.play_from_hand_with_cost_result_from_origin(
                 player,
                 hand_index,
-                crate::enums::CostDelta::Free,
+                cost_delta,
                 PlaySource::ByEffect,
                 false,
                 receipt.map(|receipt| PendingWouldPlayOrigin::SecurityRecorded { was_face_up, index: security_index, receipt }).unwrap_or(PendingWouldPlayOrigin::SecurityAt { was_face_up, index: security_index }),
@@ -1105,6 +1143,44 @@ impl<'a> EffectContext<'a> {
         card: CardHandle,
     ) -> Option<PermanentHandle> {
         self.play_from_trash_free_unsuspended_inner(card, false)
+    }
+
+    /// Play a `<Partition>` source card temporarily parked in `self.player`'s
+    /// trash without paying its cost (CR §16-28). Under CR §16-28 `<Partition>`
+    /// plays from digivolution cards, NOT from the trash, so `CannotPlayFromTrash`
+    /// (e.g. BT23-014 Gallantmon) must NOT block it; all other play locks
+    /// (`CannotPlayDigimonByEffect`, battle-area capacity, `WhenPermanentWouldPlay`)
+    /// still apply.
+    pub(crate) fn play_partition_card_free_unsuspended(
+        &mut self,
+        card: CardHandle,
+    ) -> Option<PermanentHandle> {
+        let controller = self.player;
+        let trash_index = self
+            .game
+            .player(controller)
+            .trash
+            .iter()
+            .position(|c| c.handle() == card)?;
+        self.with_play_controller(|game| {
+            match game.play_from_trash_with_cost_result_inner(
+                controller,
+                trash_index,
+                crate::enums::CostDelta::Free,
+                PlaySource::ByEffect,
+                false,
+                true,
+            ) {
+                crate::game_actions::PlayFromHandCostResult::Played(field_index) => {
+                    Some(PermanentHandle {
+                        player: controller,
+                        index: field_index as u8,
+                    })
+                }
+                crate::game_actions::PlayFromHandCostResult::Pending
+                | crate::game_actions::PlayFromHandCostResult::Failed => None,
+            }
+        })
     }
 
     /// As [`Self::play_from_trash_free_unsuspended`], but suppresses the

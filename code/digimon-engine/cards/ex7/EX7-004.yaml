@@ -1,0 +1,24 @@
+card: EX7-004
+name: Fluffymon
+kind: digi_egg
+level: 2
+color: [green]
+cost: 0
+traits: [Mini Bird, LIBERATOR]
+form: In-Training
+
+effects:
+  - text: "[Your Turn] [Once Per Turn] When this Digimon deletes your opponent's Digimon in battle, gain 1 memory."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      all_of:
+        - event_winner_is_source: true
+        - event_battle_deleter:
+            owner: you
+            kind: digimon
+    summary: "Inherited [Your Turn][Once Per Turn] When this Digimon deletes an opponent's Digimon in battle, gain 1 memory"
+    process:
+      - gain_memory: 1

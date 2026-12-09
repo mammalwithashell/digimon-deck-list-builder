@@ -124,6 +124,30 @@ impl<'a> EffectContext<'a> {
             .player_mut(player)
             .face_up_security
             .insert(card_index);
+        self.game.fire_on_face_up_security_increased(
+            player,
+            self.player,
+            CardHandle(card_index),
+        );
+        true
+    }
+
+    /// Flip the topmost face-up card in `player`'s security stack face-down.
+    /// Returns `false` if there is no face-up security card.
+    pub fn flip_top_face_up_security_face_down(&mut self, player: PlayerId) -> bool {
+        let Some(card) = self.game.player(player).security.iter().rev().find(|card| {
+            self.game
+                .player(player)
+                .face_up_security
+                .contains(&card.card_index)
+        }) else {
+            return false;
+        };
+        let card_index = card.card_index;
+        self.game
+            .player_mut(player)
+            .face_up_security
+            .remove(&card_index);
         true
     }
 
@@ -249,6 +273,8 @@ impl<'a> EffectContext<'a> {
                 .face_up_security
                 .insert(face_up_key);
         }
+        self.game
+            .fire_on_place_security(owner, self.player, card_handle);
         true
     }
 

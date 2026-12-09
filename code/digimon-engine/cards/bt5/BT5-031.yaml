@@ -1,0 +1,54 @@
+# BT5-031 MetalGarurumon — Digimon, Lv.6, Blue, Cost 11, DP 11000.
+# Traits: Cyborg. Form: Mega. Attribute: Data.
+#
+# Printed text (official Bandai DB data/card_bundles/BT5-031.md + cards.json errata):
+#   Digivolve: Blue Lv.5 / cost 3
+#   [When Digivolving] If a Digimon card with [Garurumon] in its name (other
+#     than [KendoGarurumon]) is in this Digimon's digivolution cards, return 1
+#     of your opponent's Digimon with an [On Deletion] effect to the bottom of
+#     its owner's deck. Trash all of the digivolution cards of that Digimon.
+#   Inherited Effect: [When Attacking][Once Per Turn] Gain 1 memory.
+card: BT5-031
+name: MetalGarurumon
+kind: digimon
+level: 6
+color: [blue]
+cost: 11
+dp: 11000
+traits: [Cyborg]
+form: Mega
+attribute: Data
+
+effects:
+  - text: "[When Digivolving] If a Digimon card with [Garurumon] in its name (other than [KendoGarurumon]) is in this Digimon's digivolution cards, return 1 of your opponent's Digimon with an [On Deletion] effect to the bottom of its owner's deck."
+    when: when_digivolving
+    condition:
+      self_source_count:
+        filter:
+          all_of:
+            - kind: digimon
+            - name_contains: Garurumon
+            - not: { name_is: KendoGarurumon }
+        op: gte
+        value: 1
+    summary: "[When Digivolving] If a [Garurumon]-name Digimon (other than [KendoGarurumon]) is in digivolution cards, bottom-deck 1 opp Digimon with [On Deletion]"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - has_on_deletion_effect: true
+          prompt: "Return 1 of your opponent's Digimon with an [On Deletion] effect to the bottom of its owner's deck"
+      - return_to_deck:
+          target: victim
+          position: bottom
+
+  - text: "[When Attacking][Once Per Turn] Gain 1 memory."
+    scope: inherited
+    when: when_attacking
+    once_per_turn: true
+    summary: "Inherited [When Attacking][OPT] Gain 1 memory"
+    process:
+      - gain_memory: 1

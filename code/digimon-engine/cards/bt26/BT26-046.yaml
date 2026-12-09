@@ -1,0 +1,103 @@
+# BT26-046 Gryphonmon — Digimon, Lv.6, Green/Blue, DP 11000, Cost 11.
+# Traits: Mythical Beast, Iliad, TS, Avian (Rule-granted). Form: Mega. Attribute: Data.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT26-046.md):
+#   Standard digivolve: Green Lv.5 / cost 3; Blue Lv.5 / cost 3.
+#   [Digivolve] Lv.5 w/[TS] trait: Cost 3.
+#   When this card would be played, if there are 2 or more suspended Digimon,
+#     reduce the cost by 4.
+#   ＜Piercing＞ ＜Vortex＞
+#   [On Play] [When Digivolving] Suspend 1 of your opponent's Digimon or Tamers.
+#     1 of their Digimon or Tamers can't unsuspend until their turn ends. Then,
+#     1 of your Digimon can't be deleted in battle until their turn ends.
+#   (Rule) Trait: Has [Avian] Type.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT26/Green/BT26_046.cs
+
+card: BT26-046
+name: Gryphonmon
+kind: digimon
+level: 6
+color: [green, blue]
+cost: 11
+dp: 11000
+traits: ["Mythical Beast", Iliad, TS, Avian]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 3
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - trait_has: TS
+    cost: 3
+
+effects:
+  - text: "When this card would be played, if there are 2 or more suspended Digimon, reduce the cost by 4."
+    kind: cost_reduction
+    when_playing_this: true
+    amount: 4
+    condition:
+      count_gte:
+        filter:
+          of: any
+          zone: [battle_area]
+          kind: digimon
+          is_suspended: true
+        n: 2
+    summary: "When this card would be played, if there are 2 or more suspended Digimon, reduce the cost by 4"
+
+  - text: "＜Piercing＞"
+    kind: grant_keyword
+    keyword: Piercing
+    summary: "<Piercing>"
+
+  - text: "＜Vortex＞"
+    kind: grant_keyword
+    keyword: Vortex
+    summary: "<Vortex>"
+
+  - text: "[On Play] [When Digivolving] Suspend 1 of your opponent's Digimon or Tamers. 1 of their Digimon or Tamers can't unsuspend until their turn ends. Then, 1 of your Digimon can't be deleted in battle until their turn ends."
+    when: [on_play, when_digivolving]
+    summary: "[On Play][When Digivolving] Suspend 1 opponent Digimon/Tamer; 1 opponent Digimon/Tamer can't unsuspend until their turn ends; then 1 of your Digimon can't be deleted in battle until their turn ends"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: susp_target
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          prompt: "Suspend 1 of your opponent's Digimon or Tamers"
+      - suspend: { target: susp_target }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: lock_target
+          filter:
+            any_of:
+              - kind: digimon
+              - kind: tamer
+          prompt: "Choose 1 of your opponent's Digimon or Tamers that can't unsuspend until their turn ends"
+      - add_modifier:
+          target: lock_target
+          modifier: CannotUnsuspend
+          value: 1
+          expiry: end_of_opponents_turn
+      - select_own_permanent:
+          optional: false
+          bind_as: prot_target
+          filter: { kind: digimon }
+          prompt: "Choose 1 of your Digimon that can't be deleted in battle until your opponent's turn ends"
+      - add_modifier:
+          target: prot_target
+          modifier: CannotBeDestroyedByBattle
+          value: 1
+          expiry: end_of_opponents_turn

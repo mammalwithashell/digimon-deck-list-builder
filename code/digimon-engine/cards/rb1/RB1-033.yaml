@@ -1,0 +1,55 @@
+# RB1-033 Kiyoshiro Higashimitarai — Tamer, Blue, Cost 3.
+#
+# Printed text (data/cards.json; DCGO RB1_033.cs cross-checked):
+#   [All Turns] When your Digimon with [Jellymon] in its text or when your
+#   opponent's level 5 or higher Digimon attacks, if you have 7 or fewer cards in
+#   your hand, by suspending this Tamer, <Draw 1> (Draw 1 card from your deck.)
+#   [Your Turn] When this Tamer becomes unsuspended, gain 1 memory.
+#   Security Effect [Security] Play this card without paying the cost.
+
+card: RB1-033
+name: Kiyoshiro Higashimitarai
+kind: tamer
+color: [blue]
+cost: 3
+
+effects:
+  - text: "[All Turns] When your Digimon with [Jellymon] in its text or when your opponent's level 5 or higher Digimon attacks, if you have 7 or fewer cards in your hand, by suspending this Tamer, ＜Draw 1＞ (Draw 1 card from your deck.)"
+    when: [on_ally_attack, on_opponent_attack]
+    active_when: { all_turns: true }
+    optional: true
+    condition:
+      all_of:
+        - source_is_unsuspended: true
+        - count_lte:
+            filter: { of: you, zone: [hand] }
+            n: 7
+    trigger_if:
+      any_of:
+        - all_of:
+            - event_target_owner: you
+            - event_target_kind: digimon
+            - event_target_in_text_contains: Jellymon
+        - all_of:
+            - event_target_owner: opponent
+            - event_target_kind: digimon
+            - event_target_level_gte: 5
+    summary: "[All Turns] When your [Jellymon]-text Digimon or opponent's Lv.5+ Digimon attacks, if you have 7 or fewer cards in hand, by suspending this Tamer, <Draw 1>"
+    process:
+      - activation_cost: { suspend_self: true }
+      - draw: { of: you, count: 1 }
+
+  - text: "[Your Turn] When this Tamer becomes unsuspended, gain 1 memory."
+    when: on_unsuspend
+    active_when: { your_turn: true }
+    trigger_if:
+      event_permanent_is_source: true
+    summary: "[Your Turn] When this Tamer becomes unsuspended, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

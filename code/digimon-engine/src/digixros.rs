@@ -25,6 +25,7 @@ pub enum DigiXrosMaterialZone {
     BattleArea,
     Trash,
     UnderTamer,
+    Security,
 }
 
 /// Runtime origin for a selected DigiXros material card.
@@ -49,6 +50,11 @@ pub enum DigiXrosMaterialOrigin {
         source_index: usize,
         card: CardHandle,
     },
+    Security {
+        player: PlayerId,
+        index: usize,
+        card: CardHandle,
+    },
 }
 
 impl DigiXrosMaterialOrigin {
@@ -58,6 +64,7 @@ impl DigiXrosMaterialOrigin {
             Self::BattleArea { .. } => DigiXrosMaterialZone::BattleArea,
             Self::Trash { .. } => DigiXrosMaterialZone::Trash,
             Self::UnderTamer { .. } => DigiXrosMaterialZone::UnderTamer,
+            Self::Security { .. } => DigiXrosMaterialZone::Security,
         }
     }
 
@@ -66,7 +73,8 @@ impl DigiXrosMaterialOrigin {
             Self::Hand { card, .. }
             | Self::BattleArea { card, .. }
             | Self::Trash { card, .. }
-            | Self::UnderTamer { card, .. } => card,
+            | Self::UnderTamer { card, .. }
+            | Self::Security { card, .. } => card,
         }
     }
 }
@@ -628,7 +636,7 @@ impl DigiXrosTransaction {
             .selected_materials
             .iter()
             .chain(self.pre_attached_materials.iter())
-            .filter(|material| material.origin.zone() == zone)
+            .filter(|material| material.recipe_slot.is_some() && material.origin.zone() == zone)
             .count();
         selected_from_zone >= max as usize
     }
@@ -1174,6 +1182,11 @@ impl Game {
                     .iter()
                     .flat_map(|perm| perm.card_sources.iter()),
             )
+            .chain(
+                p.security
+                    .iter()
+                    .filter(|c| p.face_up_security.contains(&c.card_index)),
+            )
             .map(|c| c.handle())
             .collect()
     }
@@ -1262,6 +1275,7 @@ fn compiled_zone_to_material_zone(
         CompiledZone::BattleArea => Some(DigiXrosMaterialZone::BattleArea),
         CompiledZone::Trash => Some(DigiXrosMaterialZone::Trash),
         CompiledZone::Material => Some(DigiXrosMaterialZone::UnderTamer),
+        CompiledZone::Security => Some(DigiXrosMaterialZone::Security),
         _ => None,
     }
 }
@@ -1356,6 +1370,9 @@ fn compiled_path_transaction(
                     CompiledZone::Material => {
                         slot.allowed_zones.insert(DigiXrosMaterialZone::UnderTamer);
                     }
+                    CompiledZone::Security => {
+                        slot.allowed_zones.insert(DigiXrosMaterialZone::Security);
+                    }
                     _ => {}
                 }
             }
@@ -1371,11 +1388,33 @@ fn compiled_path_transaction(
 }
 
 #[cfg(feature = "dsl-yaml-loader")]
+fn predicate_is_pure_recipe_identity(pred: &digimon_dsl::compiled::CompiledPredicate) -> bool {
+    let mut stripped = pred.clone();
+    stripped.name_is = None;
+    stripped.name_contains = None;
+    stripped.name_in = None;
+    stripped.trait_has = None;
+    stripped.all_of.clear();
+    stripped.any_of.clear();
+    if stripped != digimon_dsl::compiled::CompiledPredicate::default() {
+        return false;
+    }
+    pred.all_of.iter().all(predicate_is_pure_recipe_identity)
+        && pred.any_of.iter().all(predicate_is_pure_recipe_identity)
+}
+
+#[cfg(feature = "dsl-yaml-loader")]
 fn collect_nested_recipe_identity(
     pred: &digimon_dsl::compiled::CompiledPredicate,
     slot: &mut DigiXrosRecipeSlot,
 ) {
-    for child in pred.all_of.iter().chain(pred.any_of.iter()) {
+    let lift_any_of = !pred.any_of.is_empty()
+        && pred.any_of.iter().all(predicate_is_pure_recipe_identity);
+    let children = pred
+        .all_of
+        .iter()
+        .chain(if lift_any_of { pred.any_of.as_slice() } else { &[] }.iter());
+    for child in children {
         if let Some(name) = child.name_is.as_ref() {
             slot.names.push(name.clone());
         }
@@ -1399,12 +1438,11 @@ type ResidualMaterialPredicate = ();
 
 /// G-ENGINE-DIGIXROS-SLOT-PREDICATE — the part of a DigiXros material filter
 /// NOT already enforced by the slot's name/trait fast path. Mirrors
-/// `collect_nested_recipe_identity`: the name/trait leaves it lifts (top level
-/// and inside `all_of`/`any_of`, recursively) are cleared — they keep their
-/// DigiXros-alias-aware matching in `slot_accepts_card` — and whatever remains
-/// (`kind`, `effect_text_contains`, level / colour / DP leaves, `none_of`,
-/// `not`, …) is returned for the full predicate evaluator. `None` when nothing
-/// remains (pure name/trait recipe — the historical behaviour).
+/// `collect_nested_recipe_identity`: the name/trait leaves it lifts (top level,
+/// inside `all_of`, and inside pure name/trait `any_of`) are cleared — they
+/// keep their DigiXros-alias-aware matching in `slot_accepts_card` — while any
+/// mixed `any_of` (e.g. `any_of: [in_text_contains, trait_has]`) is preserved
+/// intact in the residual so `eval_predicate` evaluates the full disjunction.
 #[cfg(feature = "dsl-yaml-loader")]
 fn residual_material_predicate(
     filter: &digimon_dsl::compiled::CompiledPredicate,
@@ -1414,15 +1452,19 @@ fn residual_material_predicate(
         pred.name_contains = None;
         pred.name_in = None;
         pred.trait_has = None;
-        for child in pred.all_of.iter_mut().chain(pred.any_of.iter_mut()) {
+        for child in pred.all_of.iter_mut() {
             strip(child);
+        }
+        let lift_any_of = !pred.any_of.is_empty()
+            && pred.any_of.iter().all(predicate_is_pure_recipe_identity);
+        if lift_any_of {
+            for child in pred.any_of.iter_mut() {
+                strip(child);
+            }
         }
         let empty = digimon_dsl::compiled::CompiledPredicate::default();
         pred.all_of.retain(|c| *c != empty);
-        // An `any_of` with an emptied (always-true) alternative is satisfied
-        // by the name/trait fast path for that alternative — drop the whole
-        // disjunction rather than let the remaining alternatives narrow it.
-        if pred.any_of.iter().any(|c| *c == empty) {
+        if lift_any_of && pred.any_of.iter().any(|c| *c == empty) {
             pred.any_of.clear();
         }
     }

@@ -1,0 +1,82 @@
+# BT23-038 FunBeemon — Digimon, Lv.3, Green/Black, DP 1000, Cost 3.
+# Traits: Insectoid, X Antibody, Royal Base, CS. Form: Rookie. Attribute: Virus.
+# Evo costs: Green Lv.2 / cost 1; Black Lv.2 / cost 1; Lv.2 w/[Royal Base]/[CS] trait / cost 0.
+#
+# Printed text (data/cards.json / data/card_bundles/BT23-038.md):
+#   {Security} [All Turns] All of your [Royal Base] trait Digimon get +1000 DP.
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with [Royal Base]
+#   in its text and 1 card with the [CS] trait among them to the hand. Return the
+#   rest to the bottom of the deck.
+#
+# Inherited effect:
+#   [All Turns] This Digimon gets +1000 DP.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT23/Green/BT23_038.cs
+
+card: BT23-038
+name: FunBeemon
+kind: digimon
+level: 3
+color: [green, black]
+cost: 3
+dp: 1000
+traits: [Insectoid, X Antibody, Royal Base, CS]
+form: Rookie
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 2, color_is: green }
+    cost: 1
+  - kind: digivolve
+    from: { level_eq: 2, color_is: black }
+    cost: 1
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 2
+        - any_of:
+            - trait_has: Royal Base
+            - trait_has: CS
+    cost: 0
+
+effects:
+  - kind: aura
+    scope: security
+    active_when: { all_turns: true }
+    target:
+      owner: you
+      zone: [battle_area]
+      kind: digimon
+      trait_has: Royal Base
+    dp_modifier: 1000
+    summary: "{Security}[All Turns] All of your [Royal Base] trait Digimon get +1000 DP"
+
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with [Royal Base] in its text and 1 card with the [CS] trait among them to the hand. Return the rest to the bottom of the deck."
+    when: on_play
+    summary: "[On Play] Reveal top 3; add 1 card with [Royal Base] in its text and 1 [CS] trait card to hand; rest to bottom"
+    process:
+      - reveal_search:
+          of: you
+          count: 3
+          buckets:
+            - optional: false
+              filter: { in_text_contains: "Royal Base" }
+              to: hand
+              max: 1
+              prompt: "Add 1 card with [Royal Base] in its text to the hand"
+            - optional: false
+              filter: { trait_has: CS }
+              to: hand
+              max: 1
+              prompt: "Add 1 card with the [CS] trait to the hand"
+          remainder: bottom
+
+  - text: "[All Turns] This Digimon gets +1000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { all_turns: true }
+    target: {}
+    dp_modifier: 1000
+    summary: "[Inherited][All Turns] This Digimon gets +1000 DP"

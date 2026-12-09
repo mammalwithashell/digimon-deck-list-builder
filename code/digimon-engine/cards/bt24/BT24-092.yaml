@@ -1,0 +1,122 @@
+# BT24-092 Shock Plasma — Option, Yellow, Cost 3. Traits: TS.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT24-092.md):
+#   While you have a [TS] trait Digimon or Tamer on the field, you can ignore
+#     this card's color requirements.
+#   [Security] Activate this card's [Main] effects.
+#   [Main] 1 of your opponent's Digimon gets -6000 DP for the turn. Then, you
+#     may link this card to 1 of your Digimon on the field without paying the
+#     cost.
+#   Link DP: DP+2000
+#   Link Condition: ＜Link＞ [TS] trait: Cost 3
+#   Link Effect: [When Attacking] [Once Per Turn] 1 of your opponent's Digimon
+#     gets -6000 DP for the turn.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT24/Yellow/BT24_092.cs
+
+card: BT24-092
+name: "Shock Plasma"
+kind: option
+color: [yellow]
+cost: 3
+traits: [TS]
+use_requirement:
+  any_field_permanent:
+    of: you
+    any_of:
+      - all_of:
+          - kind: digimon
+          - trait_has: TS
+      - all_of:
+          - kind: tamer
+          - trait_has: TS
+
+effects:
+  - text: "While you have a [TS] trait Digimon or Tamer on the field, you can ignore this card's color requirements."
+    kind: flood_gate
+    active_when:
+      any_field_permanent:
+        of: you
+        any_of:
+          - all_of:
+              - kind: digimon
+              - trait_has: TS
+          - all_of:
+              - kind: tamer
+              - trait_has: TS
+    modifier: IgnoreColorRequirement
+    target: { card_number_is: "BT24-092" }
+    summary: "While you have a [TS] trait Digimon or Tamer on the field, ignore color requirements for this card"
+
+  - text: "[Main] 1 of your opponent's Digimon gets -6000 DP for the turn. Then, you may link this card to 1 of your Digimon on the field without paying the cost."
+    when: main_from_hand
+    summary: "[Main] 1 of your opponent's Digimon gets -6000 DP for the turn; then you may link this card to 1 of your [TS] Digimon free"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: dp_target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -6000 DP for the turn"
+      - add_dp_modifier:
+          target: dp_target
+          value: -6000
+          expiry: end_of_turn
+      - link_to_own_digimon:
+          optional: true
+          free: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: TS
+
+  - text: "[Security] Activate this card's [Main] effects."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effects: 1 opponent Digimon gets -6000 DP for the turn; then you may link this card to 1 of your [TS] Digimon free"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: sec_dp_target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -6000 DP for the turn"
+      - add_dp_modifier:
+          target: sec_dp_target
+          value: -6000
+          expiry: end_of_turn
+      - link_to_own_digimon:
+          optional: true
+          free: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: TS
+
+  - scope: linked
+    kind: aura
+    target: {}
+    dp_modifier: 2000
+    summary: "[Link] DP+2000"
+
+  - text: "[When Attacking] [Once Per Turn] 1 of your opponent's Digimon gets -6000 DP for the turn."
+    scope: linked
+    when: when_attacking
+    once_per_turn: true
+    summary: "[Link][When Attacking][Once Per Turn] 1 of your opponent's Digimon gets -6000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: wa_dp_target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -6000 DP for the turn"
+      - add_dp_modifier:
+          target: wa_dp_target
+          value: -6000
+          expiry: end_of_turn
+
+  - kind: link_requirement
+    scope: inherited
+    cost: 3
+    filter:
+      kind: digimon
+      trait_has: TS
+    summary: "<Link> [TS] trait: Cost 3"

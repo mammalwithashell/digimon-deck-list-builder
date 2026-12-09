@@ -103,6 +103,19 @@ impl Walk for digimon_dsl::formula::FormulaSpec {
                     "UNCLASSIFIED_STRING",
                 );
             }
+            digimon_dsl::formula::FormulaSpec::LastDeletedDp { last_deleted_dp } => {
+                c.node(
+                    path,
+                    "digimon_dsl::formula::FormulaSpec",
+                    "VARIANT",
+                    serde_json::json!("LastDeletedDp"),
+                );
+                last_deleted_dp.walk(
+                    c,
+                    &format!("{}.last_deleted_dp", &format!("{}@LastDeletedDp", path)),
+                    "UNCLASSIFIED_STRING",
+                );
+            }
             digimon_dsl::formula::FormulaSpec::SourceMaterialCount {
                 source_material_count,
             } => {
@@ -349,6 +362,12 @@ impl Walk for digimon_dsl::formula::PerSelector {
                 "ENUM_SCALAR",
                 serde_json::json!("MaterialCount"),
             ),
+            digimon_dsl::formula::PerSelector::EffectTrashedHandCount => c.node(
+                path,
+                "digimon_dsl::formula::PerSelector",
+                "ENUM_SCALAR",
+                serde_json::json!("EffectTrashedHandCount"),
+            ),
             digimon_dsl::formula::PerSelector::StackSize => c.node(
                 path,
                 "digimon_dsl::formula::PerSelector",
@@ -507,6 +526,31 @@ impl Walk for digimon_dsl::formula::PerSelector {
                 "digimon_dsl::formula::PerSelector",
                 "ENUM_SCALAR",
                 serde_json::json!("EventDeletedDigimonCount"),
+            ),
+            digimon_dsl::formula::PerSelector::EventDeletedOpponentDigimonCount => c.node(
+                path,
+                "digimon_dsl::formula::PerSelector",
+                "ENUM_SCALAR",
+                serde_json::json!("EventDeletedOpponentDigimonCount"),
+            ),
+            digimon_dsl::formula::PerSelector::FaceUpSecurityCount { of } => {
+                c.node(
+                    path,
+                    "digimon_dsl::formula::PerSelector",
+                    "VARIANT",
+                    serde_json::json!("FaceUpSecurityCount"),
+                );
+                of.walk(
+                    c,
+                    &format!("{}.of", &format!("{}@FaceUpSecurityCount", path)),
+                    "UNCLASSIFIED_STRING",
+                );
+            }
+            digimon_dsl::formula::PerSelector::EffectDeletedCount => c.node(
+                path,
+                "digimon_dsl::formula::PerSelector",
+                "ENUM_SCALAR",
+                serde_json::json!("EffectDeletedCount"),
             ),
         }
     }
@@ -734,6 +778,12 @@ impl Walk for digimon_dsl::compiled::CompiledFormula {
                 "digimon_dsl::compiled::CompiledFormula",
                 "ENUM_SCALAR",
                 serde_json::json!("SourceDp"),
+            ),
+            digimon_dsl::compiled::CompiledFormula::LastDeletedDp => c.node(
+                path,
+                "digimon_dsl::compiled::CompiledFormula",
+                "ENUM_SCALAR",
+                serde_json::json!("LastDeletedDp"),
             ),
             digimon_dsl::compiled::CompiledFormula::SourceMaterialCount => c.node(
                 path,
@@ -1062,6 +1112,37 @@ impl Walk for digimon_dsl::compiled::CompiledPerSelector {
                 "digimon_dsl::compiled::CompiledPerSelector",
                 "ENUM_SCALAR",
                 serde_json::json!("EventDeletedDigimonCount"),
+            ),
+            digimon_dsl::compiled::CompiledPerSelector::EventDeletedOpponentDigimonCount => c.node(
+                path,
+                "digimon_dsl::compiled::CompiledPerSelector",
+                "ENUM_SCALAR",
+                serde_json::json!("EventDeletedOpponentDigimonCount"),
+            ),
+            digimon_dsl::compiled::CompiledPerSelector::FaceUpSecurityCount { of } => {
+                c.node(
+                    path,
+                    "digimon_dsl::compiled::CompiledPerSelector",
+                    "VARIANT",
+                    serde_json::json!("FaceUpSecurityCount"),
+                );
+                of.walk(
+                    c,
+                    &format!("{}.of", &format!("{}@FaceUpSecurityCount", path)),
+                    "UNCLASSIFIED_STRING",
+                );
+            }
+            digimon_dsl::compiled::CompiledPerSelector::EffectDeletedCount => c.node(
+                path,
+                "digimon_dsl::compiled::CompiledPerSelector",
+                "ENUM_SCALAR",
+                serde_json::json!("EffectDeletedCount"),
+            ),
+            digimon_dsl::compiled::CompiledPerSelector::EffectTrashedHandCount => c.node(
+                path,
+                "digimon_dsl::compiled::CompiledPerSelector",
+                "ENUM_SCALAR",
+                serde_json::json!("EffectTrashedHandCount"),
             ),
         }
     }

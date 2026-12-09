@@ -1,0 +1,157 @@
+# EX12-028 Gusokumon — Digimon, Lv.5, Blue/Black, DP 8000, Cost 8.
+# Traits: Crustacean, DS. Form: Ultimate. Attribute: Vaccine.
+#
+# Printed card text (code/digimon-engine/cards/ex12/EX12-028.json):
+#   Standard digivolve: Blue Lv.4 / cost 4; Black Lv.4 / cost 4.
+#   [Digivolve] Lv.4 w/[DS] trait: Cost 3.
+#   [DNA Digivolve] Blue/Purple Lv.4 + Black/Yellow Lv.4: Cost 0.
+#   ＜Blocker＞
+#   ＜Decode ([Lv.4 or lower w/[DS] trait])＞
+#   [All Turns] [Once Per Turn] When a Digimon attacks, by placing 1 [DS] trait
+#     Digimon card from your hand as this Digimon's bottom digivolution card,
+#     ＜De-Digivolve 1＞ 1 of your opponent's Digimon. After, if you have 0 or
+#     less memory, gain 1 memory.
+#   Inherited: [Opponent's Turn] [Once Per Turn] When one of your opponent's
+#     Digimon attacks, you may change the attack target to 1 of your [DS] trait
+#     Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX12/Blue/EX12_028.cs
+
+card: EX12-028
+name: Gusokumon
+kind: digimon
+level: 5
+color: [blue, black]
+cost: 8
+dp: 8000
+traits: [Crustacean, DS]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 4, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 4
+        - trait_has: DS
+    cost: 3
+  - kind: dna_digivolve
+    materials:
+      - all_of:
+          - level_eq: 4
+          - any_of:
+              - color_is: blue
+              - color_is: purple
+      - all_of:
+          - level_eq: 4
+          - any_of:
+              - color_is: black
+              - color_is: yellow
+    cost: 0
+    stacks_unsuspended: true
+
+effects:
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      none_of:
+        - replacement_cause: battle
+    summary: "<Decode ([Lv.4 or lower w/[DS] trait])> When this Digimon would leave the battle area other than in battle, you may play 1 level 4 or lower [DS] Digimon card from its digivolution cards free"
+    process:
+      - select_material:
+          optional: false
+          of_permanent: replacement_subject
+          bind_as: decode_source
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: DS
+          prompt: "Choose 1 level 4 or lower [DS] trait Digimon digivolution card to play"
+      - play_from_materials:
+          target: replacement_subject
+          source_index: decode_source
+          cost_delta: free
+
+  - text: "[All Turns] [Once Per Turn] When a Digimon attacks, by placing 1 [DS] trait Digimon card from your hand as this Digimon's bottom digivolution card, ＜De-Digivolve 1＞ 1 of your opponent's Digimon. After, if you have 0 or less memory, gain 1 memory."
+    when: [on_ally_attack, on_opponent_attack]
+    once_per_turn: true
+    active_when: { all_turns: true }
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [hand]
+          all_of:
+            - kind: digimon
+            - trait_has: DS
+        n: 1
+    summary: "[All Turns][Once Per Turn] When a Digimon attacks, by placing 1 [DS] Digimon from hand as bottom source, <De-Digivolve 1> 1 opponent Digimon; after, if memory <= 0, gain 1 memory"
+    process:
+      - select_hand:
+          of: you
+          bind_as: placed_ds
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: DS
+          prompt: "Place 1 [DS] trait Digimon card from your hand as this Digimon's bottom digivolution card"
+      - if:
+          condition: { binding_present: placed_ds }
+          then:
+            - place_as_bottom_source:
+                source: placed_ds
+                target: source
+            - select_opponent_permanent:
+                optional: false
+                bind_as: dedigi_target
+                filter: { kind: digimon }
+                prompt: "<De-Digivolve 1> 1 of your opponent's Digimon"
+            - de_digivolve: { target: dedigi_target, amount: 1 }
+            - if:
+                condition: { memory_lte: 0 }
+                then:
+                  - gain_memory: 1
+          else:
+            - refund_opt: {}
+
+  - text: "[Opponent's Turn] [Once Per Turn] When one of your opponent's Digimon attacks, you may change the attack target to 1 of your [DS] trait Digimon."
+    scope: inherited
+    when: on_opponent_attack
+    optional: true
+    once_per_turn: true
+    active_when: { opponents_turn: true }
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - trait_has: DS
+    summary: "[Inherited][Opponent's Turn][Once Per Turn] When one of your opponent's Digimon attacks, you may change the attack target to 1 of your [DS] trait Digimon"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: redirect_target
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: DS
+          prompt: "Change the attack target to 1 of your [DS] trait Digimon"
+      - redirect_attack_target:
+          optional: false
+          new_target: redirect_target

@@ -1,0 +1,138 @@
+# EX11-032 GrandGalemon — Digimon, Lv.5, Green, DP 8000, Cost 8.
+# Traits: Bird Dragon, Vortex Warriors, LIBERATOR. Form: Ultimate. Attribute: Data.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/EX11-032.md;
+# DCGO EX11_032.cs cross-checked):
+#
+#   Standard digivolve: Green Lv.4 / Cost 3.
+#
+#   {Hand} [Main] If you have [Shoto Kazama], by placing 1 [Galemon] from your
+#   trash as your [Pteromon]'s bottom digivolution card, it digivolves into this
+#   card for a digivolution cost of 3, ignoring digivolution requirements.
+#   [When Digivolving] You may suspend 1 Digimon. Then, you may play 1 3000 DP
+#   or lower green Digimon card with [Avian] or [Bird] in any of its traits from
+#   your hand without paying the cost. For each suspended Digimon, add 1000 to
+#   this effect's DP maximum.
+#
+#   Inherited Effect: [Your Turn] [Once Per Turn] When this Digimon wins a
+#   battle, this [Vortex Warriors] trait Digimon may unsuspend.
+
+card: EX11-032
+name: GrandGalemon
+kind: digimon
+level: 5
+color: [green]
+cost: 8
+dp: 8000
+traits: [Bird Dragon, Vortex Warriors, LIBERATOR]
+attribute: Data
+form: Ultimate
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: green }
+    cost: 3
+
+effects:
+  - text: "{Hand} [Main] If you have [Shoto Kazama], by placing 1 [Galemon] from your trash as your [Pteromon]'s bottom digivolution card, it digivolves into this card for a digivolution cost of 3, ignoring digivolution requirements."
+    when: main_from_hand
+    summary: "[Hand][Main] If you have [Shoto Kazama], place 1 [Galemon] from trash under your [Pteromon] to digivolve it into this card for cost 3, ignoring requirements"
+    condition:
+      all_of:
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            name_is: "Shoto Kazama"
+        - any_permanent:
+            of: you
+            zone: [battle_area]
+            kind: digimon
+            name_is: "Pteromon"
+        - count_gte:
+            filter:
+              of: you
+              zone: [trash]
+              kind: digimon
+              name_is: "Galemon"
+            n: 1
+    process:
+      - select_trash:
+          optional: false
+          of: you
+          bind_as: galemon
+          filter: { kind: digimon, name_is: "Galemon" }
+          prompt: "Place 1 [Galemon] from your trash as your [Pteromon]'s bottom digivolution card"
+      - select_own_permanent:
+          optional: false
+          bind_as: pteromon
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Pteromon"
+          prompt: "Choose your [Pteromon] to digivolve into GrandGalemon"
+      - if:
+          condition:
+            all_of:
+              - binding_present: galemon
+              - binding_present: pteromon
+          then:
+            - place_as_bottom_source:
+                source: galemon
+                target: pteromon
+            - effect_initiated_digivolve:
+                target: pteromon
+                from_hand: self
+                cost: 3
+                ignore_requirements: true
+
+  - text: "[When Digivolving] You may suspend 1 Digimon. Then, you may play 1 3000 DP or lower green Digimon card with [Avian] or [Bird] in any of its traits from your hand without paying the cost. For each suspended Digimon, add 1000 to this effect's DP maximum."
+    when: when_digivolving
+    summary: "[When Digivolving] May suspend 1 Digimon; may play 1 green [Avian]/[Bird] Digimon (DP <= 3000 + 1000 per suspended Digimon) from hand free"
+    process:
+      - select_any_permanent:
+          bind_as: suspended
+          filter: { kind: digimon }
+          prompt: "You may suspend 1 Digimon"
+          optional: true
+          continue_on_decline: true
+          then:
+            - suspend: { target: suspended }
+      - select_hand:
+          of: you
+          bind_as: bird_play
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - color_is: green
+              - any_of:
+                  - trait_contains: Avian
+                  - trait_contains: Bird
+              - dp_lte:
+                  formula:
+                    base: 3000
+                    per:
+                      suspended_count: { of: any }
+                    delta: 1000
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 green Digimon card with [Avian] or [Bird] in any of its traits within the DP limit from your hand without paying the cost"
+      - if:
+          condition: { binding_present: bird_play }
+          then:
+            - play_from_hand_free: { of: you, hand_index: bird_play }
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon wins a battle, this [Vortex Warriors] trait Digimon may unsuspend."
+    scope: inherited
+    when: on_ally_won_battle
+    once_per_turn: true
+    optional: true
+    active_when: { your_turn: true }
+    trigger_if: { event_winner_is_source: true }
+    condition:
+      all_of:
+        - source_permanent_trait_has: Vortex Warriors
+        - not:
+            source_is_unsuspended: true
+    summary: "[Inherited][Your Turn][Once Per Turn] When this Digimon wins a battle, this [Vortex Warriors] Digimon may unsuspend"
+    process:
+      - unsuspend: { target: source }

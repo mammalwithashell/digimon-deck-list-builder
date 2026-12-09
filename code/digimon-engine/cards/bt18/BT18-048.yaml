@@ -1,0 +1,122 @@
+# BT18-048 Kazemon — Digimon, Lv.4, Green/Red, DP 5000, Cost 5.
+# Form: Hybrid. Attribute: Variable. Traits: Fairy.
+# Digivolve circles (official bundle + DCGO BT18_048.cs):
+#   Green/Red Lv.3: cost 3; Green/Red Tamer: cost 3;
+#   [Zoe Orimoto]: cost 2; [Zephyrmon]: cost 0.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT18-048.md):
+#   [When Digivolving] Suspend 1 of your opponent's Digimon.
+#   [When Attacking] [Once Per Turn] 1 of your Digimon or Tamers may digivolve
+#     into a green or red Digimon card with the [Hybrid] trait in the hand with
+#     the digivolution cost reduced by 1.
+# Inherited Effect:
+#   [All Turns] When this Digimon would leave the battle area other than by your
+#     effects, you may play 1 Tamer card with inherited effects from this
+#     Digimon's digivolution cards without paying the cost.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT18/Green/BT18_048.cs
+
+card: BT18-048
+name: Kazemon
+kind: digimon
+level: 4
+color: [green, red]
+cost: 5
+dp: 5000
+form: Hybrid
+attribute: Variable
+traits: [Fairy]
+
+alt_paths:
+  - kind: digivolve
+    from:
+      all_of:
+        - kind: digimon
+        - level_eq: 3
+        - any_of: [{ color_is: green }, { color_is: red }]
+    cost: 3
+  - kind: digivolve
+    from:
+      kind: tamer
+      any_of: [{ color_is: green }, { color_is: red }]
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, name_is: "Zoe Orimoto" }
+    cost: 2
+  - kind: digivolve
+    from: { any_color: true, name_is: "Zephyrmon" }
+    cost: 0
+
+effects:
+  - text: "[When Digivolving] Suspend 1 of your opponent's Digimon."
+    when: when_digivolving
+    summary: "[When Digivolving] Suspend 1 of your opponent's Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter: { kind: digimon }
+          prompt: "Suspend 1 of your opponent's Digimon"
+      - suspend: { target: victim }
+
+  - text: "[When Attacking] [Once Per Turn] 1 of your Digimon or Tamers may digivolve into a green or red Digimon card with the [Hybrid] trait in the hand with the digivolution cost reduced by 1."
+    when: when_attacking
+    once_per_turn: true
+    summary: "[When Attacking][Once Per Turn] 1 of your Digimon or Tamers may digivolve into a green or red [Hybrid] Digimon in hand with cost -1"
+    process:
+      - select_own_permanent:
+          bind_as: host
+          optional: true
+          filter:
+            all_of:
+              - any_of: [{ kind: digimon }, { kind: tamer }]
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  cost: { reduce: 1 }
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - trait_has: Hybrid
+                      - any_of: [{ color_is: green }, { color_is: red }]
+          prompt: "Choose 1 of your Digimon or Tamers to digivolve"
+      - select_hand:
+          of: you
+          bind_as: hybrid
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: Hybrid
+              - any_of: [{ color_is: green }, { color_is: red }]
+              - can_digivolve_onto_with_cost: { target: host, cost: { reduce: 1 } }
+          prompt: "Choose a green or red Hybrid to digivolve with cost reduced by 1"
+      - effect_initiated_digivolve:
+          target: host
+          source: hybrid
+          cost: { reduce: 1 }
+          ignore_requirements: false
+
+  - text: "[All Turns] When this Digimon would leave the battle area other than by your effects, you may play 1 Tamer card with inherited effects from this Digimon's digivolution cards without paying the cost."
+    scope: inherited
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      none_of: [{ replacement_cause: own_effect }]
+    summary: "Inherited [All Turns] When leaving other than by your effects, may play 1 Tamer with inherited effects from digivolution cards free"
+    process:
+      - select_material:
+          of_permanent: replacement_subject
+          optional: true
+          bind_as: tamer
+          filter:
+            all_of:
+              - kind: tamer
+              - has_inherited: {}
+              - can_play_from_effect_without_cost: true
+          prompt: "Play 1 Tamer with inherited effects from this Digimon's digivolution cards"
+      - play_from_materials:
+          target: replacement_subject
+          source_index: tamer
+          cost_delta: free

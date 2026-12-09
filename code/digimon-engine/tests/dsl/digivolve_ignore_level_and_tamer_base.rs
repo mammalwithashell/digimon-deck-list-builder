@@ -377,6 +377,7 @@ fn dsl_ignore_level_step_lowers_to_the_ignore_level_digivolve() {
         cost: CompiledCostDelta::Reduce(1),
         ignore_requirements: false,
         ignore_level: true,
+        source_treated_as: None,
     };
     {
         let mut ctx = EffectContext::new(&mut r.game, src, Some(base), 0);

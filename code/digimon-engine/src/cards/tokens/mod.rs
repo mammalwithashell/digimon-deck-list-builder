@@ -9,6 +9,7 @@ use std::sync::Arc;
 use crate::cards::{CardEffectRegistry, GuardedCardEffect, RegisteredCardEffect};
 
 mod familiar;
+mod kohagurumon;
 mod petrification;
 
 pub fn register(registry: &mut CardEffectRegistry) {
@@ -19,6 +20,11 @@ pub fn register(registry: &mut CardEffectRegistry) {
     // public insert() replaces the entire record with an opaque entry.
     Arc::make_mut(&mut registry.overrides).insert("TOKEN_PETRIFICATION".into(), RegisteredCardEffect {
         factory: Arc::new(GuardedCardEffect(Arc::new(petrification::PetrificationToken), true)),
+        compiled_origin: None,
+        read_fence_constructible: true,
+    });
+    Arc::make_mut(&mut registry.overrides).insert("TOKEN_KOHAGURUMON".into(), RegisteredCardEffect {
+        factory: Arc::new(GuardedCardEffect(Arc::new(kohagurumon::KoHagurumonToken), true)),
         compiled_origin: None,
         read_fence_constructible: true,
     });

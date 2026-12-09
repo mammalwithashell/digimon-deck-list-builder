@@ -1,0 +1,104 @@
+# BT19-053 QueenBeemon — Digimon, Lv.6, Green/Black, DP 12000, Cost 12.
+# Traits: Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid
+#         ((Rule) Trait: Has [Insectoid] Type).
+# Form: Mega. Attribute: Virus.
+# Standard digivolve (verified against BT19-053 card image & printed_circles.rs):
+#   Green Lv.5 / cost 4; Black Lv.5 / cost 4.
+#   (Note: card_official.json erroneously includes Blue/Yellow Lv.5 / cost 4;
+#    see tests/support/printed_circles.rs.)
+# Special digivolution condition:
+#   [Digivolve] Lv.5 w/[Royal Base] trait: Cost 3.
+#
+# Printed text (official Bandai DB & BT19-053 card image):
+#   <Alliance>
+#   [When Attacking] [Once Per Turn] You may play 1 [Royal Base] trait Digimon
+#   card from your face-up security cards with the play cost reduced by 8.
+#   [All Turns] When any of your [Royal Base] trait Digimon would leave the
+#   battle area other than in battle, you may place those Digimon face up as
+#   the bottom security cards.
+#   (Rule) Trait: Has [Insectoid] Type.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT19/Green/BT19_053.cs
+
+card: BT19-053
+name: QueenBeemon
+kind: digimon
+level: 6
+color: [green, black]
+cost: 12
+dp: 12000
+traits: [Cyborg, X Antibody, Royal Base, LIBERATOR, Insectoid]
+form: Mega
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: "Royal Base" }
+    cost: 3
+
+effects:
+  - kind: grant_keyword
+    keyword: Alliance
+    summary: "<Alliance>"
+
+  - text: "[When Attacking] [Once Per Turn] You may play 1 [Royal Base] trait Digimon card from your face-up security cards with the play cost reduced by 8."
+    when: when_attacking
+    optional: true
+    once_per_turn: true
+    condition:
+      count_gte:
+        filter:
+          of: you
+          zone: [security]
+          all_of:
+            - is_face_up_security: true
+            - kind: digimon
+            - trait_has: "Royal Base"
+            - can_play_from_effect_without_cost: true
+            - affordable_with_cost_reduce: 8
+        n: 1
+    summary: "[When Attacking][OPT] You may play 1 [Royal Base] trait Digimon card from your face-up security cards with the play cost reduced by 8"
+    process:
+      - select_security:
+          of: you
+          optional: false
+          bind_as: sec_rb
+          filter:
+            all_of:
+              - is_face_up_security: true
+              - kind: digimon
+              - trait_has: "Royal Base"
+              - can_play_from_effect_without_cost: true
+              - affordable_with_cost_reduce: 8
+          prompt: "Choose 1 [Royal Base] trait Digimon card from your face-up security cards to play with play cost reduced by 8"
+      - play_security_card:
+          of: you
+          card: sec_rb
+          cost_delta: { reduce: 8 }
+
+  - text: "[All Turns] When any of your [Royal Base] trait Digimon would leave the battle area other than in battle, you may place those Digimon face up as the bottom security cards."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: "Royal Base"
+        - none_of:
+            - replacement_cause: battle
+        - controller_can_add_security: true
+    summary: "[All Turns] When any of your [Royal Base] trait Digimon would leave the battle area other than in battle, you may place those Digimon face up as the bottom security cards"
+    process:
+      - place_on_security:
+          source: { permanent: replacement_subject }
+          of: you
+          position: bottom
+          face_up: true
+          disposition: handle

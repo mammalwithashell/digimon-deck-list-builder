@@ -1,0 +1,107 @@
+# Official Bandai DB (data/card_bundles/BT21-039.md) + DCGO BT21/Blue/BT21_039.cs.
+# "(Rule) Trait: Has [Avian] Type." — included directly in `traits:` (also in cards.json).
+card: BT21-039
+name: Gryphonmon
+kind: digimon
+level: 6
+color: [blue, green]
+cost: 12
+dp: 12000
+traits: [Mythical Beast, WG, Avian]
+form: Mega
+attribute: Data
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: blue }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: green }
+    cost: 4
+  - kind: digivolve
+    from: { any_color: true, level_eq: 5, trait_has: WG }
+    cost: 3
+  - kind: dna_digivolve
+    materials:
+      - filter:
+          all_of:
+            - level_eq: 5
+            - any_of:
+                - color_is: blue
+                - color_is: yellow
+      - filter:
+          all_of:
+            - level_eq: 5
+            - any_of:
+                - color_is: green
+                - color_is: red
+    cost: 0
+    stacks_unsuspended: true
+
+effects:
+  - text: "＜Alliance＞"
+    kind: grant_keyword
+    keyword: Alliance
+    summary: "<Alliance>"
+
+  - text: "[When Digivolving] You may play 1 level 4 or lower Digimon card with the [WG] trait from your hand without paying the cost."
+    when: when_digivolving
+    optional: true
+    summary: "[When Digivolving] May play 1 Lv.4 or lower [WG] Digimon from hand free"
+    process:
+      - select_hand:
+          of: you
+          bind_as: pick
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+              - trait_has: WG
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 level 4 or lower Digimon card with the [WG] trait from your hand without paying the cost"
+      - play_from_hand_free: { of: you, hand_index: pick }
+
+  - text: "[When Attacking] [Once Per Turn] 1 of your other Digimon may digivolve into a Digimon card with the [WG] trait in the hand without paying the cost."
+    when: when_attacking
+    once_per_turn: true
+    optional: true
+    summary: "[When Attacking][OPT] 1 of your other Digimon may digivolve into a [WG] Digimon in hand without paying the cost"
+    process:
+      - select_own_permanent:
+          bind_as: base
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - zone: [battle_area]
+              - not: { is_source: true }
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  cost: free
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - trait_has: WG
+          prompt: "Choose 1 of your other Digimon to digivolve into a [WG] Digimon from your hand without paying the cost"
+      - if:
+          condition: { binding_present: base }
+          then:
+            - select_hand:
+                of: you
+                bind_as: evo
+                optional: false
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - trait_has: WG
+                    - can_digivolve_onto_with_cost:
+                        target: base
+                        cost: free
+                prompt: "Choose a Digimon card with the [WG] trait in your hand to digivolve into without paying the cost"
+            - effect_initiated_digivolve:
+                target: base
+                from_hand: evo
+                cost: free
+                ignore_requirements: false

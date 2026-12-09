@@ -1,0 +1,85 @@
+# BT26-058 HiAndromon — Digimon, Lv.6, Black/Yellow, DP 12000, Cost 12.
+# Traits: Cyborg, CS. Form: Mega. Attribute: Vaccine.
+#
+# Printed card text (official Bandai DB — data/card_bundles/BT26-058.md):
+#   Standard digivolve: Black Lv.5 / cost 4; Yellow Lv.5 / cost 4.
+#   [Digivolve] Lv.5 w/[CS] trait: Cost 3.
+#   ＜Reboot＞ ＜Blocker＞
+#   [When Digivolving] [When Attacking] [Once Per Turn] Your opponent's Digimon
+#     effects don't affect 1 of your [CS] trait Digimon until their turn ends.
+#   [All Turns] When any of your [CS] trait Digimon would leave the battle area,
+#     by placing this Digimon's top stacked card as its bottom digivolution
+#     card, they don't leave.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/BT26/Black/BT26_058.cs
+
+card: BT26-058
+name: HiAndromon
+kind: digimon
+level: 6
+color: [black, yellow]
+cost: 12
+dp: 12000
+traits: [Cyborg, CS]
+form: Mega
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: black }
+    cost: 4
+  - kind: digivolve
+    from: { level_eq: 5, color_is: yellow }
+    cost: 4
+  - kind: digivolve
+    from:
+      any_color: true
+      all_of:
+        - level_eq: 5
+        - trait_has: CS
+    cost: 3
+
+effects:
+  - text: "＜Reboot＞"
+    kind: grant_keyword
+    keyword: Reboot
+    summary: "<Reboot>"
+
+  - text: "＜Blocker＞"
+    kind: grant_keyword
+    keyword: Blocker
+    summary: "<Blocker>"
+
+  - text: "[When Digivolving] [When Attacking] [Once Per Turn] Your opponent's Digimon effects don't affect 1 of your [CS] trait Digimon until their turn ends."
+    when: [when_digivolving, when_attacking]
+    once_per_turn: true
+    summary: "[When Digivolving][When Attacking][Once Per Turn] Your opponent's Digimon effects don't affect 1 of your [CS] trait Digimon until their turn ends"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: protected
+          filter:
+            all_of:
+              - kind: digimon
+              - trait_has: CS
+          prompt: "Choose 1 of your [CS] trait Digimon that isn't affected by your opponent's Digimon effects until their turn ends"
+      - grant_effect_immunity:
+          target: protected
+          source_kind: digimon
+          source_controller: opponent
+          expiry: end_of_opponents_turn
+
+  - text: "[All Turns] When any of your [CS] trait Digimon would leave the battle area, by placing this Digimon's top stacked card as its bottom digivolution card, they don't leave."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: CS
+        - self_source_count: { op: gte, value: 1 }
+    summary: "[All Turns] When any of your [CS] trait Digimon would leave the battle area, by placing this Digimon's top stacked card as its bottom digivolution card, they don't leave"
+    process:
+      - place_top_source_as_bottom: { target: source }
+      - cancel_replacement: {}

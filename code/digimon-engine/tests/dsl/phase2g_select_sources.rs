@@ -401,6 +401,7 @@ fn select_opponent_sources_binds_opponent_source_refs_for_trashing() {
     let steps = vec![CompiledStep::SelectOpponentSources {
         target: None,
         filter: CompiledPredicate::default(),
+        include_tamers: false,
         min: CompiledCountBound::Literal(2),
         max: CompiledCountBound::Literal(2),
         clamp_to_available: false,
@@ -489,6 +490,7 @@ fn select_opponent_sources_restricts_to_target_opponent_permanent() {
     let steps = vec![CompiledStep::SelectOpponentSources {
         target: Some(CompiledBindingRef::Binding("opp_stack".to_string())),
         filter: CompiledPredicate::default(),
+        include_tamers: false,
         min: CompiledCountBound::Literal(1),
         max: CompiledCountBound::Literal(1),
         clamp_to_available: false,
@@ -536,6 +538,7 @@ fn empty_select_opponent_sources_silently_skips_outer_tail_when_min_positive() {
         CompiledStep::SelectOpponentSources {
             target: None,
             filter: CompiledPredicate::default(),
+            include_tamers: false,
             min: CompiledCountBound::Literal(1),
             max: CompiledCountBound::Literal(1),
             clamp_to_available: false,

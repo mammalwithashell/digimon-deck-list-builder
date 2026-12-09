@@ -45,7 +45,7 @@ mod tests {
         use digimon_dsl::compiled::CompiledStep as S;
         let (mut base,_,_)=fixture();dna_scope(&mut base,Bindings::new(),vec![S::CompleteCostPayment{receipt:77}]);
         base.security_play_receipts.push(crate::game::SecurityPlayReceipt{id:8,player:0,card:CardHandle(1),original_index:1,committed:None});
-        let mut added=base.clone();added.effect_dna_would_scopes[0].declaration.outer_conts[0].tail=std::sync::Arc::new(vec![S::SecurityPlayCaptured{receipt:8,player:0,card:1},S::SecurityPlayFinalize{receipt:8,player:0,card:1},S::CompleteCostPayment{receipt:77}]);
+        let mut added=base.clone();added.effect_dna_would_scopes[0].declaration.outer_conts[0].tail=std::sync::Arc::new(vec![S::SecurityPlayCaptured{receipt:8,player:0,card:1,cost_delta:None},S::SecurityPlayFinalize{receipt:8,player:0,card:1,bind_as:None},S::CompleteCostPayment{receipt:77}]);
         for version in [V::LegacyV2,V::V3] {assert_eq!(base.verification_digest_with_version(version),added.verification_digest_with_version(version));}
         let mut renamed=added.clone();renamed.security_play_receipts[0].id=100;
         for step in std::sync::Arc::make_mut(&mut renamed.effect_dna_would_scopes[0].declaration.outer_conts[0].tail) {

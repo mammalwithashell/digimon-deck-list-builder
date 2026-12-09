@@ -25,11 +25,23 @@ pub(super) fn expand(
                 });
             let number = if let Some(leave) = leave {
                 ctx.game.player(player).security.len().saturating_sub(
-                    super::super::formula_eval::evaluate(leave, ctx, target).max(0) as usize,
+                    super::super::formula_eval::evaluate_with_bindings(
+                        leave,
+                        ctx,
+                        target,
+                        Some(bindings),
+                    )
+                    .max(0) as usize,
                 )
             } else {
                 count.as_ref().map_or(1, |n| {
-                    super::super::formula_eval::evaluate(n, ctx, target).max(0) as usize
+                    super::super::formula_eval::evaluate_with_bindings(
+                        n,
+                        ctx,
+                        target,
+                        Some(bindings),
+                    )
+                    .max(0) as usize
                 })
             };
             if let Some(name) = bind_count_as {

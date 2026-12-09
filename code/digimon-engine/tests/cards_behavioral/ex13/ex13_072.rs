@@ -338,20 +338,24 @@ fn ex13_072_option_whose_colour_requirement_is_unmet_is_not_offered() {
     assert!(!hand_offered(&runner, 0, "CHRON-OPT-RED"), "no red card in play");
 }
 
-/// Only an unusable (colour-unmet) Option in hand: nothing to use, so the
-/// effect is not offered and Kota stays unsuspended.
+/// Only an unusable (colour-unmet) Option in hand: per CR hidden-zone rule &
+/// DCGO EX13_072.cs:114-118 (`CanActivateSuspendCostEffect`), Kota is still
+/// offered and may suspend, but the colour-unmet Option is not offered and
+/// remains unused in hand.
 #[test]
-fn ex13_072_only_colour_unmet_option_does_not_offer_the_effect() {
+fn ex13_072_only_colour_unmet_option_suspends_but_uses_nothing() {
     let (mut runner, kota, atk) = attack_setup("CHRON-ATK", &["CHRON-OPT-RED"], 5);
     runner.attack_player(atk, 1, false);
     accept_everything(&mut runner);
-    assert!(!suspended(&runner, kota), "nothing usable → no suspend offer");
+    assert!(suspended(&runner, kota), "activation is gated only on suspending Kota");
     assert!(hand_ids(&runner, 0).contains(&"CHRON-OPT-RED".to_string()));
+    assert_eq!(runner.memory(), 5, "colour-unmet Option was not used");
 }
 
-/// "You can't use Option cards": nothing usable, so no offer.
+/// "You can't use Option cards": Kota may still suspend on attack, but no
+/// Option is offered or used under the lock.
 #[test]
-fn ex13_072_option_use_lock_does_not_offer_the_effect() {
+fn ex13_072_option_use_lock_suspends_but_uses_nothing() {
     use digimon_engine::enums::{Expiry, ModifierType};
     use digimon_engine::modifiers::PlayerModifierEntry;
     let (mut runner, kota, atk) = attack_setup("CHRON-ATK", &["CHRON-OPT"], 5);
@@ -361,8 +365,9 @@ fn ex13_072_option_use_lock_does_not_offer_the_effect() {
     );
     runner.attack_player(atk, 1, false);
     accept_everything(&mut runner);
-    assert!(!suspended(&runner, kota), "nothing usable → no suspend offer");
+    assert!(suspended(&runner, kota), "activation is gated only on suspending Kota");
     assert!(hand_ids(&runner, 0).contains(&"CHRON-OPT".to_string()));
+    assert_eq!(runner.memory(), 5, "locked Option was not used");
 }
 
 /// Answer every prompt with its first non-PASS action, so an offered Kota

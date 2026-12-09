@@ -1,0 +1,87 @@
+# EX6-009 Duramon — Digimon, Lv.5, Red, Cost 7, 7000 DP.
+# Traits: Weapon, Legend-Arms. Form: Ultimate. Attribute: Vaccine.
+#
+# Printed text (official Bandai DB, data/card_bundles/EX6-009.md):
+#   Digivolve: Red Lv.4 / cost 3; [Digivolve] Lv.4 w/[Legend-Arms] trait: Cost 3.
+#   {Hand} [Main] By paying 2 cost and placing this card as 1 of your
+#     [Legend-Arms] trait or 1 of your level 5 Digimon's bottom digivolution
+#     card, that Digimon gains <Security A. +1> for the turn.
+#   [Your Turn] [Once Per Turn] When an effect adds to this Digimon's
+#     digivolution cards, this Digimon gains <Raid> and <Piercing> for the turn.
+#   Inherited: [Your Turn] [Once Per Turn] When this Digimon's attack target is
+#     switched, trash the top card of your opponent's security stack.
+
+card: EX6-009
+name: Duramon
+kind: digimon
+level: 5
+color: [red]
+cost: 7
+dp: 7000
+traits: [Weapon, Legend-Arms]
+form: Ultimate
+attribute: Vaccine
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 4, color_is: red }
+    cost: 3
+  - kind: digivolve
+    from: { any_color: true, level_eq: 4, trait_has: "Legend-Arms" }
+    cost: 3
+
+effects:
+  - text: "{Hand} [Main] By paying 2 cost and placing this card as 1 of your [Legend-Arms] trait or 1 of your level 5 Digimon's bottom digivolution card, that Digimon gains ＜Security A. +1＞ for the turn."
+    when: main_from_hand
+    condition:
+      any_permanent:
+        of: you
+        zone: [battle_area]
+        all_of:
+          - kind: digimon
+          - any_of:
+              - level_eq: 5
+              - trait_has: "Legend-Arms"
+    summary: "[Hand][Main] Pay 2 and place this card under a Lv.5 or [Legend-Arms] Digimon for <Security A. +1> for the turn"
+    process:
+      - select_own_permanent:
+          optional: false
+          bind_as: host
+          filter:
+            all_of:
+              - kind: digimon
+              - any_of:
+                  - level_eq: 5
+                  - trait_has: "Legend-Arms"
+          prompt: "Select 1 of your level 5 or [Legend-Arms] trait Digimon to place this card under"
+      - lose_memory: 2
+      - place_as_bottom_source:
+          source: self
+          target: host
+      - grant_keyword:
+          target: host
+          keyword: SecurityAttackPlus
+          value: 1
+          expiry: end_of_turn
+
+  - text: "[Your Turn] [Once Per Turn] When an effect adds to this Digimon's digivolution cards, this Digimon gains ＜Raid＞ and ＜Piercing＞ for the turn."
+    when: on_add_digivolution_cards
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_host_permanent_is_source: true
+    summary: "[Your Turn][Once Per Turn] When an effect adds to this Digimon's digivolution cards, gain <Raid> and <Piercing> for the turn"
+    process:
+      - grant_keyword: { target: source, keyword: Raid, expiry: end_of_turn }
+      - grant_keyword: { target: source, keyword: Piercing, expiry: end_of_turn }
+
+  - text: "[Your Turn] [Once Per Turn] When this Digimon's attack target is switched, trash the top card of your opponent's security stack."
+    scope: inherited
+    when: on_attack_target_change
+    once_per_turn: true
+    active_when: { your_turn: true }
+    trigger_if:
+      event_permanent_is_source: true
+    summary: "Inherited [Your Turn][Once Per Turn] When this Digimon's attack target is switched, trash opponent's top security"
+    process:
+      - trash_top_security: { of: opponent }

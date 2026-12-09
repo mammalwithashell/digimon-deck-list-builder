@@ -1,0 +1,105 @@
+# BT17-096 Crimson Savior — Option, Red, Cost 3.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT17-096.md):
+#   [Main] You may play 1 [Guilmon] or [Takato Matsuki] from your hand or trash
+#     without paying the cost. Then, place this card in the battle area.
+#   [All Turns] When an opponent's level 5 or higher Digimon is played, <Delay>.
+#     ・1 of your Digimon may digivolve into a Digimon card with [Gallantmon]
+#       in its name in the hand without paying the cost.
+#   Security Effect: [Security] Activate this card's [Main] effect.
+#
+# Official Q&A: The Delay digivolve does NOT ignore digivolution requirements.
+
+card: BT17-096
+name: Crimson Savior
+kind: option
+color: [red]
+cost: 3
+
+effects:
+  - text: "[Main] You may play 1 [Guilmon] or [Takato Matsuki] from your hand or trash without paying the cost. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] May play 1 [Guilmon] or [Takato Matsuki] from hand or trash free; then place self in battle area"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: true
+          bind_as: picked
+          filter:
+            all_of:
+              - any_of:
+                  - all_of:
+                      - kind: digimon
+                      - name_is: Guilmon
+                  - all_of:
+                      - kind: tamer
+                      - name_is: Takato Matsuki
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Guilmon] or [Takato Matsuki] from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: picked }
+      - place_self_as_delay_option: {}
+
+  - text: "[All Turns] When an opponent's level 5 or higher Digimon is played, ＜Delay＞. ・1 of your Digimon may digivolve into a Digimon card with [Gallantmon] in its name in the hand without paying the cost."
+    kind: delay
+    trigger: on_enter_field_anyone
+    active_when:
+      all_of:
+        - all_turns: true
+        - event_target_owner: opponent
+        - event_target_kind: digimon
+        - event_target_level_gte: 5
+    summary: "[All Turns] When opponent plays a Lv.5+ Digimon, <Delay>: 1 of your Digimon may digivolve into a [Gallantmon]-named Digimon from hand free"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: base
+          filter:
+            all_of:
+              - kind: digimon
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - name_contains: Gallantmon
+          prompt: "Choose 1 of your Digimon to digivolve into a [Gallantmon]-named Digimon from your hand"
+      - select_hand:
+          of: you
+          bind_as: evo
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: Gallantmon
+              - can_digivolve_onto: base
+          prompt: "Choose a Digimon card with [Gallantmon] in its name in your hand to digivolve into without paying the cost"
+      - effect_initiated_digivolve:
+          target: base
+          from_hand: evo
+          cost: 0
+          ignore_requirements: false
+
+  - text: "[Security] Activate this card's [Main] effect."
+    when: on_security
+    summary: "[Security] Activate this card's [Main] effect"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: true
+          bind_as: picked
+          filter:
+            all_of:
+              - any_of:
+                  - all_of:
+                      - kind: digimon
+                      - name_is: Guilmon
+                  - all_of:
+                      - kind: tamer
+                      - name_is: Takato Matsuki
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Guilmon] or [Takato Matsuki] from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: picked }
+      - place_self_as_delay_option: {}

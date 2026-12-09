@@ -1,0 +1,134 @@
+# EX3-070 Avalon's Gate — Option, Green/Blue, Cost 3.
+#
+# Printed text (official Bandai DB — data/card_bundles/EX3-070.md):
+#   [Main] Activate 1 of the effects below. If you have a Digimon with [Examon]
+#     in its name in play, activate all of the effects below instead.
+#     ・Suspend 1 of your opponent's Digimon, and 1 of your Digimon gains
+#       ＜Piercing＞ for the turn.
+#     ・Unsuspend 1 of your Digimon.
+#   [Security] Suspend 1 of your opponent's Digimon, and unsuspend 1 of your
+#     Digimon.
+#
+# DCGO C# reference: DCGO/Assets/Scripts/CardEffect/EX3/Green/EX3_070.cs
+
+card: EX3-070
+name: "Avalon's Gate"
+kind: option
+color: [green, blue]
+cost: 3
+
+effects:
+  - text: "[Main] Activate 1 of the effects below. If you have a Digimon with [Examon] in its name in play, activate all of the effects below instead. ・Suspend 1 of your opponent's Digimon, and 1 of your Digimon gains ＜Piercing＞ for the turn. ・Unsuspend 1 of your Digimon."
+    when: main_from_hand
+    summary: "[Main] Activate 1 (or both, in chosen order, if you have an [Examon] Digimon): suspend 1 opp Digimon & grant 1 own Digimon <Piercing>; or unsuspend 1 own Digimon"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: you
+              zone: [battle_area]
+              kind: digimon
+              name_contains: "Examon"
+          then:
+            - select_effect_choice:
+                labels:
+                  - "Suspend 1 opponent Digimon & grant <Piercing> first"
+                  - "Unsuspend 1 of your Digimon first"
+                bind_as: order_choice
+                prompt: "Choose which effect to activate first"
+            - if:
+                condition: { equals: [order_choice, 0] }
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: susp_target
+                      filter: { kind: digimon }
+                      prompt: "Suspend 1 of your opponent's Digimon"
+                  - suspend: { target: susp_target }
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: pierce_target
+                      filter: { kind: digimon }
+                      prompt: "1 of your Digimon gains <Piercing> for the turn"
+                  - grant_keyword:
+                      target: pierce_target
+                      keyword: Piercing
+                      expiry: end_of_turn
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: unsusp_target
+                      filter: { kind: digimon }
+                      prompt: "Unsuspend 1 of your Digimon"
+                  - unsuspend: { target: unsusp_target }
+                else:
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: unsusp_target
+                      filter: { kind: digimon }
+                      prompt: "Unsuspend 1 of your Digimon"
+                  - unsuspend: { target: unsusp_target }
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: susp_target
+                      filter: { kind: digimon }
+                      prompt: "Suspend 1 of your opponent's Digimon"
+                  - suspend: { target: susp_target }
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: pierce_target
+                      filter: { kind: digimon }
+                      prompt: "1 of your Digimon gains <Piercing> for the turn"
+                  - grant_keyword:
+                      target: pierce_target
+                      keyword: Piercing
+                      expiry: end_of_turn
+          else:
+            - select_effect_choice:
+                labels:
+                  - "Suspend 1 opponent Digimon & grant 1 own Digimon <Piercing>"
+                  - "Unsuspend 1 of your Digimon"
+                bind_as: branch_choice
+                prompt: "Choose 1 effect to activate"
+            - if:
+                condition: { equals: [branch_choice, 0] }
+                then:
+                  - select_opponent_permanent:
+                      optional: false
+                      bind_as: susp_target
+                      filter: { kind: digimon }
+                      prompt: "Suspend 1 of your opponent's Digimon"
+                  - suspend: { target: susp_target }
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: pierce_target
+                      filter: { kind: digimon }
+                      prompt: "1 of your Digimon gains <Piercing> for the turn"
+                  - grant_keyword:
+                      target: pierce_target
+                      keyword: Piercing
+                      expiry: end_of_turn
+                else:
+                  - select_own_permanent:
+                      optional: false
+                      bind_as: unsusp_target
+                      filter: { kind: digimon }
+                      prompt: "Unsuspend 1 of your Digimon"
+                  - unsuspend: { target: unsusp_target }
+
+  - text: "[Security] Suspend 1 of your opponent's Digimon, and unsuspend 1 of your Digimon."
+    scope: inherited
+    when: on_security
+    summary: "[Security] Suspend 1 opponent Digimon and unsuspend 1 of your Digimon"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: sec_susp_target
+          filter: { kind: digimon }
+          prompt: "Suspend 1 of your opponent's Digimon"
+      - suspend: { target: sec_susp_target }
+      - select_own_permanent:
+          optional: false
+          bind_as: sec_unsusp_target
+          filter: { kind: digimon }
+          prompt: "Unsuspend 1 of your Digimon"
+      - unsuspend: { target: sec_unsusp_target }

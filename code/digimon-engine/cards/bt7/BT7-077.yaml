@@ -1,0 +1,62 @@
+# BT7-077 Nidhoggmon — Digimon, Lv.6, Purple, DP 11000, Cost 12.
+# Traits: Dark Dragon. Form: Mega. Attribute: Virus.
+#
+# Printed text (official Bandai DB bundle data/card_bundles/BT7-077.md):
+#   Standard circle: Purple Lv.5 / Cost 3
+#   When you trash this card in your hand using one of your effects, gain 1
+#     memory.
+#   [When Digivolving] You may trash 1 card in your hand to delete 1 of your
+#     opponent's level 4 or lower Digimon.
+
+card: BT7-077
+name: Nidhoggmon
+kind: digimon
+level: 6
+color: [purple]
+cost: 12
+dp: 11000
+form: Mega
+attribute: Virus
+traits: [Dark Dragon]
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 5, color_is: purple }
+    cost: 3
+
+effects:
+  - text: "When you trash this card in your hand using one of your effects, gain 1 memory."
+    scope: trash
+    when: on_discard_hand
+    trigger_if:
+      event_caused_by_own_effect: true
+    summary: "When you trash this card in your hand using one of your effects, gain 1 memory"
+    process:
+      - gain_memory: 1
+
+  - text: "[When Digivolving] You may trash 1 card in your hand to delete 1 of your opponent's level 4 or lower Digimon."
+    when: when_digivolving
+    optional: true
+    condition:
+      count_gte:
+        filter: { of: you, zone: [hand] }
+        n: 1
+    summary: "[When Digivolving] You may trash 1 card in your hand to delete 1 of your opponent's level 4 or lower Digimon"
+    process:
+      - select_hand:
+          of: you
+          bind_as: discarded
+          optional: true
+          cost: true
+          filter: {}
+          prompt: "Trash 1 card in your hand to delete 1 of your opponent's level 4 or lower Digimon"
+      - trash_from_hand_by_index: { of: you, hand_index: discarded }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - level_lte: 4
+          prompt: "Delete 1 of your opponent's level 4 or lower Digimon"
+      - delete_permanent: { target: victim }
