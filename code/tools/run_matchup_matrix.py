@@ -749,7 +749,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--specialist-league-dir", type=Path, default=None, help="Optional directory of specialist .onnx models (auto-routed by `specialist_archetype` in .onnx.meta.json).")
     ap.add_argument("--specialist-zip-dirs", type=Path, nargs="*", default=[], help="Optional directories containing companion .zip checkpoints for specialists on GPU hosts.")
     ap.add_argument("--row-archetypes", nargs="*", default=None, help="Optional subset of row archetypes for a rectangular R×N matrix (e.g., 8 Wave-1 Specialists vs full 27-deck field).")
-    ap.add_argument("--remote-gpu-max-slots", type=int, default=12, help="CUDA-graph LRU slot cap on remote GPU hosts.")
+    ap.add_argument("--remote-gpu-max-slots", type=int, default=32, help="Hard CUDA-graph resident slot cap on remote GPU hosts.")
+    ap.add_argument("--local-gpu-max-slots", type=int, default=32, help="Hard CUDA-graph resident slot cap on local GPU host.")
     ap.add_argument("--min-batch-slices", type=int, default=4, help="Minimum slices per batch to avoid tiny tail trips.")
 
     # Search & sample size
@@ -932,7 +933,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     buckets=buckets_str,
                     model_dirs=uniq_local_zdirs,
                     preload=[args.model],
-                    max_slots=8,
+                    max_slots=args.local_gpu_max_slots,
                 )
                 guard.local_gpu.start()
 
