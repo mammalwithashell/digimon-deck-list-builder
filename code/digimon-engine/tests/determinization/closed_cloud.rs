@@ -398,6 +398,7 @@ fn event_card_liveness_proof_rejects_context_reads_and_unaudited_shapes() {
         cost: CompiledCostDelta::Free,
         ignore_requirements: false,
         ignore_level: false,
+        source_treated_as: None,
     }];
     assert!(!safe(&clause));
     clause.process = vec![CompiledStep::If {

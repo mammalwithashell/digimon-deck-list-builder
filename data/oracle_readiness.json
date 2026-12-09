@@ -56495,6 +56495,7 @@
         "EX10-012#effect#2",
         "EX10-012#effect#3",
         "EX10-012#effect#4",
+        "EX10-012#security#0",
         "probe:EX10-012#effect#1:optional_decline",
         "probe:EX10-012#effect#2:scope:neg",
         "probe:EX10-012#effect#3:scope:neg",
@@ -56523,11 +56524,11 @@
         "confirmed": 0,
         "diverged": 0,
         "unavailable": 0,
-        "unmeasured": 5,
+        "unmeasured": 6,
         "unreachable": 0
       },
       "status": "not_ready",
-      "total_clauses": 5,
+      "total_clauses": 6,
       "total_interactions": 16
     },
     "EX10-013": {
@@ -56745,6 +56746,7 @@
         "EX10-020#effect#2",
         "EX10-020#effect#3",
         "EX10-020#effect#4",
+        "EX10-020#security#0",
         "probe:EX10-020#effect#1:optional_decline",
         "probe:EX10-020#effect#2:scope:neg",
         "probe:EX10-020#effect#3:scope:neg",
@@ -56773,11 +56775,11 @@
         "confirmed": 0,
         "diverged": 0,
         "unavailable": 0,
-        "unmeasured": 5,
+        "unmeasured": 6,
         "unreachable": 0
       },
       "status": "not_ready",
-      "total_clauses": 5,
+      "total_clauses": 6,
       "total_interactions": 16
     },
     "EX10-021": {
@@ -57248,6 +57250,7 @@
         "EX10-035#effect#3",
         "EX10-035#effect#4",
         "EX10-035#effect#5",
+        "EX10-035#security#0",
         "probe:EX10-035#effect#1:optional_decline",
         "probe:EX10-035#effect#4:scope:neg",
         "probe:EX10-035#effect#5:leave_play",
@@ -57275,11 +57278,11 @@
         "confirmed": 0,
         "diverged": 0,
         "unavailable": 0,
-        "unmeasured": 6,
+        "unmeasured": 7,
         "unreachable": 0
       },
       "status": "not_ready",
-      "total_clauses": 6,
+      "total_clauses": 7,
       "total_interactions": 15
     },
     "EX10-036": {
@@ -57932,6 +57935,7 @@
         "EX10-057#effect#2",
         "EX10-057#effect#3",
         "EX10-057#effect#4",
+        "EX10-057#security#0",
         "probe:EX10-057#effect#1:optional_decline",
         "probe:EX10-057#effect#2:scope:neg",
         "probe:EX10-057#effect#3:scope:neg",
@@ -57960,11 +57964,11 @@
         "confirmed": 0,
         "diverged": 0,
         "unavailable": 0,
-        "unmeasured": 5,
+        "unmeasured": 6,
         "unreachable": 0
       },
       "status": "not_ready",
-      "total_clauses": 5,
+      "total_clauses": 6,
       "total_interactions": 16
     },
     "EX10-058": {

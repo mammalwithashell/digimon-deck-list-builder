@@ -298,10 +298,18 @@ fn bt25_038_select_different_carrier_places_chosen_carriers_source_as_security()
         }
     }
 
-    // Step 1: zone choice -> index 1 ("From your Digimon's digivolution cards").
+    // Step 1: zone choice -> "From your Digimon's digivolution cards"
+    // (hand option is filtered out by `legal_when` since hand has no [Angel] Digimon).
     let sel = runner.pending_selection().expect("zone choice prompt");
     assert_eq!(sel.kind, SelectionKind::EffectChoice);
-    let from_sources_action = sel.valid_action_ids[1];
+    let from_sources_action = sel
+        .effect_choices
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .find(|c| c.label.contains("digivolution cards"))
+        .expect("expected 'From your Digimon's digivolution cards' choice")
+        .action_id;
     runner
         .game
         .resolve_selection(0, from_sources_action)

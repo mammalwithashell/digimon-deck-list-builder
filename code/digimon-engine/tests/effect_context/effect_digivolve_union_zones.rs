@@ -76,6 +76,7 @@ fn selected_union_zone_card_can_feed_effect_digivolve_from_card_handle() {
             cost: CompiledCostDelta::Free,
             ignore_requirements: false,
             ignore_level: false,
+            source_treated_as: None,
         },
     ];
 

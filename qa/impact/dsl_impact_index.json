@@ -56694,7 +56694,7 @@
       ]
     }
   },
-  "cards_root": "C:/Users/james/.gemini/antigravity/worktrees/digimon-deck-list-builder-1/aegis_replay_parity/code/digimon-engine/cards",
+  "cards_root": "code/digimon-engine/cards",
   "predicates": {
     "affordable_with_cost": [
       "AD1-019",

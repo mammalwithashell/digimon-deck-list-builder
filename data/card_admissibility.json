@@ -20407,7 +20407,7 @@
     "BT27-002": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -20425,7 +20425,7 @@
     "BT27-004": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -20560,7 +20560,7 @@
     "BT27-019": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -20569,7 +20569,7 @@
     "BT27-020": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -20603,25 +20603,21 @@
       "untested_constructs": []
     },
     "BT27-024": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-025": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-026": {
@@ -20643,14 +20639,12 @@
       "untested_constructs": []
     },
     "BT27-028": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-029": {
@@ -20663,36 +20657,30 @@
       "untested_constructs": []
     },
     "BT27-030": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-031": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-032": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-033": {
@@ -20714,20 +20702,18 @@
       "untested_constructs": []
     },
     "BT27-035": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-036": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -20752,14 +20738,12 @@
       "untested_constructs": []
     },
     "BT27-039": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-040": {
@@ -20772,25 +20756,21 @@
       "untested_constructs": []
     },
     "BT27-041": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-042": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-043": {
@@ -20884,14 +20864,12 @@
       "untested_constructs": []
     },
     "BT27-053": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-054": {
@@ -20924,7 +20902,7 @@
     "BT27-057": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -20958,14 +20936,12 @@
       "untested_constructs": []
     },
     "BT27-061": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-062": {
@@ -21005,14 +20981,12 @@
       "untested_constructs": []
     },
     "BT27-066": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-067": {
@@ -21034,14 +21008,12 @@
       "untested_constructs": []
     },
     "BT27-069": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-070": {
@@ -21083,7 +21055,7 @@
     "BT27-074": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -21119,7 +21091,7 @@
     "BT27-078": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -21146,7 +21118,7 @@
     "BT27-081": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -21162,14 +21134,12 @@
       "untested_constructs": []
     },
     "BT27-083": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-084": {
@@ -21182,14 +21152,12 @@
       "untested_constructs": []
     },
     "BT27-085": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-086": {
@@ -21220,25 +21188,21 @@
       "untested_constructs": []
     },
     "BT27-089": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-090": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-091": {
@@ -21262,7 +21226,7 @@
     "BT27-093": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -21280,21 +21244,19 @@
     "BT27-095": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
       "untested_constructs": []
     },
     "BT27-096": {
-      "admissible": false,
+      "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": true,
-      "reason": "untested_card",
-      "reasons": [
-        "untested_card"
-      ],
+      "reason": null,
+      "reasons": [],
       "untested_constructs": []
     },
     "BT27-097": {
@@ -21336,7 +21298,7 @@
     "BT27-101": {
       "admissible": true,
       "dsl": true,
-      "has_card_test": false,
+      "has_card_test": true,
       "needs_card_test": false,
       "reason": null,
       "reasons": [],
@@ -46494,15 +46456,15 @@
     }
   },
   "counts": {
-    "admissible": 2308,
+    "admissible": 2327,
     "diverged_no_quirk": 0,
     "failed_verdict": 22,
     "registered": 4629,
     "unregistered": 0,
-    "untested_card": 25,
+    "untested_card": 6,
     "untested_lowering": 2274
   },
-  "generated_at": "2026-12-09T09:22:36+00:00",
+  "generated_at": "2026-12-09T13:57:02+00:00",
   "sources": {
     "behavioral_test_modules_sha256": "ea77d0b0615ff57bc94e4f6ad9814629419bac0e8ee38a8d41fa0db191035e1a",
     "card_registry_sha256": "f7c6f1ec2253fc5b9435b3b24cef8223200cc79f1fc4be51336b0f693e319800",
