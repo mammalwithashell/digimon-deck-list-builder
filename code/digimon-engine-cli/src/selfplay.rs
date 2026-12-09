@@ -100,6 +100,7 @@ pub fn run(
     full_search_fraction: f32,
     cheap_sims: u32,
     include_forced_selection_value: bool,
+    full_search_strategic_phases: bool,
     root_noise_epsilon: Option<f32>,
     macro_substeps: u32,
     macro_substep_min_prior: f32,
@@ -253,6 +254,7 @@ pub fn run(
         full_search_fraction,
         cheap_simulations: cheap_sims,
         include_forced_selection_value,
+        full_search_strategic_phases,
         search: DeterminizedConfig::default(),
     };
     config.search.mode = mode;

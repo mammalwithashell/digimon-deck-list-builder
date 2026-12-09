@@ -63,6 +63,7 @@ fn install_parked(game: &mut digimon_engine::game::Game, target: PermanentHandle
         controller: 0,
         outcome: ReplacementOutcome::None,
         cancel_if_deleted: None,
+        active_effect: None,
     });
 }
 

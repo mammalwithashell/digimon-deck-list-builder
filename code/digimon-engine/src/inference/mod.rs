@@ -15,6 +15,8 @@ pub mod lstm;
 pub mod lstm_evaluator;
 #[cfg(feature = "native-inference")]
 pub mod mlp;
+#[cfg(feature = "native-inference")]
+pub mod remote_evaluator;
 
 #[cfg(feature = "native-inference")]
 pub use evaluator::{masked_softmax, BatchedPolicyValueEvaluator, EvalResult};
@@ -30,6 +32,8 @@ pub use lstm::OnnxLstmPolicy;
 pub use lstm_evaluator::{is_lstm_onnx, BatchedLstmPolicyValueEvaluator};
 #[cfg(feature = "native-inference")]
 pub use mlp::OnnxMlpPolicy;
+#[cfg(feature = "native-inference")]
+pub use remote_evaluator::RemoteLstmPolicyValueEvaluator;
 
 #[derive(Debug)]
 pub enum InferenceError {

@@ -177,6 +177,11 @@ def behavioral_test_key(card_id: str) -> str:
     return f"{set_dir}/{card_id.lower().replace('-', '_')}.rs"
 
 
+def card_text_test_key(card_id: str) -> str:
+    """`BT27-032` -> `card_text/bt27_032.rs` (printed-text behavioral suite under `cards_behavioral/card_text/`)."""
+    return f"card_text/{card_id.lower().replace('-', '_')}.rs"
+
+
 def _declared_mods(rs_file: Path) -> set[str]:
     try:
         return set(_MOD_DECL.findall(rs_file.read_text(encoding="utf-8")))
@@ -185,9 +190,9 @@ def _declared_mods(rs_file: Path) -> set[str]:
 
 
 def behavioral_test_modules(directory: Path = BEHAVIORAL_TESTS) -> set[str]:
-    """Every `<set>/<stem>.rs` test module the `cards_behavioral` binary compiles:
-    the set is declared in `main.rs`, the module in `<set>/mod.rs`, and the file
-    exists."""
+    """Every `<set>/<stem>.rs` (or `card_text/<stem>.rs`) test module the `cards_behavioral`
+    binary compiles: the submodule dir is declared in `main.rs`, the module in `<dir>/mod.rs`,
+    and the file exists."""
     directory = Path(directory)
     if not (directory / "main.rs").is_file():
         raise FileNotFoundError(f"behavioural test root {directory / 'main.rs'} is missing")
@@ -216,11 +221,15 @@ def discover_tested_ids(
     ledgers: Iterable[Mapping[str, Any]],
     repo_root: Path = REPO_ROOT,
 ) -> set[str]:
-    """The ids among `card_ids` with their own behavioural test (module or ledger `test_path`)."""
+    """The ids among `card_ids` with their own behavioural test (per-set or `card_text` module, or ledger `test_path`)."""
     via_ledger: set[str] = set()
     for ledger in ledgers:
         via_ledger |= _ledger_test_path_ids(ledger, repo_root)
-    return {cid for cid in card_ids if behavioral_test_key(cid) in modules or cid in via_ledger}
+    return {
+        cid
+        for cid in card_ids
+        if behavioral_test_key(cid) in modules or card_text_test_key(cid) in modules or cid in via_ledger
+    }
 
 
 # ─── Lowering coverage (generation time only) ─────────────────────────

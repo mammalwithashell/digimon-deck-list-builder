@@ -90,6 +90,11 @@ pub struct SelfPlayConfig {
     /// choiceless (`legal.len() == 1`) `PendingSelection` decisions without
     /// advancing the non-forced temperature clock or mutating recurrent state.
     pub include_forced_selection_value: bool,
+    /// When true, strategic binary decisions (Mulligan and genuine Breeding
+    /// promote-vs-stay choices where both `MOVE_FROM_BREEDING` and `PASS` are
+    /// legal) bypass `reduced_simulations` and `full_search_fraction`, always
+    /// receiving full search with root noise and `policy_weight = 1.0`.
+    pub full_search_strategic_phases: bool,
     /// The determinized-search settings (mode, worlds, sims, PUCT,
     /// Dirichlet, observation profile).
     pub search: DeterminizedConfig,
@@ -111,6 +116,7 @@ impl Default for SelfPlayConfig {
             full_search_fraction: 1.0,
             cheap_simulations: 64,
             include_forced_selection_value: false,
+            full_search_strategic_phases: false,
             search: DeterminizedConfig::default(),
         }
     }
@@ -775,19 +781,36 @@ pub fn run_self_play_with_opponents(
             // Budget allocation (search-budget experiments). The full budget
             // belongs to unconstrained Main-phase roots; every other root —
             // a pending selection, the mulligan, breeding, a block/counter/
-            // alliance window — runs under `reduced_simulations` when set.
-            // Independently, playout-cap randomization gives the decision
-            // the full search with probability `full_search_fraction`, else
-            // a cheap noise-free search whose row is a value target only.
+            // alliance window — runs under `reduced_simulations` when set,
+            // EXCEPT when `full_search_strategic_phases` is enabled, in which
+            // case Mulligan and genuine binary Breeding promote-vs-stay roots
+            // always receive the full search budget with root exploration noise.
+            let is_mulligan = game.mulligan_current_player().is_some();
+            let is_breeding_choice = game.pending_selection.is_none()
+                && !is_mulligan
+                && game.current_phase == GamePhase::Breeding
+                && mask
+                    .get(crate::action::space::MOVE_FROM_BREEDING as usize)
+                    .copied()
+                    .unwrap_or(0.0)
+                    > 0.5
+                && mask
+                    .get(crate::action::space::PASS as usize)
+                    .copied()
+                    .unwrap_or(0.0)
+                    > 0.5;
+            let is_strategic_phase =
+                config.full_search_strategic_phases && (is_mulligan || is_breeding_choice);
             let main_root = game.pending_selection.is_none()
-                && game.mulligan_current_player().is_none()
+                && !is_mulligan
                 && game.current_phase == GamePhase::Main;
-            let full_search = config.full_search_fraction >= 1.0
+            let full_search = is_strategic_phase
+                || config.full_search_fraction >= 1.0
                 || cap_rng.gen::<f32>() < config.full_search_fraction;
             let mut search_cfg = config.search.clone();
             search_cfg.search.seed =
                 derive_seed(config.seed, 3 + game_idx as u64, decisions as u64);
-            if !main_root {
+            if !main_root && !is_strategic_phase {
                 if let Some(reduced) = config.reduced_simulations {
                     search_cfg.search.simulations = search_cfg.search.simulations.min(reduced);
                     stats.reduced_budget_decisions += 1;
@@ -1210,6 +1233,7 @@ pub fn run_self_play_with_opponents(
             "full_search_fraction": config.full_search_fraction,
             "cheap_simulations": config.cheap_simulations,
             "include_forced_selection_value": config.include_forced_selection_value,
+            "full_search_strategic_phases": config.full_search_strategic_phases,
         },
         "temperature_decisions": config.temperature_decisions,
         "search_opportunity_telemetry": if opportunity_log.is_some() {serde_json::json!({"schema":"search-opportunities-v1","path":"search_opportunities.jsonl","scope":"nonforced searched roots; direct routes only; effect-sequence opportunities unmeasured"})} else {serde_json::Value::Null},
@@ -1435,6 +1459,89 @@ mod tests {
                     anchored_count > 0,
                     "expected non-RNG Groundramon PendingSelection chains to record positive chain_anchor_idx"
                 );
+
+                let _ = std::fs::remove_dir_all(&root);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+
+    #[test]
+    fn full_search_strategic_phases_gives_mulligan_and_breeding_full_budget() {
+        std::thread::Builder::new()
+            .stack_size(128 * 1024 * 1024)
+            .spawn(|| {
+                let card_data = load_cards();
+                let deck = groundramon_selection_deck();
+                let decks = vec![deck.clone(), deck];
+                let names = vec!["groundramon-a".to_string(), "groundramon-b".to_string()];
+
+                let root = std::env::temp_dir().join(format!(
+                    "digimon_selfplay_strategic_phases_{}",
+                    std::process::id()
+                ));
+                let _ = std::fs::remove_dir_all(&root);
+
+                let mut cfg_off = SelfPlayConfig {
+                    games: 1,
+                    seed: 29,
+                    temperature_decisions: 4,
+                    decision_cap: 30,
+                    shard_rows: 100_000,
+                    evaluation_batch_size: 2,
+                    reduced_simulations: Some(2),
+                    full_search_fraction: 0.0,
+                    cheap_simulations: 2,
+                    full_search_strategic_phases: false,
+                    ..Default::default()
+                };
+                cfg_off.search.worlds = 2;
+                cfg_off.search.search.simulations = 8;
+
+                let mut cfg_on = cfg_off.clone();
+                cfg_on.full_search_strategic_phases = true;
+
+                let stats_off = run_self_play(
+                    &card_data,
+                    &decks,
+                    &names,
+                    &mut UniformEvaluator,
+                    &cfg_off,
+                    &root.join("off"),
+                    "uniform",
+                )
+                .expect("strategic off");
+                let stats_on = run_self_play(
+                    &card_data,
+                    &decks,
+                    &names,
+                    &mut UniformEvaluator,
+                    &cfg_on,
+                    &root.join("on"),
+                    "uniform",
+                )
+                .expect("strategic on");
+
+                assert_eq!(stats_off.full_search_decisions, 0);
+                assert!(
+                    stats_on.full_search_decisions >= 2,
+                    "expected at least 2 Mulligan decisions to receive full search, got {}",
+                    stats_on.full_search_decisions
+                );
+                assert!(
+                    stats_on.reduced_budget_decisions < stats_off.reduced_budget_decisions,
+                    "strategic phases must bypass reduced_simulations (on={} vs off={})",
+                    stats_on.reduced_budget_decisions,
+                    stats_off.reduced_budget_decisions
+                );
+
+                let pw_on = npy::read(&root.join("on").join("shard-000").join("policy_weight.npy"))
+                    .unwrap()
+                    .as_f32()
+                    .unwrap();
+                let full_rows = pw_on.iter().filter(|&&w| w > 0.5).count() as u64;
+                assert_eq!(full_rows, stats_on.full_search_decisions);
 
                 let _ = std::fs::remove_dir_all(&root);
             })

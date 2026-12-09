@@ -222,6 +222,74 @@ impl<'g> ReplacementContext<'g> {
 /// references are at each field's doc comment.
 ///
 /// Phase C §4.1.
+/// Identity of an immediate-type (replacement) effect that has activated and
+/// whose interrupted cause has not yet finished resolving (CR 4.3 §15-8-5-4).
+/// Keyed by physical card, candidate kind/slot (plus granted keyword when
+/// applicable), and the source permanent's battle-area incarnation so a card
+/// that leaves and is replayed as a new Digimon (CR 4.3 §3-1-3-1-2) is not
+/// conflated with its prior incarnation.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ActiveReplacementEffect {
+    pub source_card: CardHandle,
+    pub kind_tag: u8,
+    pub effect_slot: u8,
+    pub granted_keyword: Option<crate::enums::Keyword>,
+    pub source_host: Option<(PlayerId, u64)>,
+}
+
+fn with_active_replacement_effect<T>(
+    game: &mut crate::game::Game,
+    active: ActiveReplacementEffect,
+    body: impl FnOnce(&mut crate::game::Game) -> T,
+) -> T {
+    game.active_replacement_effects.push(active);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| body(game)));
+    game.active_replacement_effects.pop();
+    match result {
+        Ok(value) => value,
+        Err(payload) => std::panic::resume_unwind(payload),
+    }
+}
+
+fn active_effect_for_candidate(
+    game: &crate::game::Game,
+    cand: &Candidate,
+) -> Option<ActiveReplacementEffect> {
+    let (kind_tag, effect_slot, granted_keyword) = match &cand.kind {
+        CandidateKind::EffectClosure { effect_slot, .. } => (0, *effect_slot, None),
+        CandidateKind::GrantedKeywordEffect {
+            keyword,
+            effect_slot,
+        } => (1, *effect_slot, Some(*keyword)),
+        // Continuous prohibitions (CR 4.3 §15-1-3) are not activated
+        // immediate-type effects and are never suppressed by §15-8-5-4.
+        CandidateKind::PassiveCancel => return None,
+    };
+    let source_host = cand.source_permanent.and_then(|h| {
+        replacement_carrier(game, h)
+            .and_then(|p| p.battle_identity.map(|id| (h.player, id)))
+    });
+    Some(ActiveReplacementEffect {
+        source_card: cand.source_card,
+        kind_tag,
+        effect_slot,
+        granted_keyword,
+        source_host,
+    })
+}
+
+fn is_replacement_candidate_in_flight(game: &crate::game::Game, cand: &Candidate) -> bool {
+    let Some(active) = active_effect_for_candidate(game, cand) else {
+        return false;
+    };
+    game.active_replacement_effects.contains(&active)
+        || game
+            .parked_replacement
+            .iter()
+            .any(|p| p.active_effect == Some(active))
+}
+
 #[doc(hidden)]
 #[derive(Debug, Clone)]
 pub struct ParkedReplacement {
@@ -254,6 +322,10 @@ pub struct ParkedReplacement {
     /// at drain time, if this card is in its owner's trash the outcome is
     /// forced to `Cancelled`. `None` for ordinary parks.
     pub cancel_if_deleted: Option<(PlayerId, CardHandle)>,
+    /// The activated immediate-type effect owning this parked frame
+    /// (CR 4.3 §15-8-5-4). Remains in-flight until this parked frame drains
+    /// and its interrupted cause finishes resolving.
+    pub active_effect: Option<ActiveReplacementEffect>,
 }
 
 impl crate::game::Game {
@@ -1189,6 +1261,12 @@ fn collect_candidates_inner(
         }
     }
 
+    // CR 4.3 §15-8-5-4: an immediate-type effect that has already activated
+    // cannot activate again until the cause that first interrupted it has
+    // finished resolving. Continuous passive prohibitions (appended below) are
+    // not activated immediate-type effects and always apply.
+    out.retain(|cand| !is_replacement_candidate_in_flight(game, cand));
+
     // (3) Passive modifier candidates — scans the modifier registry for
     // permanent- and player-scoped `CannotBe*` entries that map to this
     // timing via `passive_modifier_to_would`. Each match emits a
@@ -1456,7 +1534,9 @@ fn run_candidate_kind_inner(
                 source_card,
                 source_permanent,
                 controller,
+                1,
                 *effect_slot,
+                Some(*keyword),
                 subject,
                 cause,
                 original_destination,
@@ -1500,7 +1580,9 @@ fn run_candidate_inner(
         source_card,
         source_permanent,
         controller,
+        0,
         effect_slot,
+        None,
         subject,
         cause,
         original_destination,
@@ -1513,7 +1595,9 @@ fn run_effect_inner(
     source_card: CardHandle,
     source_permanent: Option<PermanentHandle>,
     controller: PlayerId,
+    kind_tag: u8,
     effect_slot: u8,
+    granted_keyword: Option<crate::enums::Keyword>,
     subject: ReplacementSubject,
     cause: ReplacementCause,
     original_destination: Option<Zone>,
@@ -1600,21 +1684,33 @@ fn run_effect_inner(
     // so both must drop before we can re-borrow `game` mutably below.
     // Scope floor: while this process runs, entries already on the parked
     // stack belong to ENCLOSING events — outcome writers must not touch them.
+    let source_host = source_permanent
+        .and_then(|h| capture_subject_card(game, ReplacementSubject::Permanent(h)))
+        .map(|(p, _, id)| (p, id));
+    let active_effect = ActiveReplacementEffect {
+        source_card,
+        kind_tag,
+        effect_slot,
+        granted_keyword,
+        source_host,
+    };
     let prior_floor = game.parked_replacement_floor;
     let stack_base = game.parked_replacement.len();
     game.parked_replacement_floor = stack_base;
-    let (outcome, cancel_if_deleted) = with_effect_body(game, |game| {
-        let mut ctx = EffectContext::new(game, source_card, source_permanent, controller);
-        let mut rep_ctx = ReplacementContext {
-            effect: &mut ctx,
-            cause,
-            subject,
-            original_destination,
-            outcome: ReplacementOutcome::None,
-            cancel_if_deleted: None,
-        };
-        process(&mut rep_ctx);
-        (rep_ctx.outcome, rep_ctx.cancel_if_deleted)
+    let (outcome, cancel_if_deleted) = with_active_replacement_effect(game, active_effect, |game| {
+        with_effect_body(game, |game| {
+            let mut ctx = EffectContext::new(game, source_card, source_permanent, controller);
+            let mut rep_ctx = ReplacementContext {
+                effect: &mut ctx,
+                cause,
+                subject,
+                original_destination,
+                outcome: ReplacementOutcome::None,
+                cancel_if_deleted: None,
+            };
+            process(&mut rep_ctx);
+            (rep_ctx.outcome, rep_ctx.cancel_if_deleted)
+        })
     });
     game.parked_replacement_floor = prior_floor;
 
@@ -1663,6 +1759,7 @@ fn run_effect_inner(
             // outcome takes effect on commit.
             outcome,
             cancel_if_deleted,
+            active_effect: Some(active_effect),
         };
         let at = stack_base.min(game.parked_replacement.len());
         game.parked_replacement.insert(at, entry);
@@ -1979,8 +2076,15 @@ pub(crate) fn drain_parked_replacement_for_receipt(
 }
 
 fn drain_one_parked_replacement(game: &mut crate::game::Game, parked: ParkedReplacement) {
+    let active = parked.active_effect;
     game.with_deletion_receipt(parked.deletion_receipt, |game| {
-        drain_one_parked_replacement_scoped(game, parked)
+        if let Some(active) = active {
+            with_active_replacement_effect(game, active, |game| {
+                drain_one_parked_replacement_scoped(game, parked)
+            });
+        } else {
+            drain_one_parked_replacement_scoped(game, parked);
+        }
     });
 }
 fn drain_one_parked_replacement_scoped(

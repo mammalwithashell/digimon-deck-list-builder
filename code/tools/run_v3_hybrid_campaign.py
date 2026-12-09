@@ -71,6 +71,7 @@ class V3CampaignConfig:
     full_search_fraction: float = 0.25
     worlds: int = 4
     eval_batch_size: int = 4
+    full_search_strategic_phases: bool = False
     macro_substeps: int = 16
     macro_substep_min_prior: float = 0.85
     decision_cap: int = 1200
@@ -290,8 +291,32 @@ def build_cross_profile_opponent_manifest(
     ) -> None:
         if not group or target_mass <= 0.0:
             return
-        total_raw = sum(max(1e-6, w) for _, _, _, w, _, _ in group)
+        resolved_items: list[tuple[str, Path, str, float, str, str, Optional[list[str]]]] = []
         for opp_id, onnx_path, mode, raw_w, digest, meta_digest in group:
+            inferred: Optional[list[str]] = None
+            if infer_specialist_decks:
+                unfiltered = infer_opponent_decks(
+                    opp_id,
+                    onnx_path,
+                    archetypes,
+                    exclude_archetypes=None,
+                )
+                inferred = infer_opponent_decks(
+                    opp_id,
+                    onnx_path,
+                    archetypes,
+                    exclude_archetypes=learner_decks,
+                )
+                # If this opponent is a specialist whose only archetype(s) were
+                # excluded because they overlap learner_decks, omit it instead
+                # of letting a specialist pilot arbitrary non-trained decks.
+                if unfiltered and not inferred:
+                    continue
+            resolved_items.append((opp_id, onnx_path, mode, raw_w, digest, meta_digest, inferred))
+        if not resolved_items:
+            return
+        total_raw = sum(max(1e-6, w) for _, _, _, w, _, _, _ in resolved_items)
+        for opp_id, onnx_path, mode, raw_w, digest, meta_digest, inferred in resolved_items:
             entry: dict[str, Any] = {
                 "id": opp_id,
                 "path": str(onnx_path.resolve()),
@@ -301,15 +326,8 @@ def build_cross_profile_opponent_manifest(
                 "mode": mode,
                 "observation_profile": _detect_profile(onnx_path),
             }
-            if infer_specialist_decks:
-                inferred = infer_opponent_decks(
-                    opp_id,
-                    onnx_path,
-                    archetypes,
-                    exclude_archetypes=learner_decks,
-                )
-                if inferred:
-                    entry["decks"] = inferred
+            if inferred:
+                entry["decks"] = inferred
             entries.append(entry)
 
     v3_kept = _filter_group(v3_history)
@@ -689,6 +707,8 @@ def _run_scheduled_selfplay(
             cmd += ["--macro-substep-min-prior", str(cfg.macro_substep_min_prior)]
     if include_forced_selection_value:
         cmd.append("--include-forced-selection-value")
+    if cfg.full_search_strategic_phases:
+        cmd.append("--full-search-strategic-phases")
     if uniform:
         cmd.append("--uniform")
     else:
@@ -724,6 +744,7 @@ def _run_scheduled_selfplay(
             "macro_substeps": 0 if uniform else cfg.macro_substeps,
             "macro_substep_min_prior": 0.0 if uniform else cfg.macro_substep_min_prior,
             "include_forced_selection_value": include_forced_selection_value,
+            "full_search_strategic_phases": cfg.full_search_strategic_phases,
             "uniform": uniform,
         },
     }
@@ -1340,6 +1361,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--phase1-gens", type=int, default=3)
     p.add_argument("--total-gens", type=int, default=6)
     p.add_argument("--games-per-gen", type=int, default=1500)
+    p.add_argument("--sims", type=int, default=320)
+    p.add_argument("--worlds", type=int, default=4)
+    p.add_argument("--eval-batch-size", type=int, default=4)
+    p.add_argument("--full-search-strategic-phases", action="store_true", default=False)
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--chunk-games", type=int, default=4)
     p.add_argument("--decision-cap", type=int, default=1200)
@@ -1377,6 +1402,10 @@ def main(argv: list[str] | None = None) -> int:
         phase1_gens=args.phase1_gens,
         total_gens=args.total_gens,
         games_per_gen=args.games_per_gen,
+        sims=args.sims,
+        worlds=args.worlds,
+        eval_batch_size=args.eval_batch_size,
+        full_search_strategic_phases=args.full_search_strategic_phases,
         workers=args.workers,
         chunk_games=args.chunk_games,
         decision_cap=args.decision_cap,

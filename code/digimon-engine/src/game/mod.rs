@@ -1555,6 +1555,14 @@ pub struct Game {
     #[doc(hidden)]
     pub(crate) parked_replacement_floor: usize,
 
+    /// Immediate-type (replacement) effects currently executing synchronously
+    /// or committing a drained parked replacement (CR 4.3 §15-8-5-4). Combined
+    /// with `parked_replacement[*].active_effect`, prevents an already-activated
+    /// immediate-type effect from activating again until the cause that first
+    /// interrupted it has finished resolving.
+    #[doc(hidden)]
+    pub(crate) active_replacement_effects: Vec<crate::replacement::ActiveReplacementEffect>,
+
     /// Temporary bridge used by DSL replacement-process outcome steps before
     /// the dispatcher has installed a `ParkedReplacement`. The replacement
     /// lowering drains this into the active `ReplacementContext`.

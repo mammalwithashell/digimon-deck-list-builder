@@ -3211,6 +3211,8 @@ def train(total_timesteps: int = 100_000,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
                 breeding_kl_mult=cfg.breeding_kl_mult,
+                mulligan_kl_mult=cfg.mulligan_kl_mult,
+                binary_phase_ent_coef=cfg.binary_phase_ent_coef,
             )
             validate_checkpoint(model)
         else:
@@ -3241,6 +3243,8 @@ def train(total_timesteps: int = 100_000,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
                 breeding_kl_mult=cfg.breeding_kl_mult,
+                mulligan_kl_mult=cfg.mulligan_kl_mult,
+                binary_phase_ent_coef=cfg.binary_phase_ent_coef,
             )
             validate_checkpoint(model)
         else:
@@ -3273,6 +3277,8 @@ def train(total_timesteps: int = 100_000,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
                 breeding_kl_mult=cfg.breeding_kl_mult,
+                mulligan_kl_mult=cfg.mulligan_kl_mult,
+                binary_phase_ent_coef=cfg.binary_phase_ent_coef,
                 policy_kwargs=dict(
                     lstm_hidden_size=lstm_hidden_size,
                     tensor_profile_id=observation_layout.id,
@@ -3303,6 +3309,8 @@ def train(total_timesteps: int = 100_000,
                 kl_anchor_path=cfg.kl_anchor_checkpoint,
                 kl_coef=cfg.kl_coef,
                 breeding_kl_mult=cfg.breeding_kl_mult,
+                mulligan_kl_mult=cfg.mulligan_kl_mult,
+                binary_phase_ent_coef=cfg.binary_phase_ent_coef,
                 policy_kwargs=dict(
                     lstm_hidden_size=lstm_hidden_size,
                     n_lstm_layers=1,
@@ -4038,6 +4046,18 @@ def _build_argparser() -> argparse.ArgumentParser:
         help="Multiplier on --kl-coef for genuine Breeding promote-vs-stay decisions (default: 1.0).",
     )
     parser.add_argument(
+        "--mulligan-kl-mult",
+        type=float,
+        default=None,
+        help="Multiplier on --kl-coef for Mulligan keep-vs-redraw decisions (default: 1.0).",
+    )
+    parser.add_argument(
+        "--binary-phase-ent-coef",
+        type=float,
+        default=None,
+        help="Extra entropy bonus on binary Breeding/Mulligan steps to prevent prior collapse (default: 0.0).",
+    )
+    parser.add_argument(
         "--ent-coef",
         type=float,
         default=None,
@@ -4123,6 +4143,8 @@ def main():
         "kl_anchor_checkpoint": args.kl_anchor_checkpoint,
         "kl_coef": args.kl_coef,
         "breeding_kl_mult": args.breeding_kl_mult,
+        "mulligan_kl_mult": args.mulligan_kl_mult,
+        "binary_phase_ent_coef": args.binary_phase_ent_coef,
         "ent_coef": args.ent_coef,
         "reward_profile_override": args.reward_profile,
     }

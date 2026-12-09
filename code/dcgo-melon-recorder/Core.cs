@@ -27,8 +27,9 @@ namespace DcgoRecorder
         // Raw-stream format version, written into every Snapshot row as "recorder" (and the MelonInfo version).
         // 0.2.0: `board_indexes` beside every `boards`; `card_indexes` + `root` on PlayCardClass.PlayCard rows.
         // 0.2.1: `deck_name` from `ContinuousController.instance.BattleDeckData.DeckName` on Snapshot rows.
+        // 0.3.0: automatic per-game gzip outbox + background HTTPS upload on EndGame; passive PUBLIC_RECORDER build.
         // Rows of an older recorder simply lack these fields (and the stamp): every addition is optional.
-        public const string RecorderVersion = "0.2.1";
+        public const string RecorderVersion = "0.3.0";
 
         // Types the Unity-project recorder hooks or reads (CLAUDE.md rule 27, docs/DCGO_RECORDING_SCHEMA.md).
         static readonly string[] DumpTypes =
@@ -85,6 +86,36 @@ namespace DcgoRecorder
         static string _dir;
         static readonly object Gate = new object();
         static readonly Dictionary<string, int> Seen = new Dictionary<string, int>();
+        static readonly List<string> _currentGameLines = new List<string>(256);
+
+        static void AppendRawLine(string line)
+        {
+            lock (Gate)
+            {
+                File.AppendAllText(Path.Combine(_dir, "raw-" + _session + ".jsonl"), line + "\n");
+                _currentGameLines.Add(line);
+            }
+        }
+
+        static void ResetGameBuffer()
+        {
+            lock (Gate)
+            {
+                _currentGameLines.Clear();
+            }
+        }
+
+        static void FlushCompletedGameToUploader()
+        {
+            List<string> snapshot;
+            lock (Gate)
+            {
+                if (_currentGameLines.Count == 0) return;
+                snapshot = new List<string>(_currentGameLines);
+                _currentGameLines.Clear();
+            }
+            Uploader.EnqueueCompletedGame(snapshot);
+        }
 
         // ---- scene / button dump (read-only): what is on screen, so a match can later be started
         // from inside the process instead of by hand. -----------------------------------------
@@ -93,11 +124,15 @@ namespace DcgoRecorder
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
+#if !PUBLIC_RECORDER
             _pendingSceneDump = sceneName;
             _dumpAt = UnityEngine.Time.realtimeSinceStartup + 4f; // let the scene's UI finish building
+#endif
             LoggerInstance.Msg("scene loaded: " + sceneName);
             if (sceneName == "BattleScene")
             {
+                ResetGameBuffer();
+#if !PUBLIC_RECORDER
                 _planCall = 0;
                 _remoteStampIdx[0] = _remoteStampIdx[1] = 0;
                 // a fresh game: this client's own seat stamps start empty (each client only ever writes its own seat)
@@ -111,12 +146,15 @@ namespace DcgoRecorder
                     _remoteChosenIdx[0] = _remoteChosenIdx[1] = 0;
                 }
                 catch { }
+#endif
             }
+#if !PUBLIC_RECORDER
             if (sceneName == "ContinuousControllerScene")
             {
                 _loaderSeen = true;
                 _autoAt = UnityEngine.Time.realtimeSinceStartup + 12f;
             }
+#endif
         }
 
         // ---- scripted menu walk (sandbox only): one step per call, results read from the logs ----------
@@ -497,6 +535,7 @@ namespace DcgoRecorder
 
         public override void OnUpdate()
         {
+#if !PUBLIC_RECORDER
             var now = UnityEngine.Time.realtimeSinceStartup;
             try
             {
@@ -511,6 +550,7 @@ namespace DcgoRecorder
             catch { }
             AutoStep(now);
             AgentStep(now);
+#endif
             // The post-mulligan zones (what the schema's `initial_state` row carries): written once per game, the
             // first frame DoneStartGame is true - after the redraws and the security deal, before turn 1 moves on.
             try
@@ -524,6 +564,7 @@ namespace DcgoRecorder
                 else _postMulliganDone = false; // a new game (DoneStartGame resets) arms it again
             }
             catch { }
+#if !PUBLIC_RECORDER
             if (_pendingSceneDump != null && now >= _dumpAt)
             {
                 _currentScene = _pendingSceneDump;
@@ -536,6 +577,7 @@ namespace DcgoRecorder
                 _nextPeriodic = now + 15f;
                 try { DumpButtons(_currentScene); } catch (Exception e) { LoggerInstance.Warning("button dump failed: " + e.Message); }
             }
+#endif
         }
 
         static string PathOf(UnityEngine.Transform t)
@@ -664,9 +706,14 @@ namespace DcgoRecorder
         {
             _dir = Path.Combine(MelonEnvironment.UserDataDirectory, "DcgoRecorder");
             Directory.CreateDirectory(_dir);
+#if !PUBLIC_RECORDER
             try { DumpSignatures(); } catch (Exception e) { LoggerInstance.Error("signature dump failed: " + e); }
+#endif
             try { ApplyProbes(); } catch (Exception e) { LoggerInstance.Error("probe patching failed: " + e); }
+#if !PUBLIC_RECORDER
             try { LoadPlaybackPlan(); } catch (Exception e) { LoggerInstance.Error("playback plan failed: " + e); }
+#endif
+            try { Uploader.Initialize(_dir, LoggerInstance); } catch (Exception e) { LoggerInstance.Error("uploader init failed: " + e); }
         }
 
         // ---- playback: play a game our engine played (docs/DCGO_MELONLOADER.md "Playback") ------------------------
@@ -1340,8 +1387,7 @@ namespace DcgoRecorder
                   .Append(",\"hand\":").Append(OwnerHandJson(pc))
                   .Append(TargetSlotJson(pc))
                   .Append(",\"tp\":").Append(TurnPlayerId()).Append(",\"turn\":").Append(CurrentTurn()).Append('}');
-                lock (Gate)
-                    File.AppendAllText(Path.Combine(_dir, "raw-" + _session + ".jsonl"), sb.ToString() + "\n");
+                AppendRawLine(sb.ToString());
             }
             catch { }
         }
@@ -1358,8 +1404,7 @@ namespace DcgoRecorder
                   // the engine action this count realizes (a cost menu shows DCGO's unreduced costs, so the value
                   // alone cannot name the engine's route)
                   .Append(SelectionExtras(null, "SelectCountEffect.SetCount", new object[] { __0, __1 })).Append('}');
-                lock (Gate)
-                    File.AppendAllText(Path.Combine(_dir, "raw-" + _session + ".jsonl"), sb.ToString() + "\n");
+                AppendRawLine(sb.ToString());
             }
             catch { }
         }
@@ -2559,8 +2604,7 @@ namespace DcgoRecorder
                     sb.Append('}');
                 }
                 sb.Append("]}");
-                lock (Gate)
-                    File.AppendAllText(Path.Combine(_dir, "raw-" + _session + ".jsonl"), sb.ToString() + "\n");
+                AppendRawLine(sb.ToString());
             }
             catch (Exception e) { MelonLogger.Warning("snapshot failed: " + e.Message); }
         }
@@ -2573,6 +2617,7 @@ namespace DcgoRecorder
             try
             {
                 var key = (__originalMethod.DeclaringType?.Name ?? "?") + "." + __originalMethod.Name;
+                if (key == "TurnStateMachine.Init") ResetGameBuffer();
                 if (key == "TurnStateMachine.EndGame") _gameEnded = true;
                 var sb = new StringBuilder();
                 sb.Append("{\"seq\":").Append(System.Threading.Interlocked.Increment(ref _seq))
@@ -2586,10 +2631,7 @@ namespace DcgoRecorder
                     }
                 sb.Append("],\"tp\":").Append(TurnPlayerId()).Append(",\"turn\":").Append(CurrentTurn());
                 sb.Append(SelectionExtras(null, key, __args)).Append('}');
-                lock (Gate)
-                {
-                    File.AppendAllText(Path.Combine(_dir, "raw-" + _session + ".jsonl"), sb.ToString() + "\n");
-                }
+                AppendRawLine(sb.ToString());
                 // The pre-mulligan snapshots (one per seat's SetRedraw) are counted PER GAME: Init starts a new game.
                 // A session-wide count (the old `_snapshots < 2`) left every game after a launch's first without
                 // its pre-mulligan zones.
@@ -2599,6 +2641,8 @@ namespace DcgoRecorder
                 if (__originalMethod.Name == "Init" || redrawSnap
                     || __originalMethod.Name == "PassTurn" || __originalMethod.Name == "EndGame")
                     WriteSnapshot(__originalMethod.Name);
+                if (key == "TurnStateMachine.EndGame")
+                    FlushCompletedGameToUploader();
             }
             catch { /* never let logging disturb the game */ }
         }

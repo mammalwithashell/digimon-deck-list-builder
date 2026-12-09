@@ -31931,7 +31931,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 1,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -31981,7 +31981,7 @@
     "timing:on_ally_played"
    ],
    "effect_clause_count": 1,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -32415,7 +32415,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -32452,7 +32452,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -32559,7 +32559,7 @@
     "keyword:Jamming"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -32585,7 +32585,7 @@
     "keyword:Evade"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -32683,7 +32683,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -32768,7 +32768,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -32816,7 +32816,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -32861,7 +32861,7 @@
     "keyword:Reboot"
    ],
    "effect_clause_count": 6,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -32986,7 +32986,7 @@
     "keyword:Reboot"
    ],
    "effect_clause_count": 6,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -33014,7 +33014,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -33101,7 +33101,7 @@
     "keyword:Barrier"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -33167,7 +33167,7 @@
     "keyword:Barrier"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -33207,7 +33207,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -33547,7 +33547,7 @@
     "keyword:Fortitude"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -33676,7 +33676,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -33786,7 +33786,7 @@
     "keyword:Blocker"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -33979,7 +33979,7 @@
     "keyword:Reboot"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34107,7 +34107,7 @@
     "keyword:Rush"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34268,7 +34268,7 @@
     "timing:when_attacking"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34388,7 +34388,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34496,7 +34496,7 @@
     "timing:when_digivolving"
    ],
    "effect_clause_count": 2,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34581,7 +34581,7 @@
     "keyword:Retaliation"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34676,7 +34676,7 @@
     "keyword:Piercing"
    ],
    "effect_clause_count": 5,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -34817,7 +34817,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -34856,7 +34856,7 @@
     "timing:start_of_your_turn"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
@@ -34965,7 +34965,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -35038,7 +35038,7 @@
     "timing:start_of_your_main_phase"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -35070,7 +35070,7 @@
     "timing:start_of_your_turn"
    ],
    "effect_clause_count": 4,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -35217,7 +35217,7 @@
     "timing:on_security"
    ],
    "effect_clause_count": 3,
-   "has_card_test": false,
+   "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
@@ -99656,7 +99656,9 @@
   },
   "verb:cancel_all_matching_leaves": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/replacement_outcome.rs"
+   ],
    "name": "cancel_all_matching_leaves",
    "near_miss_files": [
     "src/dsl_cards/lower_replacement.rs",
@@ -102202,7 +102204,9 @@
   },
   "verb:flip_top_face_up_security_face_down": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/zone_moves.rs"
+   ],
    "name": "flip_top_face_up_security_face_down",
    "near_miss_files": [
     "src/dsl_cards/step/replacement_outcome.rs",
@@ -102216,7 +102220,9 @@
   },
   "verb:flip_top_face_up_security_face_down_and_cancel_replacement": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/replacement_outcome.rs"
+   ],
    "name": "flip_top_face_up_security_face_down_and_cancel_replacement",
    "near_miss_files": [
     "src/dsl_cards/lower_replacement.rs",
@@ -105418,7 +105424,9 @@
   },
   "verb:grant_keyword_to_all_played": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/modifiers.rs"
+   ],
    "name": "grant_keyword_to_all_played",
    "near_miss_files": [
     "src/dsl_cards/step/modifiers.rs"
@@ -106863,7 +106871,9 @@
   },
   "verb:move_breeding_self_and_cancel_all_matching_leaves": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/replacement_outcome.rs"
+   ],
    "name": "move_breeding_self_and_cancel_all_matching_leaves",
    "near_miss_files": [
     "src/dsl_cards/lower_replacement.rs",
@@ -108431,7 +108441,9 @@
   },
   "verb:play_self_from_hand": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/play_digivolve.rs"
+   ],
    "name": "play_self_from_hand",
    "near_miss_files": [
     "src/dsl_cards/step/play_digivolve.rs"
@@ -109212,7 +109224,9 @@
   },
   "verb:return_selected_materials_to_deck": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/zone_moves.rs"
+   ],
    "name": "return_selected_materials_to_deck",
    "near_miss_files": [
     "src/dsl_cards/step/zone_moves.rs"
@@ -109323,7 +109337,9 @@
   },
   "verb:return_self_from_trash_to_deck": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/zone_moves.rs"
+   ],
    "name": "return_self_from_trash_to_deck",
    "near_miss_files": [
     "src/dsl_cards/step/zone_moves.rs"
@@ -109966,7 +109982,9 @@
   },
   "verb:schedule_delete_all_played_at_turn_end": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/play_digivolve.rs"
+   ],
    "name": "schedule_delete_all_played_at_turn_end",
    "near_miss_files": [
     "src/dsl_cards/step/play_digivolve.rs"
@@ -115241,7 +115259,9 @@
   },
   "verb:trash_breeding_self_and_cancel_replacement": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/replacement_outcome.rs"
+   ],
    "name": "trash_breeding_self_and_cancel_replacement",
    "near_miss_files": [
     "src/dsl_cards/lower_replacement.rs",
@@ -115452,7 +115472,9 @@
   },
   "verb:trash_hand_list": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/zone_moves.rs"
+   ],
    "name": "trash_hand_list",
    "near_miss_files": [
     "src/dsl_cards/step/zone_moves.rs"
@@ -115772,7 +115794,9 @@
   },
   "verb:trash_self_from_security_and_cancel_replacement": {
    "kind": "verb",
-   "lowering_files": [],
+   "lowering_files": [
+    "code/digimon-engine/src/dsl_cards/step/replacement_outcome.rs"
+   ],
    "name": "trash_self_from_security_and_cancel_replacement",
    "near_miss_files": [
     "src/dsl_cards/lower_replacement.rs",
