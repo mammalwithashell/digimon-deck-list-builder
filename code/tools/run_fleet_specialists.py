@@ -194,21 +194,33 @@ def _gate_worker(task: dict[str, Any]) -> dict[str, int]:
     cand = _CpuOnnxLstm(task["cand_onnx"])
     inc = _CpuOnnxLstm(task["inc_onnx"])
     base = _CpuOnnxLstm(task["base_onnx"]) if task["base_onnx"] != task["inc_onnx"] else inc
-    field_opp = _CpuOnnxLstm(task["field_opp_onnx"])
+    default_opp_path = str(task["field_opp_onnx"])
+    opp_cache: dict[str, _CpuOnnxLstm] = {default_opp_path: _CpuOnnxLstm(default_opp_path)}
 
-    res = {
-        "cand_field_w": 0, "cand_field_l": 0, "cand_field_d": 0,
-        "inc_field_w": 0, "inc_field_l": 0, "inc_field_d": 0,
-        "base_field_w": 0, "base_field_l": 0, "base_field_d": 0,
-        "mirror_inc_w": 0, "mirror_inc_l": 0, "mirror_inc_d": 0,
-        "mirror_base_w": 0, "mirror_base_l": 0, "mirror_base_d": 0,
-    }
+    def _get_opp(path_str: str) -> _CpuOnnxLstm:
+        pol = opp_cache.get(path_str)
+        if pol is None:
+            pol = _CpuOnnxLstm(path_str)
+            opp_cache[path_str] = pol
+        return pol
+
+    res: dict[str, int] = defaultdict(int)
+    for k in (
+        "cand_field_w", "cand_field_l", "cand_field_d",
+        "inc_field_w", "inc_field_l", "inc_field_d",
+        "base_field_w", "base_field_l", "base_field_d",
+        "mirror_inc_w", "mirror_inc_l", "mirror_inc_d",
+        "mirror_base_w", "mirror_base_l", "mirror_base_d",
+    ):
+        res[k] = 0
 
     for item in task["field_games"]:
         arch_deck = item["arch_deck"]
         opp_deck = item["opp_deck"]
         seed = int(item["seed"])
         seat = int(item["seat"])  # 1 or 2
+        field_opp = _get_opp(str(item.get("opp_onnx") or default_opp_path))
+        stratum = item.get("stratum")
 
         for key, pol in (("cand", cand), ("inc", inc), ("base", base)):
             if key == "base" and base is inc:
@@ -221,12 +233,12 @@ def _gate_worker(task: dict[str, Any]) -> dict[str, int]:
                 w = _play_single_game(field_opp, pol, opp_deck, arch_deck, seed)
                 won = (w == 2)
                 lost = (w == 1)
-            if won:
-                res[f"{key}_field_w"] += 1
-            elif lost:
-                res[f"{key}_field_l"] += 1
-            else:
-                res[f"{key}_field_d"] += 1
+            suffix = "w" if won else ("l" if lost else "d")
+            res[f"{key}_field_{suffix}"] += 1
+            if stratum:
+                res[f"{key}_stratum_{stratum}_{suffix}"] += 1
+                if key == "inc" and base is inc:
+                    res[f"base_stratum_{stratum}_{suffix}"] += 1
         if base is inc:
             res["base_field_w"] = res["inc_field_w"]
             res["base_field_l"] = res["inc_field_l"]
@@ -261,7 +273,7 @@ def _gate_worker(task: dict[str, Any]) -> dict[str, int]:
                 else:
                     res["mirror_base_d"] += 1
 
-    return res
+    return dict(res)
 
 
 def _run_gate_task_subprocess(task: dict[str, Any], *, timeout: int = 300) -> dict[str, int] | None:
@@ -302,6 +314,11 @@ def _run_gate_task_safe(task: dict[str, Any]) -> dict[str, int]:
             agg["cand_field_d"] += 1
             agg["inc_field_d"] += 1
             agg["base_field_d"] += 1
+            st_name = fg.get("stratum")
+            if st_name:
+                agg[f"cand_stratum_{st_name}_d"] += 1
+                agg[f"inc_stratum_{st_name}_d"] += 1
+                agg[f"base_stratum_{st_name}_d"] += 1
         elif m_games:
             mg = m_games[0]
             print(f"[gate] WARNING: isolated engine crash on mirror seed={mg.get('seed')}; counting pair as draw.", flush=True)
@@ -335,6 +352,94 @@ def _run_gate_task_safe(task: dict[str, Any]) -> dict[str, int]:
     return dict(agg_out)
 
 
+def discover_league_champion_map(league_dir: Optional[Path]) -> dict[str, Path]:
+    """Map archetype name -> specialist `.onnx` path from a `live_league/` directory."""
+    if not league_dir or not league_dir.is_dir():
+        return {}
+    out: dict[str, Path] = {}
+    for p in sorted(league_dir.glob("*.onnx")):
+        if not p.is_file() or p.name.endswith(".value.onnx"):
+            continue
+        meta_p = Path(f"{p}.meta.json")
+        if not meta_p.is_file():
+            continue
+        try:
+            meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        spec_archs = meta.get("specialist_archetypes")
+        if isinstance(spec_archs, list) and len(spec_archs) == 1 and isinstance(spec_archs[0], str):
+            out[spec_archs[0]] = p.resolve()
+    return out
+
+
+def select_matrix_stratified_opponents(
+    archetype: str,
+    opp_archs: Sequence[str],
+    matrix_json: Path,
+    *,
+    hard_k: int = 5,
+    swing_k: int = 6,
+    best_k: int = 5,
+) -> dict[str, list[str]]:
+    """Partition `opp_archs` into non-overlapping Hard / Swing / Best strata from historical matrix WR.
+
+    Prioritizes informative, skill-sensitive matchups (`15–45%` for Hard, closest to `50%` for Swing,
+    `55–85%` for Best) while filling cleanly from remaining opponents if a band has fewer entries.
+    """
+    data = json.loads(matrix_json.read_text(encoding="utf-8"))
+    mat = data.get("matrix", {})
+    row = mat.get(archetype, {})
+    opp_set = set(opp_archs)
+
+    scored: list[tuple[str, float]] = []
+    for oa in sorted(opp_set):
+        cell = row.get(oa)
+        if not isinstance(cell, dict):
+            continue
+        w = float(cell.get("w", 0))
+        l = float(cell.get("l", 0))
+        d = float(cell.get("d", 0))
+        tot = w + l + d
+        if tot <= 0:
+            continue
+        scored.append((oa, (w + 0.5 * d) / tot))
+
+    if len(scored) < 3:
+        # Fallback when archetype is absent from matrix: split sorted opp_archs evenly
+        ordered = sorted(opp_set)
+        n = max(1, len(ordered) // 3)
+        return {
+            "hard": ordered[:n] or ordered,
+            "swing": ordered[n : 2 * n] or ordered,
+            "best": ordered[2 * n :] or ordered,
+        }
+
+    used: set[str] = set()
+
+    # Hard: prefer winnable bad matchups [0.15, 0.45] ascending, then remaining lowest WR
+    hard_band = sorted([(a, wr) for a, wr in scored if 0.15 <= wr <= 0.45], key=lambda x: (x[1], x[0]))
+    hard_rest = sorted([(a, wr) for a, wr in scored if not (0.15 <= wr <= 0.45)], key=lambda x: (x[1], x[0]))
+    hard_list = [a for a, _ in (hard_band + hard_rest)[:hard_k]]
+    used.update(hard_list)
+
+    # Best: prefer favored non-trivial matchups [0.55, 0.85] descending, then remaining highest WR
+    rem_for_best = [(a, wr) for a, wr in scored if a not in used]
+    best_band = sorted([(a, wr) for a, wr in rem_for_best if 0.55 <= wr <= 0.85], key=lambda x: (-x[1], x[0]))
+    best_rest = sorted([(a, wr) for a, wr in rem_for_best if not (0.55 <= wr <= 0.85)], key=lambda x: (-x[1], x[0]))
+    best_list = [a for a, _ in (best_band + best_rest)[:best_k]]
+    used.update(best_list)
+
+    # Swing: closest to 50% among remaining opponents
+    rem_for_swing = [(a, wr) for a, wr in scored if a not in used]
+    swing_sorted = sorted(rem_for_swing, key=lambda x: (abs(x[1] - 0.50), x[0]))
+    swing_list = [a for a, _ in swing_sorted[:swing_k]]
+    if not swing_list:
+        swing_list = [a for a, _ in sorted(scored, key=lambda x: (abs(x[1] - 0.50), x[0]))[:swing_k]]
+
+    return {"hard": hard_list, "swing": swing_list, "best": best_list}
+
+
 def evaluate_specialist_crn_gate(
     *,
     archetype: str,
@@ -346,12 +451,19 @@ def evaluate_specialist_crn_gate(
     mirror_pairs: int = 20,
     seed: int = 77000,
     workers: int = 4,
+    matrix_json: Optional[Path] = None,
+    opp_league_dir: Optional[Path] = None,
+    stratum_allocation: tuple[int, int, int] = (40, 48, 32),
 ) -> tuple[bool, dict[str, Any]]:
-    """Run paired CRN field + mirror evaluation to gate specialist promotion.
+    """Run paired CRN evaluation to gate specialist promotion.
 
     Both Candidate and Incumbent play the exact same `(arch_deck, opp_deck, seed, seat)`
-    against `base_onnx` (generalist field pilot) across all 26 other archetypes, plus
-    paired play/draw mirrors against Incumbent (and Base).
+    against field opponents (live champion specialist per opponent when `opp_league_dir`
+    is provided, else `base_onnx`).
+
+    When `matrix_json` is provided, field games are stratified across Hard / Swing / Best
+    matchups from historical matrix win rates. When `mirror_pairs == 0`, promotion uses a
+    single unweighted scalar (`field_diff > 0`) with per-stratum breakdown logged for diagnostics.
     """
     t0 = time.time()
     raw = json.loads(decks_json.read_text(encoding="utf-8"))
@@ -362,18 +474,48 @@ def evaluate_specialist_crn_gate(
         if a != archetype:
             opp_by_arch[a].append(e["cards"])
     opp_archs = sorted(opp_by_arch.keys())
+    opp_champions = discover_league_champion_map(opp_league_dir)
     rng = np.random.default_rng(seed)
 
-    # Stratified field schedule: cycle through all 26 opponent archetypes evenly, paired P1/P2
     f_items: list[dict[str, Any]] = []
-    n_pairs = field_games // 2
-    for idx in range(n_pairs):
-        oa = opp_archs[idx % len(opp_archs)]
-        a_deck = arch_decks[int(rng.integers(len(arch_decks)))]
-        o_deck = opp_by_arch[oa][int(rng.integers(len(opp_by_arch[oa])))]
-        base_s = seed + idx * 4
-        f_items.append({"arch_deck": a_deck, "opp_deck": o_deck, "seed": base_s, "seat": 1})
-        f_items.append({"arch_deck": a_deck, "opp_deck": o_deck, "seed": base_s + 1, "seat": 2})
+    strata_plan: Optional[dict[str, list[str]]] = None
+
+    if matrix_json is not None and matrix_json.is_file():
+        strata_plan = select_matrix_stratified_opponents(archetype, opp_archs, matrix_json)
+        w_sum = max(1, sum(stratum_allocation))
+        total_pairs = max(3, field_games // 2)
+        hard_p = max(1, round(total_pairs * stratum_allocation[0] / w_sum))
+        swing_p = max(1, round(total_pairs * stratum_allocation[1] / w_sum))
+        best_p = max(1, total_pairs - hard_p - swing_p)
+        pair_cursor = 0
+        for st_name, n_p in (("hard", hard_p), ("swing", swing_p), ("best", best_p)):
+            bucket_opps = strata_plan[st_name]
+            for idx in range(n_p):
+                oa = bucket_opps[idx % len(bucket_opps)]
+                a_deck = arch_decks[int(rng.integers(len(arch_decks)))]
+                o_deck = opp_by_arch[oa][int(rng.integers(len(opp_by_arch[oa])))]
+                opp_onnx_str = str(opp_champions.get(oa, base_onnx))
+                base_s = seed + pair_cursor * 4
+                pair_cursor += 1
+                f_items.append({
+                    "arch_deck": a_deck, "opp_deck": o_deck, "opp_arch": oa,
+                    "opp_onnx": opp_onnx_str, "stratum": st_name, "seed": base_s, "seat": 1,
+                })
+                f_items.append({
+                    "arch_deck": a_deck, "opp_deck": o_deck, "opp_arch": oa,
+                    "opp_onnx": opp_onnx_str, "stratum": st_name, "seed": base_s + 1, "seat": 2,
+                })
+    else:
+        # Uniform cycle through all 26 opponent archetypes, paired P1/P2
+        n_pairs = field_games // 2
+        for idx in range(n_pairs):
+            oa = opp_archs[idx % len(opp_archs)]
+            a_deck = arch_decks[int(rng.integers(len(arch_decks)))]
+            o_deck = opp_by_arch[oa][int(rng.integers(len(opp_by_arch[oa])))]
+            opp_onnx_str = str(opp_champions.get(oa, base_onnx))
+            base_s = seed + idx * 4
+            f_items.append({"arch_deck": a_deck, "opp_deck": o_deck, "opp_onnx": opp_onnx_str, "seed": base_s, "seat": 1})
+            f_items.append({"arch_deck": a_deck, "opp_deck": o_deck, "opp_onnx": opp_onnx_str, "seed": base_s + 1, "seat": 2})
 
     m_items: list[dict[str, Any]] = []
     for idx in range(mirror_pairs):
@@ -412,22 +554,55 @@ def evaluate_specialist_crn_gate(
     mir_base_wr = _wr(agg["mirror_base_w"], agg["mirror_base_l"], agg["mirror_base_d"])
 
     field_diff = (agg["cand_field_w"] - agg["inc_field_w"]) + 0.5 * (agg["cand_field_d"] - agg["inc_field_d"])
-    mirror_diff = agg["mirror_inc_w"] - agg["mirror_inc_l"]
-    combined_diff = field_diff + 0.5 * mirror_diff
-    promote = bool(combined_diff > 0.0 and field_diff >= -2.0)
+    if mirror_pairs > 0:
+        mirror_diff = agg["mirror_inc_w"] - agg["mirror_inc_l"]
+        combined_diff = field_diff + 0.5 * mirror_diff
+        promote = bool(combined_diff > 0.0 and field_diff >= -2.0)
+    else:
+        # Clean single-scalar stratified gate: unweighted total CRN win delta vs incumbent
+        promote = bool(field_diff > 0.0)
 
-    reason = (
-        f"field {agg['cand_field_w']}-{agg['cand_field_l']} ({cand_f_wr*100:.1f}%) vs inc "
-        f"{agg['inc_field_w']}-{agg['inc_field_l']} ({inc_f_wr*100:.1f}%, diff={field_diff:+.1f}); "
-        f"mirror vs inc {agg['mirror_inc_w']}-{agg['mirror_inc_l']} ({mir_inc_wr*100:.1f}%, {_elo_from_wr(mir_inc_wr):+.1f} Elo); "
-        f"vs base field {cand_f_wr*100:.1f}% vs {base_f_wr*100:.1f}% ({(cand_f_wr-base_f_wr)*100:+.1f}pp), "
-        f"mirror vs base {agg['mirror_base_w']}-{agg['mirror_base_l']} ({_elo_from_wr(mir_base_wr):+.1f} Elo)"
-    )
+    strata_summary: dict[str, Any] = {}
+    strata_tag = ""
+    if strata_plan is not None:
+        tag_parts = []
+        for st_name in ("hard", "swing", "best"):
+            cw, cl, cd = agg[f"cand_stratum_{st_name}_w"], agg[f"cand_stratum_{st_name}_l"], agg[f"cand_stratum_{st_name}_d"]
+            iw, il, id_ = agg[f"inc_stratum_{st_name}_w"], agg[f"inc_stratum_{st_name}_l"], agg[f"inc_stratum_{st_name}_d"]
+            bw, bl, bd = agg[f"base_stratum_{st_name}_w"], agg[f"base_stratum_{st_name}_l"], agg[f"base_stratum_{st_name}_d"]
+            cwr, iwr, bwr = _wr(cw, cl, cd), _wr(iw, il, id_), _wr(bw, bl, bd)
+            strata_summary[st_name] = {
+                "opponents": strata_plan[st_name],
+                "cand": {"w": cw, "l": cl, "d": cd, "wr": round(cwr, 4)},
+                "inc": {"w": iw, "l": il, "d": id_, "wr": round(iwr, 4)},
+                "base": {"w": bw, "l": bl, "d": bd, "wr": round(bwr, 4)},
+                "delta_vs_inc_pp": round((cwr - iwr) * 100.0, 2),
+                "delta_vs_base_pp": round((cwr - bwr) * 100.0, 2),
+            }
+            tag_parts.append(f"{st_name} {(cwr - iwr)*100:+.1f}pp")
+        strata_tag = " [" + " | ".join(tag_parts) + "]"
 
-    report = {
+    if mirror_pairs > 0:
+        reason = (
+            f"field {agg['cand_field_w']}-{agg['cand_field_l']} ({cand_f_wr*100:.1f}%) vs inc "
+            f"{agg['inc_field_w']}-{agg['inc_field_l']} ({inc_f_wr*100:.1f}%, diff={field_diff:+.1f}){strata_tag}; "
+            f"mirror vs inc {agg['mirror_inc_w']}-{agg['mirror_inc_l']} ({mir_inc_wr*100:.1f}%, {_elo_from_wr(mir_inc_wr):+.1f} Elo); "
+            f"vs base field {cand_f_wr*100:.1f}% vs {base_f_wr*100:.1f}% ({(cand_f_wr-base_f_wr)*100:+.1f}pp), "
+            f"mirror vs base {agg['mirror_base_w']}-{agg['mirror_base_l']} ({_elo_from_wr(mir_base_wr):+.1f} Elo)"
+        )
+    else:
+        reason = (
+            f"stratified field {agg['cand_field_w']}-{agg['cand_field_l']} ({cand_f_wr*100:.1f}%) vs inc "
+            f"{agg['inc_field_w']}-{agg['inc_field_l']} ({inc_f_wr*100:.1f}%, diff={field_diff:+.1f}){strata_tag}; "
+            f"vs base {cand_f_wr*100:.1f}% vs {base_f_wr*100:.1f}% ({(cand_f_wr-base_f_wr)*100:+.1f}pp)"
+        )
+
+    report: dict[str, Any] = {
         "archetype": archetype,
         "promote": promote,
         "decision_reason": reason,
+        "gate_mode": "matrix_stratified" if strata_plan is not None else "uniform_field",
+        "league_champion_opponents": sorted(opp_champions.keys()),
         "field_games": len(f_items),
         "mirror_games": len(m_items) * 2,
         "cand_field": {"w": agg["cand_field_w"], "l": agg["cand_field_l"], "d": agg["cand_field_d"], "wr": round(cand_f_wr, 4)},
@@ -445,6 +620,8 @@ def evaluate_specialist_crn_gate(
         "field_wr_delta_vs_base_pp": round((cand_f_wr - base_f_wr) * 100.0, 2),
         "elapsed_seconds": round(time.time() - t0, 1),
     }
+    if strata_summary:
+        report["strata"] = strata_summary
     return promote, report
 
 
@@ -585,7 +762,17 @@ def _write_markdown_report(work: Path, progress: dict[str, Any]) -> Path:
             cf = g.get("cand_field", {}).get("wr", 0.0) * 100.0
             df = g.get("field_wr_delta_vs_base_pp", 0.0)
             mb = g.get("mirror_vs_base", {})
-            mb_str = f"`{mb.get('w',0)}-{mb.get('l',0)}` (`{mb.get('elo',0.0):+.1f} Elo`)"
+            if g.get("mirror_games", 0) > 0:
+                mb_str = f"`{mb.get('w',0)}-{mb.get('l',0)}` (`{mb.get('elo',0.0):+.1f} Elo`)"
+            elif g.get("strata"):
+                st_m = g["strata"]
+                mb_str = (
+                    f"H `{st_m['hard']['delta_vs_base_pp']:+.1f}` / "
+                    f"S `{st_m['swing']['delta_vs_base_pp']:+.1f}` / "
+                    f"B `{st_m['best']['delta_vs_base_pp']:+.1f}pp`"
+                )
+            else:
+                mb_str = "—"
             ce_str = f"`{d.get('policy_ce', 0.0):.4f}` / `{d.get('value_mse', 0.0):.4f}`"
             pr_str = f"**R{best_r}**" if best_r > 0 else "Base (`gen10`)"
             lines.append(f"| **{arch}** | {pr_str} | `{bf:.1f}%` | `{cf:.1f}%` | **`{df:+.1f}pp`** | {mb_str} | {ce_str} |")
@@ -609,13 +796,20 @@ def _write_markdown_report(work: Path, progress: dict[str, Any]) -> Path:
             ds = rd.get("distill_selected", {})
             g = rd.get("gate", {})
             mi = g.get("mirror_vs_inc", {})
+            if g.get("mirror_games", 0) > 0:
+                mi_str = f"`{mi.get('w',0)}-{mi.get('l',0)}` (`{mi.get('elo',0):+.1f}`)"
+            elif g.get("strata"):
+                st_m = g["strata"]
+                mi_str = f"`H{st_m['hard']['delta_vs_inc_pp']:+.0f}/S{st_m['swing']['delta_vs_inc_pp']:+.0f}/B{st_m['best']['delta_vs_inc_pp']:+.0f}`"
+            else:
+                mi_str = "—"
             lines.append(
                 f"| R{r_idx} | {arch} | {fl.get('total_units', 0)} | {fl.get('fleet_units_per_hr', 0):.0f} | "
                 f"\\${fl.get('estimated_cloud_cost_usd', 0):.2f} | "
                 f"`{di.get('policy_ce',0):.4f}→{ds.get('policy_ce',0):.4f}` | "
                 f"`{di.get('value_mse',0):.4f}→{ds.get('value_mse',0):.4f}` | "
                 f"`{g.get('field_wr_delta_vs_base_pp', 0):+.1f}pp` | "
-                f"`{mi.get('w',0)}-{mi.get('l',0)}` (`{mi.get('elo',0):+.1f}`) | "
+                f"{mi_str} | "
                 f"{'YES' if g.get('promote') else 'no'} |"
             )
 
@@ -658,8 +852,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seq-batch-size", type=int, default=8)
     ap.add_argument("--q-mix", type=float, default=0.50)
     ap.add_argument("--kl-anchor-coef", type=float, default=0.025)
-    ap.add_argument("--gate-field-games", type=int, default=80)
-    ap.add_argument("--gate-mirror-pairs", type=int, default=20)
+    ap.add_argument("--gate-field-games", type=int, default=None, help="Paired CRN field games per promotion gate (defaults to 120 with --gate-matrix-json, else 80).")
+    ap.add_argument("--gate-mirror-pairs", type=int, default=None, help="Paired play/draw mirror pairs in gate (defaults to 0 with --gate-matrix-json, else 20).")
+    ap.add_argument("--gate-matrix-json", type=Path, default=None, help="Historical matchup matrix.json for Hard/Swing/Best stratified promotion gate (no mirrors by default).")
+    ap.add_argument("--gate-use-league-opponents", action="store_true", default=False, help="Pilot gate opponents with their live champion specialists from live_league/ (auto-enabled with --gate-matrix-json).")
     ap.add_argument("--gate-workers", type=int, default=4)
 
     # Model architecture (v3.5 4L-wide defaults)
@@ -1097,16 +1293,21 @@ def main(argv: list[str] | None = None) -> int:
                     torch.cuda.empty_cache()
 
                 # Fast local paired CRN promotion gate
+                gate_field_n = args.gate_field_games if args.gate_field_games is not None else (120 if args.gate_matrix_json else 80)
+                gate_mirror_n = args.gate_mirror_pairs if args.gate_mirror_pairs is not None else (0 if args.gate_matrix_json else 20)
+                gate_opp_dir = league_dir if (args.gate_use_league_opponents or args.gate_matrix_json is not None) else None
                 promote, gate = evaluate_specialist_crn_gate(
                     archetype=arch,
                     cand_onnx=cand_onnx,
                     inc_onnx=cur_onnx,
                     base_onnx=models_dir / base_onnx.name,
                     decks_json=decks_json,
-                    field_games=args.gate_field_games,
-                    mirror_pairs=args.gate_mirror_pairs,
+                    field_games=gate_field_n,
+                    mirror_pairs=gate_mirror_n,
                     seed=args.seed + 70_000 + r_idx * 1000 + a_idx * 50,
                     workers=args.gate_workers,
+                    matrix_json=args.gate_matrix_json,
+                    opp_league_dir=gate_opp_dir,
                 )
                 print(
                     f"[R{r_idx}:{arch}:gate] promote={promote} ({gate['decision_reason']}) [{gate['elapsed_seconds']}s]",
