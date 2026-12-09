@@ -1,7 +1,9 @@
+import type { TouchEventHandler } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { Card } from '@/components/shared/Card';
 import { KeywordBadges } from './KeywordBadges';
 import { useGameStore } from '@/stores/gameStore';
+import { useLongPress } from '@/hooks/usePressGesture';
 import { formatModifier } from '@/utils/modifierDisplay';
 import type { PermanentInfo, PermanentModifier } from '@/types/game';
 
@@ -281,7 +283,28 @@ export function PermanentSlot({
     disabled: !dragEnabled,
   });
 
+  const { consumeLongPress, touchHandlers } = useLongPress({
+    onLongPress: onInspect,
+  });
+
   if (!perm.topCardId) return null;
+
+  const handleTouchStart: TouchEventHandler<HTMLDivElement> = (e) => {
+    if (dragEnabled) listeners?.onTouchStart?.(e);
+    if (!isDragging) touchHandlers.onTouchStart(e);
+  };
+  const handleTouchMove: TouchEventHandler<HTMLDivElement> = (e) => {
+    if (dragEnabled) listeners?.onTouchMove?.(e);
+    touchHandlers.onTouchMove(e);
+  };
+  const handleTouchEnd: TouchEventHandler<HTMLDivElement> = (e) => {
+    if (dragEnabled) listeners?.onTouchEnd?.(e);
+    touchHandlers.onTouchEnd(e);
+  };
+  const handleTouchCancel: TouchEventHandler<HTMLDivElement> = (e) => {
+    if (dragEnabled) listeners?.onTouchCancel?.(e);
+    touchHandlers.onTouchCancel(e);
+  };
 
   const isEffectSource =
     activeEffectSlot === slotIndex &&
@@ -326,6 +349,10 @@ export function PermanentSlot({
     <div
       ref={setNodeRef}
       {...(dragEnabled ? { ...attributes, ...listeners } : {})}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
       className={slotStateClasses}
       data-effect-source={isEffectSource || undefined}
       data-selected={selected || undefined}
@@ -333,7 +360,10 @@ export function PermanentSlot({
       data-highlighted={highlighted || undefined}
       data-can-attack={canAttack || undefined}
       data-linked-count={hasLinks ? linkedIds.length : undefined}
-      onClick={onClick}
+      onClick={() => {
+        if (consumeLongPress()) return;
+        onClick?.();
+      }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onContextMenu={
@@ -407,6 +437,22 @@ export function PermanentSlot({
             }
           />
         </div>
+
+        {onInspect && !selected && (
+          <button
+            type="button"
+            data-testid={`perm-inspect-btn-${isOpponent ? 'opp' : 'you'}-${slotIndex}`}
+            className="hs-perm-inspect-btn"
+            aria-label={`Inspect ${perm.topCardName ?? perm.topCardId}`}
+            title="Inspect stack & effects"
+            onClick={(e) => {
+              e.stopPropagation();
+              onInspect();
+            }}
+          >
+            i
+          </button>
+        )}
 
         {/* Distinct state indicator pills so effect-source, selected, target, and attackable never blur */}
         {isEffectSource && (

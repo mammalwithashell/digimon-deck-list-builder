@@ -4,6 +4,7 @@ import {
   RESOLUTION_PRESETS,
   type ResolutionPreset,
 } from '@/utils/constants';
+import type { HandSortMode } from '@/utils/handSort';
 
 const PRESET_STORAGE_KEY = 'desktop.graphicsPreset';
 const FULLSCREEN_STORAGE_KEY = 'desktop.fullscreen';
@@ -14,6 +15,10 @@ const MOTION_STORAGE_KEY = 'desktop.motion';
 const LIVE_BG_STORAGE_KEY = 'desktop.liveBackground';
 const TEXT_SCALE_STORAGE_KEY = 'desktop.textScale';
 const BATTLE_LANES_STORAGE_KEY = 'gameplay.battleLanes';
+const SOUND_ENABLED_STORAGE_KEY = 'audio.soundEnabled';
+const SOUND_VOLUME_STORAGE_KEY = 'audio.soundVolume';
+const HAPTICS_ENABLED_STORAGE_KEY = 'audio.hapticsEnabled';
+const HAND_SORT_STORAGE_KEY = 'gameplay.handSortMode';
 
 /** Deck builder card-pool layout emphasis. `browse` is the dense grid that
  *  emphasizes the card search; `inspect` emphasizes the selected card and its
@@ -233,6 +238,96 @@ function persistBattleLanes(value: BattleLanes): void {
   }
 }
 
+const DEFAULT_SOUND_ENABLED = true;
+const DEFAULT_SOUND_VOLUME = 0.45;
+const DEFAULT_HAPTICS_ENABLED = true;
+const HAND_SORT_VALUES: HandSortMode[] = ['draw', 'level', 'cost', 'color'];
+const DEFAULT_HAND_SORT: HandSortMode = 'draw';
+
+function loadPersistedSoundEnabled(): boolean {
+  if (typeof window === 'undefined') return DEFAULT_SOUND_ENABLED;
+  try {
+    const raw = window.localStorage.getItem(SOUND_ENABLED_STORAGE_KEY);
+    return raw === null ? DEFAULT_SOUND_ENABLED : raw === 'true';
+  } catch {
+    return DEFAULT_SOUND_ENABLED;
+  }
+}
+
+function persistSoundEnabled(value: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SOUND_ENABLED_STORAGE_KEY, String(value));
+  } catch {
+    // Best-effort persistence.
+  }
+}
+
+function loadPersistedSoundVolume(): number {
+  if (typeof window === 'undefined') return DEFAULT_SOUND_VOLUME;
+  try {
+    const raw = window.localStorage.getItem(SOUND_VOLUME_STORAGE_KEY);
+    if (raw === null) return DEFAULT_SOUND_VOLUME;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return DEFAULT_SOUND_VOLUME;
+    return Math.min(1, Math.max(0, parsed));
+  } catch {
+    return DEFAULT_SOUND_VOLUME;
+  }
+}
+
+function persistSoundVolume(value: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      SOUND_VOLUME_STORAGE_KEY,
+      String(Math.min(1, Math.max(0, value))),
+    );
+  } catch {
+    // Best-effort persistence.
+  }
+}
+
+function loadPersistedHapticsEnabled(): boolean {
+  if (typeof window === 'undefined') return DEFAULT_HAPTICS_ENABLED;
+  try {
+    const raw = window.localStorage.getItem(HAPTICS_ENABLED_STORAGE_KEY);
+    return raw === null ? DEFAULT_HAPTICS_ENABLED : raw === 'true';
+  } catch {
+    return DEFAULT_HAPTICS_ENABLED;
+  }
+}
+
+function persistHapticsEnabled(value: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(HAPTICS_ENABLED_STORAGE_KEY, String(value));
+  } catch {
+    // Best-effort persistence.
+  }
+}
+
+function loadPersistedHandSortMode(): HandSortMode {
+  if (typeof window === 'undefined') return DEFAULT_HAND_SORT;
+  try {
+    const raw = window.localStorage.getItem(HAND_SORT_STORAGE_KEY);
+    return HAND_SORT_VALUES.includes(raw as HandSortMode)
+      ? (raw as HandSortMode)
+      : DEFAULT_HAND_SORT;
+  } catch {
+    return DEFAULT_HAND_SORT;
+  }
+}
+
+function persistHandSortMode(value: HandSortMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(HAND_SORT_STORAGE_KEY, value);
+  } catch {
+    // Best-effort persistence.
+  }
+}
+
 /** Read a persisted preset from localStorage, falling back to the
  *  default. Validates that the persisted dimensions match one of the
  *  known presets — if a stale or hand-edited value is present, drops
@@ -351,6 +446,16 @@ interface UiStore {
    *  Tamers/Delays back row; `'one'` combines them into a single row. */
   battleLanes: BattleLanes;
 
+  /** Synthesized match sound effects toggle & volume (0..1). Persisted. */
+  soundEnabled: boolean;
+  soundVolume: number;
+
+  /** Mobile touch haptic feedback toggle. Persisted. */
+  hapticsEnabled: boolean;
+
+  /** Visual ordering for the local player's hand (`draw` preserves engine order). */
+  handSortMode: HandSortMode;
+
   setHoveredCard: (cardId: string | null) => void;
   openModal: (modal: string) => void;
   closeModal: () => void;
@@ -368,6 +473,11 @@ interface UiStore {
   setLiveBackground: (value: boolean) => void;
   setTextScale: (value: TextScale) => void;
   setBattleLanes: (value: BattleLanes) => void;
+  setSoundEnabled: (value: boolean) => void;
+  toggleSound: () => void;
+  setSoundVolume: (value: number) => void;
+  setHapticsEnabled: (value: boolean) => void;
+  setHandSortMode: (value: HandSortMode) => void;
 }
 
 export const useUiStore = create<UiStore>((set) => ({
@@ -384,6 +494,10 @@ export const useUiStore = create<UiStore>((set) => ({
   liveBackground: loadPersistedLiveBackground(),
   textScale: loadPersistedTextScale(),
   battleLanes: loadPersistedBattleLanes(),
+  soundEnabled: loadPersistedSoundEnabled(),
+  soundVolume: loadPersistedSoundVolume(),
+  hapticsEnabled: loadPersistedHapticsEnabled(),
+  handSortMode: loadPersistedHandSortMode(),
 
   setHoveredCard: (cardId) => set({ hoveredCard: cardId }),
   openModal: (modal) => set({ activeModal: modal }),
@@ -442,6 +556,29 @@ export const useUiStore = create<UiStore>((set) => ({
     persistBattleLanes(value);
     set({ battleLanes: value });
   },
+  setSoundEnabled: (value) => {
+    persistSoundEnabled(value);
+    set({ soundEnabled: value });
+  },
+  toggleSound: () =>
+    set((s) => {
+      const next = !s.soundEnabled;
+      persistSoundEnabled(next);
+      return { soundEnabled: next };
+    }),
+  setSoundVolume: (value) => {
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(value) ? value : DEFAULT_SOUND_VOLUME));
+    persistSoundVolume(clamped);
+    set({ soundVolume: clamped });
+  },
+  setHapticsEnabled: (value) => {
+    persistHapticsEnabled(value);
+    set({ hapticsEnabled: value });
+  },
+  setHandSortMode: (value) => {
+    persistHandSortMode(value);
+    set({ handSortMode: value });
+  },
 }));
 
 /** Effective live-background: animated atmosphere renders only when motion is
@@ -467,6 +604,10 @@ export const __uiStoreInternals = {
   LIVE_BG_STORAGE_KEY,
   TEXT_SCALE_STORAGE_KEY,
   BATTLE_LANES_STORAGE_KEY,
+  SOUND_ENABLED_STORAGE_KEY,
+  SOUND_VOLUME_STORAGE_KEY,
+  HAPTICS_ENABLED_STORAGE_KEY,
+  HAND_SORT_STORAGE_KEY,
   TEXT_SCALE_VALUES,
   loadPersistedPreset,
   loadPersistedFullscreen,
@@ -478,4 +619,8 @@ export const __uiStoreInternals = {
   loadPersistedLiveBackground,
   loadPersistedTextScale,
   loadPersistedBattleLanes,
+  loadPersistedSoundEnabled,
+  loadPersistedSoundVolume,
+  loadPersistedHapticsEnabled,
+  loadPersistedHandSortMode,
 };

@@ -16,12 +16,13 @@ export function TrashViewer({ isOpen, onClose, trashIds, ownerLabel, onInspect }
       {trashIds.length === 0 ? (
         <div className="text-center text-[var(--ib-bone-dd)] py-8">No cards in trash</div>
       ) : (
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
           {trashIds.map((cardId, i) => (
             <Card
               key={`${cardId}-${i}`}
               cardId={cardId}
               size="md"
+              onClick={onInspect ? () => onInspect(cardId) : undefined}
               onContextMenu={
                 onInspect
                   ? (e) => {

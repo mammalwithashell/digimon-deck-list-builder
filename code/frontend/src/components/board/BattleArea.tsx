@@ -1,4 +1,4 @@
-import { useRef, useEffect, useMemo, useState } from 'react';
+import { useRef, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { PermanentSlot, isNonDigimonPermanent } from './PermanentSlot';
 import { Card } from '@/components/shared/Card';
@@ -6,6 +6,7 @@ import { useUiStore } from '@/stores/uiStore';
 import type { PermanentInfo } from '@/types/game';
 import { MAX_BATTLE_AREA_SLOTS } from '@/utils/constants';
 import { usePositionTransitions } from '@/hooks/usePositionTransitions';
+import { useFittedCardWidths } from '@/hooks/useFittedCardWidths';
 
 interface DroppableSlotProps {
   slotIndex: number;
@@ -382,11 +383,27 @@ export function BattleArea({
       </div>
     ) : null;
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const maxCardsInLane = isTwoLanes
+    ? Math.max(frontEntries.length + (showPlayDropMat ? 1 : 0), backEntries.length)
+    : clusterEntries.length + (showPlayDropMat ? 1 : 0);
+  const fitted = useFittedCardWidths(containerRef, maxCardsInLane);
+
+  const fittedStyle: CSSProperties | undefined = fitted?.isCompressed
+    ? ({
+        '--fitted-card-w': `${fitted.width}px`,
+        '--fitted-card-h': `${fitted.height}px`,
+      } as CSSProperties)
+    : undefined;
+
   return (
     <div
+      ref={containerRef}
+      style={fittedStyle}
       className={`hs-battle-area${isTwoLanes ? ' hs-battle-area--laned' : ''}`}
       data-testid={isOpponent ? 'battle-area-opp' : 'battle-area-you'}
       data-battle-lanes={battleLanes}
+      data-fitted={fitted?.isCompressed ? 'true' : undefined}
     >
       {isEmptyBoard ? (
         <div className="hs-battle-area--empty-hint">

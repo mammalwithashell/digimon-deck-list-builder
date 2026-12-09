@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ThemeSwitch, StylePresetSwitch } from '@/design/components/ThemeSwitch';
 import { SleevePickerModal } from '@/components/settings/SleevePicker';
 import { useUiStore, type BattleLanes, type BotSpeed, type Motion } from '@/stores/uiStore';
+import { HAND_SORT_MODES } from '@/utils/handSort';
+import { playGameSound, unlockGameAudio } from '@/audio/gameSound';
 import { useWasmAiTelemetryStore } from '@/wasm/wasmEngineClient';
 import type { PlayerState } from '@/types/game';
 
@@ -39,7 +41,7 @@ const LANE_OPTIONS: { value: BattleLanes; label: string; testId: string }[] = [
 /**
  * Compact Aegis/Hearthstone corner HUD replacing the 4 stacked top/bottom bars:
  * - Top-left: Opponent identity + Egg / Hand / Deck / Trash counters + Private AI telemetry
- * - Top-right: Turn pill, Settings gear popover (Theme, Style, Speed, Motion, Seed, Undo), Surrender
+ * - Top-right: Turn pill, Sound toggle, Settings gear popover (Theme, Style, Lanes, Hand Sort, Speed, Sound, Haptics, Motion, Seed, Undo), Surrender
  * - Bottom-left: Your identity + quick Mulligan/Hatch/Undo hooks
  * - Bottom-right: Skip-animation pill (while presenting) + Your Egg / Hand / Deck / Trash counters
  */
@@ -65,6 +67,14 @@ export function ArenaHud({
   const setMotion = useUiStore((s) => s.setMotion);
   const battleLanes = useUiStore((s) => s.battleLanes);
   const setBattleLanes = useUiStore((s) => s.setBattleLanes);
+  const soundEnabled = useUiStore((s) => s.soundEnabled);
+  const toggleSound = useUiStore((s) => s.toggleSound);
+  const soundVolume = useUiStore((s) => s.soundVolume);
+  const setSoundVolume = useUiStore((s) => s.setSoundVolume);
+  const hapticsEnabled = useUiStore((s) => s.hapticsEnabled);
+  const setHapticsEnabled = useUiStore((s) => s.setHapticsEnabled);
+  const handSortMode = useUiStore((s) => s.handSortMode);
+  const setHandSortMode = useUiStore((s) => s.setHandSortMode);
   const aiThinking = useWasmAiTelemetryStore((s) => s.isThinking);
   const activeModel = useWasmAiTelemetryStore((s) => s.activeModel);
   const lastTelemetry = useWasmAiTelemetryStore((s) => s.lastTelemetry);
@@ -126,9 +136,25 @@ export function ArenaHud({
         )}
       </div>
 
-      {/* Top-right: Turn chip + Settings popover + Undo + Surrender */}
+      {/* Top-right: Turn chip + Sound toggle + Settings popover + Undo */}
       <div className="hs-hud hs-hud--top-right">
         <span className="hs-turn-badge">Turn {turnCount}</span>
+        <button
+          type="button"
+          data-testid="arena-sound-toggle"
+          onClick={() => {
+            unlockGameAudio();
+            const willEnable = !soundEnabled;
+            toggleSound();
+            if (willEnable) playGameSound('uiClick');
+          }}
+          className="hs-icon-btn"
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+          title={soundEnabled ? 'Sound On (click to mute)' : 'Sound Muted (click to unmute)'}
+        >
+          <span aria-hidden="true">{soundEnabled ? '🔊' : '🔇'}</span>
+        </button>
         {!isGameOver && onUndo && (
           <button
             type="button"
@@ -176,6 +202,78 @@ export function ArenaHud({
                       {opt.label}
                     </button>
                   ))}
+                </div>
+              </div>
+              <div className="hs-settings-popover__col">
+                <span className="hs-settings-popover__label">Hand Sort</span>
+                <div className="hs-seg-group" role="group" aria-label="Hand Sort">
+                  {HAND_SORT_MODES.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      data-testid={`arena-hand-sort-${opt.value}`}
+                      aria-pressed={handSortMode === opt.value}
+                      onClick={() => setHandSortMode(opt.value)}
+                      className={`hs-seg-btn${handSortMode === opt.value ? ' is-active' : ''}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="hs-settings-popover__col">
+                <div className="hs-settings-popover__row">
+                  <span className="hs-settings-popover__label">Sound FX</span>
+                  <button
+                    type="button"
+                    data-testid="arena-sound-popover-toggle"
+                    aria-pressed={soundEnabled}
+                    onClick={() => {
+                      unlockGameAudio();
+                      const willEnable = !soundEnabled;
+                      toggleSound();
+                      if (willEnable) playGameSound('uiClick');
+                    }}
+                    className={`hs-seg-btn${soundEnabled ? ' is-active' : ''}`}
+                  >
+                    {soundEnabled ? 'On' : 'Off'}
+                  </button>
+                </div>
+                {soundEnabled && (
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(soundVolume * 100)}
+                    aria-label="Sound effects volume"
+                    data-testid="arena-sound-volume"
+                    onChange={(e) => setSoundVolume(Number(e.target.value) / 100)}
+                    className="hs-volume-slider"
+                  />
+                )}
+              </div>
+              <div className="hs-settings-popover__row">
+                <span className="hs-settings-popover__label">Haptics</span>
+                <div className="hs-seg-group" role="group" aria-label="Haptics">
+                  <button
+                    type="button"
+                    data-testid="arena-haptics-on"
+                    aria-pressed={hapticsEnabled}
+                    onClick={() => setHapticsEnabled(true)}
+                    className={`hs-seg-btn${hapticsEnabled ? ' is-active' : ''}`}
+                  >
+                    On
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="arena-haptics-off"
+                    aria-pressed={!hapticsEnabled}
+                    onClick={() => setHapticsEnabled(false)}
+                    className={`hs-seg-btn${!hapticsEnabled ? ' is-active' : ''}`}
+                  >
+                    Off
+                  </button>
                 </div>
               </div>
               <div className="hs-settings-popover__row">

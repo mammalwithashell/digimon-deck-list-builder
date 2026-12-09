@@ -3,6 +3,7 @@ import { Card } from '@/components/shared/Card';
 import { KeywordBadges, getKeywordMeta } from '@/components/board/KeywordBadges';
 import type { PermanentInfo, SourceInfo } from '@/types/game';
 import { useGameStore } from '@/stores/gameStore';
+import { useSwipeToDismiss } from '@/hooks/useSwipeToDismiss';
 import { COLOR_HEX, COLOR_NAMES } from '@/utils/constants';
 import { groupModifiers } from '@/utils/modifierDisplay';
 import { CardEffectText } from '@/utils/formatCardText';
@@ -26,6 +27,14 @@ interface CardOverlayProps {
  */
 export function CardOverlay({ permanent, onClose, onInspectCard }: CardOverlayProps) {
   const hoveredCard = useGameStore((s) => s.hoveredCard);
+  const {
+    offsetY,
+    isSwiping,
+    handlers: swipeHandlers,
+  } = useSwipeToDismiss({
+    onDismiss: onClose,
+    enabled: Boolean(permanent),
+  });
 
   // Dismiss on Escape
   useEffect(() => {
@@ -71,19 +80,33 @@ export function CardOverlay({ permanent, onClose, onInspectCard }: CardOverlayPr
   };
 
   return (
-    <div className="absolute bottom-2 left-2 md:bottom-4 md:left-4 z-30 w-[min(340px,calc(100vw-16px))] max-h-[76dvh] md:max-h-[calc(100%-32px)] overflow-hidden bg-[var(--ib-graphite)] border border-[var(--ib-line)] rounded-lg shadow-2xl backdrop-blur-sm animate-overlay-open flex flex-col">
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--ib-line)] shrink-0">
-        <span className="text-sm font-semibold text-[var(--ib-bone)] truncate">
-          {permanent.topCardName ?? 'Unknown'}
-        </span>
-        <button
-          data-testid="card-overlay-close"
-          onClick={onClose}
-          className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--ib-bone-dd)] hover:text-[var(--ib-bone-d)] text-lg leading-none"
-        >
-          &times;
-        </button>
+    <div
+      data-testid="card-overlay-panel"
+      style={
+        offsetY > 0
+          ? {
+              transform: `translateY(${offsetY}px)`,
+              transition: isSwiping ? 'none' : 'transform 180ms ease',
+            }
+          : undefined
+      }
+      className="absolute bottom-2 left-2 md:bottom-4 md:left-4 z-30 w-[min(340px,calc(100vw-16px))] max-h-[76dvh] md:max-h-[calc(100%-32px)] overflow-hidden bg-[var(--ib-graphite)] border border-[var(--ib-line)] rounded-lg shadow-2xl backdrop-blur-sm animate-overlay-open flex flex-col"
+    >
+      {/* ── Swipeable Header & mobile grabber ── */}
+      <div {...swipeHandlers} className="border-b border-[var(--ib-line)] shrink-0">
+        <div className="hs-sheet-grabber" aria-hidden="true" />
+        <div className="flex items-center justify-between px-3 py-2">
+          <span className="text-sm font-semibold text-[var(--ib-bone)] truncate">
+            {permanent.topCardName ?? 'Unknown'}
+          </span>
+          <button
+            data-testid="card-overlay-close"
+            onClick={onClose}
+            className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--ib-bone-dd)] hover:text-[var(--ib-bone-d)] text-lg leading-none"
+          >
+            &times;
+          </button>
+        </div>
       </div>
 
       {/* ── Stats & Effects Summary ── */}
