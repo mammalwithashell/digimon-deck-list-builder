@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { GamePhase } from '@/types/game';
 import { TurnControlOrb } from './TurnControlOrb';
 
@@ -35,13 +36,26 @@ export function MemoryBand({
   memoryDelta,
   onAction,
 }: MemoryBandProps) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const orientedValue = Math.max(-10, Math.min(10, localPlayer === 1 ? value : -value));
   const previewValue =
     previewCost != null ? Math.max(-10, Math.min(10, orientedValue - previewCost)) : null;
 
+  // On narrow/mobile screens where the 21-bead gauge scrolls horizontally,
+  // keep the active memory bead centered automatically.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || track.scrollWidth <= track.clientWidth) return;
+    const active = track.querySelector<HTMLElement>('.hs-mem-bead.is-active');
+    if (!active) return;
+    const targetLeft =
+      active.offsetLeft - track.clientWidth / 2 + active.offsetWidth / 2;
+    track.scrollLeft = Math.max(0, targetLeft);
+  }, [orientedValue]);
+
   return (
     <div className="hs-memory-band" aria-label={`Memory ${orientedValue}`}>
-      <div className="hs-memory-track">
+      <div className="hs-memory-track" ref={trackRef}>
         {LEFT_SEGMENTS.map((seg) => {
           const isExact = orientedValue === seg;
           const isFilled = orientedValue >= seg;

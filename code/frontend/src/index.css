@@ -1,9 +1,26 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
 @import "tailwindcss";
 
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-vh100: 100dvh;
+  }
+}
+
 body {
   @apply bg-gray-900 text-gray-100 antialiased;
   font-family: "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
 
 /* Desktop-app feel (data-desktop is set by App on the desktop build): no

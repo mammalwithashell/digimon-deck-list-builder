@@ -170,6 +170,9 @@
   padding-left: 0;
   padding-right: 0;
 }
+.menu-shell[data-collapsed='true'] .menu-shell__label {
+  display: none;
+}
 
 /* Page-contributed sub-navigation (e.g. deck-library Folders/Formats). */
 .menu-shell__subnav {
@@ -401,4 +404,86 @@
 [data-motion='reduced'] .cursor-light,
 [data-motion='off'] .cursor-light {
   display: none;
+}
+
+/* ── Mobile Navigation: Docked Bottom Tab Bar (< 768px) ─────────────────── */
+@media (max-width: 767px) {
+  .menu-shell,
+  .menu-shell[data-collapsed='true'] {
+    height: var(--app-vh100, 100dvh);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .menu-shell__main {
+    order: 1;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .menu-shell__content {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .menu-shell__statusbar {
+    display: none;
+  }
+
+  .menu-shell__rail {
+    order: 2;
+    flex-direction: row !important;
+    align-items: stretch;
+    justify-content: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none !important;
+    border-top: var(--border-w, 1px) solid var(--line-1);
+    padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.28);
+    z-index: 30;
+  }
+
+  .menu-shell__railtop,
+  .menu-shell__rail-foot,
+  .menu-shell__group h5,
+  .menu-shell__subnav {
+    display: none !important;
+  }
+
+  .menu-shell__nav {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    width: 100%;
+    max-width: 560px;
+    padding: 0;
+    gap: 4px;
+  }
+
+  .menu-shell__group {
+    display: contents;
+  }
+
+  .menu-shell .ds-navrail__item,
+  .menu-shell[data-collapsed='true'] .ds-navrail__item {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 46px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .menu-shell .menu-shell__label {
+    display: block !important;
+    font-size: 10px;
+    line-height: 1.1;
+  }
+
+  .menu-shell .menu-shell__badge {
+    display: none;
+  }
 }

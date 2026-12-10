@@ -188,9 +188,7 @@ function MenuShellInner() {
                       <span className="menu-shell__glyph" aria-hidden="true">
                         {item.glyph}
                       </span>
-                      {!collapsed && (
-                        <span className="menu-shell__label">{item.label}</span>
-                      )}
+                      <span className="menu-shell__label">{item.label}</span>
                       {!collapsed && item.badge !== undefined && (
                         <span className="menu-shell__badge">
                           {String(item.badge).padStart(2, '0')}
