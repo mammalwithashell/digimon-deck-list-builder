@@ -42,12 +42,6 @@ effects:
   # select is mandatory when an eligible target exists.
   - when: [on_play, when_digivolving]
     summary: "[On Play][When Digivolving] Delete 1 opponent Digimon with DP <= this Digimon"
-    condition:
-      any_permanent:
-        of: opponent
-        zone: [battle_area]
-        kind: digimon
-        dp_lte: { formula: { source_dp: {} } }
     process:
       - select_opponent_permanent:
           optional: false

@@ -1,94 +1,136 @@
-//! BT16-020 Gaogamon — behavioral tests.
+//! Behavioral tests for BT16-020 Gaogamon (official Bandai DB bundle `data/card_bundles/BT16-020.md`).
 //!
-//! [Digivolve] Lv.3 w/[Night Claw]/[Light Fang] trait: Cost 2.
-//! [When Digivolving] Both players draw 1 card from their decks. Then, if your
-//!   opponent has 8 or more cards in their hand or this Digimon has 3 or more
-//!   digivolution cards, gain 1 memory.
+//! Digivolve: Blue Lv.3 / cost 2; OR Lv.3 w/[Night Claw]/[Light Fang] trait / cost 2.
+//! [When Digivolving] Both players draw 1 card from their decks. Then, if your opponent
+//! has 8 or more cards in their hand or this Digimon has 3 or more digivolution cards,
+//! gain 1 memory.
 //! Inherited: <Jamming>
 
-use digimon_engine::card_data::CardData;
+use digimon_engine::action::space::encode_digivolve;
+use digimon_engine::build_action_mask;
 use digimon_engine::debug_runner::{make_test_card, DebugRunner};
-use digimon_engine::enums::{CardColor, CardKind, EffectTiming, Keyword};
-use digimon_engine::selection::TriggerSource;
+use digimon_engine::enums::{CardColor, CardKind, Keyword};
+use digimon_engine::permanent::PermanentHandle;
 
 const ID: &str = "BT16-020";
 
-fn mon(id: &str, level: u8) -> CardData {
-    let mut c = make_test_card(id, id);
-    c.card_kind = CardKind::Digimon;
-    c.level = Some(level);
-    c.colors = vec![CardColor::Blue];
-    c.dp = Some(i32::from(level) * 1000);
-    c.play_cost = level as u16;
-    c
+fn try_digivolve(r: &mut DebugRunner, target: PermanentHandle) -> bool {
+    let a = encode_digivolve(0, target.index as u16);
+    if build_action_mask(&r.game, 0)[a as usize] <= 0.5 {
+        return false;
+    }
+    r.game.decode_action(a, 0);
+    true
+}
+
+fn runner(hand: &[&str], opp_hand_count: usize, memory: i16) -> DebugRunner {
+    let mut blue3 = make_test_card("BLUE3", "BlueMon");
+    blue3.level = Some(3);
+    blue3.colors = vec![CardColor::Blue];
+
+    let mut red_nc3 = make_test_card("RED_NC3", "NightMon");
+    red_nc3.level = Some(3);
+    red_nc3.colors = vec![CardColor::Red];
+    red_nc3.traits = vec!["Night Claw".into()];
+
+    let mut red_lf3 = make_test_card("RED_LF3", "LightMon");
+    red_lf3.level = Some(3);
+    red_lf3.colors = vec![CardColor::Red];
+    red_lf3.traits = vec!["Light Fang".into()];
+
+    let mut red_plain3 = make_test_card("RED3", "PlainRed");
+    red_plain3.level = Some(3);
+    red_plain3.colors = vec![CardColor::Red];
+
+    let mut egg = make_test_card("EGG", "Egg");
+    egg.level = Some(2);
+    egg.card_kind = CardKind::DigiEgg;
+    egg.colors = vec![CardColor::Blue];
+
+    let mut lv5 = make_test_card("LV5", "MachGaogamon");
+    lv5.level = Some(5);
+    lv5.colors = vec![CardColor::Blue];
+
+    let fill = make_test_card("FILL", "Fill");
+
+    let mut r = DebugRunner::builder()
+        .dsl_card(ID)
+        .unwrap()
+        .add_card(blue3)
+        .add_card(red_nc3)
+        .add_card(red_lf3)
+        .add_card(red_plain3)
+        .add_card(egg)
+        .add_card(lv5)
+        .add_card(fill)
+        .deck(0, &["FILL"; 20])
+        .deck(1, &["FILL"; 20])
+        .hand(0, hand)
+        .hand(1, &vec!["FILL"; opp_hand_count])
+        .memory(memory)
+        .start();
+    r.skip_mulligan();
+    r
 }
 
 #[test]
-fn bt16_020_when_digivolving_draws_both_and_gains_memory_with_opp_8_hand_or_3_sources() {
-    // 1. Neither condition met (opp hand < 8 after draw, < 3 sources): both draw 1, no memory.
-    let mut r1 = DebugRunner::builder()
-        .dsl_card(ID)
-        .expect("BT16-020 loads")
-        .add_card(mon("LV3", 3))
-        .add_card(make_test_card("FILLER", "Filler"))
-        .deck(0, &["FILLER"; 10])
-        .deck(1, &["FILLER"; 10])
-        .hand(1, &["FILLER"; 5])
-        .memory(3)
-        .start();
-    r1.skip_mulligan();
-    r1.set_first_player(0);
-    let g1 = r1.place_stack(0, &["LV3", ID]);
-    let p0_before = r1.hand_size(0);
-    let p1_before = r1.hand_size(1);
-    r1.game
-        .enqueue_triggered(EffectTiming::WhenDigivolving, TriggerSource::Permanent(g1));
-    r1.game.drain_effect_queue();
-    assert_eq!(r1.hand_size(0), p0_before + 1);
-    assert_eq!(r1.hand_size(1), p1_before + 1);
-    assert_eq!(r1.memory(), 3, "no bonus memory");
+fn digivolves_from_blue_or_night_claw_or_light_fang_lv3_for_cost_2() {
+    for base in ["BLUE3", "RED_NC3", "RED_LF3"] {
+        let mut r = runner(&[ID], 0, 5);
+        let h = r.place_on_field(0, base, Some(0));
+        assert!(try_digivolve(&mut r, h), "base={base} should be legal");
+        assert_eq!(r.game.players[0].battle_area[h.index as usize].top_card().card_id(&r.game.card_data), ID);
+        // Paid 2 memory, both drew 1, opponent has 1 card (<8) and stack has 1 source (<3) -> no refund.
+        assert_eq!(r.memory(), 3, "base={base}");
+    }
 
-    // 2. Opponent starts at 7 hand -> draws to 8 -> gains 1 memory.
-    let mut r2 = DebugRunner::builder()
-        .dsl_card(ID)
-        .unwrap()
-        .add_card(mon("LV3", 3))
-        .add_card(make_test_card("FILLER", "Filler"))
-        .deck(0, &["FILLER"; 10])
-        .deck(1, &["FILLER"; 10])
-        .hand(1, &["FILLER"; 7])
-        .memory(3)
-        .start();
-    r2.skip_mulligan();
-    r2.set_first_player(0);
-    let g2 = r2.place_stack(0, &["LV3", ID]);
-    r2.game
-        .enqueue_triggered(EffectTiming::WhenDigivolving, TriggerSource::Permanent(g2));
-    r2.game.drain_effect_queue();
-    assert_eq!(r2.hand_size(1), 8);
-    assert_eq!(r2.memory(), 4, "opp reached 8 hand cards -> +1 memory");
+    // Plain Red Lv.3 without Night Claw / Light Fang cannot digivolve into BT16-020.
+    let mut r = runner(&[ID], 0, 5);
+    let h = r.place_on_field(0, "RED3", Some(0));
+    assert!(!try_digivolve(&mut r, h), "plain red Lv.3 must not digivolve into BT16-020");
+}
 
-    // 3. 3 digivolution cards under Gaogamon -> gains 1 memory even with small opp hand.
-    let mut r3 = DebugRunner::builder()
-        .dsl_card(ID)
-        .unwrap()
-        .add_card(mon("LV2", 2))
-        .add_card(mon("LV3", 3))
-        .add_card(mon("HOST", 5))
-        .add_card(make_test_card("FILLER", "Filler"))
-        .deck(0, &["FILLER"; 10])
-        .deck(1, &["FILLER"; 10])
-        .memory(3)
-        .start();
-    r3.skip_mulligan();
-    r3.set_first_player(0);
-    let g3 = r3.place_stack(0, &["LV2", "LV3", "LV3", ID]);
-    r3.game
-        .enqueue_triggered(EffectTiming::WhenDigivolving, TriggerSource::Permanent(g3));
-    r3.game.drain_effect_queue();
-    assert_eq!(r3.memory(), 4, "3 digivolution cards -> +1 memory");
+#[test]
+fn when_digivolving_draws_both_then_gains_memory_if_opp_hand_reaches_8() {
+    // Opponent starts with 6 -> draws to 7 (<8), 1 digivolution source (<3) -> no memory gain.
+    // Player 0 started with [BT16-020], digivolved (-1), rule digivolution bonus (+1), effect draw (+1) = 2.
+    let mut r = runner(&[ID], 6, 5);
+    let h = r.place_on_field(0, "BLUE3", Some(0));
+    assert!(try_digivolve(&mut r, h));
+    assert_eq!(r.hand_size(0), 2);
+    assert_eq!(r.hand_size(1), 7);
+    assert_eq!(r.memory(), 3);
 
-    // Inherited <Jamming>.
-    let host = r3.place_stack(0, &[ID, "HOST"]);
-    assert!(r3.game.has_keyword(host, Keyword::Jamming));
+    // Opponent starts with 7 -> draws to 8 (>=8) BEFORE the "Then, if..." check -> gains 1 memory!
+    let mut r = runner(&[ID], 7, 5);
+    let h = r.place_on_field(0, "BLUE3", Some(0));
+    assert!(try_digivolve(&mut r, h));
+    assert_eq!(r.hand_size(0), 2);
+    assert_eq!(r.hand_size(1), 8);
+    assert_eq!(r.memory(), 4, "opponent reached 8 cards after both drew -> +1 memory");
+}
+
+#[test]
+fn when_digivolving_gains_memory_with_3_or_more_digivolution_cards() {
+    // 2 digivolution cards under BT16-020 (<3) and opp hand = 1 (<8) -> no memory gain.
+    let mut r = runner(&[ID], 0, 5);
+    let h = r.place_stack(0, &["EGG", "BLUE3"]);
+    assert!(try_digivolve(&mut r, h));
+    assert_eq!(r.memory(), 3, "only 2 digivolution cards under BT16-020");
+
+    // 3 digivolution cards under BT16-020 (>=3) and opp hand = 1 (<8) -> +1 memory!
+    let mut r = runner(&[ID], 0, 5);
+    let h = r.place_stack(0, &["EGG", "FILL", "BLUE3"]);
+    assert!(try_digivolve(&mut r, h));
+    assert_eq!(r.memory(), 4, "3 digivolution cards under BT16-020 -> +1 memory");
+}
+
+#[test]
+fn inherited_grants_jamming_only_when_under_stack() {
+    let mut r = runner(&[], 0, 5);
+    let top_only = r.place_on_field(0, ID, Some(0));
+    assert!(!r.game.has_keyword(top_only, Keyword::Jamming), "Jamming is inherited only");
+
+    let stacked = r.place_stack(0, &["BLUE3", ID, "LV5"]);
+    assert!(r.game.has_keyword(stacked, Keyword::Jamming), "host inherits Jamming from BT16-020");
 }

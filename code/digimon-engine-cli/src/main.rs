@@ -250,6 +250,10 @@ enum Command {
         /// at choiceless (`legal.len() == 1`) `PendingSelection` decisions.
         #[arg(long)]
         include_forced_selection_value: bool,
+        /// Always run full search (with root noise and policy_weight = 1.0) on
+        /// strategic binary decisions: Mulligan and genuine Breeding promote-vs-stay.
+        #[arg(long)]
+        full_search_strategic_phases: bool,
         /// Root Dirichlet noise weight for every searched decision (both
         /// seats). Omit for the search default; 0 for evaluation games.
         #[arg(long)]
@@ -402,6 +406,7 @@ fn run() -> ExitCode {
             full_search_fraction,
             cheap_sims,
             include_forced_selection_value,
+            full_search_strategic_phases,
             root_noise_epsilon,
             macro_substeps,
             macro_substep_min_prior,
@@ -435,6 +440,7 @@ fn run() -> ExitCode {
                 full_search_fraction,
                 cheap_sims,
                 include_forced_selection_value,
+                full_search_strategic_phases,
                 root_noise_epsilon,
                 macro_substeps,
                 macro_substep_min_prior,

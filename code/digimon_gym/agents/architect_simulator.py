@@ -520,6 +520,7 @@ def _run_single_game_detailed(
             "seen_in_hand": False,
             "opportunities": 0,
             "choices": 0,
+            "played_from_hand": False,
             "entered": False,
             "first_entry_turn": None,
             "memory_paid": 0,
@@ -654,9 +655,21 @@ def _run_single_game_detailed(
                     if cid in pilot_cards:
                         pilot_cards[cid]["opportunities"] += 1
                 if chosen_pair is not None:
-                    chosen_cid, _chosen_route = chosen_pair
+                    chosen_cid, chosen_route = chosen_pair
                     if chosen_cid in pilot_cards:
                         pilot_cards[chosen_cid]["choices"] += 1
+                        # Options (and any card cast/digivolved from hand) do not always emit
+                        # a Digimon/Tamer Battle Area `Play` event; record explicit hand usage
+                        # so cast Options are not misclassified as dead in hand.
+                        if chosen_route in (
+                            "play",
+                            "digivolve_battle",
+                            "digivolve_raising",
+                            "dna_digivolve",
+                        ):
+                            pilot_cards[chosen_cid]["played_from_hand"] = True
+                            if pilot_cards[chosen_cid]["first_entry_turn"] is None:
+                                pilot_cards[chosen_cid]["first_entry_turn"] = final_turn
                         if val_now is not None:
                             pending_play_card = (chosen_cid, val_now)
 
@@ -1126,12 +1139,13 @@ class DeckSimulator:
                         continue
                     ca = card_agg[cid]
                     ca["games"] += 1
+                    was_used = bool(pc["entered"] or pc.get("played_from_hand"))
                     if pc["seen_in_hand"]:
                         ca["seen"] += 1
                         ca["seen_wins"] += score
-                        if not pc["entered"]:
+                        if not was_used:
                             ca["dead"] += 1
-                    if pc["entered"]:
+                    if was_used:
                         ca["entered"] += 1
                         ca["entered_wins"] += score
                         if pc["first_entry_turn"] is not None:

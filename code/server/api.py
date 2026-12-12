@@ -32,6 +32,7 @@ from server.db.routers import users as users_router
 from server.db.routers import admin_models as admin_models_router
 from server.db.routers import admin_releases as admin_releases_router
 from server.routers import debug_games
+from server.routers import dcgo_uploads
 from server.routers import deck_tools
 from server.routers import desktop_decks
 from server.routers import desktop_models
@@ -126,6 +127,7 @@ app.include_router(health.router)
 app.include_router(simulations.router)
 app.include_router(games.router)
 app.include_router(recordings.router)
+app.include_router(dcgo_uploads.router)
 app.include_router(replays.router)
 app.include_router(lobby.router)
 app.include_router(matchmaking.router)

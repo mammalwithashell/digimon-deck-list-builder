@@ -198,3 +198,51 @@ fn bt15_037_standard_alt_path_accepts_right_color_base() {
         "a yellow level-3 base digivolves into BT15-037 via the Yellow Lv.3 alt path"
     );
 }
+
+#[test]
+fn bt15_037_effect_trashed_from_security_may_play_free() {
+    const TRASHER_YAML: &str = r#"
+card: BT15-037-TRASHER
+name: SecTrasher
+kind: digimon
+level: 4
+color: [yellow]
+cost: 0
+dp: 3000
+effects:
+  - when: on_play
+    summary: "[On Play] Trash your top security card"
+    process:
+      - trash_top_security: { of: you }
+"#;
+    let mut r = DebugRunner::builder()
+        .from_dsl_yaml(GATOMON_YAML)
+        .expect("BT15-037 YAML parses")
+        .from_dsl_yaml(TRASHER_YAML)
+        .expect("trasher fixture parses")
+        .add_card(filler("SEC"))
+        .add_card(filler("DECK"))
+        .security(0, &["SEC", "BT15-037"])
+        .deck(0, &["DECK"])
+        .deck(1, &["DECK"])
+        .memory(0)
+        .start();
+    r.skip_mulligan();
+    let h = r.place_on_field(0, "BT15-037-TRASHER", Some(0));
+    r.fire_play_event_triggers(0, h.index as usize, false, false);
+    r.game.drain_effect_queue();
+    let pending = r
+        .pending_selection()
+        .expect("on_discard_security optional play gate must install");
+    assert!(pending.is_optional);
+    let accept = pending.valid_action_ids[0];
+    r.game.decode_action(accept, 0);
+    r.game.drain_effect_queue();
+    assert!(
+        r.game.players[0]
+            .battle_area
+            .iter()
+            .any(|p| p.top_card().card_id(&r.game.card_data) == "BT15-037"),
+        "accepting BT15-037's on_discard_security must play it to the battle area"
+    );
+}

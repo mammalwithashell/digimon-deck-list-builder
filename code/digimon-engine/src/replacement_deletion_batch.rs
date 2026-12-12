@@ -443,7 +443,7 @@ mod plural_carrier_digest_compatibility {
                 timing:Some(EffectTiming::WhenWouldLeaveBattleArea),subject:ReplacementSubject::Permanent(PermanentHandle{player:0,index:0}),
                 stable_subject_card:None,cause:ReplacementCause::OpponentEffect,event_cause_override:None,
                 original_destination:Some(Zone::Trash),source_card:CardHandle(7),source_permanent:None,controller:0,
-                outcome:ReplacementOutcome::None,cancel_if_deleted:None});
+                outcome:ReplacementOutcome::None,cancel_if_deleted:None,active_effect:None});
         } else {
             let mut s=ResumeStack{frames:vec![F::OptionalReplacement(state(w))]};
             if owner==1 {s=ResumeStack{frames:vec![F::ReplacementBody{inner:Box::new(s),outer_conts:Vec::new()}]};}

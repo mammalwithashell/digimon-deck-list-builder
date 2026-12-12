@@ -23,7 +23,31 @@
     <ML>$(GamePath)\MelonLoader</ML>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- -p:PublicRecorder=true builds a strictly passive recorder DLL (no auto/agent/playback UI hooks
+         and no scene/button dump spam) suitable for distributing to players. -->
+    <PublicRecorder Condition="'$(PublicRecorder)' == ''">false</PublicRecorder>
+    <DefineConstants Condition="'$(PublicRecorder)' == 'true'">$(DefineConstants);PUBLIC_RECORDER</DefineConstants>
+    <!-- Default upload target (overridable at build time via -p:UploadUrl=... -p:UploadToken=...
+         or at runtime via UserData/DcgoRecorder/upload.json). Never commit secret tokens here. -->
+    <UploadUrl Condition="'$(UploadUrl)' == ''">https://inbetweentheatre.duckdns.org/dcgo/recordings/upload</UploadUrl>
+    <UploadToken Condition="'$(UploadToken)' == ''"></UploadToken>
+    <DefaultUploader Condition="'$(DefaultUploader)' == ''"></DefaultUploader>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DcgoUploadUrl</_Parameter1>
+      <_Parameter2>$(UploadUrl)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DcgoUploadToken</_Parameter1>
+      <_Parameter2>$(UploadToken)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DcgoDefaultUploader</_Parameter1>
+      <_Parameter2>$(DefaultUploader)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="MelonLoader">

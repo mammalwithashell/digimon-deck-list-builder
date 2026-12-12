@@ -55,6 +55,15 @@ class Settings(BaseSettings):
     spaces_secret_key: Optional[str] = Field(default=None, validation_alias=AliasChoices("SPACES_SECRET", "SPACES_SECRET_KEY"))
     spaces_cdn_base_url: Optional[str] = Field(default=None, validation_alias=AliasChoices("SPACES_CDN_URL", "SPACES_CDN_BASE_URL"))
 
+    dcgo_upload_tokens_raw: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("DCGO_UPLOAD_TOKEN", "DCGO_UPLOAD_TOKENS"),
+    )
+    dcgo_recordings_dir: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("DCGO_RECORDINGS_DIR"),
+    )
+
     sentry_dsn: Optional[str] = Field(default=None)
     log_level: str = Field(default="INFO")
 

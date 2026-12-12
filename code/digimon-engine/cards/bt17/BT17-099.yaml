@@ -1,0 +1,93 @@
+# BT17-099 Awakening of the Sun — Option, Yellow, Cost 3.
+# Printed text (data/cards.json / DCGO BT17_099.cs):
+#   [Main] You may play 1 [Marcus Damon] or [Rhythm] from your hand or trash without paying the cost. Then, place this card in the battle area.
+#   [All Turns] When one of your Tamers is deleted or returned to the hand, <Delay>.
+#     ・1 of your Digimon may digivolve into a Digimon card with [ShineGreymon] in its name in the hand without paying the cost.
+#   [Security] You may play 1 card with [Marcus Damon] or [Rhythm] in its name from your hand or trash without paying the cost. Then, place this card in the battle area.
+
+card: BT17-099
+name: "Awakening of the Sun"
+kind: option
+color: [yellow]
+cost: 3
+
+effects:
+  - text: "[Main] You may play 1 [Marcus Damon] or [Rhythm] from your hand or trash without paying the cost. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] You may play 1 [Marcus Damon] or [Rhythm] from your hand or trash free; then place this card in the battle area"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: true
+          bind_as: picked
+          filter:
+            all_of:
+              - kind: tamer
+              - any_of:
+                  - name_is: "Marcus Damon"
+                  - name_is: "Rhythm"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Marcus Damon] or [Rhythm] from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: picked }
+      - place_self_as_delay_option: {}
+
+  - text: "[All Turns] When one of your Tamers is deleted or returned to the hand, ＜Delay＞. ・1 of your Digimon may digivolve into a Digimon card with [ShineGreymon] in its name in the hand without paying the cost."
+    kind: delay
+    trigger: on_any_deletion
+    active_when:
+      all_of:
+        - all_turns: true
+        - event_target_owner: you
+        - event_target_kind: tamer
+    summary: "[All Turns] When one of your Tamers is deleted, <Delay>: 1 of your Digimon may digivolve into a [ShineGreymon]-named Digimon in hand free"
+    process:
+      - select_own_permanent:
+          optional: true
+          bind_as: base
+          filter:
+            all_of:
+              - kind: digimon
+              - has_digivolve_candidate:
+                  of: you
+                  zone: [hand]
+                  filter:
+                    all_of:
+                      - kind: digimon
+                      - name_contains: ShineGreymon
+          prompt: "Choose 1 of your Digimon to digivolve into a [ShineGreymon] Digimon from your hand"
+      - select_hand:
+          of: you
+          bind_as: evo
+          optional: true
+          filter:
+            all_of:
+              - kind: digimon
+              - name_contains: ShineGreymon
+              - can_digivolve_onto: base
+          prompt: "Choose a [ShineGreymon] Digimon in your hand to digivolve into without paying the cost"
+      - effect_initiated_digivolve:
+          target: base
+          from_hand: evo
+          cost: 0
+          ignore_requirements: false
+
+  - text: "[Security] You may play 1 card with [Marcus Damon] or [Rhythm] in its name from your hand or trash without paying the cost. Then, place this card in the battle area."
+    when: on_security
+    summary: "[Security] You may play 1 [Marcus Damon] or [Rhythm] from your hand or trash free; then place this card in the battle area"
+    process:
+      - select_union_zone:
+          of: you
+          zones: [hand, trash]
+          optional: true
+          bind_as: sec_picked
+          filter:
+            all_of:
+              - kind: tamer
+              - any_of:
+                  - name_contains: "Marcus Damon"
+                  - name_contains: "Rhythm"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Marcus Damon] or [Rhythm] from your hand or trash without paying the cost"
+      - play_union_bound_free: { binding: sec_picked }
+      - place_self_as_delay_option: {}

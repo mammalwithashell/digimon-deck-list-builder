@@ -205,3 +205,141 @@ fn option_without_a_12000_dp_target_deletes_lowest_cost_then_offers_arts() {
         assert!(r.pending_selection().is_none());
     }
 }
+
+#[test]
+fn two_gankoomon_x_cannot_loop_leave_replacements_cr_15_8_5_4() {
+    // CR 4.3 §15-8-5-4: "Each immediate-type effect can be activated once until
+    // the cause that first interrupted the immediate-type effect is resolved."
+    // With two BT27-068 on the battle area, G1's leave replacement returning G2
+    // allows G2 to activate its leave replacement and choose G1; G1's already
+    // activated leave replacement MUST NOT activate a second time while Cause 1
+    // is still unresolved. G1 returns to bottom of deck and G2 stays on field.
+    let fatal_security = digimon("FATAL-SECURITY", 7, 17000, false);
+    let mut r = start(
+        builder(CARD)
+            .add_card(fatal_security)
+            .security(1, &["FATAL-SECURITY"]),
+    );
+    let g1 = r.place_on_field(0, CARD, Some(0));
+    let g2 = r.place_on_field(0, CARD, Some(0));
+    let g1_card = r.game.players[0].battle_area[g1.index as usize]
+        .top_card()
+        .handle();
+    let g2_card = r.game.players[0].battle_area[g2.index as usize]
+        .top_card()
+        .handle();
+    assert_ne!(g1_card, g2_card);
+
+    // G1 attacks fatal security -> battle deletion (Cause 1).
+    action(&mut r, 0, encode_attack(g1.index as u16, 14));
+    // Step 1: G1's leave replacement is offered; accept and choose G2.
+    r.assert_prompt(SelectionKind::Replacement, true, 0);
+    r.accept_optional_trigger().unwrap();
+    r.assert_prompt(SelectionKind::EffectChoice, false, 0);
+    action(&mut r, 0, HAND_EFFECT_START); // "Return another Digimon"
+    r.assert_prompt(SelectionKind::OwnField, false, 0);
+    // Pick G2 (slot 1).
+    action(&mut r, 0, encode_attack(0, g2.index as u16));
+
+    // Step 2: G2 would now leave (Cause 2). G2's effect has NOT activated yet,
+    // so G2 is legally offered its leave replacement; accept and choose G1.
+    r.assert_prompt(SelectionKind::Replacement, true, 0);
+    r.accept_optional_trigger().unwrap();
+    r.assert_prompt(SelectionKind::EffectChoice, false, 0);
+    action(&mut r, 0, HAND_EFFECT_START); // "Return another Digimon"
+    r.assert_prompt(SelectionKind::OwnField, false, 0);
+    // Pick G1 (slot 0).
+    action(&mut r, 0, encode_attack(0, g1.index as u16));
+
+    // Step 3 (CR 4.3 §15-8-5-4): G1's leave replacement is ALREADY active for
+    // Cause 1, so it MUST NOT re-offer a leave replacement prompt for G1!
+    // G1 returns to bottom of deck immediately -> pays G2's cost -> G2 stays,
+    // and G2's optional `[All Turns] [OPT] When any of your Digimon leave`
+    // triggered effect is offered (engine uses SelectionKind::Replacement for
+    // optional trigger yes/no prompts).
+    let trigger_prompt = r
+        .pending_selection()
+        .expect("G2's optional OnLeaveField trigger should fire after G1 leaves");
+    assert!(
+        !trigger_prompt.prompt.contains("May accept replacement"),
+        "CR 4.3 §15-8-5-4 violation: G1 re-offered its already-active leave replacement! prompt={:?}",
+        trigger_prompt.prompt
+    );
+    assert!(
+        trigger_prompt.prompt.contains("triggered effect"),
+        "expected G2's optional OnLeaveField triggered effect prompt, got {:?}",
+        trigger_prompt.prompt
+    );
+    r.decline_prompt().unwrap();
+    assert!(r.pending_selection().is_none());
+    assert_eq!(r.game.parked_replacement_depth_for_test(), 0);
+    // G1 returned to the bottom of Player 0's deck; G2 remained on the field.
+    assert_eq!(r.battle_area_size(0), 1);
+    assert_eq!(
+        r.game.players[0].battle_area[0].top_card().handle(),
+        g2_card,
+        "G2 should remain on the battle area after returning G1"
+    );
+    assert_eq!(
+        r.game.players[0].deck[0].handle(),
+        g1_card,
+        "G1 should be on the bottom of Player 0's deck"
+    );
+    assert!(r.game.players[0].trash.is_empty());
+}
+
+#[test]
+fn gankoomon_x_leave_replacement_can_activate_again_on_later_separate_event() {
+    // After Cause 1 finishes resolving, G1's non-OPT leave replacement must
+    // still be available for a later independent leave event.
+    let fatal_security = digimon("FATAL-SECURITY", 7, 17000, false);
+    let mut r = start(
+        builder(CARD)
+            .add_card(fatal_security)
+            .security(1, &["FATAL-SECURITY", "FATAL-SECURITY"]),
+    );
+    let g1 = r.place_on_field(0, CARD, Some(0));
+    r.place_on_field(0, "TEXT-3", Some(0));
+    r.place_on_field(0, "TEXT-4", Some(0));
+
+    // Cause 1: G1 attacks fatal security, returns TEXT-3 to survive.
+    action(&mut r, 0, encode_attack(g1.index as u16, 14));
+    r.assert_prompt(SelectionKind::Replacement, true, 0);
+    r.accept_optional_trigger().unwrap();
+    r.assert_prompt(SelectionKind::EffectChoice, false, 0);
+    action(&mut r, 0, HAND_EFFECT_START);
+    r.choose_prompt_card("TEXT-3", None).unwrap();
+    // Decline G1's optional OnLeaveField trigger if offered.
+    if r.pending_selection().is_some_and(|s| s.is_optional) {
+        r.decline_prompt().unwrap();
+    }
+    assert!(r.pending_selection().is_none());
+    assert_eq!(r.game.parked_replacement_depth_for_test(), 0);
+    assert_eq!(r.battle_area_size(0), 2);
+
+    // Cause 2 (separate later deletion of G1): G1 must be offered its leave
+    // replacement again!
+    r.game.delete_permanent_with_cause(
+        digimon_engine::permanent::PermanentHandle {
+            player: 0,
+            index: 0,
+        },
+        digimon_engine::replacement::ReplacementCause::OpponentEffect,
+    );
+    r.assert_prompt(SelectionKind::Replacement, true, 0);
+    r.accept_optional_trigger().unwrap();
+    r.assert_prompt(SelectionKind::EffectChoice, false, 0);
+    action(&mut r, 0, HAND_EFFECT_START);
+    r.choose_prompt_card("TEXT-4", None).unwrap();
+    if r.pending_selection().is_some_and(|s| s.is_optional) {
+        r.decline_prompt().unwrap();
+    }
+    assert!(r.pending_selection().is_none());
+    assert_eq!(r.battle_area_size(0), 1);
+    assert_eq!(
+        r.game.players[0].battle_area[0]
+            .top_card()
+            .card_id(&r.game.card_data),
+        CARD
+    );
+}

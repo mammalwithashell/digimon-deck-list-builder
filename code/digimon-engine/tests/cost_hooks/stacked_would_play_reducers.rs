@@ -595,6 +595,8 @@ fn observer_cost_reduction_preserves_compiled_optional_flag() {
         Some(observer),
         None,
         None,
+        None,
+        None,
     );
 
     assert!(

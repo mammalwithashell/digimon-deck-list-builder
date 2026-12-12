@@ -514,6 +514,18 @@ def test_tested_means_a_declared_test_module_exists(tmp_path):
     assert tested == {CARD, "ST1-07"}
 
 
+def test_card_text_module_counts_as_own_behavioral_test(tmp_path):
+    tests = tmp_path / "cards_behavioral"
+    (tests / "card_text").mkdir(parents=True)
+    (tests / "main.rs").write_text("mod card_text;\n", encoding="utf-8")
+    (tests / "card_text" / "mod.rs").write_text("mod bt27_032;\n", encoding="utf-8")
+    (tests / "card_text" / "bt27_032.rs").write_text("// printed text test\n", encoding="utf-8")
+    modules = ca.behavioral_test_modules(tests)
+    assert modules == {"card_text/bt27_032.rs"}
+    tested = ca.discover_tested_ids(["BT27-032", "BT27-035"], modules=modules, ledgers=[])
+    assert tested == {"BT27-032"}
+
+
 def test_undeclared_test_file_does_not_count(tmp_path):
     """A file `<set>/mod.rs` does not declare is not compiled, so it is no test."""
     tests = _write_behavioral(tmp_path, [CARD], declare=False)

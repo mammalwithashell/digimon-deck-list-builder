@@ -1,0 +1,73 @@
+# EX9-047 Eyesmon — Digimon, Lv.4, Black, DP 7000, Cost 7.
+# Traits: Dark Dragon. Attribute: Virus.
+# Printed text (data/cards.json / DCGO EX9_047.cs):
+#   [Digivolve] [Eyesmon: Scatter Mode]: Cost 1
+#   Assembly -3: 4 Digimon cards with [Eyesmon: Scatter Mode] in their names
+#   <Rush> <Collision>
+#   [On Deletion] You may return 1 Digimon card with [Negamon] in its text from your trash to the hand.
+#   Inherited: [All Turns] This Digimon gets +1000 DP.
+
+card: EX9-047
+name: Eyesmon
+kind: digimon
+level: 4
+color: [black]
+cost: 7
+dp: 7000
+traits: ["Dark Dragon"]
+attribute: Virus
+
+alt_paths:
+  - kind: digivolve
+    from: { level_eq: 3, color_is: black }
+    cost: 3
+  - kind: digivolve
+    from:
+      any_color: true
+      name_contains: "Eyesmon: Scatter Mode"
+    cost: 1
+  - kind: assembly
+    cost: 3
+    materials:
+      - filter:
+          all_of:
+            - kind: digimon
+            - name_contains: "Eyesmon: Scatter Mode"
+        repeat: { min: 4, max: 4 }
+        zones: [trash]
+        stack_under: true
+
+effects:
+  - text: "＜Rush＞"
+    kind: grant_keyword
+    keyword: Rush
+    summary: "<Rush>"
+
+  - text: "＜Collision＞"
+    kind: grant_keyword
+    keyword: Collision
+    summary: "<Collision>"
+
+  - text: "[On Deletion] You may return 1 Digimon card with [Negamon] in its text from your trash to the hand."
+    when: on_deletion
+    optional: true
+    summary: "[On Deletion] You may return 1 Digimon card with [Negamon] in its text from your trash to the hand"
+    process:
+      - select_trash:
+          of: you
+          optional: true
+          bind_as: picked
+          filter:
+            all_of:
+              - kind: digimon
+              - in_text_contains: Negamon
+          prompt: "You may return 1 Digimon card with [Negamon] in its text from your trash to the hand"
+      - add_to_hand_from_trash: { of: you, card: picked }
+
+  - text: "[All Turns] This Digimon gets +1000 DP."
+    scope: inherited
+    kind: aura
+    active_when: { all_turns: true }
+    target: {}
+    dp_modifier: 1000
+    summary: "[Inherited][All Turns] +1000 DP"

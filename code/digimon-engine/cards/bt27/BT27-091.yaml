@@ -25,6 +25,8 @@ effects:
       - gain_memory: 1
   - text: "[All Turns] When any Digimon suspend, by suspending this Tamer, you may place the top card of your deck face down under this Tamer."
     when: on_suspend
+    optional: true
+    active_when: { all_turns: true }
     condition: { source_is_unsuspended: true, can_change_orientation: true }
     trigger_if: { event_target_kind: digimon }
     process:

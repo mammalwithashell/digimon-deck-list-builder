@@ -13,18 +13,11 @@ effects:
       - set_memory: 3
 
   - when: on_play
-    summary: "[On Play] This Marcus Damon may suspend"
+    optional: true
+    condition: { source_is_unsuspended: true }
+    summary: "[On Play] You may suspend this Tamer"
     process:
-      - select_own_permanent:
-          bind_as: marcus
-          optional: true
-          filter:
-            all_of:
-              - kind: tamer
-              - name_contains: "Marcus Damon"
-              - is_unsuspended: true
-          prompt: "Suspend this Marcus Damon"
-      - suspend: { target: marcus }
+      - suspend: { target: this }
 
   - text: "[Security] Play this card without paying the cost."
     when: on_security

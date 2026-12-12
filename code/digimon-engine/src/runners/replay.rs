@@ -4594,6 +4594,99 @@ fn accept_outer_gate_for_pick(game: &mut Game, payload: &crate::dcgo_recording::
         game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
         return true;
     }
+    // Optional replacement gate (`SelectionKind::Replacement`, single accept id
+    // `REPLACEMENT_ACCEPT`): DCGO registers cost-paying `WhenRemoveField`
+    // replacements (e.g. `ST24-07` ShineGreymon suspending a Tamer, `EX13-061`
+    // Gankoomon trashing a source) with `isOptional: false` + `canNoSelect: true`
+    // on the cost selection, so DCGO goes straight to the pick row without an
+    // explicit accept/decline gate. Accept the replacement gate iff probing it
+    // opens a follow-up selection for `actor` whose shape matches this pick row.
+    let is_replacement_gate = game.pending_selection.as_ref().is_some_and(|p| {
+        p.is_optional
+            && p.selecting_player == actor
+            && matches!(p.kind, crate::selection::SelectionKind::Replacement)
+            && p.valid_action_ids == [crate::action::space::REPLACEMENT_ACCEPT]
+    });
+    if is_replacement_gate {
+        let mut probe = game.clone();
+        probe.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+        let has_targets = payload.targets.as_ref().is_some_and(|t| !t.is_empty());
+        let has_cards = payload.card_ids.as_ref().is_some_and(|c| !c.is_empty());
+        let opens_matching_pick = probe.pending_selection.as_ref().is_some_and(|q| {
+            use crate::selection::SelectionKind;
+            if q.selecting_player != actor
+                || matches!(
+                    q.kind,
+                    SelectionKind::EffectChoice
+                        | SelectionKind::TriggerOrder
+                        | SelectionKind::Replacement
+                )
+            {
+                return false;
+            }
+            if has_targets && !has_cards {
+                !matches!(
+                    q.kind,
+                    SelectionKind::Hand
+                        | SelectionKind::Trash
+                        | SelectionKind::Reveal
+                        | SelectionKind::Security
+                        | SelectionKind::Source
+                )
+            } else if has_cards && !has_targets {
+                !matches!(
+                    q.kind,
+                    SelectionKind::OwnField | SelectionKind::OppField | SelectionKind::AnyField
+                )
+            } else {
+                true
+            }
+        });
+        if opens_matching_pick {
+            game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+            return true;
+        }
+        // Two-stage replacement cost menu (e.g. BT27-068 Gankoomon (X Antibody):
+        // "Return another Digimon / Return a digivolution card / Do not return"):
+        // DCGO skips both the outer Replacement gate and the branch menu when
+        // only one payment mode applies, going straight to the permanent or
+        // source pick. Accept Replacement + take the unique branch whose opened
+        // selection actually resolves this row's first pick.
+        let choice_ids: Option<Vec<u16>> = probe.pending_selection.as_ref().and_then(|q| {
+            (q.selecting_player == actor
+                && matches!(q.kind, crate::selection::SelectionKind::EffectChoice))
+            .then(|| q.valid_action_ids.clone())
+        });
+        if let Some(ids) = choice_ids {
+            let mut matching_choice: Option<u16> = None;
+            let mut match_count = 0usize;
+            for cid in ids {
+                let mut probe2 = probe.clone();
+                probe2.decode_action(cid, actor);
+                let ok = probe2.pending_selection.as_ref().is_some_and(|q| {
+                    q.selecting_player == actor
+                        && !matches!(
+                            q.kind,
+                            crate::selection::SelectionKind::EffectChoice
+                                | crate::selection::SelectionKind::TriggerOrder
+                                | crate::selection::SelectionKind::Replacement
+                        )
+                }) && super::selection_resolve::resolve_next(&probe2, payload, 0)
+                    .is_ok_and(|res| res.is_some());
+                if ok {
+                    matching_choice = Some(cid);
+                    match_count += 1;
+                }
+            }
+            if match_count == 1 {
+                if let Some(cid) = matching_choice {
+                    game.decode_action(crate::action::space::REPLACEMENT_ACCEPT, actor);
+                    game.decode_action(cid, actor);
+                    return true;
+                }
+            }
+        }
+    }
     let lone_cost_gate_id = game.pending_selection.as_ref().and_then(|p| {
         (p.selecting_player == actor && ReplayDriver::is_lone_cost_reduction_gate(game, p))
             .then(|| p.valid_action_ids.first().copied())
@@ -7815,11 +7908,15 @@ impl ReplayDriver {
             }
         }
 
-        // RYUGUMON (EX12-036)'s no-op unsuspend pick. See `ex12_036_noop_unsuspend_fold`.
-        if dcgo_folds && folds_read_row && payload.prompt == "SelectHandEffect" {
-            if let Some((next, last, note)) = self.ex12_036_noop_unsuspend_fold(game, payload) {
+        // RYUGUMON (EX12-036) and MIRAGEGAOGAMON: BURST MODE (BT27-035) no-op
+        // unsuspend pick. See `ex12_036_noop_unsuspend_fold`.
+        if dcgo_folds
+            && folds_read_row
+            && (payload.prompt == "SelectHandEffect" || payload.prompt == "SelectPermanentEffect")
+        {
+            if let Some((next, last, note, card_id)) = self.ex12_036_noop_unsuspend_fold(game, payload) {
                 let (phase_before, memory_before) = (game.current_phase.py_name().to_string(), game.memory);
-                self.note_stale_stamp(stale_stamp, payload, "EX12-036");
+                self.note_stale_stamp(stale_stamp, payload, card_id);
                 *game = next;
                 self.notes.push(note);
                 self.cursor += 2;
@@ -7836,6 +7933,61 @@ impl ReplayDriver {
                     winner_id: game.winner,
                     divergences: Vec::new(),
                 };
+            }
+        }
+
+        // IMPERIALDRAMON: PALADIN MODE (EX13-076) `[On Play][When Digivolving][When Attacking]`
+        // optional suspend skip: per Bandai Q845/Q1782 the engine offers already-suspended
+        // opponent Digimon for "You may suspend 1 of your opponent's Digimon", whereas DCGO
+        // (`EX13_076.cs:70`) filters `!permanent.IsSuspended` and skips the prompt completely
+        // when every opponent Digimon is already suspended, emitting the subsequent strip+battle
+        // `SelectPermanentEffect` directly. When all offered candidates are already suspended
+        // and declining (`PASS`) lands directly on the next prompt, auto-decline Step 1.
+        if dcgo_folds
+            && folds_read_row
+            && payload.prompt == "SelectPermanentEffect"
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && p.is_optional
+                    && matches!(p.kind, crate::selection::SelectionKind::OppField)
+                    && game.card_data_for_handle(p.source_card).map(|d| d.card_id.as_str())
+                        == Some("EX13-076")
+                    && p.prompt.to_ascii_lowercase().contains("suspend")
+                    && {
+                        let opp = 1 - actor;
+                        let mut any_cand = false;
+                        let all_suspended = p.valid_action_ids.iter().all(|&aid| {
+                            if aid == crate::action::space::PASS {
+                                return true;
+                            }
+                            if aid >= crate::action::space::ATTACK_START
+                                && aid < crate::action::space::ATTACK_END
+                            {
+                                any_cand = true;
+                                let slot = (aid - crate::action::space::ATTACK_START) as usize;
+                                return game
+                                    .player(opp)
+                                    .battle_area
+                                    .get(slot)
+                                    .is_some_and(|perm| perm.is_suspended);
+                            }
+                            false
+                        });
+                        any_cand && all_suspended
+                    }
+            })
+        {
+            let mut declined = game.clone();
+            declined.decode_action(crate::action::space::PASS, actor);
+            if declined.pending_selection.as_ref().is_some_and(|q| {
+                q.selecting_player == actor
+                    && matches!(q.kind, crate::selection::SelectionKind::OppField)
+            }) {
+                *game = declined;
+                self.notes.push(format!(
+                    "row {}: auto-declined EX13-076 optional suspend (all opponent Digimon already suspended; DCGO EX13_076.cs:70 skips it)",
+                    self.cursor
+                ));
             }
         }
 
@@ -9421,6 +9573,93 @@ impl ReplayDriver {
         } else {
             payload
         };
+
+        // DCGO Blast Digivolve in CounterTiming (`1210-g11` step 69): when the
+        // defender has multiple Counter options (e.g. an on-field `[Counter]`
+        // ability plus Blast Digivolve in hand), DCGO emits an optional
+        // `MultipleSkills` (>= 0), then `SelectPermanentEffect` (host Digimon),
+        // then `SelectHandEffect` (ACE Digimon in hand). Our engine collapses
+        // Counter Blast Digivolve into a single `encode_digivolve(hand, slot)`
+        // action on the `Hand` prompt `"Counter (blast / option / field ability)"`.
+        if dcgo_folds
+            && game.pending_selection.as_ref().is_some_and(|p| {
+                p.selecting_player == actor
+                    && matches!(p.kind, crate::selection::SelectionKind::Hand)
+                    && p.prompt == "Counter (blast / option / field ability)"
+            })
+            && ((payload.prompt == "MultipleSkills" && payload.int_value.is_some_and(|v| v >= 0))
+                || payload.prompt == "SelectPermanentEffect")
+        {
+            let cur = self.cursor as usize;
+            let (perm_row_opt, hand_row_opt, advance) = if payload.prompt == "MultipleSkills" {
+                (
+                    self.source.steps().get(cur + 1).and_then(|s| s.selection.as_ref()),
+                    self.source.steps().get(cur + 2).and_then(|s| s.selection.as_ref()),
+                    3u32,
+                )
+            } else {
+                (
+                    Some(payload),
+                    self.source.steps().get(cur + 1).and_then(|s| s.selection.as_ref()),
+                    2u32,
+                )
+            };
+            if let (Some(perm_row), Some(hand_row)) = (perm_row_opt, hand_row_opt) {
+                if perm_row.actor == actor
+                    && perm_row.prompt == "SelectPermanentEffect"
+                    && perm_row.cancel != Some(true)
+                    && hand_row.actor == actor
+                    && hand_row.prompt == "SelectHandEffect"
+                    && hand_row.cancel != Some(true)
+                {
+                    let perm_translated = if advance == 3 {
+                        remap_selection_targets(game, perm_row).unwrap_or_else(|| perm_row.clone())
+                    } else {
+                        perm_row.clone()
+                    };
+                    if let (Some(ts), Some(cids)) = (perm_translated.targets.as_ref(), hand_row.card_ids.as_ref()) {
+                        if ts.len() == 1 && ts[0].player == actor && ts[0].frame >= 0 && cids.len() == 1 {
+                            let field_slot = ts[0].frame as u16;
+                            let target_cid = cids[0].as_str();
+                            let hand = &game.player(actor).hand;
+                            let valid = &game.pending_selection.as_ref().unwrap().valid_action_ids;
+                            let blast_aid = hand
+                                .iter()
+                                .enumerate()
+                                .find_map(|(h_idx, card)| {
+                                    if card.card_id(&game.card_data) == target_cid {
+                                        let aid = crate::action::space::encode_digivolve(h_idx as u16, field_slot);
+                                        valid.contains(&aid).then_some(aid)
+                                    } else {
+                                        None
+                                    }
+                                });
+                            if let Some(aid) = blast_aid {
+                                game.decode_action(aid, actor);
+                                self.notes.push(format!(
+                                    "row {}: folded DCGO Blast Digivolve ({target_cid} onto P{actor} slot {field_slot}, {advance} rows) into Counter action {aid}",
+                                    self.cursor
+                                ));
+                                self.cursor += advance;
+                                return ReplayStepResult {
+                                    step_number: self.cursor,
+                                    player_id: actor,
+                                    action_id: aid,
+                                    phase_before,
+                                    phase_after: game.current_phase.py_name().to_string(),
+                                    memory_before,
+                                    memory_after: game.memory,
+                                    turn_number,
+                                    is_game_over: game.game_over,
+                                    winner_id: game.winner,
+                                    divergences: Vec::new(),
+                                };
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // `MultipleSkills` -1 against an optional prompt that is NOT a trigger order: DCGO listed the effect the
         // engine parks as a yes/no gate ("Use Cost reduction to reduce Option-use cost?") among several in its
@@ -14086,17 +14325,29 @@ impl ReplayDriver {
         &self,
         game: &Game,
         payload: &crate::dcgo_recording::SelectionRow,
-    ) -> Option<(Game, u16, String)> {
-        const CARD: &str = "EX12-036";
+    ) -> Option<(Game, u16, String, &'static str)> {
         let actor = payload.actor;
-        payload.card_ids.as_ref().filter(|c| c.len() == 1)?;
         let p = game.pending_selection.as_ref()?;
-        if p.selecting_player != actor
-            || !matches!(p.kind, crate::selection::SelectionKind::Hand)
-            || game.card_data_for_handle(p.source_card).map(|d| d.card_id.as_str()) != Some(CARD)
-        {
+        if p.selecting_player != actor {
             return None;
         }
+        let card: &'static str = match (
+            game.card_data_for_handle(p.source_card).map(|d| d.card_id.as_str()),
+            &p.kind,
+        ) {
+            (Some("EX12-036"), crate::selection::SelectionKind::Hand)
+                if payload.card_ids.as_ref().is_some_and(|c| c.len() == 1) =>
+            {
+                "EX12-036"
+            }
+            (Some("BT27-035"), crate::selection::SelectionKind::OppField)
+                if payload.prompt == "SelectPermanentEffect"
+                    && payload.targets.as_ref().is_some_and(|t| t.len() == 1) =>
+            {
+                "BT27-035"
+            }
+            _ => return None,
+        };
         let row = self.cursor;
         let next = self
             .source
@@ -14105,7 +14356,17 @@ impl ReplayDriver {
             .and_then(|s| s.selection.as_ref())
             .filter(|n| n.actor == actor && n.prompt == "SelectPermanentEffect" && n.card_ids.is_none())?;
         let (g, last) = resolve_row_on_clone(game, payload).ok()?;
-        if g.pending_selection.as_ref().is_some_and(|q| q.selecting_player == actor) {
+        let still_asked_unsuspend = match card {
+            "BT27-035" => g.pending_selection.as_ref().is_some_and(|q| {
+                q.selecting_player == actor
+                    && matches!(q.kind, crate::selection::SelectionKind::OwnField)
+            }),
+            _ => g
+                .pending_selection
+                .as_ref()
+                .is_some_and(|q| q.selecting_player == actor),
+        };
+        if still_asked_unsuspend {
             return None;
         }
         let remapped = remap_selection_targets(&g, next).unwrap_or_else(|| next.clone());
@@ -14125,12 +14386,13 @@ impl ReplayDriver {
             last,
             format!(
                 "row {}: P{actor}'s SelectPermanentEffect unsuspended {name} (slot {}), which is not suspended: \
-                 {CARD}'s DCGO unsuspend pick offers every own Digimon and unsuspending an unsuspended one does \
-                 nothing (EX12_036.cs:143-160, CardController.cs:6146-6152); the engine offers only suspended \
+                 {card}'s DCGO unsuspend pick offers every own Digimon and unsuspending an unsuspended one does \
+                 nothing (CardController.cs:6146-6152); the engine offers only suspended \
                  Digimon and asked nothing, the same game",
                 row + 1,
                 t.frame
             ),
+            card,
         ))
     }
 
@@ -16501,7 +16763,39 @@ impl ReplayDriver {
         // on a probe and commit ONLY if the game cleanly reaches `None` or the
         // next row's own actor.
         if let Some((sel_actor, not_multi)) = sel_info {
-            if not_multi {
+            let is_bt20_100_redundant = self
+                .source
+                .steps()
+                .get(at)
+                .and_then(|s| s.selection.as_ref())
+                .is_some_and(|sel| {
+                    sel.prompt == "SelectPermanentEffect"
+                        && sel.engine_action.is_none()
+                        && sel.cancel != Some(true)
+                        && sel.card_ids.is_none()
+                        && sel.targets.as_ref().is_some_and(|ts| ts.len() == 1 && ts[0].player == sel_actor)
+                        && at >= 1
+                        && self.source.steps().get(at - 1).and_then(|s| s.selection.as_ref()).is_some_and(|s| {
+                            s.actor == sel_actor && s.unstamped && s.prompt == "generic_bool" && s.bool_value == Some(true)
+                        })
+                        && (at >= 2
+                            && self.source.steps().get(at - 2).and_then(|s| s.selection.as_ref()).is_some_and(|s| {
+                                s.actor == sel_actor
+                                    && s.prompt == "MultipleSkills"
+                                    && s.chosen_effect_card.as_deref() == Some("BT20-100")
+                            })
+                            || game
+                                .player(sel_actor)
+                                .trash
+                                .last()
+                                .is_some_and(|c| c.card_id(&game.card_data) == "BT20-100"))
+                });
+            let cross_actor_multi = !not_multi
+                && game
+                    .pending_selection
+                    .as_ref()
+                    .is_some_and(|p| p.selecting_player != sel_actor);
+            if !is_bt20_100_redundant && (not_multi || cross_actor_multi) {
                 let mut probe = game.clone();
                 let mut drained = false;
                 for _ in 0..4 {

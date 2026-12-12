@@ -1779,6 +1779,16 @@ impl Game {
             // first, so the rule check's own triggers pend with them.
             self.release_event_window_triggers();
             pre_rules_check_clean = !self.run_state_based_rules_check();
+        } else if self.effect_drain_depth == 1
+            && self.option_body_pending
+            && self.pending_selection.is_none()
+            && !self.game_over
+        {
+            // Continuous (declarative) effects apply continuously (CR 4.3 §15-1-3)
+            // even while rule processing is deferred for the in-flight Option
+            // body (e.g. continuous effect immunity or memory-gated auras after
+            // paying the Option's use cost).
+            self.tick_declarative_effects();
         }
         let fast_empty_queue = pre_rules_check_clean
             && self.effect_queue.is_empty()

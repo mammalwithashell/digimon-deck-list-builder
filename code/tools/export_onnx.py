@@ -376,16 +376,36 @@ def export_lstm(sb3_zip_path: str, output_path: str, observation_layout=None) ->
                 f"Entity LSTM checkpoint produces logits shape {logits_shape}, expected "
                 f"(1, {ACTION_SPACE_SIZE})."
             )
+        # Trace with batch=2 and representative sparse occupancy so TorchScript never
+        # constant-folds dynamic batch indices (`arange(bsz)`) or `NonZero`/`TopK`
+        # compaction dimensions to 0 or 1.
+        trace_obs = torch.zeros(2, tensor_size, dtype=torch.float32)
+        trunk = getattr(policy, "entity_trunk", None)
+        slices = getattr(trunk, "slices", None)
+        if slices is not None:
+            trace_obs[:, slices.off_permanents] = 1.0
+            trace_obs[:, slices.off_permanents + slices.perm_source_start] = 1.0
+            trace_obs[:, slices.off_own_hand] = 1.0
+            trace_obs[:, slices.off_known_zones] = 1.0
+            trace_obs[:, slices.off_pending_choices] = 1.0
+            if slices.off_decklist is not None and slices.decklist_rows > 0:
+                trace_obs[:, slices.off_decklist] = 1.0
+            if slices.off_lingering is not None and slices.lingering_rows > 0:
+                trace_obs[:, slices.off_lingering] = 1.0
+            trace_obs[1, slices.off_own_hand + slices.hand_row_size] = 1.0
+        trace_h = torch.zeros(1, 2, hidden_size, dtype=torch.float32)
+        trace_c = torch.zeros(1, 2, hidden_size, dtype=torch.float32)
+
         # Pre-bake SharedCardEncoder (static_table + id_embedding + proj) into a single
         # lossless lookup initializer for ONNX runtime speed, then unbake so parity
         # verification checks unbaked PyTorch against the baked ONNX graph.
-        card_enc = getattr(getattr(policy, "entity_trunk", None), "card_encoder", None)
+        card_enc = getattr(trunk, "card_encoder", None)
         if card_enc is not None and hasattr(card_enc, "bake_for_export"):
             card_enc.bake_for_export()
         try:
             torch.onnx.export(
                 combined_wrapper,
-                (dummy_obs, dummy_h, dummy_c),
+                (trace_obs, trace_h, trace_c),
                 output_path,
                 input_names=["obs", "h_in", "c_in"],
                 output_names=["logits", "value", "h_out", "c_out"],
@@ -598,6 +618,19 @@ def _verify_lstm_combined(
 
     max_logit_diff = float(np.max(np.abs(pt_logits.numpy() - ort_logits)))
     max_val_diff = float(np.max(np.abs(pt_val.numpy() - ort_val)))
+    # Also verify all-zero single-item input (Mulligan / empty board edge case for
+    # dynamic compact-token ONNX export).
+    zero_obs = torch.zeros(1, tensor_size, dtype=torch.float32)
+    zero_h = torch.zeros(1, 1, hidden_size, dtype=torch.float32)
+    zero_c = torch.zeros(1, 1, hidden_size, dtype=torch.float32)
+    with torch.no_grad():
+        z_pt_logits, z_pt_val, _, _ = wrapper(zero_obs, zero_h, zero_c)
+    z_ort_logits, z_ort_val, _, _ = sess.run(
+        ["logits", "value", "h_out", "c_out"],
+        {"obs": zero_obs.numpy(), "h_in": zero_h.numpy(), "c_in": zero_c.numpy()},
+    )
+    max_logit_diff = max(max_logit_diff, float(np.max(np.abs(z_pt_logits.numpy() - z_ort_logits))))
+    max_val_diff = max(max_val_diff, float(np.max(np.abs(z_pt_val.numpy() - z_ort_val))))
     max_h_diff = float(np.max(np.abs(pt_h.numpy() - ort_h)))
     max_c_diff = float(np.max(np.abs(pt_c.numpy() - ort_c)))
     print(

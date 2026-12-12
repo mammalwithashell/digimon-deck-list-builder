@@ -13,6 +13,8 @@ effects:
       - set_memory: 3
   - text: "[All Turns] When a Digimon attacks, by suspending this Tamer, you may place the top 2 cards of your deck face down under this Tamer. After, if its your turn, by trashing 4 bottom face-down cards from under any of your Tamers, you may use 1 purple [BEATBREAK] trait Option card from your trash with the cost reduced by 3."
     when: [on_ally_attack, on_opponent_attack]
+    optional: true
+    active_when: { all_turns: true }
     condition: { source_is_unsuspended: true, can_change_orientation: true }
     process:
       - select_effect_choice:

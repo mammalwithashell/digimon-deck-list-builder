@@ -49,25 +49,81 @@ dual:
           count_lte:
             filter: { of: you, zone: [hand] }
             n: 4
-        summary: "[WD][End of Attack] If hand <=4, you may play 1 level <=4 [Evil]/[Dark Dragon]/[Evil Dragon] trait Digimon from trash free"
+        summary: "[WD][End of Attack] If hand <=4, you may play 1 level <=4 [Evil]/[Dark Dragon]/[Evil Dragon] trait Digimon from trash to the field free"
         process:
-          - select_trash:
-              of: you
-              bind_as: revived
-              optional: true
-              filter:
-                all_of:
-                  - kind: digimon
-                  - level_lte: 4
-                  - any_of:
-                      - trait_has: Evil
-                      - trait_has: "Dark Dragon"
-                      - trait_has: "Evil Dragon"
-                  - can_play_from_effect_without_cost: true
-              prompt: "You may play 1 level 4 or lower Digimon card with the [Evil], [Dark Dragon] or [Evil Dragon] trait from your trash without paying the cost"
-          - play_from_trash_free:
-              of: you
-              hand_index: revived
+          - select_effect_choice:
+              bind_as: area
+              labels:
+                - "Play to battle area"
+                - "Play to breeding area"
+                - "Don't play"
+              legal_when:
+                - count_gte:
+                    filter:
+                      of: you
+                      zone: [trash]
+                      kind: digimon
+                      level_lte: 4
+                      any_of:
+                        - trait_has: Evil
+                        - trait_has: "Dark Dragon"
+                        - trait_has: "Evil Dragon"
+                      can_play_from_effect_without_cost: true
+                    n: 1
+                - count_gte:
+                    filter:
+                      of: you
+                      zone: [trash]
+                      kind: digimon
+                      level_lte: 4
+                      any_of:
+                        - trait_has: Evil
+                        - trait_has: "Dark Dragon"
+                        - trait_has: "Evil Dragon"
+                      can_play_to_breeding_from_trash: true
+                    n: 1
+                - {}
+              prompt: "Choose the area to play a level 4 or lower [Evil]/[Dark Dragon]/[Evil Dragon] Digimon from your trash"
+          - if:
+              condition: { equals: [area, 0] }
+              then:
+                - select_trash:
+                    of: you
+                    bind_as: revived
+                    optional: false
+                    filter:
+                      all_of:
+                        - kind: digimon
+                        - level_lte: 4
+                        - any_of:
+                            - trait_has: Evil
+                            - trait_has: "Dark Dragon"
+                            - trait_has: "Evil Dragon"
+                        - can_play_from_effect_without_cost: true
+                    prompt: "Play 1 level 4 or lower Digimon card with the [Evil], [Dark Dragon] or [Evil Dragon] trait from your trash to the battle area without paying the cost"
+                - play_from_trash_free:
+                    of: you
+                    hand_index: revived
+          - if:
+              condition: { equals: [area, 1] }
+              then:
+                - select_trash:
+                    of: you
+                    bind_as: revived_breeding
+                    optional: false
+                    filter:
+                      all_of:
+                        - kind: digimon
+                        - level_lte: 4
+                        - any_of:
+                            - trait_has: Evil
+                            - trait_has: "Dark Dragon"
+                            - trait_has: "Evil Dragon"
+                        - can_play_to_breeding_from_trash: true
+                    prompt: "Play 1 level 4 or lower Digimon card with the [Evil], [Dark Dragon] or [Evil Dragon] trait from your trash to the breeding area without paying the cost"
+                - play_to_breeding_from_trash:
+                    of: you
+                    trash_index: revived_breeding
 
       - text: "[When Digivolving] [On Deletion] Trash 2 cards in your hand. Then, you may activate 1 [Main] effect on this card's Option side."
         when: [when_digivolving, on_deletion]

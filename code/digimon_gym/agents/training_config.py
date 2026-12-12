@@ -180,6 +180,8 @@ class TrainingConfig:
     kl_anchor_checkpoint: Optional[str] = None
     kl_coef: float = 0.0
     breeding_kl_mult: float = 1.0
+    mulligan_kl_mult: float = 1.0
+    binary_phase_ent_coef: float = 0.0
 
     def __post_init__(self) -> None:
         self._validate()
