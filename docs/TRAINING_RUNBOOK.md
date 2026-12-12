@@ -5,6 +5,9 @@ For architecture details, see `../AGENTS.md`.
 
 For periodic per-card usage, entry routes, legal opportunities, W&B checkpoint
 Tables, and the local/W&B dashboard, see [Card evaluation](CARD_EVALUATION.md).
+For the December 2026 `v3.5 → v3.7` KataGo training campaigns (`6L` scaling,
+Season-2 KataGo specialists, `v3.7 Gen 8` champion, and post-`v3.7` Architect
+studies), see [v3.5–v3.7 KataGo Campaigns](runbooks/v35-v37-katago-campaigns.md).
 
 > **Running training in the cloud?** See [CLOUD_TRAINING.md](CLOUD_TRAINING.md) —
 > end-to-end runbook for Hetzner/DO CPU droplets with Tailscale-based
