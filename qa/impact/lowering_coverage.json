@@ -126,17 +126,14 @@
     "predicate:all_of",
     "predicate:all_turns",
     "predicate:any_of",
-    "predicate:any_permanent",
     "predicate:can_attack",
     "predicate:color_is",
     "predicate:dp_lte",
     "predicate:kind",
     "predicate:level_eq",
     "predicate:name_contains",
-    "predicate:owner",
     "predicate:source_name_contains",
     "predicate:trait_has",
-    "predicate:zone",
     "timing:end_of_your_turn",
     "timing:on_play",
     "timing:when_attacking",
@@ -3323,7 +3320,7 @@
    "untested_constructs": []
   },
   "BT10-042": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 5,
    "constructs": [
     "verb:add_modifier",
@@ -3338,14 +3335,12 @@
    ],
    "effect_clause_count": 4,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
     "modifier:CannotBeAttackedBySecurityAttackChanged"
    ],
-   "untested_constructs": [
-    "predicate:has_security_attack_change"
-   ]
+   "untested_constructs": []
   },
   "BT10-048": {
    "behaviourally_covered": true,
@@ -3490,7 +3485,7 @@
    "untested_constructs": []
   },
   "BT10-066": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 5,
    "constructs": [
     "verb:de_digivolve",
@@ -3520,16 +3515,14 @@
    ],
    "effect_clause_count": 2,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [
     "clause:replacement",
     "predicate:replacement_subject_is_mine",
     "trigger:when_would_be_deleted"
    ],
-   "untested_constructs": [
-    "predicate:digixros_count_gte"
-   ]
+   "untested_constructs": []
   },
   "BT10-069": {
    "behaviourally_covered": true,
@@ -3691,7 +3684,7 @@
    "untested_constructs": []
   },
   "BT10-087": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:add_to_hand_from_reveal",
@@ -3714,15 +3707,13 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "BT10-088": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:allow_digixros_material_zone",
@@ -3738,12 +3729,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "BT10-092": {
    "behaviourally_covered": true,
@@ -3833,7 +3822,7 @@
    "untested_constructs": []
   },
   "BT10-111": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 6,
    "constructs": [
     "verb:add_to_hand_from_trash",
@@ -3852,12 +3841,10 @@
    ],
    "effect_clause_count": 4,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "BT10-112": {
    "behaviourally_covered": true,
@@ -4611,7 +4598,7 @@
    "untested_constructs": []
   },
   "BT11-083": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 5,
    "constructs": [
     "verb:add_to_hand_from_trash",
@@ -4642,12 +4629,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "BT11-089": {
    "behaviourally_covered": true,
@@ -4718,7 +4703,7 @@
    "untested_constructs": []
   },
   "BT11-094": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:activation_cost",
@@ -4747,15 +4732,13 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "BT11-095": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:allow_digixros_material_zone",
@@ -4776,12 +4759,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "BT11-105": {
    "behaviourally_covered": true,
@@ -5626,7 +5607,7 @@
    "untested_constructs": []
   },
   "BT12-095": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:activation_cost",
@@ -5653,12 +5634,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "BT12-107": {
    "behaviourally_covered": true,
@@ -5706,8 +5685,7 @@
    "parsed_only_constructs": [],
    "protection_constructs": [],
    "untested_constructs": [
-    "verb:return_self_from_trash_to_deck",
-    "predicate:event_card_name_is"
+    "verb:return_self_from_trash_to_deck"
    ]
   },
   "BT12-112": {
@@ -6688,19 +6666,17 @@
     "verb:if",
     "verb:play_from_security",
     "verb:select_opponent_permanent",
-    "verb:select_own_permanent",
     "verb:set_memory",
     "verb:suspend",
-    "predicate:all_of",
     "predicate:all_turns",
     "predicate:any_of",
     "predicate:any_permanent",
     "predicate:event_permanent_is_source",
-    "predicate:is_unsuspended",
     "predicate:kind",
     "predicate:memory_lte",
     "predicate:name_contains",
     "predicate:owner",
+    "predicate:source_is_unsuspended",
     "predicate:zone",
     "timing:on_play",
     "timing:on_security",
@@ -7461,18 +7437,49 @@
    ],
    "untested_constructs": []
   },
+  "BT15-034": {
+   "behaviourally_covered": true,
+   "clause_count": 2,
+   "constructs": [
+    "verb:add_dp_modifier",
+    "verb:if",
+    "verb:may_add_top_security_to_hand",
+    "verb:place_on_security",
+    "verb:select_effect_choice",
+    "verb:select_hand",
+    "verb:select_opponent_permanent",
+    "predicate:all_of",
+    "predicate:all_turns",
+    "predicate:binding_present",
+    "predicate:color_is",
+    "predicate:equals",
+    "predicate:kind",
+    "predicate:security_count_gte",
+    "predicate:trait_has",
+    "timing:on_own_security_removed",
+    "timing:start_of_your_main_phase"
+   ],
+   "effect_clause_count": 2,
+   "has_card_test": true,
+   "lowering_covered": true,
+   "parsed_only_constructs": [],
+   "protection_constructs": [],
+   "untested_constructs": []
+  },
   "BT15-037": {
    "behaviourally_covered": true,
-   "clause_count": 4,
+   "clause_count": 5,
    "constructs": [
     "verb:gain_memory",
+    "verb:play_from_trash_free",
     "predicate:all_turns",
     "predicate:color_is",
     "predicate:level_eq",
+    "timing:on_discard_security",
     "timing:on_own_security_removed",
     "keyword:Barrier"
    ],
-   "effect_clause_count": 3,
+   "effect_clause_count": 4,
    "has_card_test": true,
    "lowering_covered": true,
    "parsed_only_constructs": [],
@@ -7726,8 +7733,7 @@
    "protection_constructs": [],
    "untested_constructs": [
     "verb:return_self_from_trash_to_deck",
-    "predicate:effect_trashed_any_hand_card",
-    "predicate:event_card_name_is"
+    "predicate:effect_trashed_any_hand_card"
    ]
   },
   "BT15-101": {
@@ -7831,7 +7837,7 @@
    "untested_constructs": []
   },
   "BT16-005": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 1,
    "constructs": [
     "verb:gain_memory",
@@ -7844,12 +7850,10 @@
    ],
    "effect_clause_count": 1,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_target_has_keyword"
-   ]
+   "untested_constructs": []
   },
   "BT16-006": {
    "behaviourally_covered": true,
@@ -9873,6 +9877,39 @@
    ],
    "untested_constructs": []
   },
+  "BT17-099": {
+   "behaviourally_covered": true,
+   "clause_count": 3,
+   "constructs": [
+    "verb:effect_initiated_digivolve",
+    "verb:place_self_as_delay_option",
+    "verb:play_union_bound_free",
+    "verb:select_hand",
+    "verb:select_own_permanent",
+    "verb:select_union_zone",
+    "predicate:all_of",
+    "predicate:all_turns",
+    "predicate:any_of",
+    "predicate:can_digivolve_onto",
+    "predicate:can_play_from_effect_without_cost",
+    "predicate:event_target_kind",
+    "predicate:event_target_owner",
+    "predicate:has_digivolve_candidate",
+    "predicate:kind",
+    "predicate:name_contains",
+    "predicate:name_is",
+    "predicate:owner",
+    "predicate:zone",
+    "timing:main_from_hand",
+    "timing:on_security"
+   ],
+   "effect_clause_count": 3,
+   "has_card_test": true,
+   "lowering_covered": true,
+   "parsed_only_constructs": [],
+   "protection_constructs": [],
+   "untested_constructs": []
+  },
   "BT17-102": {
    "behaviourally_covered": true,
    "clause_count": 5,
@@ -11109,7 +11146,7 @@
     "verb:effect_initiated_digivolve",
     "verb:if",
     "verb:place_cards_as_bottom_sources",
-    "verb:play_cards_free",
+    "verb:play_union_bound_free",
     "verb:select_own_permanent",
     "verb:select_union_zone",
     "verb:select_zone_cards",
@@ -12581,7 +12618,7 @@
    "untested_constructs": []
   },
   "BT19-079": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:allow_digixros_material_zone",
@@ -12598,12 +12635,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "BT19-080": {
    "behaviourally_covered": true,
@@ -12635,7 +12670,7 @@
    "untested_constructs": []
   },
   "BT19-081": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:allow_digixros_material_zone",
@@ -12663,12 +12698,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "BT19-082": {
    "behaviourally_covered": true,
@@ -21472,7 +21505,7 @@
    "untested_constructs": []
   },
   "BT22-096": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:effect_initiated_digivolve",
@@ -21501,12 +21534,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "BT22-098": {
    "behaviourally_covered": true,
@@ -23083,7 +23114,7 @@
    "untested_constructs": []
   },
   "BT23-098": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:effect_initiated_digivolve",
@@ -23108,12 +23139,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "BT23-099": {
    "behaviourally_covered": true,
@@ -34878,6 +34907,7 @@
     "verb:select_effect_choice",
     "verb:select_hand",
     "verb:suspend",
+    "predicate:all_turns",
     "predicate:can_change_orientation",
     "predicate:count_gte",
     "predicate:equals",
@@ -35088,6 +35118,7 @@
     "verb:suspend",
     "verb:trash_bottom_face_down_sources_under_tamers",
     "verb:use_option_from_trash",
+    "predicate:all_turns",
     "predicate:can_change_orientation",
     "predicate:color_is",
     "predicate:equals",
@@ -35299,7 +35330,8 @@
     "verb:select_hand",
     "verb:select_own_permanent",
     "verb:select_own_sources",
-    "verb:use_option_from_sources",
+    "verb:select_union_zone",
+    "verb:use_option_bound",
     "predicate:affordable_with_cost",
     "predicate:binding_present",
     "predicate:can_digivolve_onto_with_cost",
@@ -39689,8 +39721,39 @@
    ],
    "untested_constructs": []
   },
+  "BT5-088": {
+   "behaviourally_covered": true,
+   "clause_count": 3,
+   "constructs": [
+    "verb:activation_cost",
+    "verb:gain_memory",
+    "verb:play_from_security",
+    "verb:select_opponent_permanent",
+    "verb:trash_bottom_sources",
+    "predicate:all_of",
+    "predicate:any_permanent",
+    "predicate:event_target_color_any_of",
+    "predicate:event_target_kind",
+    "predicate:kind",
+    "predicate:not",
+    "predicate:owner",
+    "predicate:source_count",
+    "predicate:source_is_unsuspended",
+    "predicate:your_turn",
+    "predicate:zone",
+    "timing:on_ally_attack",
+    "timing:on_security",
+    "timing:start_of_your_turn"
+   ],
+   "effect_clause_count": 3,
+   "has_card_test": true,
+   "lowering_covered": true,
+   "parsed_only_constructs": [],
+   "protection_constructs": [],
+   "untested_constructs": []
+  },
   "BT5-090": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:activation_cost",
@@ -39712,12 +39775,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "BT5-092": {
    "behaviourally_covered": true,
@@ -43698,7 +43759,7 @@
    "untested_constructs": []
   },
   "EX10-064": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:allow_digixros_material_zone",
@@ -43727,12 +43788,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "EX10-068": {
    "behaviourally_covered": false,
@@ -45879,7 +45938,7 @@
    "untested_constructs": []
   },
   "EX11-072": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:effect_initiated_digivolve",
@@ -45909,12 +45968,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "EX11-074": {
    "behaviourally_covered": true,
@@ -51175,8 +51232,27 @@
    "protection_constructs": [],
    "untested_constructs": []
   },
+  "EX2-047": {
+   "behaviourally_covered": true,
+   "clause_count": 1,
+   "constructs": [
+    "verb:add_to_hand_from_reveal",
+    "verb:place_remainder_on_deck",
+    "verb:reveal_top_deck",
+    "verb:select_reveal_buckets",
+    "predicate:name_is",
+    "predicate:trait_has",
+    "timing:on_play"
+   ],
+   "effect_clause_count": 1,
+   "has_card_test": true,
+   "lowering_covered": true,
+   "parsed_only_constructs": [],
+   "protection_constructs": [],
+   "untested_constructs": []
+  },
   "EX2-055": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:if",
@@ -51192,9 +51268,7 @@
    "effect_clause_count": 3,
    "has_card_test": false,
    "lowering_covered": true,
-   "parsed_only_constructs": [
-    "verb:pay_source_prefix"
-   ],
+   "parsed_only_constructs": [],
    "protection_constructs": [],
    "untested_constructs": []
   },
@@ -52033,7 +52107,7 @@
    "untested_constructs": []
   },
   "EX4-016": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 5,
    "constructs": [
     "verb:add_to_hand_from_reveal",
@@ -52054,12 +52128,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "EX4-018": {
    "behaviourally_covered": true,
@@ -52333,7 +52405,7 @@
    "untested_constructs": []
   },
   "EX4-062": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:allow_digixros_material_zone",
@@ -52355,12 +52427,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:has_alt_path"
-   ]
+   "untested_constructs": []
   },
   "EX4-065": {
    "behaviourally_covered": false,
@@ -54833,7 +54903,7 @@
    "untested_constructs": []
   },
   "EX7-067": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 2,
    "constructs": [
     "verb:add_modifier",
@@ -54854,12 +54924,10 @@
    ],
    "effect_clause_count": 2,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:effect_trashed_any_source"
-   ]
+   "untested_constructs": []
   },
   "EX7-068": {
    "behaviourally_covered": true,
@@ -56710,6 +56778,30 @@
    "protection_constructs": [],
    "untested_constructs": []
   },
+  "EX9-047": {
+   "behaviourally_covered": true,
+   "clause_count": 7,
+   "constructs": [
+    "verb:add_to_hand_from_trash",
+    "verb:select_trash",
+    "predicate:all_of",
+    "predicate:all_turns",
+    "predicate:color_is",
+    "predicate:in_text_contains",
+    "predicate:kind",
+    "predicate:level_eq",
+    "predicate:name_contains",
+    "timing:on_deletion",
+    "keyword:Collision",
+    "keyword:Rush"
+   ],
+   "effect_clause_count": 4,
+   "has_card_test": true,
+   "lowering_covered": true,
+   "parsed_only_constructs": [],
+   "protection_constructs": [],
+   "untested_constructs": []
+  },
   "EX9-058": {
    "behaviourally_covered": true,
    "clause_count": 4,
@@ -58274,6 +58366,7 @@
     "verb:delete_permanent",
     "verb:if",
     "verb:play_from_trash_free",
+    "verb:play_to_breeding_from_trash",
     "verb:select_effect_choice",
     "verb:select_hand",
     "verb:select_opponent_permanent",
@@ -58283,6 +58376,7 @@
     "predicate:all_of",
     "predicate:any_of",
     "predicate:can_play_from_effect_without_cost",
+    "predicate:can_play_to_breeding_from_trash",
     "predicate:color_is",
     "predicate:count_lte",
     "predicate:equals",
@@ -58541,7 +58635,7 @@
    "untested_constructs": []
   },
   "P-092": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 5,
    "constructs": [
     "verb:effect_initiated_digivolve",
@@ -58557,12 +58651,10 @@
    ],
    "effect_clause_count": 2,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "P-094": {
    "behaviourally_covered": true,
@@ -60682,7 +60774,7 @@
    "untested_constructs": []
   },
   "P-227": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:add_to_hand_from_reveal",
@@ -60709,12 +60801,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "P-228": {
    "behaviourally_covered": true,
@@ -60779,7 +60869,7 @@
    "untested_constructs": []
   },
   "P-230": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:add_to_hand_from_reveal",
@@ -60805,15 +60895,13 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "P-232": {
-   "behaviourally_covered": false,
+   "behaviourally_covered": true,
    "clause_count": 3,
    "constructs": [
     "verb:add_to_hand_from_reveal",
@@ -60839,12 +60927,10 @@
    ],
    "effect_clause_count": 3,
    "has_card_test": true,
-   "lowering_covered": false,
+   "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
-   "untested_constructs": [
-    "predicate:event_card_name_is"
-   ]
+   "untested_constructs": []
   },
   "P-235": {
    "behaviourally_covered": true,
@@ -61224,6 +61310,56 @@
    "lowering_covered": true,
    "parsed_only_constructs": [],
    "protection_constructs": [],
+   "untested_constructs": []
+  },
+  "P-255": {
+   "behaviourally_covered": true,
+   "clause_count": 3,
+   "constructs": [
+    "verb:add_modifier",
+    "verb:add_this_option_to_hand",
+    "verb:add_to_hand_from_trash",
+    "verb:delete_permanent",
+    "verb:if",
+    "verb:place_self_as_delay_option",
+    "verb:play_from_hand_free",
+    "verb:play_union_bound_free",
+    "verb:select_effect_choice",
+    "verb:select_hand",
+    "verb:select_opponent_permanent",
+    "verb:select_trash",
+    "verb:select_union_zone",
+    "predicate:all_of",
+    "predicate:any_of",
+    "predicate:any_permanent",
+    "predicate:binding_present",
+    "predicate:can_play_from_effect_without_cost",
+    "predicate:count_gte",
+    "predicate:equals",
+    "predicate:in_text_contains",
+    "predicate:kind",
+    "predicate:name_is",
+    "predicate:none_of",
+    "predicate:opponents_turn",
+    "predicate:owner",
+    "predicate:play_cost_lte",
+    "predicate:replacement_cause",
+    "predicate:replacement_subject_is_mine",
+    "predicate:trait_has",
+    "predicate:zone",
+    "timing:main_from_hand",
+    "timing:on_security"
+   ],
+   "effect_clause_count": 3,
+   "has_card_test": true,
+   "lowering_covered": true,
+   "parsed_only_constructs": [],
+   "protection_constructs": [
+    "clause:replacement",
+    "predicate:replacement_cause",
+    "predicate:replacement_subject_is_mine",
+    "trigger:when_would_leave_battle_area"
+   ],
    "untested_constructs": []
   },
   "RB1-001": {
@@ -67873,6 +68009,9 @@
    "name": "Blocker",
    "parsed_only": false,
    "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "keyword"
+    ],
     "dsl::constructs/meta_battle_result.rs::battle_opponent_and_source_identity_survive_field_compaction": [
      "yaml_key"
     ],
@@ -68002,6 +68141,7 @@
    "tested": true,
    "tested_behaviourally": true,
    "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
     "dsl::constructs/meta_battle_result.rs::battle_opponent_and_source_identity_survive_field_compaction",
     "dsl::constructs/meta_battle_result.rs::blocking_carrier_wins_on_opponents_turn_with_two_real_block_choices",
     "dsl::constructs/meta_battle_result.rs::carrier_battle_win_draws_only_for_its_owner_and_only_once_each_turn",
@@ -70020,6 +70160,15 @@
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction": [
+     "yaml_key"
+    ],
     "dsl::constructs/digivolve_onto_replacement_subject.rs::choose_offers_only_cards_that_can_digivolve_onto_the_subject": [
      "yaml_key"
     ],
@@ -70956,6 +71105,9 @@
     "dsl::constructs/cost_target_event.rs::ordinary_digivolve_never_addition_event",
     "dsl::constructs/cost_target_event.rs::source_added_observer_nonhost_once_and_after_body",
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction",
     "dsl::constructs/digivolve_onto_replacement_subject.rs::choose_offers_only_cards_that_can_digivolve_onto_the_subject",
     "dsl::constructs/digivolve_onto_replacement_subject.rs::no_choice_and_the_deletion_stands_when_no_card_can_digivolve_onto_it",
     "dsl::constructs/digivolve_onto_replacement_subject.rs::without_the_leaf_the_unroutable_card_is_offered",
@@ -71308,6 +71460,12 @@
     "dsl::alysion_primitives.rs::non_numeric_source_dp_deletion_cap_is_not_boosted_by_change_dp_delete_max": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only": [
+     "yaml_key"
+    ],
     "dsl::constructs/digivolve_onto_replacement_subject.rs::choose_offers_only_cards_that_can_digivolve_onto_the_subject": [
      "yaml_key"
     ],
@@ -71519,6 +71677,8 @@
     "dsl::alysion_primitives.rs::event_target_materials_count_lte_gates_deletion_observer",
     "dsl::alysion_primitives.rs::is_event_host_predicate_matches_opponent_digimon_on_source_trash",
     "dsl::alysion_primitives.rs::non_numeric_source_dp_deletion_cap_is_not_boosted_by_change_dp_delete_max",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only",
     "dsl::constructs/digivolve_onto_replacement_subject.rs::choose_offers_only_cards_that_can_digivolve_onto_the_subject",
     "dsl::constructs/digivolve_onto_replacement_subject.rs::no_choice_and_the_deletion_stands_when_no_card_can_digivolve_onto_it",
     "dsl::constructs/digivolve_onto_replacement_subject.rs::without_the_leaf_the_unroutable_card_is_offered",
@@ -75113,14 +75273,17 @@
   "predicate:digixros_count_gte": {
    "kind": "predicate",
    "name": "digixros_count_gte",
-   "near_miss_files": [
-    "src/dsl_cards/predicate.rs"
-   ],
    "parsed_only": false,
-   "signals": {},
-   "tested": false,
-   "tested_behaviourally": false,
-   "tests": []
+   "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials": [
+     "yaml_key"
+    ]
+   },
+   "tested": true,
+   "tested_behaviourally": true,
+   "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials"
+   ]
   },
   "predicate:distinct_colors_gte": {
    "kind": "predicate",
@@ -75940,14 +76103,17 @@
   "predicate:effect_trashed_any_source": {
    "kind": "predicate",
    "name": "effect_trashed_any_source",
-   "near_miss_files": [
-    "src/dsl_cards/predicate.rs"
-   ],
    "parsed_only": false,
-   "signals": {},
-   "tested": false,
-   "tested_behaviourally": false,
-   "tests": []
+   "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ]
+   },
+   "tested": true,
+   "tested_behaviourally": true,
+   "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless"
+   ]
   },
   "predicate:equals": {
    "kind": "predicate",
@@ -76337,14 +76503,17 @@
   "predicate:event_card_name_is": {
    "kind": "predicate",
    "name": "event_card_name_is",
-   "near_miss_files": [
-    "src/dsl_cards/predicate.rs"
-   ],
    "parsed_only": false,
-   "signals": {},
-   "tested": false,
-   "tested_behaviourally": false,
-   "tests": []
+   "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name": [
+     "yaml_key"
+    ]
+   },
+   "tested": true,
+   "tested_behaviourally": true,
+   "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name"
+   ]
   },
   "predicate:event_card_text_contains": {
    "kind": "predicate",
@@ -76777,6 +76946,9 @@
    "name": "event_permanent_is_source",
    "parsed_only": false,
    "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "yaml_key"
+    ],
     "dsl::early_sets_lowering.rs::in_phase_gates_on_unsuspend_to_main_vs_unsuspend_phase": [
      "yaml_key"
     ],
@@ -76835,6 +77007,7 @@
    "tested": true,
    "tested_behaviourally": true,
    "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
     "dsl::early_sets_lowering.rs::in_phase_gates_on_unsuspend_to_main_vs_unsuspend_phase",
     "dsl::early_sets_lowering.rs::on_block_timing_fires_when_attacker_is_blocked",
     "dsl::phase3d_event_context.rs::event_permanent_is_source_matches_suspended_subject_to_observer_source",
@@ -77055,14 +77228,17 @@
   "predicate:event_target_has_keyword": {
    "kind": "predicate",
    "name": "event_target_has_keyword",
-   "near_miss_files": [
-    "src/dsl_cards/predicate.rs"
-   ],
    "parsed_only": false,
-   "signals": {},
-   "tested": false,
-   "tested_behaviourally": false,
-   "tests": []
+   "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "yaml_key"
+    ]
+   },
+   "tested": true,
+   "tested_behaviourally": true,
+   "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon"
+   ]
   },
   "predicate:event_target_has_same_level_source": {
    "kind": "predicate",
@@ -77151,6 +77327,9 @@
    "parsed_only": false,
    "signals": {
     "dsl::alysion_primitives.rs::event_target_materials_count_lte_gates_deletion_observer": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
      "yaml_key"
     ],
     "dsl::constructs/training_gate_constructs.rs::event_target_has_inherited_filters_played_tamers_by_inherited_text": [
@@ -77296,6 +77475,7 @@
    "tested_behaviourally": true,
    "tests": [
     "dsl::alysion_primitives.rs::event_target_materials_count_lte_gates_deletion_observer",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
     "dsl::constructs/training_gate_constructs.rs::event_target_has_inherited_filters_played_tamers_by_inherited_text",
     "dsl::constructs/zone_moves.rs::budget_recomputes_legal_choices_and_pass_leaves_binding_unbound",
     "dsl::constructs/zone_moves.rs::count_below_minimum_and_optional_zero_do_not_move_cards",
@@ -77480,6 +77660,9 @@
      "yaml_key"
     ],
     "dsl::constructs/cost_target_event.rs::event_target_names_and_deleted_snapshot": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name": [
      "yaml_key"
     ],
     "dsl::constructs/play_digivolve_link.rs::app_fuse_callback_publishes_receipt_without_typed_tail": [
@@ -77823,6 +78006,7 @@
     "dsl::activation_cost.rs::pre_cost_prompt_appears_when_event_condition_is_true",
     "dsl::alysion_primitives.rs::event_target_materials_count_lte_gates_deletion_observer",
     "dsl::constructs/cost_target_event.rs::event_target_names_and_deleted_snapshot",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name",
     "dsl::constructs/play_digivolve_link.rs::app_fuse_callback_publishes_receipt_without_typed_tail",
     "dsl::constructs/play_digivolve_link.rs::app_fuse_decline_at_card_pick_does_nothing",
     "dsl::constructs/play_digivolve_link.rs::app_fuse_decline_at_permanent_pick_does_nothing",
@@ -78291,15 +78475,17 @@
   "predicate:has_alt_path": {
    "kind": "predicate",
    "name": "has_alt_path",
-   "near_miss_files": [
-    "src/dsl_cards/formula_eval.rs",
-    "src/dsl_cards/predicate.rs"
-   ],
    "parsed_only": false,
-   "signals": {},
-   "tested": false,
-   "tested_behaviourally": false,
-   "tests": []
+   "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction": [
+     "yaml_key"
+    ]
+   },
+   "tested": true,
+   "tested_behaviourally": true,
+   "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction"
+   ]
   },
   "predicate:has_digivolve_candidate": {
    "kind": "predicate",
@@ -78534,14 +78720,17 @@
   "predicate:has_security_attack_change": {
    "kind": "predicate",
    "name": "has_security_attack_change",
-   "near_miss_files": [
-    "src/dsl_cards/predicate.rs"
-   ],
    "parsed_only": false,
-   "signals": {},
-   "tested": false,
-   "tested_behaviourally": false,
-   "tests": []
+   "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only": [
+     "yaml_key"
+    ]
+   },
+   "tested": true,
+   "tested_behaviourally": true,
+   "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only"
+   ]
   },
   "predicate:host_kind_is": {
    "kind": "predicate",
@@ -79153,6 +79342,15 @@
      "yaml_key"
     ],
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only": [
      "yaml_key"
     ],
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::declined_partner_leaves_no_result_to_choose": [
@@ -81101,6 +81299,9 @@
     "dsl::constructs/cost_target_event.rs::opponent_deletion_completed_declined_and_evade",
     "dsl::constructs/cost_target_event.rs::source_added_observer_nonhost_once_and_after_body",
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer",
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::declined_partner_leaves_no_result_to_choose",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::fixed_pair_commit_digivolves_the_two_bound_materials",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::fixed_pair_cost_mirrors_a_free_dna_step",
@@ -81783,6 +81984,9 @@
      "yaml_key"
     ],
     "dsl::constructs/cost_target_event.rs::tail_on_ally_played_own_opponent_and_adjacent_digivolve": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction": [
      "yaml_key"
     ],
     "dsl::constructs/hand_target_digivolve_reduction.rs::hand_target_digivolve_reduction_base_predicate_is_false_outside_cost_context": [
@@ -82622,6 +82826,7 @@
     "dsl::constructs/cost_target_event.rs::source_cost_target_carrier_and_inheritance",
     "dsl::constructs/cost_target_event.rs::tail_event_target_is_source_live_self_other_and_adjacent_timing",
     "dsl::constructs/cost_target_event.rs::tail_on_ally_played_own_opponent_and_adjacent_digivolve",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_alt_path_digixros_gates_cost_reduction",
     "dsl::constructs/hand_target_digivolve_reduction.rs::hand_target_digivolve_reduction_base_predicate_is_false_outside_cost_context",
     "dsl::constructs/hand_target_digivolve_reduction.rs::hand_target_digivolve_reduction_can_read_breeding_base_without_field_observer",
     "dsl::constructs/hand_target_digivolve_reduction.rs::hand_target_digivolve_reduction_clamps_payment_at_zero",
@@ -84076,6 +84281,12 @@
     "dsl::constructs/chronomon_result_protection.rs::stack_trash_selected_source_has_two_choices_and_rejects_the_actual_move": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::pay_source_prefix_trashes_bottom_sources_to_set_play_cost_zero": [
+     "yaml_key"
+    ],
     "dsl::constructs/face_up_security_named.rs::no_face_up_security_named_compiles_from_yaml_in_use_requirement_and_condition": [
      "yaml_key"
     ],
@@ -84323,6 +84534,8 @@
     "dsl::constructs/chronomon_result_protection.rs::stack_trash_does_not_block_source_returns_or_whole_stack_return",
     "dsl::constructs/chronomon_result_protection.rs::stack_trash_expires_after_opponents_turn_for_both_controllers",
     "dsl::constructs/chronomon_result_protection.rs::stack_trash_selected_source_has_two_choices_and_rejects_the_actual_move",
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials",
+    "dsl::constructs/dec2026_replay_constructs.rs::pay_source_prefix_trashes_bottom_sources_to_set_play_cost_zero",
     "dsl::constructs/face_up_security_named.rs::no_face_up_security_named_compiles_from_yaml_in_use_requirement_and_condition",
     "dsl::constructs/meta_effect_affordability.rs::an_unpayable_reducer_cannot_make_a_candidate_legal",
     "dsl::constructs/meta_effect_affordability.rs::both_payable_routes_remain_visible_after_candidate_selection",
@@ -85305,6 +85518,9 @@
     "dsl::constructs/chronomon_result_protection.rs::replacement_is_canceled_only_after_successful_hand_or_trash_digivolution": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only": [
+     "yaml_key"
+    ],
     "dsl::constructs/evolution_candidate_cost.rs::cost_aware_host_rejects_unpayable_result_and_keeps_route_only_compatibility": [
      "yaml_key"
     ],
@@ -85968,6 +86184,7 @@
     "dsl::battle_deleter.rs::winner_that_evolves_into_the_trait_during_opponents_on_deletion_did_not_trigger",
     "dsl::constructs/chronomon_result_protection.rs::replacement_decline_rejected_commit_or_absent_candidate_does_not_prevent_leave",
     "dsl::constructs/chronomon_result_protection.rs::replacement_is_canceled_only_after_successful_hand_or_trash_digivolution",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only",
     "dsl::constructs/evolution_candidate_cost.rs::cost_aware_host_rejects_unpayable_result_and_keeps_route_only_compatibility",
     "dsl::constructs/evolution_candidate_cost.rs::host_cost_probe_honors_player_prohibitions",
     "dsl::constructs/evolution_candidate_cost.rs::own_host_existence_does_not_substitute_other_hosts_route",
@@ -89183,6 +89400,9 @@
     "dsl::constructs/cost_target_event.rs::ordinary_digivolve_never_addition_event": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name": [
+     "yaml_key"
+    ],
     "dsl::constructs/ignore_level_digivolve_candidate.rs::ignore_level_compile_pass_inside_pay_cost_emits_the_route_only_level_waiving_leaf": [
      "yaml_key"
     ],
@@ -89413,6 +89633,7 @@
     "dsl::constructs/cost_target_event.rs::cost_target_matches_digivolve_and_play",
     "dsl::constructs/cost_target_event.rs::deletion_cost_reduction_credits_only_completed_payment",
     "dsl::constructs/cost_target_event.rs::ordinary_digivolve_never_addition_event",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name",
     "dsl::constructs/ignore_level_digivolve_candidate.rs::ignore_level_compile_pass_inside_pay_cost_emits_the_route_only_level_waiving_leaf",
     "dsl::constructs/option_security_suppression.rs::a_sibling_attacker_does_not_borrow_the_sources_restriction",
     "dsl::constructs/option_security_suppression.rs::a_top_card_or_face_down_source_does_not_supply_the_inherited_restriction",
@@ -89506,6 +89727,9 @@
      "yaml_key"
     ],
     "dsl::constructs/chronomon_result_protection.rs::replacement_is_canceled_only_after_successful_hand_or_trash_digivolution": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only": [
      "yaml_key"
     ],
     "dsl::constructs/evolution_candidate_cost.rs::cost_aware_host_rejects_unpayable_result_and_keeps_route_only_compatibility": [
@@ -89860,6 +90084,7 @@
     "dsl::alysion_primitives.rs::of_permanent_predicate_checks_bound_permanent_dp_threshold",
     "dsl::constructs/chronomon_result_protection.rs::replacement_decline_rejected_commit_or_absent_candidate_does_not_prevent_leave",
     "dsl::constructs/chronomon_result_protection.rs::replacement_is_canceled_only_after_successful_hand_or_trash_digivolution",
+    "dsl::constructs/dec2026_replay_constructs.rs::has_security_attack_change_matches_modified_digimon_only",
     "dsl::constructs/evolution_candidate_cost.rs::cost_aware_host_rejects_unpayable_result_and_keeps_route_only_compatibility",
     "dsl::constructs/evolution_candidate_cost.rs::host_cost_probe_honors_player_prohibitions",
     "dsl::constructs/evolution_candidate_cost.rs::own_host_existence_does_not_substitute_other_hosts_route",
@@ -91931,6 +92156,9 @@
     "dsl::constructs/cost_target_event.rs::tail_on_ally_played_own_opponent_and_adjacent_digivolve": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name": [
+     "yaml_key"
+    ],
     "dsl::constructs/meta_event_color.rs::event_color_observer_does_not_fire_at_adjacent_on_play_timing": [
      "yaml_key"
     ],
@@ -91964,6 +92192,7 @@
    "tests": [
     "dsl::constructs/cost_target_event.rs::tail_event_target_is_source_live_self_other_and_adjacent_timing",
     "dsl::constructs/cost_target_event.rs::tail_on_ally_played_own_opponent_and_adjacent_digivolve",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name",
     "dsl::constructs/meta_event_color.rs::event_color_observer_does_not_fire_at_adjacent_on_play_timing",
     "dsl::constructs/meta_event_color.rs::matching_played_event_choice_can_be_declined",
     "dsl::constructs/meta_event_color.rs::played_event_color_intersection_uses_event_subject_and_exposes_choices",
@@ -92113,6 +92342,9 @@
     "dsl::constructs/cost_target_event.rs::event_target_names_and_deleted_snapshot": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "yaml_key"
+    ],
     "dsl::constructs/meta_battle_result.rs::battle_opponent_and_source_identity_survive_field_compaction": [
      "yaml_key"
     ],
@@ -92236,6 +92468,7 @@
    "tests": [
     "dsl::alysion_primitives.rs::event_target_materials_count_lte_gates_deletion_observer",
     "dsl::constructs/cost_target_event.rs::event_target_names_and_deleted_snapshot",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
     "dsl::constructs/meta_battle_result.rs::battle_opponent_and_source_identity_survive_field_compaction",
     "dsl::constructs/meta_battle_result.rs::blocking_carrier_wins_on_opponents_turn_with_two_real_block_choices",
     "dsl::constructs/meta_battle_result.rs::carrier_battle_win_draws_only_for_its_owner_and_only_once_each_turn",
@@ -93965,6 +94198,12 @@
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ],
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::declined_partner_leaves_no_result_to_choose": [
      "yaml_key"
     ],
@@ -95541,6 +95780,8 @@
     "dsl::constructs/cost_target_event.rs::source_cost_zero_sources_aborts_outer_tail",
     "dsl::constructs/cost_target_event.rs::source_payment_two_cards_one_observer_event",
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer",
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials",
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::declined_partner_leaves_no_result_to_choose",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::fixed_pair_commit_digivolves_the_two_bound_materials",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::fixed_pair_cost_mirrors_a_free_dna_step",
@@ -102567,6 +102808,18 @@
     "dsl::constructs/cost_target_event.rs::tail_event_target_is_source_inherited_physical_carrier": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon": [
+     "yaml_key"
+    ],
     "dsl::constructs/effect_play_results.rs::a_late_play_restriction_does_not_publish_a_played_result": [
      "yaml_key"
     ],
@@ -104582,6 +104835,10 @@
     "dsl::constructs/cost_target_event.rs::source_trash_never_dispatches_unconditional_addition_observer",
     "dsl::constructs/cost_target_event.rs::tail_event_target_is_source_absent_permanent_target",
     "dsl::constructs/cost_target_event.rs::tail_event_target_is_source_inherited_physical_carrier",
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials",
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_card_name_is_matches_exact_played_card_name",
+    "dsl::constructs/dec2026_replay_constructs.rs::event_target_has_keyword_filters_deleted_digimon",
     "dsl::constructs/effect_play_results.rs::a_late_play_restriction_does_not_publish_a_played_result",
     "dsl::constructs/effect_play_results.rs::a_previous_effects_completed_play_does_not_leak_into_a_new_effect",
     "dsl::constructs/effect_play_results.rs::declining_selection_does_not_publish_a_played_result",
@@ -105831,6 +106088,12 @@
     "dsl::constructs/cost_target_event.rs::own_deletion_completed_and_evade": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials": [
+     "yaml_key"
+    ],
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ],
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::trash_dna_field_and_partner_stages_are_correlated": [
      "yaml_key"
     ],
@@ -106412,6 +106675,8 @@
     "dsl::constructs/cost_target_event.rs::during_attack_lasts_through_end",
     "dsl::constructs/cost_target_event.rs::opponent_deletion_completed_declined_and_evade",
     "dsl::constructs/cost_target_event.rs::own_deletion_completed_and_evade",
+    "dsl::constructs/dec2026_replay_constructs.rs::digixros_count_gte_reflects_placed_materials",
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::trash_dna_field_and_partner_stages_are_correlated",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::trash_dna_free_cost_admits_the_expensive_result",
     "dsl::constructs/dna_candidate_fixed_pair_and_trash.rs::trash_dna_offers_nothing_while_digivolving_by_effect_is_forbidden",
@@ -107181,15 +107446,19 @@
     "code/digimon-engine/src/dsl_cards/step/selections.rs"
    ],
    "name": "pay_source_prefix",
-   "parsed_only": true,
+   "parsed_only": false,
    "signals": {
+    "dsl::constructs/dec2026_replay_constructs.rs::pay_source_prefix_trashes_bottom_sources_to_set_play_cost_zero": [
+     "yaml_key"
+    ],
     "lib::src/dsl_cards/lower_triggered.rs::face_down_under_tamer_trash_costs_install_a_selection": [
      "variant"
     ]
    },
    "tested": true,
-   "tested_behaviourally": false,
+   "tested_behaviourally": true,
    "tests": [
+    "dsl::constructs/dec2026_replay_constructs.rs::pay_source_prefix_trashes_bottom_sources_to_set_play_cost_zero",
     "lib::src/dsl_cards/lower_triggered.rs::face_down_under_tamer_trash_costs_install_a_selection"
    ]
   },
@@ -111792,6 +112061,9 @@
     "dsl::constructs/cost_target_event.rs::opponent_deletion_completed_declined_and_evade": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ],
     "dsl::constructs/meta_predicates.rs::play_cost_gte_field_filter_keeps_exact_and_above_but_excludes_below": [
      "yaml_key"
     ],
@@ -112397,6 +112669,7 @@
     "dsl::constructs/cost_target_event.rs::decoy_substitute_is_not_original_effect_deletion",
     "dsl::constructs/cost_target_event.rs::deletion_results_include_tokens",
     "dsl::constructs/cost_target_event.rs::opponent_deletion_completed_declined_and_evade",
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless",
     "dsl::constructs/meta_predicates.rs::play_cost_gte_field_filter_keeps_exact_and_above_but_excludes_below",
     "dsl::constructs/protection.rs::stack_s3_selected_trash_s8_selected_return",
     "dsl::constructs/zone_moves.rs::delete_batch_collapses_duplicates_with_both_bindings_present",
@@ -115199,6 +115472,9 @@
     "dsl::alysion_primitives.rs::is_event_host_predicate_matches_opponent_digimon_on_source_trash": [
      "yaml_key"
     ],
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless": [
+     "yaml_key"
+    ],
     "dsl::phase2g_select_sources.rs::source_trash_observer_triggers_once_per_event_and_again_per_new_event": [
      "yaml_key"
     ],
@@ -115226,6 +115502,7 @@
    "tested_behaviourally": true,
    "tests": [
     "dsl::alysion_primitives.rs::is_event_host_predicate_matches_opponent_digimon_on_source_trash",
+    "dsl::constructs/dec2026_replay_constructs.rs::effect_trashed_any_source_distinguishes_stripped_vs_sourceless",
     "dsl::phase2g_select_sources.rs::source_trash_observer_triggers_once_per_event_and_again_per_new_event",
     "dsl::st2_substrate.rs::trash_bottom_sources_count_one_trashes_bottom_source_without_prompt",
     "dsl::st2_substrate.rs::trash_bottom_sources_count_two_trashes_in_bottom_to_top_order",
@@ -116540,12 +116817,12 @@
  ],
  "schema_version": 1,
  "summary": {
-  "behavioural_tests": 2380,
+  "behavioural_tests": 2387,
   "cards": {
-   "behaviourally_covered": 2356,
-   "lowering_covered": 2358,
-   "not_covered": 85,
-   "total": 2443
+   "behaviourally_covered": 2387,
+   "lowering_covered": 2388,
+   "not_covered": 61,
+   "total": 2449
   },
   "constructs": {
    "keyword": {
@@ -116559,12 +116836,12 @@
    },
    "predicate": {
     "parsed_only": 4,
-    "tested": 230,
-    "tested_behaviourally": 226,
+    "tested": 236,
+    "tested_behaviourally": 232,
     "total": 269,
-    "untested": 39,
+    "untested": 33,
     "used_by_cards": 248,
-    "used_untested": 32
+    "used_untested": 26
    },
    "timing": {
     "parsed_only": 1,
@@ -116576,9 +116853,9 @@
     "used_untested": 2
    },
    "verb": {
-    "parsed_only": 5,
+    "parsed_only": 4,
     "tested": 189,
-    "tested_behaviourally": 184,
+    "tested_behaviourally": 185,
     "total": 204,
     "untested": 15,
     "used_by_cards": 192,
@@ -116703,33 +116980,13 @@
    "tests/rules_conformance/meta.rs",
    "tests/rules_conformance/support.rs"
   ],
-  "scanned_files": 433,
-  "scanned_tests": 2806,
+  "scanned_files": 434,
+  "scanned_tests": 2813,
   "top_untested": [
-   {
-    "cards_blocked": 13,
-    "construct": "predicate:event_card_name_is",
-    "ex13_lists_blocked": 34
-   },
-   {
-    "cards_blocked": 9,
-    "construct": "predicate:has_alt_path",
-    "ex13_lists_blocked": 22
-   },
    {
     "cards_blocked": 5,
     "construct": "predicate:effect_trashed_any_hand_card",
     "ex13_lists_blocked": 14
-   },
-   {
-    "cards_blocked": 1,
-    "construct": "predicate:event_target_has_keyword",
-    "ex13_lists_blocked": 14
-   },
-   {
-    "cards_blocked": 1,
-    "construct": "predicate:has_security_attack_change",
-    "ex13_lists_blocked": 13
    },
    {
     "cards_blocked": 1,
@@ -116873,11 +117130,6 @@
    },
    {
     "cards_blocked": 1,
-    "construct": "predicate:effect_trashed_any_source",
-    "ex13_lists_blocked": 1
-   },
-   {
-    "cards_blocked": 1,
     "construct": "predicate:event_cause_is_digimon",
     "ex13_lists_blocked": 1
    },
@@ -116904,11 +117156,6 @@
    {
     "cards_blocked": 2,
     "construct": "predicate:security_count",
-    "ex13_lists_blocked": 0
-   },
-   {
-    "cards_blocked": 1,
-    "construct": "predicate:digixros_count_gte",
     "ex13_lists_blocked": 0
    },
    {

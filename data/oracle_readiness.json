@@ -45747,6 +45747,62 @@
       "total_clauses": 3,
       "total_interactions": 0
     },
+    "BT27-030": {
+      "blocking": [
+        "BT27-030#effect#0",
+        "BT27-030#effect#1",
+        "BT27-030#inherited#0",
+        "BT27-030#denominator#missing"
+      ],
+      "by_interaction_verdict": {
+        "confirmed": 0,
+        "diverged": 0,
+        "unavailable": 0,
+        "unmeasured": 0,
+        "unreachable": 0
+      },
+      "by_verdict": {
+        "confirmed": 0,
+        "diverged": 0,
+        "unavailable": 0,
+        "unmeasured": 3,
+        "unreachable": 0
+      },
+      "status": "not_ready",
+      "total_clauses": 3,
+      "total_interactions": 0
+    },
+    "BT27-032": {
+      "blocking": [
+        "BT27-032#effect#0",
+        "BT27-032#effect#1",
+        "BT27-032#effect#2",
+        "BT27-032#effect#3",
+        "BT27-032#effect#4",
+        "BT27-032#effect#5",
+        "BT27-032#effect#6",
+        "BT27-032#effect#7",
+        "BT27-032#effect#8",
+        "BT27-032#denominator#missing"
+      ],
+      "by_interaction_verdict": {
+        "confirmed": 0,
+        "diverged": 0,
+        "unavailable": 0,
+        "unmeasured": 0,
+        "unreachable": 0
+      },
+      "by_verdict": {
+        "confirmed": 0,
+        "diverged": 0,
+        "unavailable": 0,
+        "unmeasured": 9,
+        "unreachable": 0
+      },
+      "status": "not_ready",
+      "total_clauses": 9,
+      "total_interactions": 0
+    },
     "BT27-033": {
       "blocking": [
         "BT27-033#effect#0",
@@ -45773,6 +45829,38 @@
       },
       "status": "not_ready",
       "total_clauses": 6,
+      "total_interactions": 0
+    },
+    "BT27-035": {
+      "blocking": [
+        "BT27-035#effect#0",
+        "BT27-035#effect#1",
+        "BT27-035#effect#2",
+        "BT27-035#effect#3",
+        "BT27-035#effect#4",
+        "BT27-035#effect#5",
+        "BT27-035#effect#6",
+        "BT27-035#effect#7",
+        "BT27-035#effect#8",
+        "BT27-035#effect#9",
+        "BT27-035#denominator#missing"
+      ],
+      "by_interaction_verdict": {
+        "confirmed": 0,
+        "diverged": 0,
+        "unavailable": 0,
+        "unmeasured": 0,
+        "unreachable": 0
+      },
+      "by_verdict": {
+        "confirmed": 0,
+        "diverged": 0,
+        "unavailable": 0,
+        "unmeasured": 10,
+        "unreachable": 0
+      },
+      "status": "not_ready",
+      "total_clauses": 10,
       "total_interactions": 0
     },
     "BT27-088": {
@@ -94552,7 +94640,7 @@
   },
   "decklists": {
     "oracle_ready": 0,
-    "total": 7794
+    "total": 7795
   },
   "gating": [
     "clauses",
@@ -94569,7 +94657,7 @@
     "gating_total": 14698
   },
   "summary": {
-    "not_ready": 3255,
+    "not_ready": 3258,
     "ready": 42
   },
   "version": 2

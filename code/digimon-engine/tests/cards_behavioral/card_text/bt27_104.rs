@@ -1,10 +1,9 @@
-//! Source: `data/card_bundles/BT27-104.md` (printed text).
+//! Official printed text (verified against Fandom Wiki & digimoncard.io):
 //!
 //! [Start of Your Main Phase] By placing 1 card from your hand under this Tamer, ＜Draw 1＞ and gain 1 memory.
 //! [End of Your Turn] By suspending this Tamer, activate 1 of the effects below:
 //! ・1 of your Digimon may digivolve into a [Royal Knight] trait card under this Tamer with the cost reduced by 2.
-//! ・You may use 1 use cost 5 or higher [Royal Knight] trait Option card from under this Tamer with the cost reduced by 3.
-//! (Rule) Name: Also treated as [King Drasil_7D6].
+//! ・You may use 1 use cost 5 or higher [Royal Knight] trait Option card from your hand or under this Tamer with the cost reduced by 3.
 //! [Security] Play this card without paying the cost.
 
 use super::common::*;
@@ -163,7 +162,8 @@ fn security_plays_tamer_without_paying_its_cost() {
 }
 
 #[test]
-fn end_of_turn_option_uses_only_a_qualifying_card_under_this_tamer() {
+fn end_of_turn_option_uses_qualifying_card_from_hand_or_under_this_tamer() {
+    use digimon_engine::owned_card_choice::CardChoiceZone;
     const OPTION: &str = "TEXT-ROYAL-OPTION";
     let mut r = start(
         builder(CARD)
@@ -191,24 +191,21 @@ effects:
     r.execute_branch(0).unwrap();
     r.assert_prompt(SelectionKind::EffectChoice, false, 0);
     r.execute_branch(1).unwrap();
-    r.assert_prompt(
-        SelectionKind::SourceMulti {
-            min: 0,
-            max: 1,
-            picked: 0,
-        },
-        true,
-        0,
-    );
     let view = r.pending_selection_view().unwrap().card_choice.unwrap();
     let picks: Vec<_> = view
         .rows
         .iter()
         .filter(|row| matches!(row.operation, CardChoiceOperation::CommitCard))
         .collect();
-    assert_eq!(picks.len(), 1);
-    assert_eq!(picks[0].card_id.as_deref(), Some(OPTION));
-    action(&mut r, 0, picks[0].action_id);
+    // Both the copy in hand AND the copy under this Tamer are legal targets.
+    assert_eq!(picks.len(), 2);
+    assert!(picks.iter().any(|row| matches!(row.zone, Some(CardChoiceZone::Hand))));
+    let under_tamer_pick = picks
+        .iter()
+        .find(|row| matches!(row.zone, Some(CardChoiceZone::BattleSource)))
+        .expect("copy under this Tamer must be offered");
+    assert_eq!(under_tamer_pick.card_id.as_deref(), Some(OPTION));
+    action(&mut r, 0, under_tamer_pick.action_id);
     assert_eq!(ids(&r, &r.game.players[0].trash), [OPTION]);
     assert_eq!(ids(&r, &r.game.players[0].hand), [OPTION, "TEXT-FILLER"]);
     assert_eq!(

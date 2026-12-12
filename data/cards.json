@@ -167797,12 +167797,11 @@
       4
     ],
     "type_eng": [
-      "Royal Knight",
       "TS"
     ],
     "form_eng": [],
     "attribute_eng": [],
-    "effect_description_eng": "[Start of Your Main Phase] By placing 1 card from your hand under this Tamer, ＜Draw 1＞ and gain 1 memory. [End of Your Turn] By suspending this Tamer, activate 1 of the effects below: ・1 of your Digimon may digivolve into a [Royal Knight] trait card under this Tamer with the cost reduced by 2. ・You may use 1 use cost 5 or higher [Royal Knight] trait Option card from under this Tamer with the cost reduced by 3. (Rule) Name: Also treated as [King Drasil_7D6].",
+    "effect_description_eng": "[Start of Your Main Phase] By placing 1 card from your hand under this Tamer, ＜Draw 1＞ (Draw 1 card from your deck.) and gain 1 memory.\r\n[End of Your Turn] By suspending this Tamer, activate 1 of the effects below:\r\n・1 of your Digimon may digivolve into a [Royal Knight] trait card under this Tamer with the cost reduced by 2.\r\n・You may use 1 use cost 5 or higher [Royal Knight] trait Option card from your hand or under this Tamer with the cost reduced by 3.",
     "inherited_effect_description_eng": "",
     "security_effect_description_eng": "[Security] Play this card without paying the cost.",
     "evo_costs": [],
@@ -169254,6 +169253,33 @@
     "effect_description_eng": "[Start of Your Turn] If you have 2 or less memory, set it to 3. [All Turns] When your Digimon are played or digivolve, if any of them have the [Ice-Snow] trait, by suspending this Tamer, trash the bottom 2 digivolution cards of 1 of your opponent's Digimon. After, if your opponent has no Digimon with digivolution cards, ＜Draw 1＞. (Draw 1 card from your deck.)",
     "inherited_effect_description_eng": "",
     "security_effect_description_eng": "[Security] Play this card without paying the cost.",
+    "evo_costs": [],
+    "xros_req": ""
+  },
+  "P-255": {
+    "index": 4634,
+    "norm_id": 0.2317,
+    "card_id": "P-255",
+    "card_index": 255,
+    "card_name_eng": "Omnimon Incursion",
+    "card_name_jpn": "オメガモン襲来",
+    "card_effect_class_name": "P_255",
+    "play_cost": 6,
+    "dp": null,
+    "level": null,
+    "card_kind": 2,
+    "rarity": 5,
+    "card_colors": [
+      4
+    ],
+    "type_eng": [
+      "Royal Knight"
+    ],
+    "form_eng": [],
+    "attribute_eng": [],
+    "effect_description_eng": "[Main] You may play 1 card with [Omnimon] or [Royal Knight] in its text and a play cost of 6 or less from your hand without paying the cost. Then, place this card in the battle area.\r\n[Opponent's Turn] When any of your [Royal Knight] trait Digimon would leave the battle area other than by your effects, ＜Delay＞ (By trashing this card after the placing turn, activate the effect below.)\r\n・ You may play 1 [Omnimon] from your hand or under your [King Drasil_7D6]s on the field without paying the cost.",
+    "inherited_effect_description_eng": "Security Effect [Security] 1 of your opponent's Digimon can't attack for the turn. Then, add this card or 1 [Omnimon] from your trash to the hand.",
+    "security_effect_description_eng": "",
     "evo_costs": [],
     "xros_req": ""
   }

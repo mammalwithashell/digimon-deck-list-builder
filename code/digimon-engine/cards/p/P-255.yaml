@@ -1,0 +1,139 @@
+# P-255 Omnimon Incursion — Option, White, Cost 6. Traits: Royal Knight.
+#
+# Printed card text (Digimon Card Game Wiki / digimoncard.io / Official Store
+# Tournament 2027 Vol. 1 / Tamer Battle Pack 34):
+#
+#   [Main] You may play 1 card with [Omnimon] or [Royal Knight] in its text and
+#   a play cost of 6 or less from your hand without paying the cost. Then, place
+#   this card in the battle area.
+#
+#   [Opponent's Turn] When any of your [Royal Knight] trait Digimon would leave
+#   the battle area other than by your effects, ＜Delay＞ (By trashing this card
+#   after the placing turn, activate the effect below.)
+#   ・You may play 1 [Omnimon] from your hand or under your [King Drasil_7D6]s on
+#     the field without paying the cost.
+#
+# Inherited (Security):
+#   [Security] 1 of your opponent's Digimon can't attack for the turn. Then, add
+#   this card or 1 [Omnimon] from your trash to the hand.
+
+card: P-255
+name: "Omnimon Incursion"
+kind: option
+color: [white]
+cost: 6
+traits: ["Royal Knight"]
+
+effects:
+  # ─── Clause A — [Main] free-play cost<=6 [Omnimon]/[Royal Knight]-text card, then place self as Delay Option ──
+  - text: "[Main] You may play 1 card with [Omnimon] or [Royal Knight] in its text and a play cost of 6 or less from your hand without paying the cost. Then, place this card in the battle area."
+    when: main_from_hand
+    summary: "[Main] May play 1 play cost <=6 card with [Omnimon] or [Royal Knight] in text from hand free; then place self in battle area"
+    process:
+      - select_hand:
+          of: you
+          bind_as: rk_play
+          optional: true
+          filter:
+            all_of:
+              - any_of:
+                  - in_text_contains: "Omnimon"
+                  - in_text_contains: "Royal Knight"
+              - play_cost_lte: 6
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 play cost 6 or less card with [Omnimon] or [Royal Knight] in its text from your hand without paying the cost"
+      - if:
+          condition: { binding_present: rk_play }
+          then:
+            - play_from_hand_free:
+                of: you
+                hand_index: rk_play
+      - place_self_as_delay_option: {}
+
+  # ─── Clause B — [Opponent's Turn] <Delay> own [Royal Knight] Digimon would leave (other than own effect) → play 1 [Omnimon] free ──
+  #
+  # Same non-cancelling replacement idiom as ST20-14 / AD1-003 + EX11-053 union
+  # hand-or-King-Drasil-material free-play. Since P-255 can only be placed in
+  # the battle area on Your Turn (its [Security] adds to hand, never places),
+  # gating `opponents_turn: true` naturally enforces "after the placing turn".
+  - text: "[Opponent's Turn] When any of your [Royal Knight] trait Digimon would leave the battle area other than by your effects, ＜Delay＞ ・You may play 1 [Omnimon] from your hand or under your [King Drasil_7D6]s on the field without paying the cost."
+    kind: replacement
+    trigger: when_would_leave_battle_area
+    optional: true
+    active_when:
+      all_of:
+        - opponents_turn: true
+        - replacement_subject_is_mine: true
+        - kind: digimon
+        - trait_has: "Royal Knight"
+        - none_of:
+            - replacement_cause: own_effect
+    summary: "[Opponent's Turn] <Delay> When own [Royal Knight] Digimon would leave (not by own effect), trash self; may play 1 [Omnimon] from hand or under fielded [King Drasil_7D6]s free"
+    process:
+      - delete_permanent: { target: source }
+      - select_union_zone:
+          of: you
+          zones: [hand, material]
+          material_carrier_filter:
+            name_is: "King Drasil_7D6"
+            zone: [battle_area, breeding]
+          optional: true
+          bind_as: omni_pick
+          filter:
+            all_of:
+              - kind: digimon
+              - name_is: "Omnimon"
+              - can_play_from_effect_without_cost: true
+          prompt: "You may play 1 [Omnimon] from your hand or under your [King Drasil_7D6]s on the field without paying the cost"
+      - play_union_bound_free: { binding: omni_pick }
+
+  # ─── Clause C — [Security] 1 opp Digimon can't attack for the turn; then add this card or 1 [Omnimon] from trash to hand ──
+  - text: "[Security] 1 of your opponent's Digimon can't attack for the turn. Then, add this card or 1 [Omnimon] from your trash to the hand."
+    scope: inherited
+    when: on_security
+    summary: "[Security] 1 opponent Digimon can't attack for the turn; then add this card or 1 [Omnimon] from trash to hand"
+    process:
+      - if:
+          condition:
+            any_permanent:
+              of: opponent
+              kind: digimon
+          then:
+            - select_opponent_permanent:
+                optional: false
+                bind_as: stun_target
+                filter: { kind: digimon }
+                prompt: "Choose 1 of your opponent's Digimon that can't attack for the turn"
+            - add_modifier:
+                target: stun_target
+                modifier: CannotAttack
+                value: 1
+                expiry: end_of_turn
+      - if:
+          condition:
+            count_gte:
+              filter:
+                of: you
+                zone: [trash]
+                name_is: "Omnimon"
+              n: 1
+          then:
+            - select_effect_choice:
+                bind_as: sec_branch
+                labels: ["Add this card to the hand", "Add 1 [Omnimon] from your trash to the hand"]
+                prompt: "Add this card or 1 [Omnimon] from your trash to the hand"
+            - if:
+                condition: { equals: [sec_branch, 0] }
+                then:
+                  - add_this_option_to_hand: {}
+                else:
+                  - select_trash:
+                      of: you
+                      bind_as: omni_trash
+                      optional: false
+                      filter:
+                        name_is: "Omnimon"
+                      prompt: "Choose 1 [Omnimon] from your trash to add to your hand"
+                  - add_to_hand_from_trash: { of: you, card: omni_trash }
+          else:
+            - add_this_option_to_hand: {}
