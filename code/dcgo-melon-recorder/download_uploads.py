@@ -1,4 +1,4 @@
-"""Sync automatically uploaded DCGO raw JSONL games from DigitalOcean Spaces.
+r"""Sync automatically uploaded DCGO raw JSONL games from DigitalOcean Spaces.
 
 Usage:
     python code/dcgo-melon-recorder/download_uploads.py --out D:\dcgo-recordings-private\community
@@ -10,14 +10,41 @@ Requires SPACES_ENDPOINT, SPACES_REGION, SPACES_BUCKET, SPACES_KEY, SPACES_SECRE
 from __future__ import annotations
 
 import argparse
-import gzip
 import os
+import re
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from server.env import load_project_env  # noqa: E402
 from server.storage import spaces  # noqa: E402
+
+MAX_DECOMPRESSED_BYTES = 25 * 1024 * 1024
+_SAFE_PART_RE = re.compile(r"[^A-Za-z0-9_-]+")
+
+
+def _decompress_single_member_bounded(data: bytes) -> bytes:
+    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    chunks: list[bytes] = []
+    total = 0
+    mv = memoryview(data)
+    for pos in range(0, len(mv), 65536):
+        piece = decomp.decompress(mv[pos : pos + 65536], MAX_DECOMPRESSED_BYTES - total + 1)
+        total += len(piece)
+        if total > MAX_DECOMPRESSED_BYTES:
+            raise ValueError(f"Decompressed recording exceeds {MAX_DECOMPRESSED_BYTES} bytes")
+        if piece:
+            chunks.append(piece)
+    tail = decomp.flush(MAX_DECOMPRESSED_BYTES - total + 1)
+    total += len(tail)
+    if total > MAX_DECOMPRESSED_BYTES:
+        raise ValueError(f"Decompressed recording exceeds {MAX_DECOMPRESSED_BYTES} bytes")
+    if tail:
+        chunks.append(tail)
+    if not decomp.eof or decomp.unused_data:
+        raise ValueError("Invalid, truncated, or multi-member gzip stream")
+    return b"".join(chunks)
 
 
 def main() -> int:
@@ -57,10 +84,16 @@ def main() -> int:
                 downloaded += 1
 
             if args.decompress:
-                dest_raw = dest_gz.with_suffix("")  # strip .gz -> .jsonl
+                # Emit top-level raw-*.jsonl filenames so triage_recordings.py discovers them directly.
+                rel_parts = [p for p in Path(rel).parts if p not in ("", ".", "..")]
+                stem = Path(rel_parts[-1]).with_suffix("").stem  # strip .jsonl.gz -> <sha256>
+                prefix_tag = _SAFE_PART_RE.sub("_", "-".join(rel_parts[:-1])) if len(rel_parts) > 1 else "community"
+                dest_raw = out_root / f"raw-{prefix_tag}-{stem}.jsonl"
                 if not dest_raw.exists():
-                    raw = gzip.decompress(dest_gz.read_bytes())
-                    dest_raw.write_bytes(raw)
+                    raw = _decompress_single_member_bounded(dest_gz.read_bytes())
+                    tmp_raw = dest_raw.with_suffix(".jsonl.tmp")
+                    tmp_raw.write_bytes(raw)
+                    tmp_raw.replace(dest_raw)
 
     print(f"Spaces sync complete: total={total}, downloaded={downloaded}, skipped={skipped} -> {out_root}")
     return 0

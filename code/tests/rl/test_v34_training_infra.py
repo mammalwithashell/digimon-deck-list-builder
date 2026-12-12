@@ -1,6 +1,7 @@
 """Unit tests for v3.4 deep-search 3L-wide training infrastructure."""
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -62,8 +63,12 @@ def test_cached_anchor_kl_loss_no_nan_with_zero_prob_neg_inf() -> None:
     logp = torch.log_softmax(logits, dim=-1)
     loss = _cached_anchor_kl_loss(logp, [seq], cache, torch.device("cpu"))
     assert torch.isfinite(loss), f"non-finite anchor KL loss: {loss}"
+    # Step 0: KL([1,0] || [0.5,0.5]) = ln(2); Step 1: KL([0.5,0.5] || [0.5,0.5]) = 0 -> mean = 0.5*ln(2)
+    expected_kl = 0.5 * math.log(2.0)
+    assert abs(float(loss.item()) - expected_kl) < 1e-4, f"expected {expected_kl}, got {loss.item()}"
     loss.backward()
     assert logits.grad is not None and torch.isfinite(logits.grad).all(), f"non-finite grad: {logits.grad}"
+    assert float(logits.grad.abs().sum().item()) > 0.0, "expected nonzero gradient from positive-prob anchor entry"
 
 
 def test_v34_driver_dry_run_all_modes(tmp_path: Path, capsys) -> None:

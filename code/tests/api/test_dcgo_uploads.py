@@ -34,10 +34,12 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> TestClient:
     app.include_router(dcgo_uploads.router)
 
     # Clear Spaces env vars so tests default to local dir fallback unless overridden
-    for k in ("SPACES_ENDPOINT", "SPACES_BUCKET", "SPACES_KEY", "SPACES_SECRET"):
+    for k in ("SPACES_ENDPOINT", "SPACES_BUCKET", "SPACES_REGION", "SPACES_KEY", "SPACES_SECRET"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(dcgo_uploads.settings, "spaces_endpoint_url", None)
     monkeypatch.setattr(dcgo_uploads.settings, "spaces_bucket", None)
+    if hasattr(dcgo_uploads.settings, "spaces_region"):
+        monkeypatch.setattr(dcgo_uploads.settings, "spaces_region", None)
     monkeypatch.setattr(dcgo_uploads.settings, "spaces_access_key", None)
     monkeypatch.setattr(dcgo_uploads.settings, "spaces_secret_key", None)
 
@@ -119,6 +121,24 @@ def test_rejects_invalid_payloads_and_corrupt_gzip(client: TestClient) -> None:
         ).status_code
         == 400
     )
+    # Truncated gzip stream
+    assert (
+        client.post(
+            "/dcgo/recordings/upload",
+            content=SAMPLE_GZ[:-6],
+            headers={**hdrs, "Content-Encoding": "gzip"},
+        ).status_code
+        == 400
+    )
+    # Concatenated multi-member gzip stream
+    assert (
+        client.post(
+            "/dcgo/recordings/upload",
+            content=SAMPLE_GZ + SAMPLE_GZ,
+            headers={**hdrs, "Content-Encoding": "gzip"},
+        ).status_code
+        == 400
+    )
 
 
 def test_rejects_zip_bomb_and_oversized_upload(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -138,12 +158,24 @@ def test_rejects_zip_bomb_and_oversized_upload(client: TestClient, monkeypatch: 
 def test_spaces_backend_uploads_private_object(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPACES_ENDPOINT", "https://nyc3.digitaloceanspaces.com")
     monkeypatch.setenv("SPACES_BUCKET", "test-bucket")
+    monkeypatch.setenv("SPACES_REGION", "nyc3")
     monkeypatch.setenv("SPACES_KEY", "k")
     monkeypatch.setenv("SPACES_SECRET", "s")
 
-    not_found = ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject")
-    head_mock = MagicMock(side_effect=[not_found, {"ContentLength": len(SAMPLE_GZ)}])
-    put_mock = MagicMock()
+    stored_objects: dict[str, bytes] = {}
+    head_keys: list[str] = []
+
+    def _fake_head(key: str) -> dict:
+        head_keys.append(key)
+        if key not in stored_objects:
+            raise ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject")
+        return {"ContentLength": len(stored_objects[key])}
+
+    def _fake_put(*, key: str, body: bytes, content_type: str, acl: str) -> None:
+        stored_objects[key] = body
+
+    head_mock = MagicMock(side_effect=_fake_head)
+    put_mock = MagicMock(side_effect=_fake_put)
     monkeypatch.setattr(dcgo_uploads.spaces, "head_object", head_mock)
     monkeypatch.setattr(dcgo_uploads.spaces, "put_object", put_mock)
 
@@ -157,8 +189,29 @@ def test_spaces_backend_uploads_private_object(client: TestClient, monkeypatch: 
     assert kwargs["content_type"] == "application/gzip"
     assert kwargs["body"] == SAMPLE_GZ
 
-    # Second call hits head_object -> duplicate, no second put_object
+    # Second call hits head_object with the exact same key -> duplicate, no second put_object
     r2 = client.post("/dcgo/recordings/upload", content=SAMPLE_GZ, headers=hdrs)
     assert r2.status_code == 200
     assert r2.json()["status"] == "duplicate"
+    assert r2.json()["key"] == r1.json()["key"]
+    assert head_keys == [r1.json()["key"], r1.json()["key"]]
     assert put_mock.call_count == 1
+
+
+def test_missing_spaces_region_falls_back_to_local(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SPACES_ENDPOINT", "https://nyc3.digitaloceanspaces.com")
+    monkeypatch.setenv("SPACES_BUCKET", "test-bucket")
+    monkeypatch.setenv("SPACES_KEY", "k")
+    monkeypatch.setenv("SPACES_SECRET", "s")
+    monkeypatch.delenv("SPACES_REGION", raising=False)
+
+    r = client.post(
+        "/dcgo/recordings/upload",
+        content=SAMPLE_GZ,
+        headers={"X-Upload-Token": "tok-alice", "Content-Encoding": "gzip"},
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "stored"
+    assert (tmp_path / r.json()["key"]).exists()

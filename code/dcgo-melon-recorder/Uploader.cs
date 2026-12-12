@@ -101,6 +101,8 @@ namespace DcgoRecorder
 
         public static void EnqueueCompletedGame(List<string> lines)
         {
+            if (!_enabled || string.IsNullOrWhiteSpace(_url))
+                return;
             if (lines == null || lines.Count < 5 || string.IsNullOrEmpty(_outboxDir))
                 return;
 
@@ -196,6 +198,12 @@ namespace DcgoRecorder
                         {
                             MoveSafe(path, Path.Combine(_uploadedDir, name));
                             _log?.Msg($"upload: sent {name} ({payload.Length} B gz) -> HTTP {code}");
+                        }
+                        else if (code == 401 || code == 403)
+                        {
+                            _enabled = false;
+                            _log?.Error($"upload: authentication failed (HTTP {code}) for {name}; check upload.json token and restart. Pausing upload queue.");
+                            break;
                         }
                         else if (code == 400 || code == 413 || code == 422)
                         {

@@ -19,6 +19,7 @@ import argparse
 import gc
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -40,7 +41,10 @@ from tools.run_v3_hybrid_campaign import _quick_policy_vs_greedy_eval  # noqa: E
 
 
 def slugify(name: str) -> str:
-    return name.lower().replace("(", "").replace(")", "").replace(" ", "-")
+    cleaned = re.sub(r"[^a-z0-9_-]+", "-", name.strip().lower()).strip("-")
+    if not cleaned:
+        raise ValueError(f"Invalid archetype slug from {name!r}")
+    return cleaned
 
 
 def _ssh_base(host: str, ssh_key: Path) -> list[str]:

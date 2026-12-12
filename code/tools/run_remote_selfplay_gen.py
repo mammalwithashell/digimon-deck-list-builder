@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 _REPO_CODE = Path(__file__).resolve().parents[1]
 if str(_REPO_CODE) not in sys.path:
@@ -74,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
     gen = args.gen
     sub_name = args.out_subdir or f"gen{gen}"
     tar_name = args.tar_name or f"{sub_name}_shards.tar.gz"
+    if not _SAFE_NAME_RE.match(sub_name) or sub_name in (".", ".."):
+        raise ValueError(f"Unsafe --out-subdir value: {sub_name!r}")
+    if not _SAFE_NAME_RE.match(tar_name) or tar_name in (".", ".."):
+        raise ValueError(f"Unsafe --tar-name value: {tar_name!r}")
     tar_path = work / tar_name
     gen_dir = work / sub_name
     stats_path = gen_dir / "selfplay_stats.json"
@@ -199,11 +207,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.no_tar:
         return 0
     print(f"[{sub_name}:selfplay] Creating {tar_name}...", flush=True)
-    subprocess.run(
-        f"cd {work} && tar -cf - {sub_name}/shards {sub_name}/selfplay_stats.json | gzip -1 > {tar_name}",
-        shell=True,
-        check=True,
-    )
+    tmp_tar = work / f".{tar_name}.{os.getpid()}.tmp"
+    tar_env = os.environ.copy()
+    tar_env["GZIP"] = "-1"
+    try:
+        subprocess.run(
+            ["tar", "-czf", str(tmp_tar), f"{sub_name}/shards", f"{sub_name}/selfplay_stats.json"],
+            cwd=str(work),
+            env=tar_env,
+            shell=False,
+            check=True,
+        )
+        tmp_tar.replace(tar_path)
+    finally:
+        if tmp_tar.exists():
+            tmp_tar.unlink(missing_ok=True)
     print(f"[{sub_name}:selfplay] Tarball ready: {tar_path}", flush=True)
     return 0
 

@@ -48,7 +48,13 @@ MASTERY_THRESHOLDS = {
 
 
 class InlinePolicyValueModel:
-    """Thin ONNX policy+value runner for standard_v3 single-graph inline models."""
+    """Thin ONNX policy+value runner resolving each model's exported observation profile."""
+
+    _DIM_TO_PROFILE = {
+        5890: "standard_v3",
+        9434: "standard_lite_v2",
+        9874: "standard_lite_deck_v2",
+    }
 
     def __init__(self, onnx_path: Path) -> None:
         opts = ort.SessionOptions()
@@ -57,11 +63,32 @@ class InlinePolicyValueModel:
         self.sess = ort.InferenceSession(str(onnx_path), sess_options=opts, providers=["CPUExecutionProvider"])
         self.in_names = [i.name for i in self.sess.get_inputs()]
         self.out_names = [o.name for o in self.sess.get_outputs()]
+        obs_shape = self.sess.get_inputs()[0].shape
+        self.obs_dim = int(obs_shape[-1]) if isinstance(obs_shape[-1], int) else 5890
+        self.tensor_profile = self._resolve_profile(onnx_path, self.obs_dim)
         h_shape = self.sess.get_inputs()[1].shape
         self.n_layers = int(h_shape[0]) if isinstance(h_shape[0], int) else 1
         self.hidden = int(h_shape[2]) if isinstance(h_shape[2], int) else 256
         self.has_value = "value" in self.out_names
         self.reset()
+
+    @classmethod
+    def _resolve_profile(cls, onnx_path: Path, obs_dim: int) -> str:
+        meta_path = Path(f"{onnx_path}.meta.json")
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            prof = meta.get("tensor_profile") or meta.get("observation_profile")
+            if isinstance(prof, str) and prof:
+                expected_dim = cls._DIM_TO_PROFILE.get(obs_dim)
+                if expected_dim is not None and expected_dim != prof:
+                    raise ValueError(
+                        f"Model {onnx_path} declares profile {prof!r} but ONNX input dim {obs_dim} matches {expected_dim!r}"
+                    )
+                return prof
+        inferred = cls._DIM_TO_PROFILE.get(obs_dim)
+        if inferred is None:
+            raise ValueError(f"Unsupported observation input dimension {obs_dim} for {onnx_path}")
+        return inferred
 
     def reset(self) -> None:
         self.h = np.zeros((self.n_layers, 1, self.hidden), dtype=np.float32)
@@ -102,6 +129,7 @@ def evaluate_mastery_gates(
 
     breed_promotes = 0
     breed_stays = 0
+    promotes_by_arch: Counter[str] = Counter()
     stays_by_arch: Counter[str] = Counter()
     mull_total: Counter[str] = Counter()
     mull_redraw: Counter[str] = Counter()
@@ -122,8 +150,9 @@ def evaluate_mastery_gates(
 
         d1 = decks_by_arch[a1][int(rng.integers(len(decks_by_arch[a1])))]
         d2 = decks_by_arch[a2][int(rng.integers(len(decks_by_arch[a2])))]
-        g = digimon_engine.RustHeadlessGame(d1, d2, False, False, False, seed + gi * 131, "standard_v3")
         m1, m2 = loaded[a1], loaded[a2]
+        base_profile = m1.tensor_profile
+        g = digimon_engine.RustHeadlessGame(d1, d2, False, False, False, seed + gi * 131, base_profile)
         m1.reset()
         m2.reset()
 
@@ -141,15 +170,22 @@ def evaluate_mastery_gates(
             mem_b = int(ui_b.get("memoryGauge") or 0)
             rel_mem_b = mem_b if pid == 1 else -mem_b
 
-            obs, mask = g.get_board_tensor_and_mask(pid)
+            if model.tensor_profile == base_profile:
+                obs, mask = g.get_board_tensor_and_mask(pid)
+            else:
+                obs = g.get_board_tensor_for_profile(pid, model.tensor_profile)
+                mask = g.get_action_mask()
             obs_arr = np.asarray(obs, dtype=np.float32)
             mask_arr = np.asarray(mask, dtype=np.float32)
             act, val = model.predict(obs_arr, mask_arr)
 
-            # Mulligan tracking (binary keep=0 vs redraw=1)
-            legal_n = int((mask_arr > 0.5).sum())
+            # Mulligan tracking (binary keep=0 vs redraw=1, ignoring always-legal Concede=93)
+            non_concede = mask_arr.copy()
+            if len(non_concede) > 93:
+                non_concede[93] = 0.0
+            legal_n = int((non_concede > 0.5).sum())
             ps = g.get_pending_selection()
-            if ps is None and legal_n == 2 and mask_arr[0] > 0.5 and mask_arr[1] > 0.5 and mask_arr[62] < 0.5:
+            if ps is None and legal_n == 2 and non_concede[0] > 0.5 and non_concede[1] > 0.5 and non_concede[62] < 0.5:
                 mull_total[arch] += 1
                 if act == 1:
                     mull_redraw[arch] += 1
@@ -158,6 +194,7 @@ def evaluate_mastery_gates(
             if ps is None and phase_i == 2 and mask_arr[61] > 0.5 and mask_arr[62] > 0.5:
                 if act == 61:
                     breed_promotes += 1
+                    promotes_by_arch[arch] += 1
                 elif act == 62:
                     breed_stays += 1
                     stays_by_arch[arch] += 1
@@ -221,6 +258,16 @@ def evaluate_mastery_gates(
 
     breed_total = breed_promotes + breed_stays
     stay_rate = (breed_stays / breed_total) if breed_total else 0.0
+    min_breeding_obs = max(3, min_mulligan_obs_for_pin)
+    stay_rate_by_arch: dict[str, float] = {}
+    failing_breeding_archs: list[str] = []
+    for a in archetypes:
+        tot_a = promotes_by_arch[a] + stays_by_arch[a]
+        if tot_a > 0:
+            rate_a = stays_by_arch[a] / tot_a
+            stay_rate_by_arch[a] = round(rate_a, 4)
+            if tot_a >= min_breeding_obs and rate_a < MASTERY_THRESHOLDS["min_breeding_stay_rate"]:
+                failing_breeding_archs.append(a)
     pinned_mull = [
         a
         for a, n in mull_total.items()
@@ -234,7 +281,7 @@ def evaluate_mastery_gates(
     v_late = _summarize_vals(val_records["late_T7p"])
 
     checks = {
-        "breeding_patience": stay_rate >= MASTERY_THRESHOLDS["min_breeding_stay_rate"],
+        "breeding_patience": (stay_rate >= MASTERY_THRESHOLDS["min_breeding_stay_rate"]) and (len(failing_breeding_archs) == 0),
         "mulligan_unpinned": len(pinned_mull) <= MASTERY_THRESHOLDS["max_pinned_mulligan_decks"],
         "early_memory_dumps": dumps_per_game <= MASTERY_THRESHOLDS["max_early_mem_dumps_per_game"],
         "direct_lethal": missed_lethal_rate <= MASTERY_THRESHOLDS["max_missed_direct_lethal_rate"],
@@ -253,6 +300,8 @@ def evaluate_mastery_gates(
             "stays": breed_stays,
             "stay_rate": round(stay_rate, 4),
             "stays_by_archetype": dict(stays_by_arch),
+            "stay_rate_by_archetype": stay_rate_by_arch,
+            "failing_archetypes": sorted(failing_breeding_archs),
         },
         "mulligan": {
             "pinned_decks": sorted(pinned_mull),
@@ -309,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         f"mse={report['value_calibration']['early_T1_3']['mse']} | "
         f"OTK_blind={report['otk_blindspots']['rate']*100:.1f}%"
     )
-    return 0
+    return 0 if report["all_passed"] else 1
 
 
 if __name__ == "__main__":

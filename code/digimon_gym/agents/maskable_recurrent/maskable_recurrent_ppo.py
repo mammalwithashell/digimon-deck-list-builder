@@ -553,19 +553,22 @@ class MaskableRecurrentPPO(RecurrentPPO):
                 )
 
                 legal = rollout_data.action_masks > 0.5
+                legal_non_concede = legal.clone()
+                if legal_non_concede.shape[-1] > 93:
+                    legal_non_concede[:, 93] = False
                 is_breeding_choice = (
-                    (legal[:, 61] & legal[:, 62])
-                    if legal.shape[-1] > 62
+                    (legal_non_concede[:, 61] & legal_non_concede[:, 62])
+                    if legal_non_concede.shape[-1] > 62
                     else th.zeros_like(mask)
                 )
                 is_mulligan_choice = (
                     (
-                        (rollout_data.episode_starts > 0.5)
-                        & legal[:, 0]
-                        & legal[:, 1]
-                        & (legal.sum(dim=-1) == 2)
+                        legal_non_concede[:, 0]
+                        & legal_non_concede[:, 1]
+                        & (legal_non_concede.sum(dim=-1) == 2)
+                        & (~legal_non_concede[:, 62] if legal_non_concede.shape[-1] > 62 else th.ones_like(mask))
                     )
-                    if legal.shape[-1] > 1
+                    if legal_non_concede.shape[-1] > 1
                     else th.zeros_like(mask)
                 )
 

@@ -7,6 +7,7 @@ directory fallback when `DCGO_RECORDINGS_DIR` is configured).
 """
 from __future__ import annotations
 
+import asyncio
 import gzip
 import hashlib
 import hmac
@@ -14,8 +15,8 @@ import json
 import logging
 import os
 import re
+import uuid
 import zlib
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -127,6 +128,10 @@ def _decompress_bounded(data: bytes, is_gzip: bool) -> bytes:
             raise HTTPException(status_code=413, detail="Decompressed payload exceeds 25 MB limit.")
         if tail:
             chunks.append(tail)
+        if not decomp.eof:
+            raise HTTPException(status_code=400, detail="Truncated gzip stream.")
+        if decomp.unused_data:
+            raise HTTPException(status_code=400, detail="Trailing data or multi-member gzip streams are not allowed.")
     except HTTPException:
         raise
     except zlib.error as exc:
@@ -174,6 +179,7 @@ def _spaces_configured() -> bool:
     return bool(
         (os.environ.get("SPACES_ENDPOINT") or settings.spaces_endpoint_url)
         and (os.environ.get("SPACES_BUCKET") or settings.spaces_bucket)
+        and (os.environ.get("SPACES_REGION") or getattr(settings, "spaces_region", None))
         and (os.environ.get("SPACES_KEY") or settings.spaces_access_key)
         and (os.environ.get("SPACES_SECRET") or settings.spaces_secret_key)
     )
@@ -208,9 +214,15 @@ def _store_recording(key: str, gz_bytes: bytes) -> str:
         if dest.exists():
             return "duplicate"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(dest.suffix + ".tmp")
-        tmp.write_bytes(gz_bytes)
-        tmp.replace(dest)
+        tmp = dest.parent / f".{dest.name}.{uuid.uuid4().hex}.tmp"
+        try:
+            tmp.write_bytes(gz_bytes)
+            try:
+                os.link(tmp, dest)
+            except FileExistsError:
+                return "duplicate"
+        finally:
+            tmp.unlink(missing_ok=True)
         return "stored"
 
     raise HTTPException(
@@ -254,10 +266,10 @@ async def upload_dcgo_recording(
     gz_bytes = body if is_gzip else gzip.compress(raw_bytes, compresslevel=6)
 
     uploader = token_label or _sanitize_uploader(x_uploader_id) or "anon"
-    date_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    key = f"dcgo-recordings/raw/{date_prefix}/{uploader}/{sha256}.jsonl.gz"
+    # Content-addressed key (no UTC date prefix) so retries across midnight deduplicate cleanly.
+    key = f"dcgo-recordings/raw/{uploader}/{sha256}.jsonl.gz"
 
-    status = _store_recording(key, gz_bytes)
+    status = await asyncio.to_thread(_store_recording, key, gz_bytes)
     logger.info(
         "dcgo_recording_upload status=%s uploader=%s version=%s rows=%d gz_bytes=%d sha256=%s",
         status,
