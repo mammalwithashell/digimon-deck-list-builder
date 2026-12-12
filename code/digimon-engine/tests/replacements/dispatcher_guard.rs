@@ -306,23 +306,19 @@ fn commit_continuation_broadening_blocks_different_timing_v1_known_limitation() 
         .resolve_selection(0, REPLACEMENT_ACCEPT)
         .expect("accept the optional redirect");
 
-    // ── v1 PINNED ASSERTION ──────────────────────────────────────────
-    // Victim is in the deck (broadening suppressed the passive cancel).
-    // Spec-correct behavior would be: victim stays on field (passive
-    // cancels the return-to-deck). Phase 8 narrowing should flip this.
+    // ── Phase 8 narrowed guard (CR 4.3 §15-8-5-4) ────────────────────
+    // Victim stays on field because the passive CannotBeReturnedToDeck cancel
+    // is a different effect/timing and is no longer suppressed by the
+    // commit-continuation guard.
     let deck_after = r.game.player(0).deck.len();
     let on_field_after = r.battle_area_size(0);
     assert_eq!(
-        deck_after,
-        deck_before + 1,
-        "v1 limitation: victim lands in the deck despite CannotBeReturnedToDeck — \
-         the commit-continuation broadening blocks the passive cancel. \
-         If this assertion starts failing, Phase 8 narrowed the guard — \
-         flip this test to assert `deck_after == deck_before && on_field_after == 1`."
+        deck_after, deck_before,
+        "passive CannotBeReturnedToDeck must cancel the redirected return-to-deck"
     );
     assert_eq!(
-        on_field_after, 0,
-        "v1 limitation: victim left the field (see above)"
+        on_field_after, 1,
+        "victim must remain on field when CannotBeReturnedToDeck cancels the redirect"
     );
     assert_eq!(r.game.replacement_depth, 0);
 }
