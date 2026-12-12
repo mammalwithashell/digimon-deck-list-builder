@@ -121,7 +121,7 @@
         {
           "deck_id": "digimonmeta_f84c71c15a3c",
           "source": "digimonmeta",
-          "source_url": "deckinfo2?dn=3M&date=10/6/2026&cn=China&au=R0seMαry&pl=1st Place&tn=EvoCup&hs=Cool Manga Mystery(32)&dg=2nEX7-008a4nEX7-051a4nBT25-078a4nBT21-071a4nBT25-082a2nBT21-074a4nBT25-083a2nEX7-073a1nBT25-058a4nBT25-085a1nEX4-074a1nBT26-083a4nBT24-088a4nBT25-092a4nP-180a1nEX7-070a4nEX7-071&cs=218",
+          "source_url": "deckinfo2?dn=3M&date=10/6/2026&cn=China&au=R0seM\u03b1ry&pl=1st Place&tn=EvoCup&hs=Cool Manga Mystery(32)&dg=2nEX7-008a4nEX7-051a4nBT25-078a4nBT21-071a4nBT25-082a2nBT21-074a4nBT25-083a2nEX7-073a1nBT25-058a4nBT25-085a1nEX4-074a1nBT26-083a4nBT24-088a4nBT25-092a4nP-180a1nEX7-070a4nEX7-071&cs=218",
           "decklist": "[\"EX4-074\", \"BT24-088\", \"BT24-088\", \"BT24-088\", \"BT24-088\", \"BT21-074\", \"BT21-074\", \"BT25-078\", \"BT25-078\", \"BT25-078\", \"BT25-078\", \"EX7-071\", \"EX7-071\", \"EX7-071\", \"EX7-071\", \"BT25-082\", \"BT25-082\", \"BT25-082\", \"BT25-082\", \"EX7-051\", \"EX7-051\", \"EX7-051\", \"EX7-051\", \"EX7-073\", \"EX7-073\", \"BT25-058\", \"EX7-070\", \"BT21-071\", \"BT21-071\", \"BT21-071\", \"BT21-071\", \"BT26-083\", \"BT25-092\", \"BT25-092\", \"BT25-092\", \"BT25-092\", \"BT25-083\", \"BT25-083\", \"BT25-083\", \"BT25-083\", \"P-180\", \"P-180\", \"P-180\", \"P-180\", \"EX7-008\", \"EX7-008\", \"BT25-085\", \"BT25-085\", \"BT25-085\", \"BT25-085\"]",
           "format": null,
           "placement": "1st Place",
@@ -2378,7 +2378,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-30",
           "event_players": 13,
-          "player_name": "[Fábio] das preda"
+          "player_name": "[F\u00e1bio] das preda"
         }
       ],
       "format_stats": {
@@ -6036,7 +6036,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-10",
           "event_players": 19,
-          "player_name": "N10 • TYRAN"
+          "player_name": "N10 \u2022 TYRAN"
         },
         {
           "deck_id": "digilab_api_2d0e9839d9b8",
@@ -8349,7 +8349,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-10",
           "event_players": 13,
-          "player_name": "José Daníel Ramírez Encína"
+          "player_name": "Jos\u00e9 Dan\u00edel Ram\u00edrez Enc\u00edna"
         },
         {
           "deck_id": "digilab_api_2637315da2d0",
@@ -8601,7 +8601,7 @@
           "is_top_cut": true,
           "event_date": "2026-11-08",
           "event_players": 11,
-          "player_name": "José Daníel Ramírez Encína"
+          "player_name": "Jos\u00e9 Dan\u00edel Ram\u00edrez Enc\u00edna"
         },
         {
           "deck_id": "digilab_api_9c67889c3b3b",
@@ -9021,7 +9021,7 @@
           "is_top_cut": false,
           "event_date": "2026-11-01",
           "event_players": 202,
-          "player_name": "RoséEeveeBlack"
+          "player_name": "Ros\u00e9EeveeBlack"
         },
         {
           "deck_id": "digilab_api_2a029f18bec5",
@@ -9093,7 +9093,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-31",
           "event_players": 10,
-          "player_name": "José Daníel Ramírez Encína"
+          "player_name": "Jos\u00e9 Dan\u00edel Ram\u00edrez Enc\u00edna"
         },
         {
           "deck_id": "digilab_api_9352b631529a",
@@ -10452,7 +10452,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-13",
           "event_players": 4,
-          "player_name": "Diogo Bodião"
+          "player_name": "Diogo Bodi\u00e3o"
         }
       ],
       "format_stats": {
@@ -15540,7 +15540,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-20",
           "event_players": 5,
-          "player_name": "Nicolás Kumike"
+          "player_name": "Nicol\u00e1s Kumike"
         },
         {
           "deck_id": "digilab_api_a06fc56be548",
@@ -18358,6 +18358,17 @@
       },
       "decklists": [
         {
+          "deck_id": "dcgo_DataSquad_j5U2YSNPkwA",
+          "source": "manual",
+          "source_url": "C:\\Users\\james\\Documents\\DCGO_Application\\Assets\\Decks\\DataSquad_j5U2YSNPkwA.txt",
+          "decklist": "[\"ST24-01\", \"ST24-01\", \"ST24-01\", \"ST24-01\", \"BT25-021\", \"BT25-021\", \"ST24-04\", \"ST24-04\", \"ST24-04\", \"ST24-04\", \"EX13-026\", \"EX13-026\", \"EX13-026\", \"ST24-12\", \"ST24-12\", \"BT25-023\", \"BT25-023\", \"BT25-023\", \"BT25-023\", \"ST24-05\", \"ST24-05\", \"ST24-05\", \"ST24-05\", \"BT27-030\", \"BT27-030\", \"ST24-06\", \"ST24-06\", \"ST24-06\", \"ST24-06\", \"BT27-032\", \"BT27-032\", \"ST24-07\", \"ST24-07\", \"ST24-07\", \"ST24-07\", \"BT25-104\", \"BT25-104\", \"BT25-104\", \"BT27-035\", \"BT25-087\", \"AD1-021\", \"AD1-021\", \"ST24-13\", \"ST24-13\", \"ST24-13\", \"ST24-13\", \"ST24-14\", \"BT26-091\", \"BT26-091\", \"LM-064\", \"ST24-15\", \"ST24-15\", \"ST24-15\", \"ST24-15\"]",
+          "format": "BT27",
+          "placement": null,
+          "is_top_cut": false,
+          "event_date": "2026-12-10",
+          "player_name": "james"
+        },
+        {
           "deck_id": "digilab_api_754fd3001c6a",
           "source": "digilab_api",
           "source_url": "https://digimon.digilab.cards/api/decklist/130749",
@@ -18379,7 +18390,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-24",
           "event_players": 12,
-          "player_name": "Iñaki Carrera"
+          "player_name": "I\u00f1aki Carrera"
         },
         {
           "deck_id": "digilab_api_e81e711903a2",
@@ -18391,7 +18402,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-17",
           "event_players": 13,
-          "player_name": "Iñaki Carrera"
+          "player_name": "I\u00f1aki Carrera"
         },
         {
           "deck_id": "digilab_api_6605928eeb16",
@@ -18451,7 +18462,7 @@
           "is_top_cut": false,
           "event_date": "2026-11-21",
           "event_players": 14,
-          "player_name": "Iñaki Carrera"
+          "player_name": "I\u00f1aki Carrera"
         },
         {
           "deck_id": "digilab_api_f90a636b22cd",
@@ -23962,7 +23973,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-22",
           "event_players": 4,
-          "player_name": "Marco Müller"
+          "player_name": "Marco M\u00fcller"
         },
         {
           "deck_id": "digilab_api_595cdd95daa2",
@@ -25954,7 +25965,7 @@
           "is_top_cut": true,
           "event_date": "2026-11-15",
           "event_players": 4,
-          "player_name": "Marco Müller"
+          "player_name": "Marco M\u00fcller"
         }
       ],
       "format_stats": {
@@ -27234,7 +27245,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-24",
           "event_players": 12,
-          "player_name": "Tomás López"
+          "player_name": "Tom\u00e1s L\u00f3pez"
         },
         {
           "deck_id": "digilab_api_dcf5f15bd388",
@@ -28362,7 +28373,7 @@
           "is_top_cut": false,
           "event_date": "2026-11-07",
           "event_players": 18,
-          "player_name": "Tomás López"
+          "player_name": "Tom\u00e1s L\u00f3pez"
         },
         {
           "deck_id": "digilab_api_3ca1bb94f4d5",
@@ -29322,7 +29333,7 @@
           "is_top_cut": false,
           "event_date": "2026-11-01",
           "event_players": 202,
-          "player_name": "κ.yle"
+          "player_name": "\u03ba.yle"
         },
         {
           "deck_id": "digilab_api_c84e94645a0c",
@@ -29430,7 +29441,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-31",
           "event_players": 12,
-          "player_name": "Tomás López"
+          "player_name": "Tom\u00e1s L\u00f3pez"
         },
         {
           "deck_id": "digilab_api_063883240e91",
@@ -37185,7 +37196,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-24",
           "event_players": 12,
-          "player_name": "Nicolás Gimenez"
+          "player_name": "Nicol\u00e1s Gimenez"
         },
         {
           "deck_id": "digilab_api_4ff648a3e960",
@@ -37557,7 +37568,7 @@
           "is_top_cut": false,
           "event_date": "2026-11-21",
           "event_players": 14,
-          "player_name": "Nicolás Gimenez"
+          "player_name": "Nicol\u00e1s Gimenez"
         },
         {
           "deck_id": "digilab_api_4920eca58b4a",
@@ -44646,7 +44657,7 @@
         {
           "deck_id": "digimonmeta_68e9246b1ef8",
           "source": "digimonmeta",
-          "source_url": "deckinfo2?dn=Jess-Gankoo&date=11/23/2025&cn=Venezuela&au=Antonio García&pl=T4&tn=VeneFinal&hs=Super League(22)&dg=4nBT8-001a1nST12-12a2nBT6-009a4nBT20-008a4nBT23-006a2nBT23-076a1nBT6-084a1nST12-13a2nBT13-013a4nBT20-013a1nBT20-084a1nBT23-077a1nBT6-015a1nBT13-016a4nBT20-014a1nBT10-016a3nBT20-057a3nBT20-059a4nBT23-013a1nBT10-112a1nBT20-021a1nBT20-102a4nST12-15a3nBT23-099&cs=306",
+          "source_url": "deckinfo2?dn=Jess-Gankoo&date=11/23/2025&cn=Venezuela&au=Antonio Garc\u00eda&pl=T4&tn=VeneFinal&hs=Super League(22)&dg=4nBT8-001a1nST12-12a2nBT6-009a4nBT20-008a4nBT23-006a2nBT23-076a1nBT6-084a1nST12-13a2nBT13-013a4nBT20-013a1nBT20-084a1nBT23-077a1nBT6-015a1nBT13-016a4nBT20-014a1nBT10-016a3nBT20-057a3nBT20-059a4nBT23-013a1nBT10-112a1nBT20-021a1nBT20-102a4nST12-15a3nBT23-099&cs=306",
           "decklist": "[\"BT6-084\", \"BT20-059\", \"BT20-059\", \"BT20-059\", \"ST12-13\", \"BT20-084\", \"BT10-016\", \"BT13-013\", \"BT13-013\", \"BT20-008\", \"BT20-008\", \"BT20-008\", \"BT20-008\", \"BT20-014\", \"BT20-014\", \"BT20-014\", \"BT20-014\", \"BT20-021\", \"BT23-006\", \"BT23-006\", \"BT23-006\", \"BT23-006\", \"ST12-12\", \"BT6-015\", \"BT13-016\", \"BT8-001\", \"BT8-001\", \"BT8-001\", \"BT8-001\", \"BT6-009\", \"BT6-009\", \"BT20-057\", \"BT20-057\", \"BT20-057\", \"BT10-112\", \"ST12-15\", \"ST12-15\", \"ST12-15\", \"ST12-15\", \"BT20-013\", \"BT20-013\", \"BT20-013\", \"BT20-013\", \"BT23-077\", \"BT23-013\", \"BT23-013\", \"BT23-013\", \"BT23-013\", \"BT20-102\", \"BT23-099\", \"BT23-099\", \"BT23-099\", \"BT23-076\", \"BT23-076\"]",
           "format": null,
           "placement": "T4",
@@ -45541,7 +45552,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-10",
           "event_players": 12,
-          "player_name": "Carlos Muiños"
+          "player_name": "Carlos Mui\u00f1os"
         },
         {
           "deck_id": "digilab_api_db84772c9314",
@@ -45625,7 +45636,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-03",
           "event_players": 14,
-          "player_name": "Carlos Muiños"
+          "player_name": "Carlos Mui\u00f1os"
         },
         {
           "deck_id": "digilab_api_bb86ae05f3c6",
@@ -45733,7 +45744,7 @@
           "is_top_cut": true,
           "event_date": "2026-11-21",
           "event_players": 14,
-          "player_name": "Carlos Muiños"
+          "player_name": "Carlos Mui\u00f1os"
         },
         {
           "deck_id": "digilab_api_0c432e85b2f5",
@@ -51637,7 +51648,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Jô"
+          "player_name": "J\u00f4"
         },
         {
           "deck_id": "dcg_nexus_58cd0e84c09f",
@@ -55278,7 +55289,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Ariel  não perde ônibus"
+          "player_name": "Ariel  n\u00e3o perde \u00f4nibus"
         },
         {
           "deck_id": "dcg_nexus_d9b3adc7f73e",
@@ -56142,7 +56153,7 @@
           "is_top_cut": true,
           "event_date": "2026-08-15",
           "event_players": 221,
-          "player_name": "Ciarán The Random"
+          "player_name": "Ciar\u00e1n The Random"
         },
         {
           "deck_id": "dcg_nexus_91f9b764d380",
@@ -59855,7 +59866,7 @@
           "is_top_cut": true,
           "event_date": "2026-07-18",
           "event_players": 398,
-          "player_name": "Tom’s Big Bro [G4R]"
+          "player_name": "Tom\u2019s Big Bro [G4R]"
         },
         {
           "deck_id": "dcg_nexus_f2ed42e0ac4c",
@@ -60107,7 +60118,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "G.Godoi⚡️"
+          "player_name": "G.Godoi\u26a1\ufe0f"
         },
         {
           "deck_id": "dcg_nexus_12b7f4d202cc",
@@ -70849,7 +70860,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-27",
           "event_players": 8,
-          "player_name": "Tomás López"
+          "player_name": "Tom\u00e1s L\u00f3pez"
         },
         {
           "deck_id": "digilab_api_619d96ac74c6",
@@ -73896,7 +73907,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Luisão"
+          "player_name": "Luis\u00e3o"
         },
         {
           "deck_id": "dcg_nexus_ee95ebdea2b1",
@@ -75371,7 +75382,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "jp ✌"
+          "player_name": "jp \u270c"
         },
         {
           "deck_id": "dcg_nexus_2bf9a45dc9b1",
@@ -75407,7 +75418,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Miguel Terêncio Valenga"
+          "player_name": "Miguel Ter\u00eancio Valenga"
         },
         {
           "deck_id": "dcg_nexus_e73a7113da6e",
@@ -76883,7 +76894,7 @@
           "is_top_cut": true,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Un puchito al día"
+          "player_name": "Un puchito al d\u00eda"
         },
         {
           "deck_id": "dcg_nexus_634db151df62",
@@ -76979,7 +76990,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Vinícius (Dbadgers)"
+          "player_name": "Vin\u00edcius (Dbadgers)"
         },
         {
           "deck_id": "dcg_nexus_7c99360a7940",
@@ -76991,7 +77002,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "João Victor da Costa"
+          "player_name": "Jo\u00e3o Victor da Costa"
         },
         {
           "deck_id": "dcg_nexus_bab6e1bca75e",
@@ -82868,7 +82879,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-11",
           "event_players": 48,
-          "player_name": "Bartolomé"
+          "player_name": "Bartolom\u00e9"
         },
         {
           "deck_id": "dcg_nexus_0207198c5f19",
@@ -85947,7 +85958,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-15",
           "event_players": 4,
-          "player_name": "Marco Müller"
+          "player_name": "Marco M\u00fcller"
         },
         {
           "deck_id": "digilab_api_cd11bfb4ac5e",
@@ -86319,7 +86330,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-10",
           "event_players": 4,
-          "player_name": "Nicolás Kumike"
+          "player_name": "Nicol\u00e1s Kumike"
         },
         {
           "deck_id": "digilab_api_9324cf36594f",
@@ -86427,7 +86438,7 @@
           "is_top_cut": true,
           "event_date": "2026-10-03",
           "event_players": 4,
-          "player_name": "Nicolás Kumike"
+          "player_name": "Nicol\u00e1s Kumike"
         },
         {
           "deck_id": "digilab_api_86738d9e2927",
@@ -86439,7 +86450,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-03",
           "event_players": 14,
-          "player_name": "Lucía Griñó"
+          "player_name": "Luc\u00eda Gri\u00f1\u00f3"
         },
         {
           "deck_id": "digilab_api_a89bd1bcfdc2",
@@ -86547,7 +86558,7 @@
           "is_top_cut": true,
           "event_date": "2026-11-13",
           "event_players": 6,
-          "player_name": "[Fábio] das preda"
+          "player_name": "[F\u00e1bio] das preda"
         },
         {
           "deck_id": "digilab_api_76d2ff1dc7d8",
@@ -87552,7 +87563,7 @@
           "is_top_cut": true,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Bruno Gonçalves"
+          "player_name": "Bruno Gon\u00e7alves"
         },
         {
           "deck_id": "dcg_nexus_dedd10b97018",
@@ -89976,7 +89987,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "RIP JARÉ"
+          "player_name": "RIP JAR\u00c9"
         },
         {
           "deck_id": "dcg_nexus_d266b8c369b2",
@@ -92674,7 +92685,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Redão LOCK ON"
+          "player_name": "Red\u00e3o LOCK ON"
         },
         {
           "deck_id": "dcg_nexus_d87c8450c8d5",
@@ -93070,7 +93081,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-10",
           "event_players": 113,
-          "player_name": "LePétrolier"
+          "player_name": "LeP\u00e9trolier"
         },
         {
           "deck_id": "dcg_nexus_1a28bd828941",
@@ -95287,7 +95298,7 @@
           "is_top_cut": false,
           "event_date": "2026-10-17",
           "event_players": 8,
-          "player_name": "Darío Foschiatti"
+          "player_name": "Dar\u00edo Foschiatti"
         },
         {
           "deck_id": "digilab_api_910f6b1ca60c",
@@ -96849,7 +96860,7 @@
           "is_top_cut": true,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "Vazou o número do Toby Fox"
+          "player_name": "Vazou o n\u00famero do Toby Fox"
         },
         {
           "deck_id": "dcg_nexus_8df382595cd5",
@@ -97442,7 +97453,7 @@
           "is_top_cut": true,
           "event_date": "2026-11-21",
           "event_players": 5,
-          "player_name": "Marco Müller"
+          "player_name": "Marco M\u00fcller"
         },
         {
           "deck_id": "digilab_api_ddc8912bdf9f",
@@ -101691,7 +101702,7 @@
           "is_top_cut": false,
           "event_date": "2026-07-26",
           "event_players": 256,
-          "player_name": "André"
+          "player_name": "Andr\u00e9"
         },
         {
           "deck_id": "dcg_nexus_a9b835a3cf71",

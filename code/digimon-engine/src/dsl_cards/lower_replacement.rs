@@ -639,6 +639,55 @@ fn required_selection_step_has_candidate(
         } => has_matching_permanent(ctx, None, filter, *selector, bindings,
             super::step::deletion_payment::filters_unpayable_payers(bind_as.as_deref(), then, tail, *offer_unpayable_deletion_payers),
             super::step::permanent_mutations::selection_pays_suspend(bind_as.as_deref(), then, tail)),
+        CompiledStep::MayDnaDigivolveNow {
+            anchor,
+            partner_filter,
+            target_filter,
+            ignore_requirements,
+            ..
+        } => {
+            let anchor_handle = match anchor {
+                CompiledBindingRef::Source
+                | CompiledBindingRef::Carrier
+                | CompiledBindingRef::SelfRef => ctx.source_permanent,
+                CompiledBindingRef::Named(name) | CompiledBindingRef::Permanent(name) => {
+                    bindings.get_permanent(name)
+                }
+                _ => return true,
+            };
+            let Some(anchor_handle) = anchor_handle else {
+                return false;
+            };
+            (0..ctx.game.player(ctx.player).battle_area.len()).any(|i| {
+                let partner = PermanentHandle {
+                    player: ctx.player,
+                    index: i as u8,
+                };
+                crate::effect_context::dna_partner_has_target(
+                    ctx.game,
+                    ctx.player,
+                    anchor_handle,
+                    partner,
+                    *ignore_requirements,
+                    &|_, h| {
+                        eval_predicate_with_bindings(
+                            partner_filter,
+                            ctx,
+                            PredicateSubject::Permanent(h),
+                            Some(bindings),
+                        )
+                    },
+                    &|game, hand_idx| {
+                        eval_predicate_with_bindings(
+                            target_filter,
+                            ctx,
+                            PredicateSubject::Card(game.player(ctx.player).hand[hand_idx].handle()),
+                            Some(bindings),
+                        )
+                    },
+                )
+            })
+        }
         CompiledStep::SelectHand { of, filter, .. } => {
             has_matching_card_in_zone(ctx, *of, CompiledZone::Hand, filter, bindings)
         }

@@ -162,6 +162,8 @@ def run_bootstrap(args: argparse.Namespace) -> int:
         value_label_smoothing=0.05,
         consistency_coef=0.25,
         q_mix=args.q_mix,
+        policy_target_power=args.policy_target_power,
+        policy_prune_min_share=args.policy_prune_min_share,
         holdout_fraction=0.15,
         extra_shards=extra_dirs or None,
         max_extra_shard_share=0.20,
@@ -354,11 +356,13 @@ def run_coevolve(args: argparse.Namespace) -> int:
                 seq_batch_size=args.seq_batch_size,
                 lr=args.distill_lr,
                 cosine_lr=True,
-                weight_decay=3e-4,
+                weight_decay=args.weight_decay,
                 value_label_smoothing=0.05,
                 consistency_coef=0.25,
                 q_mix=args.q_mix,
                 kl_anchor_coef=args.kl_anchor_coef,
+                policy_target_power=args.policy_target_power,
+                policy_prune_min_share=args.policy_prune_min_share,
                 holdout_fraction=0.15,
                 extra_shards=extra_dirs or None,
                 max_extra_shard_share=0.15,
@@ -498,7 +502,7 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
                         model_dirs=[f"{h.work_dir}/models", f"{h.work_dir}/live_league_zips"],
                         preload=[f"{h.work_dir}/models/v34_gen{args.start_gen - 1}.onnx"],
                         buckets=buckets_str,
-                        max_slots=8,
+                        max_slots=args.fleet_max_slots,
                     )
                     for h in remote_gpu_hosts
                 ]
@@ -513,7 +517,7 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
                 dtype=local_gpu_hosts[0].gpu_dtype,
                 buckets=buckets_str,
                 model_dirs=local_model_dirs,
-                max_slots=8,
+                max_slots=args.fleet_max_slots,
             )
 
         for gen in range(args.start_gen, args.end_gen + 1):
@@ -703,11 +707,13 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
                 seq_batch_size=args.seq_batch_size,
                 lr=args.distill_lr,
                 cosine_lr=True,
-                weight_decay=3e-4,
+                weight_decay=args.weight_decay,
                 value_label_smoothing=0.05,
                 consistency_coef=0.25,
                 q_mix=args.q_mix,
                 kl_anchor_coef=args.kl_anchor_coef,
+                policy_target_power=args.policy_target_power,
+                policy_prune_min_share=args.policy_prune_min_share,
                 holdout_fraction=0.15,
                 extra_shards=extra_dirs or None,
                 max_extra_shard_share=0.15,
@@ -830,11 +836,13 @@ def run_specialist_loop(args: argparse.Namespace) -> int:
                 seq_batch_size=args.seq_batch_size,
                 lr=3e-5,
                 cosine_lr=True,
-                weight_decay=3e-4,
+                weight_decay=args.weight_decay,
                 value_label_smoothing=0.05,
                 consistency_coef=0.25,
                 q_mix=args.q_mix,
                 kl_anchor_coef=0.02,
+                policy_target_power=args.policy_target_power,
+                policy_prune_min_share=args.policy_prune_min_share,
                 holdout_fraction=0.10,
                 extra_shards=extra_dirs or None,
                 max_extra_shard_share=0.20,
@@ -986,9 +994,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--bootstrap-lr", type=float, default=1e-4)
     ap.add_argument("--distill-epochs", type=int, default=4)
     ap.add_argument("--distill-lr", type=float, default=4e-5)
+    ap.add_argument("--weight-decay", type=float, default=3e-4)
     ap.add_argument("--seq-batch-size", type=int, default=8)
     ap.add_argument("--q-mix", type=float, default=0.45)
     ap.add_argument("--kl-anchor-coef", type=float, default=0.03)
+    ap.add_argument("--policy-target-power", type=float, default=1.0, help="Exponent on normalized MCTS visit shares (>1 sharpens 0-sim policy onto winning lines).")
+    ap.add_argument("--policy-prune-min-share", type=float, default=0.0, help="KataGo-style pruning threshold: zero actions below this raw visit share (preserving argmax).")
     ap.add_argument("--specialist-iters", type=int, default=3)
     ap.add_argument("--specialist-games-per-iter", type=int, default=500)
     ap.add_argument("--ppo-sharpen-steps", type=int, default=80_000)
@@ -1012,6 +1023,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--fleet-prebuilt-linux-cli", type=Path, default=None)
     ap.add_argument("--fleet-prebuilt-linux-wheel", type=Path, default=None)
     ap.add_argument("--fleet-league-zip-dirs", type=Path, nargs="*", default=[])
+    ap.add_argument("--fleet-max-slots", type=int, default=32)
     ap.add_argument("--fleet-keep-cloud", action="store_true", default=False)
     return ap
 

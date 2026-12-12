@@ -35,11 +35,12 @@ DEFAULT_RUNPOD_IMAGE = "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"
 # Priority order tuned for MCTS (vCPU / $ with >=24GB/16GB GPU):
 DEFAULT_RUNPOD_GPU_PREFERENCE: Tuple[Tuple[str, str], ...] = (
     ("NVIDIA GeForce RTX 3090", "SECURE"),
-    ("NVIDIA GeForce RTX 5080", "COMMUNITY"),
+    ("NVIDIA RTX PRO 4000 Blackwell", "SECURE"),
     ("NVIDIA RTX PRO 4500 Blackwell", "SECURE"),
-    ("NVIDIA GeForce RTX 3090 Ti", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 5080", "COMMUNITY"),
+    ("NVIDIA GeForce RTX 4090", "SECURE"),
+    ("NVIDIA RTX 6000 Ada Generation", "COMMUNITY"),
     ("NVIDIA L40S", "SECURE"),
-    ("NVIDIA L40S", "COMMUNITY"),
     ("NVIDIA GeForce RTX 4090", "COMMUNITY"),
 )
 
@@ -667,6 +668,7 @@ def create_repo_source_tarball(out_tar: Path) -> Path:
         "code/digimon-engine-py",
         "code/digimon-dsl",
         "code/digimon_gym",
+        "code/card_data_reader.py",
         "code/data_paths.py",
         "code/model_contract.py",
         "code/tools",
@@ -996,10 +998,10 @@ def provision_fleet(
                 id=f"runpod-{idx+1}",
                 kind="runpod",
                 workers=workers,
-                cli_bin="/workspace/digimon/bin/digimon-engine-cli",
-                cards_json="/workspace/digimon/repo/data/cards.json",
-                work_dir="/workspace/digimon",
-                repo_dir="/workspace/digimon/repo",
+                cli_bin="/tmp/digimon/bin/digimon-engine-cli",
+                cards_json="/tmp/digimon/repo/data/cards.json",
+                work_dir="/tmp/digimon",
+                repo_dir="/tmp/digimon/repo",
                 use_gpu_server=True,
                 gpu_port=19740,
                 gpu_dtype="fp16",

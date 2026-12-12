@@ -180,6 +180,16 @@ pub fn lower_for_kind_with_clause_index(
         // list. `G-ENGINE-TRIGGER-ORDER-NO-TARGET-ENTRY`.
         let mandatory_pick_guard = if clause.requires_target_to_activate {
             Some(requires_target_guard(clause, &body_steps))
+        } else if clause.optional
+            && body_steps.len() == 1
+            && matches!(body_steps[0], CompiledStep::MayDnaDigivolveNow { .. })
+        {
+            // Optional inline DNA-digivolve triggers (e.g. EX13-008, BT12-021
+            // "[End of Your Turn] This Digimon and any of your other Digimon may
+            // DNA digivolve into a Digimon card in the hand") are only activatable
+            // when a legal partner and matching hand DNA target actually exist
+            // (matching DCGO `CanActivateCondition` `CanJogressFromTargetPermanent`).
+            first_step_candidate_guard(&body_steps[0])
         } else {
             None
         };
@@ -916,6 +926,15 @@ pub(crate) fn body_first_step_is_declinable(body: &[CompiledStep]) -> bool {
         }
         CompiledStep::SelectOpponentDpBudget { min_picks, .. }
         | CompiledStep::SelectOpponentPlayCostBudget { min_picks, .. } => *min_picks == 0,
+        // A leading `select_effect_choice` whose last label is an explicit
+        // decline ("Do not ...", "Don't ...") already lets the player decline
+        // the effect inline (e.g. BT27-091 / BT27-097 3-option Tamer menus),
+        // so an `optional: true` clause needs no separate outer accept/decline
+        // prompt while still being skippable in TriggerOrder / MultipleSkills.
+        CompiledStep::SelectEffectChoice { labels, .. } => labels.last().is_some_and(|l| {
+            let lower = l.trim().to_ascii_lowercase();
+            lower.starts_with("do not") || lower.starts_with("don't") || lower.starts_with("don\u{2019}t")
+        }),
         // Any other leading step is mandatory work — the printed "you may"
         // can only be honored via an outer accept/decline prompt.
         _ => false,

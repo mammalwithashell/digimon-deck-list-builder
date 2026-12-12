@@ -8608,20 +8608,20 @@
     },
     "BT15-037": {
       "card_name": "Gatomon",
-      "validated_date": "2026-06-06",
+      "validated_date": "2026-12-11",
       "report": "add-judge-quiz-faithfulness-suite (Q9)",
-      "status": "PARTIAL",
-      "gap_kind": "dsl",
+      "status": "IMPLEMENTED",
+      "gap_kind": null,
       "archetype": "judge-quiz Q9 (Cluster D / activation site)",
       "yaml_path": "code/digimon-engine/cards/bt15/BT15-037.yaml",
       "test_path": "code/digimon-engine/tests/cards_behavioral/bt15/bt15_037.rs",
-      "test_count": 4,
+      "test_count": 7,
       "patterns": [
         "BARRIER-FACE-AND-INHERITED",
         "ALL-TURNS-OPT-GAIN-MEMORY-ON-OWN-SECURITY-REMOVED"
       ],
       "notes": "[W1 2026-10-01 silent-key fix] alt-path `from` used non-key `color:` (dropped -> any-colour Lv.3 base); now `color_is`. +2 colour-gate tests. | <Barrier> (face + inherited); [All Turns][OPT] mandatory gain 1 memory when a card is removed from your security (battle-area-gated by trigger dispatch — the Q9 activation-site crux).",
-      "audit_note": "PARTIAL: 'play this when an effect trashes it from your security' clause blocked by G-DSL-ON-DISCARD-SECURITY-TRIGGER (no DSL trigger for OnDiscardSecurity). Non-essential to the Q9 memory ruling."
+      "audit_note": "Implemented on_discard_security play-free clause + behavioral test (2026-12-11)."
     },
     "AD1-024": {
       "card_name": "Imperialdramon: Fighter Mode",
@@ -17157,13 +17157,13 @@
     },
     "AD1-006": {
       "card_name": "Shoutmon X7",
-      "validated_date": "2026-11-22",
+      "validated_date": "2026-12-11",
       "report": "printed-clause-authoring-audit-2026-11-22",
-      "status": "PARTIAL",
-      "gap_kind": "missing-printed-clause",
+      "status": "IMPLEMENTED",
+      "gap_kind": null,
       "yaml_path": "code/digimon-engine/cards/ad1/AD1-006.yaml",
       "test_path": "code/digimon-engine/tests/cards_behavioral/ad1/ad1_006.rs",
-      "notes": "Printed clause(s) with no authored YAML counterpart (official bundle + card face): [All Turns] When this Digimon would leave the battle area other than by DigiXros, from this Digimon's digivolution cards, you may place up to 4 [Xros Heart] or [Blue Flare] trait Digimon cards under 1 of your Tamers and play 1 such card without paying the cost. Found by the printed-vs-authored clause audit (code/tests/test_printed_clause_authoring.py); PARTIAL keeps the card out of training until the clause is implemented."
+      "notes": "All printed clauses implemented in YAML (including [All Turns] leave-replacement tuck + free play) with behavioral tests."
     },
     "BT10-009": {
       "card_name": "Shoutmon X4",

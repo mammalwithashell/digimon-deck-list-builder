@@ -1,0 +1,53 @@
+# BT5-088 Sora Takenouchi & Joe Kido — Tamer, Blue, Cost 4.
+# Printed text (data/cards.json / DCGO BT5_088.cs):
+#   [Start of Your Turn] If your opponent has a Digimon with no digivolution cards, gain 2 memory.
+#   [Your Turn] When one of your blue Digimon attacks, by suspending this Tamer, trash up to 2 bottom digivolution cards of 1 of your opponent's Digimon.
+#   [Security] Play this card without paying the cost.
+
+card: BT5-088
+name: "Sora Takenouchi & Joe Kido"
+kind: tamer
+color: [blue]
+cost: 4
+
+effects:
+  - text: "[Start of Your Turn] If your opponent has a Digimon with no digivolution cards, gain 2 memory."
+    when: start_of_your_turn
+    condition:
+      any_permanent:
+        of: opponent
+        zone: [battle_area]
+        kind: digimon
+        not:
+          source_count: { filter: {}, at_least: 1 }
+    summary: "[Start of Your Turn] If opponent has a Digimon with no digivolution cards, gain 2 memory"
+    process:
+      - gain_memory: 2
+
+  - text: "[Your Turn] When one of your blue Digimon attacks, by suspending this Tamer, trash up to 2 bottom digivolution cards of 1 of your opponent's Digimon."
+    when: on_ally_attack
+    optional: true
+    active_when: { your_turn: true }
+    condition: { source_is_unsuspended: true }
+    trigger_if:
+      all_of:
+        - event_target_kind: digimon
+        - event_target_color_any_of: [blue]
+    summary: "[Your Turn] When your blue Digimon attacks, by suspending this Tamer, trash up to 2 bottom digivolution cards of 1 opponent Digimon"
+    process:
+      - activation_cost: { suspend_self: true }
+      - select_opponent_permanent:
+          optional: false
+          bind_as: victim
+          filter:
+            all_of:
+              - kind: digimon
+              - source_count: { filter: {}, at_least: 1 }
+          prompt: "Select 1 of your opponent's Digimon to trash up to 2 bottom digivolution cards from"
+      - trash_bottom_sources: { target: victim, count: 2 }
+
+  - text: "[Security] Play this card without paying the cost."
+    when: on_security
+    summary: "[Security] Play this card without paying the cost"
+    process:
+      - play_from_security: {}

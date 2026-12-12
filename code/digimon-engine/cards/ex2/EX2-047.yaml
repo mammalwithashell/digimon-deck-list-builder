@@ -1,0 +1,35 @@
+# EX2-047 ADR-03 Pendulum Feet — Digimon, White, DP 3000, Cost 3.
+# Traits: AA Defense Agent. Form: D-Reaper.
+# Printed text (data/cards.json / DCGO EX2_047.cs):
+#   [On Play] Reveal the top 3 cards of your deck. Add 1 card with the [D-Reaper] trait and 1 [ADR-02 Searcher] among them to your hand. Place the remaining cards on the bottom of your deck in any order.
+
+card: EX2-047
+name: "ADR-03 Pendulum Feet"
+kind: digimon
+color: [white]
+cost: 3
+dp: 3000
+traits: ["AA Defense Agent"]
+form: "D-Reaper"
+
+effects:
+  - text: "[On Play] Reveal the top 3 cards of your deck. Add 1 card with the [D-Reaper] trait and 1 [ADR-02 Searcher] among them to your hand. Place the remaining cards on the bottom of your deck in any order."
+    when: on_play
+    summary: "[On Play] Reveal 3; add 1 [D-Reaper] trait card and 1 [ADR-02 Searcher] to hand; rest to deck bottom"
+    process:
+      - reveal_top_deck: { of: you, count: 3, bind_as: revealed }
+      - select_reveal_buckets:
+          from: revealed
+          buckets:
+            - bind_as: dreaper_card
+              filter: { trait_has: "D-Reaper" }
+              min: 1
+              max: 1
+            - bind_as: searcher_card
+              filter: { name_is: "ADR-02 Searcher" }
+              min: 1
+              max: 1
+          prompt: "Add 1 [D-Reaper] trait card and 1 [ADR-02 Searcher] to your hand"
+      - add_to_hand_from_reveal: { of: you, card: dreaper_card }
+      - add_to_hand_from_reveal: { of: you, card: searcher_card }
+      - place_remainder_on_deck: { of: you, position: bottom }

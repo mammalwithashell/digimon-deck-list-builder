@@ -597,8 +597,46 @@ def _avoid_margin_loss_sequences(
     return (hinge * ew_t).sum() / w_sum if float(w_sum) > 0.0 else logits.sum() * 0.0
 
 
+def _normalize_policy_target(
+    vis: np.ndarray,
+    *,
+    policy_target_power: float = 1.0,
+    policy_prune_min_share: float = 0.0,
+) -> np.ndarray:
+    """Convert raw MCTS visit counts into a normalized policy target distribution.
+
+    When `policy_prune_min_share > 0`, KataGo-style pruning zeroes legal actions whose
+    raw visit share falls strictly below `policy_prune_min_share` while always preserving
+    the argmax action. When `policy_target_power != 1.0`, remaining shares are raised to
+    `policy_target_power` before renormalizing (e.g. `1.5–2.0` concentrates probability
+    mass onto MCTS's winning line rather than PUCT exploration tails).
+    """
+    total = float(vis.sum())
+    if total <= 0.0:
+        return np.full(len(vis), 1.0 / len(vis), dtype=np.float32)
+    probs = (vis / total).astype(np.float32, copy=True)
+    if policy_prune_min_share > 0.0 and len(probs) > 1:
+        top_idx = int(np.argmax(probs))
+        probs[probs < policy_prune_min_share] = 0.0
+        if probs[top_idx] <= 0.0:
+            probs[top_idx] = 1.0
+    if policy_target_power != 1.0:
+        probs = np.power(probs, float(policy_target_power), dtype=np.float32)
+    s = float(probs.sum())
+    if s > 0.0:
+        probs /= s
+    else:
+        probs[:] = 1.0 / len(probs)
+    return probs
+
+
 def _collate_batch(
-    seqs: list[SeatSequence], action_dim: int, device: torch.device
+    seqs: list[SeatSequence],
+    action_dim: int,
+    device: torch.device,
+    *,
+    policy_target_power: float = 1.0,
+    policy_prune_min_share: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Collate B variable-length seat trajectories into time-major tensors (T_max, B, ...)."""
     batch_size = len(seqs)
@@ -627,11 +665,11 @@ def _collate_batch(
             acts = seq.actions[s_idx:e_idx]
             vis = seq.visits[s_idx:e_idx]
             legal[t, b, acts] = True
-            total = float(vis.sum())
-            if total > 0.0:
-                pi[t, b, acts] = vis / total
-            else:
-                pi[t, b, acts] = 1.0 / len(acts)
+            pi[t, b, acts] = _normalize_policy_target(
+                vis,
+                policy_target_power=policy_target_power,
+                policy_prune_min_share=policy_prune_min_share,
+            )
 
     return (
         torch.as_tensor(obs, device=device),
@@ -735,6 +773,9 @@ def _evaluate_sequences(
     seq_batch_size: int,
     constant_z: float,
     value_coef: float,
+    *,
+    policy_target_power: float = 1.0,
+    policy_prune_min_share: float = 0.0,
 ) -> dict:
     was_training = policy.training
     policy.set_training_mode(False)
@@ -749,7 +790,11 @@ def _evaluate_sequences(
         for start in range(0, len(eval_seqs), seq_batch_size):
             batch = eval_seqs[start : start + seq_batch_size]
             obs_t, pi_t, legal_t, seq_mask_t, weight_t, z_t, term_t = _collate_batch(
-                batch, action_dim, dev
+                batch,
+                action_dim,
+                dev,
+                policy_target_power=policy_target_power,
+                policy_prune_min_share=policy_prune_min_share,
             )
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 logits, values = _forward_sequences(policy, obs_t, seq_mask=seq_mask_t)
@@ -976,6 +1021,8 @@ def distill_lstm(
     holdout_fraction: float = 0.15,
     weight_decay: float = 0.0,
     value_label_smoothing: float = 0.0,
+    policy_target_power: float = 1.0,
+    policy_prune_min_share: float = 0.0,
     avoid_margin_coef: Optional[float] = None,
     avoid_margin: float = 1.0,
     kl_anchor_coef: float = 0.0,
@@ -1231,9 +1278,20 @@ def distill_lstm(
     if fit_pol_rows == 0:
         raise ValueError("No policy-target rows (policy_weight > 0) in fit split")
 
+    if policy_target_power <= 0.0:
+        raise ValueError(f"policy_target_power must be > 0.0, got {policy_target_power}")
+    if not (0.0 <= policy_prune_min_share < 1.0):
+        raise ValueError(f"policy_prune_min_share must lie in [0, 1), got {policy_prune_min_share}")
     initial_heldout = (
         _evaluate_sequences(
-            policy, heldout_seqs, ds.action_dim, seq_batch_size, constant_z, value_coef
+            policy,
+            heldout_seqs,
+            ds.action_dim,
+            seq_batch_size,
+            constant_z,
+            value_coef,
+            policy_target_power=policy_target_power,
+            policy_prune_min_share=policy_prune_min_share,
         )
         if heldout_seqs
         else None
@@ -1311,7 +1369,11 @@ def distill_lstm(
             global_step += 1
             batch = [fit_seqs[idx] for idx in batch_slices[bi]]
             obs_t, pi_t, legal_t, seq_mask_t, weight_t, z_t, term_t = _collate_batch(
-                batch, ds.action_dim, dev
+                batch,
+                ds.action_dim,
+                dev,
+                policy_target_power=policy_target_power,
+                policy_prune_min_share=policy_prune_min_share,
             )
             rq_t, has_rq_t, sec_m_t, turns_r_t, opp_a_t, has_aux_t = _collate_v3_sidecars(
                 batch, obs_t.shape[0], dev
@@ -1429,7 +1491,14 @@ def distill_lstm(
             epoch_stats["aux_loss"] = aux_sum / max(batches, 1)
         if heldout_seqs:
             heldout_stats = _evaluate_sequences(
-                policy, heldout_seqs, ds.action_dim, seq_batch_size, constant_z, value_coef
+                policy,
+                heldout_seqs,
+                ds.action_dim,
+                seq_batch_size,
+                constant_z,
+                value_coef,
+                policy_target_power=policy_target_power,
+                policy_prune_min_share=policy_prune_min_share,
             )
             epoch_stats["heldout"] = heldout_stats
             sel_metric = heldout_stats["value_mse"] if calibrate_critic_only else heldout_stats["loss"]
@@ -1611,6 +1680,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--holdout-fraction", type=float, default=0.15)
     p.add_argument("--weight-decay", type=float, default=0.0)
     p.add_argument("--value-label-smoothing", type=float, default=0.0)
+    p.add_argument("--policy-target-power", type=float, default=1.0,
+                   help="exponent applied to normalized MCTS visit shares (>1 sharpens 0-sim policy onto winning lines)")
+    p.add_argument("--policy-prune-min-share", type=float, default=0.0,
+                   help="KataGo-style pruning threshold: zero actions below this visit share (preserving argmax) before renormalizing")
     p.add_argument("--avoid-margin-coef", type=float, default=None,
                    help="contrastive hinge weight on avoid_actions.npy (default: 0.2 when present, else 0.0)")
     p.add_argument("--avoid-margin", type=float, default=1.0,
@@ -1659,6 +1732,8 @@ def main(argv: list[str] | None = None) -> int:
         holdout_fraction=args.holdout_fraction,
         weight_decay=args.weight_decay,
         value_label_smoothing=args.value_label_smoothing,
+        policy_target_power=args.policy_target_power,
+        policy_prune_min_share=args.policy_prune_min_share,
         avoid_margin_coef=args.avoid_margin_coef,
         avoid_margin=args.avoid_margin,
         kl_anchor_coef=args.kl_anchor_coef,

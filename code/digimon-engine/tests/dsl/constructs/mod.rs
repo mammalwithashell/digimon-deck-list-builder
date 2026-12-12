@@ -1,5 +1,6 @@
 //! Behavioral tests for DSL constructs, grouped by family.
 mod light_hybrid_predicates;
+mod dec2026_replay_constructs;
 
 pub mod security_stack;
 pub mod play_digivolve_link;

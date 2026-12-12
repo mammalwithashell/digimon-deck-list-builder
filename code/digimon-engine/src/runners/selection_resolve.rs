@@ -409,6 +409,7 @@ const DCGO_INT_MENU_DECLINE_VALUES: &[(&str, i64)] = &[
     ("BT25-094", 3), ("BT25-095", 3), ("BT25-096", 3), ("BT25-097", 3), ("BT25-099", 3), ("BT25-102", 3),
     ("BT26-007", 3), ("BT26-016", 3), ("BT26-026", 3), ("BT26-030", 3), ("BT26-031", 3), ("BT26-043", 2),
     ("BT26-072", 3), ("BT26-073", 3), ("BT26-081", 3), ("BT26-082", 3), ("BT26-085", 3), ("BT26-096", 3),
+    ("BT27-013", 3), ("LM-068", 3),
     ("BT26-097", 3), ("BT26-098", 3), ("BT26-100", 3), ("BT26-101", 3), ("BT26-102", 4), ("BT27-009", 3), ("BT27-016", 0), ("EX11-027", 3),
     ("EX11-029", 3), ("EX11-033", 3), ("EX11-040", 3), ("EX11-042", 3), ("EX12-014", 3), ("EX12-018", 3),
     ("EX12-034", 3), ("EX12-059", 3), ("EX12-060", 3), ("EX12-066", 4), ("EX12-067", 4), ("EX12-068", 4),
@@ -444,7 +445,7 @@ const DCGO_INT_ZONE_MENUS: &[(&str, Option<i64>, Option<i64>, Option<i64>)] = &[
     ("BT26-007", Some(1), None, Some(3)), ("BT26-030", Some(1), Some(2), Some(3)), ("BT26-073", Some(1), Some(2), Some(3)),
     ("BT26-081", Some(1), Some(2), Some(3)), ("BT26-085", Some(1), Some(2), Some(3)), ("BT26-096", Some(1), Some(2), Some(3)),
     ("BT26-097", Some(1), Some(2), Some(3)), ("BT26-098", Some(1), Some(2), Some(3)), ("BT26-100", Some(1), Some(2), Some(3)),
-    ("BT26-101", Some(1), Some(2), Some(3)), ("BT26-102", Some(1), Some(2), Some(3)), ("BT27-009", Some(1), Some(2), Some(3)), ("EX11-022", Some(0), Some(1), Some(2)),
+    ("BT26-101", Some(1), Some(2), Some(3)), ("BT26-102", Some(1), Some(2), Some(3)), ("BT27-009", Some(1), Some(2), Some(3)), ("BT27-013", Some(1), Some(2), Some(3)), ("EX11-022", Some(0), Some(1), Some(2)),
     ("EX11-029", Some(1), None, Some(3)), ("EX11-034", Some(0), Some(1), Some(2)), ("EX11-038", Some(0), None, Some(2)),
     ("EX11-040", Some(1), None, Some(3)), ("EX11-053", Some(0), None, Some(2)), ("EX11-065", Some(0), Some(1), Some(2)),
     ("EX11-067", Some(0), Some(1), Some(2)), ("EX11-073", Some(1), Some(2), None), ("EX12-014", Some(1), Some(2), Some(3)),
@@ -1330,6 +1331,33 @@ pub(super) fn source_card_matches_dcgo_chosen_card(
             };
             if game.is_adopted_source_card(handle, source_card) {
                 return true;
+            }
+        }
+    }
+    // Pending scheduled effects pinned to a permanent by battle_identity (e.g.
+    // Burst Digivolve CR 8-3-2-1 EndOfYourTurn trash-top-card after the Burst
+    // Mode top card was De-Digivolved): DCGO attaches the EoT effect to the
+    // permanent and stamps `chosen_effect_card` with its CURRENT top card
+    // (`BT27-032`), while our scheduled entry keeps the originating Burst card
+    // (`BT27-035`) as `source_card`.
+    for qe in &game.effect_queue {
+        if qe.source_card != source_card {
+            continue;
+        }
+        if let Some(crate::scheduled_effects::PendingProcessing::Scheduled(sched)) =
+            qe.pending_processing.as_ref()
+        {
+            if let Some((owner, identity)) = sched.runtime.source_identity() {
+                if let Some(perm) = game
+                    .player(owner)
+                    .battle_area
+                    .iter()
+                    .find(|p| p.battle_identity == Some(identity))
+                {
+                    if perm.top_card().card_id(&game.card_data) == card_id {
+                        return true;
+                    }
+                }
             }
         }
     }

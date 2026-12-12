@@ -8,3 +8,4 @@ mod ex2_068;
 mod ex2_071;
 mod ex2_019;
 mod ex2_039;
+mod ex2_047;

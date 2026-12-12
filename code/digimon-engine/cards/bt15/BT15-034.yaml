@@ -1,0 +1,74 @@
+# BT15-034 Salamon — Digimon, Lv.3, Yellow, DP 1000, Cost 3.
+# Traits: Mammal. Attribute: Vaccine.
+# Printed text (data/cards.json / DCGO BT15_034.cs):
+#   [Start of Your Main Phase] If you have 3 or more security cards, you may add the top card of your security stack to the hand. If you have 2 or fewer, you may place 1 yellow Digimon card with the [Vaccine] trait from your hand at the top or bottom of your security stack.
+#   Inherited: [All Turns] [Once Per Turn] When a card is removed from your security stack, 1 of your opponent's Digimon gets -2000 DP for the turn.
+
+card: BT15-034
+name: Salamon
+kind: digimon
+level: 3
+color: [yellow]
+cost: 3
+dp: 1000
+traits: [Mammal]
+attribute: Vaccine
+
+effects:
+  - text: "[Start of Your Main Phase] If you have 3 or more security cards, you may add the top card of your security stack to the hand. If you have 2 or fewer, you may place 1 yellow Digimon card with the [Vaccine] trait from your hand at the top or bottom of your security stack."
+    when: start_of_your_main_phase
+    summary: "[Start of Your Main Phase] If >=3 security, may add top security to hand; if <=2 security, may place 1 yellow Vaccine Digimon from hand on top or bottom of security"
+    process:
+      - if:
+          condition: { security_count_gte: 3 }
+          then:
+            - may_add_top_security_to_hand: { of: you }
+          else:
+            - select_hand:
+                of: you
+                optional: true
+                bind_as: vaccine_pick
+                filter:
+                  all_of:
+                    - kind: digimon
+                    - color_is: yellow
+                    - trait_has: Vaccine
+                prompt: "You may place 1 yellow [Vaccine] Digimon from your hand at the top or bottom of your security stack"
+            - if:
+                condition: { binding_present: vaccine_pick }
+                then:
+                  - select_effect_choice:
+                      bind_as: pos
+                      labels: ["Top of security stack", "Bottom of security stack"]
+                      prompt: "Place the card at the top or bottom of your security stack?"
+                  - if:
+                      condition: { equals: [pos, 0] }
+                      then:
+                        - place_on_security:
+                            of: you
+                            source: { card: { binding: vaccine_pick, zone: hand } }
+                            position: top
+                            face_up: false
+                      else:
+                        - place_on_security:
+                            of: you
+                            source: { card: { binding: vaccine_pick, zone: hand } }
+                            position: bottom
+                            face_up: false
+
+  - text: "[All Turns] [Once Per Turn] When a card is removed from your security stack, 1 of your opponent's Digimon gets -2000 DP for the turn."
+    scope: inherited
+    when: on_own_security_removed
+    active_when: { all_turns: true }
+    once_per_turn: true
+    summary: "[Inherited][All Turns][OPT] When a card is removed from your security stack, 1 opponent Digimon gets -2000 DP for the turn"
+    process:
+      - select_opponent_permanent:
+          optional: false
+          bind_as: target
+          filter: { kind: digimon }
+          prompt: "1 of your opponent's Digimon gets -2000 DP for the turn"
+      - add_dp_modifier:
+          target: target
+          value: -2000
+          expiry: end_of_turn

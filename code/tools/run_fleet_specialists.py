@@ -852,6 +852,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seq-batch-size", type=int, default=8)
     ap.add_argument("--q-mix", type=float, default=0.50)
     ap.add_argument("--kl-anchor-coef", type=float, default=0.025)
+    ap.add_argument("--policy-target-power", type=float, default=1.0, help="Exponent on normalized MCTS visit shares (>1 sharpens 0-sim policy onto winning lines).")
+    ap.add_argument("--policy-prune-min-share", type=float, default=0.0, help="KataGo-style pruning threshold: zero actions below this raw visit share (preserving argmax).")
     ap.add_argument("--gate-field-games", type=int, default=None, help="Paired CRN field games per promotion gate (defaults to 120 with --gate-matrix-json, else 80).")
     ap.add_argument("--gate-mirror-pairs", type=int, default=None, help="Paired play/draw mirror pairs in gate (defaults to 0 with --gate-matrix-json, else 20).")
     ap.add_argument("--gate-matrix-json", type=Path, default=None, help="Historical matchup matrix.json for Hard/Swing/Best stratified promotion gate (no mirrors by default).")
@@ -1280,6 +1282,8 @@ def main(argv: list[str] | None = None) -> int:
                     consistency_coef=0.25,
                     q_mix=args.q_mix,
                     kl_anchor_coef=args.kl_anchor_coef,
+                    policy_target_power=args.policy_target_power,
+                    policy_prune_min_share=args.policy_prune_min_share,
                     holdout_fraction=0.12,
                     extra_shards=extra_dirs or None,
                     max_extra_shard_share=0.12,

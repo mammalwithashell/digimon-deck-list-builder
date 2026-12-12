@@ -62,6 +62,15 @@ alt_paths:
     cost: 2
 
 effects:
+  # ─── When an effect trashes this card from security: may play it free ────────
+  - text: "When an effect trashes this card from the security stack, you may play it without paying the cost."
+    when: on_discard_security
+    scope: security
+    optional: true
+    summary: "When an effect trashes this card from the security stack, you may play it without paying the cost"
+    process:
+      - play_from_trash_free: { of: you, hand_index: self }
+
   # ─── <Barrier> (face) ───────────────────────────────────────────────────────
   - kind: grant_keyword
     keyword: Barrier
