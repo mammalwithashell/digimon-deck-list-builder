@@ -45,7 +45,7 @@ effects:
     when: on_security
     summary: "[Security] At the end of the battle, play this card without paying the cost"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   - text: "[On Deletion] 1 of your opponent's Digimon gets -3000 DP for the turn."
     when: on_deletion

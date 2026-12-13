@@ -248,3 +248,26 @@ def test_standard_v4_onnx_export_and_ort_parity(tmp_path):
     np.testing.assert_allclose(ort_val, pt_val.numpy(), atol=1e-4, rtol=1e-4)
     np.testing.assert_allclose(ort_h, pt_h.numpy(), atol=1e-4, rtol=1e-4)
     np.testing.assert_allclose(ort_c, pt_c.numpy(), atol=1e-4, rtol=1e-4)
+
+
+def test_policy_label_smoothing_preserves_simplex_and_floors_rare_branches():
+    from digimon_gym.agents.azero_lstm_distill import _normalize_policy_target
+
+    # Binary prompt with 100% mass on one action (e.g. Decline=100, Accept=0)
+    vis = np.array([100.0, 0.0], dtype=np.float32)
+    raw = _normalize_policy_target(vis, policy_target_power=1.75, policy_prune_min_share=0.03)
+    np.testing.assert_allclose(raw, [1.0, 0.0], atol=1e-6)
+
+    smoothed = _normalize_policy_target(
+        vis,
+        policy_target_power=1.75,
+        policy_prune_min_share=0.03,
+        policy_label_smoothing=0.02,
+    )
+    assert abs(float(smoothed.sum()) - 1.0) < 1e-6
+    np.testing.assert_allclose(smoothed, [0.99, 0.01], atol=1e-6)
+
+    # Single legal action stays 1.0
+    solo = _normalize_policy_target(np.array([5.0], dtype=np.float32), policy_label_smoothing=0.05)
+    np.testing.assert_allclose(solo, [1.0], atol=1e-6)
+

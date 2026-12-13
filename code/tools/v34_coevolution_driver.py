@@ -168,6 +168,7 @@ def run_bootstrap(args: argparse.Namespace) -> int:
         q_mix=args.q_mix,
         policy_target_power=args.policy_target_power,
         policy_prune_min_share=args.policy_prune_min_share,
+        policy_label_smoothing=args.policy_label_smoothing,
         holdout_fraction=0.15,
         extra_shards=extra_dirs or None,
         max_extra_shard_share=0.20,
@@ -177,7 +178,7 @@ def run_bootstrap(args: argparse.Namespace) -> int:
     greedy = _quick_policy_vs_greedy_eval(
         out_onnx,
         decks_json=args.heldout_decks,
-        profile="standard_v3",
+        profile=args.profile,
         games=40,
         seed=args.seed + 777,
     )
@@ -254,6 +255,8 @@ def _build_remote_selfplay_cmd(
         str(args.n_attn_layers),
         "--lstm-hidden-size",
         str(args.lstm_hidden_size),
+        "--profile",
+        str(args.profile),
     ]
     if args.full_search_strategic_phases:
         parts.append("--full-search-strategic-phases")
@@ -367,6 +370,7 @@ def run_coevolve(args: argparse.Namespace) -> int:
                 kl_anchor_coef=args.kl_anchor_coef,
                 policy_target_power=args.policy_target_power,
                 policy_prune_min_share=args.policy_prune_min_share,
+                policy_label_smoothing=args.policy_label_smoothing,
                 holdout_fraction=0.15,
                 extra_shards=extra_dirs or None,
                 max_extra_shard_share=0.15,
@@ -376,7 +380,7 @@ def run_coevolve(args: argparse.Namespace) -> int:
             greedy = _quick_policy_vs_greedy_eval(
                 gen_onnx,
                 decks_json=args.heldout_decks,
-                profile="standard_v3",
+                profile=args.profile,
                 games=40,
                 seed=args.seed + gen * 31,
             )
@@ -583,6 +587,7 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
                             "--n-heads", str(args.n_heads),
                             "--n-attn-layers", str(args.n_attn_layers),
                             "--lstm-hidden-size", str(args.lstm_hidden_size),
+                            "--profile", str(args.profile),
                             "--out-subdir", sub_name,
                             "--no-tar",
                         ]
@@ -629,6 +634,7 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
                         "--n-heads", str(args.n_heads),
                         "--n-attn-layers", str(args.n_attn_layers),
                         "--lstm-hidden-size", str(args.lstm_hidden_size),
+                        "--profile", str(args.profile),
                         "--out-subdir", sub_name,
                         "--tar-name", tar_name,
                     ]
@@ -718,6 +724,7 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
                 kl_anchor_coef=args.kl_anchor_coef,
                 policy_target_power=args.policy_target_power,
                 policy_prune_min_share=args.policy_prune_min_share,
+                policy_label_smoothing=args.policy_label_smoothing,
                 holdout_fraction=0.15,
                 extra_shards=extra_dirs or None,
                 max_extra_shard_share=0.15,
@@ -727,7 +734,7 @@ def run_coevolve_fleet(args: argparse.Namespace) -> int:
             greedy = _quick_policy_vs_greedy_eval(
                 gen_onnx,
                 decks_json=args.heldout_decks,
-                profile="standard_v3",
+                profile=args.profile,
                 games=40,
                 seed=args.seed + gen * 31,
             )
@@ -847,6 +854,7 @@ def run_specialist_loop(args: argparse.Namespace) -> int:
                 kl_anchor_coef=0.02,
                 policy_target_power=args.policy_target_power,
                 policy_prune_min_share=args.policy_prune_min_share,
+                policy_label_smoothing=args.policy_label_smoothing,
                 holdout_fraction=0.10,
                 extra_shards=extra_dirs or None,
                 max_extra_shard_share=0.20,
@@ -872,7 +880,7 @@ def run_specialist_loop(args: argparse.Namespace) -> int:
             "--policy-kind",
             "entity",
             "--tensor-profile",
-            "standard_v3",
+            args.profile,
             "--init-from",
             str(cur_zip),
             "--kl-anchor-checkpoint",
@@ -968,7 +976,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--remote-decks", default="/opt/digimon-work/pools/ex13-superwide-20261127/decks.json")
     ap.add_argument("--remote-heldout-decks", default="/opt/digimon-work/pools/ex13-superwide-20261127/heldout_decks.json")
 
-    # 3L-wide architecture defaults
+    # Architecture & observation profile defaults
+    ap.add_argument("--profile", type=str, default="standard_v3", help="Observation tensor profile (e.g. standard_v3 or standard_v4).")
     ap.add_argument("--n-attn-layers", type=int, default=3)
     ap.add_argument("--d-model", type=int, default=192)
     ap.add_argument("--ffn-dim", type=int, default=384)
@@ -1004,6 +1013,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--kl-anchor-coef", type=float, default=0.03)
     ap.add_argument("--policy-target-power", type=float, default=1.0, help="Exponent on normalized MCTS visit shares (>1 sharpens 0-sim policy onto winning lines).")
     ap.add_argument("--policy-prune-min-share", type=float, default=0.0, help="KataGo-style pruning threshold: zero actions below this raw visit share (preserving argmax).")
+    ap.add_argument("--policy-label-smoothing", type=float, default=0.0, help="Uniform smoothing epsilon over legal actions after pruning/power (prevents 1e-8 prior collapse).")
     ap.add_argument("--specialist-iters", type=int, default=3)
     ap.add_argument("--specialist-games-per-iter", type=int, default=500)
     ap.add_argument("--ppo-sharpen-steps", type=int, default=80_000)

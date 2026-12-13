@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-tar", action="store_true", default=False, help="Skip tarball packaging (used by local fleet workers).")
     ap.add_argument("--learner-decks", nargs="*", default=None, help="Optional specialist archetype(s) for learner seat (sets OpponentManifest.learner_decks).")
     ap.add_argument("--no-v3-history", action="store_true", default=False, help="Skip rolling models/<prefix>*.onnx history opponents (use only --league-dir).")
+    ap.add_argument("--profile", type=str, default=None, help="Observation profile (defaults to learner ONNX meta observation_profile or standard_v3).")
     ap.add_argument("--d-model", type=int, default=192)
     ap.add_argument("--ffn-dim", type=int, default=384)
     ap.add_argument("--n-heads", type=int, default=6)
@@ -157,10 +158,24 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"[{sub_name}:opponents] pure self-play (100%)", flush=True)
 
+        resolved_profile = args.profile
+        if not resolved_profile:
+            meta_p = Path(f"{prev_onnx}.meta.json")
+            if meta_p.is_file():
+                try:
+                    m_obj = json.loads(meta_p.read_text(encoding="utf-8"))
+                    if isinstance(m_obj.get("observation_profile"), str) and m_obj["observation_profile"].strip():
+                        resolved_profile = m_obj["observation_profile"].strip()
+                except Exception:
+                    pass
+        if not resolved_profile:
+            resolved_profile = "standard_v3"
+
         cfg = V3CampaignConfig(
             work_dir=work,
             decks_json=args.decks_json,
             heldout_decks_json=args.heldout_decks_json,
+            tensor_profile=resolved_profile,
             d_model=args.d_model,
             card_dim=48,
             n_heads=args.n_heads,

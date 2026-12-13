@@ -602,6 +602,7 @@ def _normalize_policy_target(
     *,
     policy_target_power: float = 1.0,
     policy_prune_min_share: float = 0.0,
+    policy_label_smoothing: float = 0.0,
 ) -> np.ndarray:
     """Convert raw MCTS visit counts into a normalized policy target distribution.
 
@@ -609,7 +610,9 @@ def _normalize_policy_target(
     raw visit share falls strictly below `policy_prune_min_share` while always preserving
     the argmax action. When `policy_target_power != 1.0`, remaining shares are raised to
     `policy_target_power` before renormalizing (e.g. `1.5–2.0` concentrates probability
-    mass onto MCTS's winning line rather than PUCT exploration tails).
+    mass onto MCTS's winning line rather than PUCT exploration tails). When
+    `policy_label_smoothing > 0`, mixes `eps` uniform mass over legal actions so
+    multi-generation distillation never collapses rare-branch priors to 0.
     """
     total = float(vis.sum())
     if total <= 0.0:
@@ -627,6 +630,9 @@ def _normalize_policy_target(
         probs /= s
     else:
         probs[:] = 1.0 / len(probs)
+    if policy_label_smoothing > 0.0 and len(probs) > 1:
+        eps = float(policy_label_smoothing)
+        probs = ((1.0 - eps) * probs + eps / float(len(probs))).astype(np.float32)
     return probs
 
 
@@ -637,6 +643,7 @@ def _collate_batch(
     *,
     policy_target_power: float = 1.0,
     policy_prune_min_share: float = 0.0,
+    policy_label_smoothing: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Collate B variable-length seat trajectories into time-major tensors (T_max, B, ...)."""
     batch_size = len(seqs)
@@ -669,6 +676,7 @@ def _collate_batch(
                 vis,
                 policy_target_power=policy_target_power,
                 policy_prune_min_share=policy_prune_min_share,
+                policy_label_smoothing=policy_label_smoothing,
             )
 
     return (
@@ -776,6 +784,7 @@ def _evaluate_sequences(
     *,
     policy_target_power: float = 1.0,
     policy_prune_min_share: float = 0.0,
+    policy_label_smoothing: float = 0.0,
 ) -> dict:
     was_training = policy.training
     policy.set_training_mode(False)
@@ -795,6 +804,7 @@ def _evaluate_sequences(
                 dev,
                 policy_target_power=policy_target_power,
                 policy_prune_min_share=policy_prune_min_share,
+                policy_label_smoothing=policy_label_smoothing,
             )
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 logits, values = _forward_sequences(policy, obs_t, seq_mask=seq_mask_t)
@@ -1023,6 +1033,7 @@ def distill_lstm(
     value_label_smoothing: float = 0.0,
     policy_target_power: float = 1.0,
     policy_prune_min_share: float = 0.0,
+    policy_label_smoothing: float = 0.0,
     avoid_margin_coef: Optional[float] = None,
     avoid_margin: float = 1.0,
     kl_anchor_coef: float = 0.0,
@@ -1282,6 +1293,8 @@ def distill_lstm(
         raise ValueError(f"policy_target_power must be > 0.0, got {policy_target_power}")
     if not (0.0 <= policy_prune_min_share < 1.0):
         raise ValueError(f"policy_prune_min_share must lie in [0, 1), got {policy_prune_min_share}")
+    if not (0.0 <= policy_label_smoothing < 1.0):
+        raise ValueError(f"policy_label_smoothing must lie in [0, 1), got {policy_label_smoothing}")
     initial_heldout = (
         _evaluate_sequences(
             policy,
@@ -1292,6 +1305,7 @@ def distill_lstm(
             value_coef,
             policy_target_power=policy_target_power,
             policy_prune_min_share=policy_prune_min_share,
+            policy_label_smoothing=policy_label_smoothing,
         )
         if heldout_seqs
         else None
@@ -1374,6 +1388,7 @@ def distill_lstm(
                 dev,
                 policy_target_power=policy_target_power,
                 policy_prune_min_share=policy_prune_min_share,
+                policy_label_smoothing=policy_label_smoothing,
             )
             rq_t, has_rq_t, sec_m_t, turns_r_t, opp_a_t, has_aux_t = _collate_v3_sidecars(
                 batch, obs_t.shape[0], dev
@@ -1499,6 +1514,7 @@ def distill_lstm(
                 value_coef,
                 policy_target_power=policy_target_power,
                 policy_prune_min_share=policy_prune_min_share,
+                policy_label_smoothing=policy_label_smoothing,
             )
             epoch_stats["heldout"] = heldout_stats
             sel_metric = heldout_stats["value_mse"] if calibrate_critic_only else heldout_stats["loss"]
@@ -1614,6 +1630,7 @@ def distill_lstm(
         "excluded_games": sum(len(q["games"]) for q in ds.exclusions),
         "weight_decay": float(weight_decay),
         "value_label_smoothing": float(value_label_smoothing),
+        "policy_label_smoothing": float(policy_label_smoothing),
         "epochs": history,
         "selection": selection,
         "out": str(out),
@@ -1684,6 +1701,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="exponent applied to normalized MCTS visit shares (>1 sharpens 0-sim policy onto winning lines)")
     p.add_argument("--policy-prune-min-share", type=float, default=0.0,
                    help="KataGo-style pruning threshold: zero actions below this visit share (preserving argmax) before renormalizing")
+    p.add_argument("--policy-label-smoothing", type=float, default=0.0,
+                   help="uniform smoothing epsilon mixed over legal actions after pruning/power (prevents 1e-8 prior collapse)")
     p.add_argument("--avoid-margin-coef", type=float, default=None,
                    help="contrastive hinge weight on avoid_actions.npy (default: 0.2 when present, else 0.0)")
     p.add_argument("--avoid-margin", type=float, default=1.0,
@@ -1734,6 +1753,7 @@ def main(argv: list[str] | None = None) -> int:
         value_label_smoothing=args.value_label_smoothing,
         policy_target_power=args.policy_target_power,
         policy_prune_min_share=args.policy_prune_min_share,
+        policy_label_smoothing=args.policy_label_smoothing,
         avoid_margin_coef=args.avoid_margin_coef,
         avoid_margin=args.avoid_margin,
         kl_anchor_coef=args.kl_anchor_coef,

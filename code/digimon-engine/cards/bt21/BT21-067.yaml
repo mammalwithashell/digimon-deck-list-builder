@@ -57,7 +57,7 @@ effects:
     when: on_security
     summary: "[Security] At the end of the battle, play this card without paying the cost"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   # ─── [On Play][When Digivolving] you may return 1 ADVENTURE Digimon ───────
   - text: "[On Play] [When Digivolving] You may return 1 Digimon card with the [ADVENTURE] trait from your trash to the hand."

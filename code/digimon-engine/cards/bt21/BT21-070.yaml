@@ -28,12 +28,12 @@ effects:
   #
   # DCGO: PlaySelfDigimonAfterBattleSecurityEffect.
   # Same pattern as BT21-015 (Cyclonemon) and BT25-036 (Craftmon):
-  #   when: on_security → play_from_security: {}
+  #   when: on_security → play_from_security: { after_battle: true }
   - text: "[Security] At the end of the battle, play this card without paying the cost."
     when: on_security
     summary: "[Security] Play this card for free at end of battle"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   # ─── [On Play] [When Digivolving] Optional return Appmon Digimon from trash ──
   #

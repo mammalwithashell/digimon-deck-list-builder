@@ -3285,6 +3285,11 @@ pub struct PlayFromMaterialsArgs {
 pub struct PlayFromSecurityArgs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub of: Option<PlayerRef>,
+    /// True for Security Digimon whose printed text says "[Security] At the end
+    /// of the battle, play this card without paying the cost." — defers the
+    /// play to `EndOfSecurityBattleTimingDrain` so the security battle runs first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub after_battle: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

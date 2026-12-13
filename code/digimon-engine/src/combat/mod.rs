@@ -3484,6 +3484,7 @@ impl Game {
             phase_enqueue_done: false,
             checks_performed,
             outcome_so_far: AttackResult::SecurityCheckSurvived,
+            play_at_end_of_battle: false,
         });
 
         // One reveal/removal occurrence: capture eligible entries now, before
@@ -3813,6 +3814,35 @@ impl Game {
                         // battle pools with the end-of-battle effects
                         // (enqueued once: the guard above survives a park).
                         self.enqueue_scheduled_for_timing(EffectTiming::EndOfBattle);
+                        let play_pending_sec = self
+                            .security_resolution
+                            .as_ref()
+                            .filter(|st| st.play_at_end_of_battle)
+                            .map(|st| (st.defender, st.revealed_card));
+                        if let Some((defender, revealed_card)) = play_pending_sec {
+                            if self.pending_security.as_ref().is_some_and(|p| !p.played) {
+                                let source_kind = self
+                                    .pending_security
+                                    .as_ref()
+                                    .map(|p| {
+                                        crate::enums::EffectSourceKind::for_card_kind(
+                                            self.card_data[p.card.data_index].card_kind,
+                                        )
+                                    })
+                                    .unwrap_or(crate::enums::EffectSourceKind::Digimon);
+                                self.enqueue_pending_processing(
+                                    EffectTiming::EndOfBattle,
+                                    revealed_card,
+                                    None,
+                                    source_kind,
+                                    defender,
+                                    crate::scheduled_effects::PendingProcessing::PlayPendingSecurity {
+                                        defender,
+                                        card: revealed_card,
+                                    },
+                                );
+                            }
+                        }
                     }
                     self.drain_effect_queue();
                     if self.pending_selection.is_some() {
@@ -5385,5 +5415,219 @@ effects:
         assert_eq!(r.game.open_counter_window_from_effect_checked(), Ok(false));
         assert!(r.game.pending_selection.is_none());
         assert_eq!(r.game.pending_attack.as_ref().map(|pa| pa.counter_depth), Some(0));
+    }
+
+    #[test]
+    fn security_play_after_battle_battles_first_then_plays() {
+        const WEAK_ATK: &str = r#"
+card: SEC-ATK-1K
+name: Weak Attacker
+kind: digimon
+level: 3
+color: [red]
+cost: 3
+dp: 1000
+"#;
+        const STRONG_ATK: &str = r#"
+card: SEC-ATK-5K
+name: Strong Attacker
+kind: digimon
+level: 4
+color: [red]
+cost: 5
+dp: 5000
+"#;
+        const SEC_IKKAKU: &str = r#"
+card: SEC-IKKAKU
+name: Ikkakumon Test
+kind: digimon
+level: 4
+color: [blue]
+cost: 5
+dp: 4000
+effects:
+  - when: on_security
+    summary: "[Security] At the end of the battle, play this card without paying the cost."
+    process:
+      - play_from_security:
+          after_battle: true
+"#;
+
+        // Case 1: 1000 DP attacker loses security battle vs 4000 DP Security Digimon,
+        // attacker is deleted, and Security Digimon is played at end of battle.
+        let mut r1 = DebugRunner::builder()
+            .from_dsl_yaml(WEAK_ATK)
+            .expect("weak attacker loads")
+            .from_dsl_yaml(SEC_IKKAKU)
+            .expect("security ikkaku loads")
+            .security(1, &["SEC-IKKAKU"])
+            .start();
+        let atk1 = r1.place_on_field(0, "SEC-ATK-1K", Some(0));
+        let _ = r1.game.attack_player(atk1, 1, false);
+        assert!(
+            r1.game.pending_selection.is_none(),
+            "no pending selection expected after automatic security battle"
+        );
+        assert_eq!(
+            r1.game.players[0].battle_area.len(),
+            0,
+            "1000 DP attacker must be deleted in battle against 4000 DP Security Digimon"
+        );
+        assert!(
+            r1.game.players[0]
+                .trash
+                .iter()
+                .any(|c| c.card_id(&r1.game.card_data) == "SEC-ATK-1K"),
+            "deleted attacker should be in trash"
+        );
+        assert_eq!(
+            r1.game.players[1].battle_area.len(),
+            1,
+            "Security Digimon must be played onto defender's battle area at end of battle"
+        );
+        assert_eq!(
+            r1.game.players[1].battle_area[0]
+                .top_card()
+                .card_id(&r1.game.card_data),
+            "SEC-IKKAKU"
+        );
+
+        // Case 2: 5000 DP attacker wins security battle vs 4000 DP Security Digimon,
+        // attacker survives, and Security Digimon is still played at end of battle.
+        let mut r2 = DebugRunner::builder()
+            .from_dsl_yaml(STRONG_ATK)
+            .expect("strong attacker loads")
+            .from_dsl_yaml(SEC_IKKAKU)
+            .expect("security ikkaku loads")
+            .security(1, &["SEC-IKKAKU"])
+            .start();
+        let atk2 = r2.place_on_field(0, "SEC-ATK-5K", Some(0));
+        let _ = r2.game.attack_player(atk2, 1, false);
+        assert_eq!(
+            r2.game.players[0].battle_area.len(),
+            1,
+            "5000 DP attacker must survive battle against 4000 DP Security Digimon"
+        );
+        assert_eq!(
+            r2.game.players[1].battle_area.len(),
+            1,
+            "Security Digimon must still be played at end of battle even after losing battle"
+        );
+
+        // Case 3: Real ST21-03 YAML card from the card pack!
+        let mut r3 = DebugRunner::builder()
+            .from_dsl_yaml(WEAK_ATK)
+            .expect("weak attacker loads")
+            .dsl_card("ST21-03")
+            .expect("ST21-03 loads")
+            .security(1, &["ST21-03"])
+            .start();
+        let atk3 = r3.place_on_field(0, "SEC-ATK-1K", Some(0));
+        let _ = r3.game.attack_player(atk3, 1, false);
+        assert_eq!(
+            r3.game.players[0].battle_area.len(),
+            0,
+            "real ST21-03 (4000 DP) must delete 1000 DP attacker in security battle"
+        );
+        assert_eq!(
+            r3.game.players[1].battle_area.len(),
+            1,
+            "real ST21-03 must be played onto defender's battle area after battle"
+        );
+        assert_eq!(
+            r3.game.players[1].battle_area[0]
+                .top_card()
+                .card_id(&r3.game.card_data),
+            "ST21-03"
+        );
+    }
+
+    #[test]
+    fn barrier_accept_emits_replacement_effect_activated_before_security_trash() {
+        const BIG_ATK: &str = r#"
+card: BAR-ATK-10K
+name: Big Attacker
+kind: digimon
+level: 6
+color: [red]
+cost: 12
+dp: 10000
+"#;
+        const BARRIER_DEF: &str = r#"
+card: BAR-MINERVA
+name: Minervamon Test
+kind: digimon
+level: 6
+color: [purple]
+cost: 12
+dp: 6000
+effects:
+  - kind: grant_keyword
+    keyword: Barrier
+    summary: "<Barrier>"
+"#;
+        let mut r = DebugRunner::builder()
+            .from_dsl_yaml(BIG_ATK)
+            .expect("attacker loads")
+            .from_dsl_yaml(BARRIER_DEF)
+            .expect("barrier defender loads")
+            .security(1, &["BAR-ATK-10K"])
+            .start();
+        let atk = r.place_on_field(0, "BAR-ATK-10K", Some(0));
+        let def = r.place_on_field(1, "BAR-MINERVA", Some(0));
+        r.game.players[1].battle_area[def.index as usize].is_suspended = true;
+        let _ = r.game.drain_events();
+
+        let _ = r.game.attack_digimon(atk, def, false);
+        assert!(
+            r.game.pending_selection.is_some(),
+            "Barrier optional replacement should be offered to defender"
+        );
+
+        let explained = crate::action::explain::explain_action(
+            &r.game,
+            1,
+            crate::action::space::REPLACEMENT_ACCEPT,
+        );
+        assert_eq!(explained.label, "Use <Barrier> on Minervamon Test");
+        assert_eq!(explained.card_id.as_deref(), Some("BAR-MINERVA"));
+
+        let _ = r.game.drain_events();
+        let _ = r.game
+            .resolve_selection(1, crate::action::space::REPLACEMENT_ACCEPT);
+
+        assert_eq!(
+            r.game.players[1].battle_area.len(),
+            1,
+            "Barrier must prevent deletion of Minervamon Test"
+        );
+        assert_eq!(
+            r.game.players[1].security.len(),
+            0,
+            "Barrier must trash defender's top security card"
+        );
+
+        let events = r.game.drain_events();
+        let act_pos = events.iter().position(|ev| {
+            matches!(
+                ev,
+                crate::events::GameEvent::EffectActivated {
+                    player: 1,
+                    source_card_id,
+                    source_card_name,
+                    source_slot: Some(0),
+                    timing,
+                    summary: Some(s),
+                    ..
+                } if source_card_id == "BAR-MINERVA"
+                    && source_card_name == "Minervamon Test"
+                    && timing == "Replacement"
+                    && s == "<Barrier>"
+            )
+        });
+        assert!(
+            act_pos.is_some(),
+            "accepting <Barrier> must emit EffectActivated(timing=Replacement, summary=<Barrier>); got: {events:?}"
+        );
     }
 }

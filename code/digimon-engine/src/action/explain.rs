@@ -297,13 +297,30 @@ fn explain_main(game: &Game, player_id: PlayerId, action_id: u16) -> ActionExpla
     }
 
     if action_id == PASS {
-        return base(
+        let mut e = base(
             game,
             player_id,
             action_id,
             ActionKind::Pass,
             "Pass / decline".to_string(),
         );
+        if let Some(sel) = game.pending_selection.as_ref() {
+            if sel.kind == crate::selection::SelectionKind::Replacement {
+                let eff = sel
+                    .prompt
+                    .strip_prefix("May accept replacement:")
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("replacement");
+                e.label = format!("Decline {eff}");
+                e.effect_name = Some(eff.to_string());
+                if let Some(cd) = game.card_data_for_handle(sel.source_card) {
+                    e.card_id = Some(cd.card_id.clone());
+                    e.card_name = Some(cd.card_name.clone());
+                }
+            }
+        }
+        return e;
     }
 
     if (DNA_DIGIVOLVE_START..DNA_DIGIVOLVE_END).contains(&action_id) {
@@ -424,13 +441,30 @@ fn explain_digivolve(game: &Game, player_id: PlayerId, action_id: u16) -> Action
 
 fn explain_end_of_turn(game: &Game, player_id: PlayerId, action_id: u16) -> ActionExplanation {
     if action_id == PASS {
-        return base(
+        let mut e = base(
             game,
             player_id,
             action_id,
             ActionKind::Pass,
             "Pass / decline".to_string(),
         );
+        if let Some(sel) = game.pending_selection.as_ref() {
+            if sel.kind == crate::selection::SelectionKind::Replacement {
+                let eff = sel
+                    .prompt
+                    .strip_prefix("May accept replacement:")
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("replacement");
+                e.label = format!("Decline {eff}");
+                e.effect_name = Some(eff.to_string());
+                if let Some(cd) = game.card_data_for_handle(sel.source_card) {
+                    e.card_id = Some(cd.card_id.clone());
+                    e.card_name = Some(cd.card_name.clone());
+                }
+            }
+        }
+        return e;
     }
 
     if (ATTACK_START..ATTACK_END).contains(&action_id) {
@@ -528,13 +562,30 @@ fn explain_selection(game: &Game, player_id: PlayerId, action_id: u16) -> Action
     }
 
     if action_id == PASS {
-        return base(
+        let mut e = base(
             game,
             player_id,
             action_id,
             ActionKind::Pass,
             "Pass / decline".to_string(),
         );
+        if let Some(sel) = game.pending_selection.as_ref() {
+            if sel.kind == crate::selection::SelectionKind::Replacement {
+                let eff = sel
+                    .prompt
+                    .strip_prefix("May accept replacement:")
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("replacement");
+                e.label = format!("Decline {eff}");
+                e.effect_name = Some(eff.to_string());
+                if let Some(cd) = game.card_data_for_handle(sel.source_card) {
+                    e.card_id = Some(cd.card_id.clone());
+                    e.card_name = Some(cd.card_name.clone());
+                }
+            }
+        }
+        return e;
     }
 
     if game.current_phase == GamePhase::SelectBudgeted
@@ -586,6 +637,26 @@ fn explain_selection(game: &Game, player_id: PlayerId, action_id: u16) -> Action
     );
 
     if let Some(sel) = game.pending_selection.as_ref() {
+        if sel.kind == crate::selection::SelectionKind::Replacement
+            && action_id == crate::action::space::REPLACEMENT_ACCEPT
+        {
+            let eff = sel
+                .prompt
+                .strip_prefix("May accept replacement:")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("replacement");
+            e.effect_name = Some(eff.to_string());
+            if let Some(cd) = game.card_data_for_handle(sel.source_card) {
+                e.card_id = Some(cd.card_id.clone());
+                e.card_name = Some(cd.card_name.clone());
+                e.label = format!("Use {eff} on {}", cd.card_name);
+            } else {
+                e.label = format!("Use {eff}");
+            }
+            e.source_zone = Some(ActionZone::EffectChoice);
+            return e;
+        }
         e.label = sel
             .effect_choices
             .as_ref()

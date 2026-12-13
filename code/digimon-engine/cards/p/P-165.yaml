@@ -16,7 +16,7 @@ effects:
     when: on_security
     summary: "[Security] Play this card without paying the cost"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   - text: "[On Play] [When Digivolving] Play 1 [Familiar] Token. (Digimon/Yellow/3000 DP/\""
     when: [on_play, when_digivolving]
