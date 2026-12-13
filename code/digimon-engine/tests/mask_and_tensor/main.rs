@@ -26,5 +26,6 @@ mod tensor_v2_full;
 mod tensor_v2_lite;
 mod tensor_v2_lite_deck;
 mod tensor_v3;
+mod tensor_v4;
 
 mod observation_reuse;

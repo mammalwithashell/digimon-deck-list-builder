@@ -7,6 +7,7 @@ pub const STANDARD_LITE_V2_PROFILE_ID: &str = standard::v2_lite::PROFILE_ID;
 pub const STANDARD_LITE_DECK_V2_PROFILE_ID: &str = standard::v2_lite_deck::PROFILE_ID;
 pub const STANDARD_FULL_V2_PROFILE_ID: &str = standard::v2_full::PROFILE_ID;
 pub const STANDARD_V3_PROFILE_ID: &str = standard::v3::PROFILE_ID;
+pub const STANDARD_V4_PROFILE_ID: &str = standard::v4::PROFILE_ID;
 pub const STANDARD_V1_LEGACY_PROFILE_ID: &str = "standard_v1";
 pub const COMPACT_V1_LEGACY_PROFILE_ID: &str = "compact_v1";
 pub const V2_LITE_TRANSITION_PROFILE_ID: &str = "v2_lite";
@@ -18,6 +19,7 @@ pub enum TensorSectionKind {
     PermanentSlots,
     StandardLiteV2Rows,
     StandardV3Rows,
+    StandardV4Rows,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -141,6 +143,13 @@ impl TensorProfile {
                         &mut scalar_positions,
                     );
                 }
+                TensorSectionKind::StandardV4Rows => {
+                    standard::v4::positions_for_section(
+                        section,
+                        &mut card_positions,
+                        &mut scalar_positions,
+                    );
+                }
             }
         }
 
@@ -210,6 +219,7 @@ fn section_kind_label(kind: TensorSectionKind) -> &'static str {
         TensorSectionKind::PermanentSlots => "permanent_slots",
         TensorSectionKind::StandardLiteV2Rows => "standard_lite_v2_rows",
         TensorSectionKind::StandardV3Rows => "standard_v3_rows",
+        TensorSectionKind::StandardV4Rows => "standard_v4_rows",
     }
 }
 
@@ -235,6 +245,7 @@ pub fn all_profile_ids() -> Vec<&'static str> {
         standard::v2_lite_deck::PROFILE_ID,
         standard::v2_full::PROFILE_ID,
         standard::v3::PROFILE_ID,
+        standard::v4::PROFILE_ID,
     ]
 }
 
@@ -249,6 +260,7 @@ pub fn profile_by_id(id: &str) -> Option<TensorProfile> {
         standard::v2_lite_deck::PROFILE_ID => Some(standard::v2_lite_deck::PROFILE),
         standard::v2_full::PROFILE_ID => Some(standard::v2_full::PROFILE),
         standard::v3::PROFILE_ID => Some(standard::v3::PROFILE),
+        standard::v4::PROFILE_ID => Some(standard::v4::PROFILE),
         _ => None,
     }
 }

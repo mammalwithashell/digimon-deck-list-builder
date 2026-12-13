@@ -64,6 +64,7 @@ struct EngineContractsResponse {
 #[wasm_bindgen]
 pub fn wasm_engine_contracts() -> String {
     let profile_ids = [
+        ObservationProfileId::StandardV4,
         ObservationProfileId::StandardV3,
         ObservationProfileId::StandardLiteV2,
         ObservationProfileId::StandardLiteDeckV2,

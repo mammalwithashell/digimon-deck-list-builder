@@ -114,7 +114,7 @@ impl Tree {
                     });
                     return Some((vec![request], vec![st]));
                 }
-                let edge = select_edge(&self.arena[cur], self.config.c_puct, self.config.unvisited_q);
+                let edge = select_edge(&self.arena[cur], &self.config, cur == 0);
                 path.push((cur, edge));
                 match self.arena[cur].edges[edge].child {
                     Some(child) => cur = child,
@@ -160,17 +160,7 @@ impl Tree {
         match self.pending.take().expect("unsolicited neural evaluation") {
             Pending::Root(prepared) => {
                 let (mut node, _) = mcts.finish_node(prepared, evaluations, states_out);
-                if self.config.dirichlet_epsilon > 0.0 && node.edges.len() > 1 {
-                    let noise = sample_dirichlet(
-                        &mut self.rng,
-                        self.config.dirichlet_alpha as f64,
-                        node.edges.len(),
-                    );
-                    let eps = self.config.dirichlet_epsilon;
-                    for (edge, n) in node.edges.iter_mut().zip(noise) {
-                        edge.prior = (1.0 - eps) * edge.prior + eps * n;
-                    }
-                }
+                apply_root_prior_shaping(&mut node.edges, &self.config, &mut self.rng);
                 self.arena.push(node);
             }
             Pending::Expand {

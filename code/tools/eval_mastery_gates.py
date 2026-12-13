@@ -51,6 +51,7 @@ class InlinePolicyValueModel:
     """Thin ONNX policy+value runner resolving each model's exported observation profile."""
 
     _DIM_TO_PROFILE = {
+        6450: "standard_v4",
         5890: "standard_v3",
         9434: "standard_lite_v2",
         9874: "standard_lite_deck_v2",
