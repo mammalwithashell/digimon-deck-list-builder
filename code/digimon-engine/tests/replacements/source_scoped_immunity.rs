@@ -21,6 +21,7 @@ fn active_security_resolution(defender: u8) -> SecurityResolutionState {
         // -> performed counter. `0` here means "no checks performed yet".
         checks_performed: 0,
         outcome_so_far: digimon_engine::combat::AttackResult::SecurityCheckSurvived,
+        play_at_end_of_battle: false,
     }
 }
 
