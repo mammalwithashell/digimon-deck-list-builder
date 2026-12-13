@@ -79,10 +79,31 @@ pub struct SearchConfig {
     /// by the cap are scored by the evaluator (not as terminals).
     pub max_decisions: u32,
     /// Q assigned to an unvisited edge during PUCT selection (first-play
-    /// urgency), in the selecting mover's frame. 0.0 is the historical
-    /// behaviour. Negative values make search exploit visited moves more,
-    /// which is what a higher-level value head does implicitly.
+    /// urgency) when `fpu_reduction` is `None`. When `fpu_reduction` is
+    /// `Some(r)`, FPU is computed dynamically relative to the parent node's
+    /// network value estimate: `clamp(parent_value - r * sqrt(visited_prior), -1, 1)`.
     pub unvisited_q: f32,
+    /// Parent-relative FPU reduction at interior nodes (KataGo/LC0 standard).
+    /// `Some(0.20)` prevents a high parent value (+0.75) from imposing an
+    /// accidental -0.75 wall against unvisited children (as fixed `0.0` does).
+    /// Set to `None` to fall back to fixed `unvisited_q`.
+    pub fpu_reduction: Option<f32>,
+    /// Gentler parent-relative FPU reduction at the root node (`0.05` default)
+    /// so alternative root lines are not starved when ahead.
+    pub root_fpu_reduction: f32,
+    /// Softening temperature applied to root priors (`p^(1/T)` renormalized)
+    /// before Dirichlet noise. `1.0` disables scaling; `1.25` (default)
+    /// mitigates collapsed 99.9999% network priors without touching `raw_prior`.
+    pub root_policy_temp: f32,
+    /// Deterministic uniform prior floor mixed at root (`(1 - m)*p + m/n`)
+    /// before Dirichlet noise so collapsed priors (`~1e-8`) can still be
+    /// reached by PUCT even when `dirichlet_epsilon == 0.0`.
+    pub root_min_prior_mix: f32,
+    /// Guarantee at least 1 forced playout per legal root action when
+    /// `1 < |legal| <= root_forced_playouts_max_branch` and
+    /// `simulations >= 2 * |legal|` (e.g. binary Accept/Decline or Breeding
+    /// Move/Pass). Set to `0` to disable.
+    pub root_forced_playouts_max_branch: usize,
     /// Opt-in interior effect-resolution lookahead: on interior expansions
     /// (`depth >= 1`), advance non-combat `pending_selection` states by
     /// greedily applying the highest-prior plan up to `macro_substeps` times
@@ -108,6 +129,11 @@ impl Default for SearchConfig {
             observation_profile: default_observation_profile(),
             max_decisions: 512,
             unvisited_q: 0.0,
+            fpu_reduction: Some(0.20),
+            root_fpu_reduction: 0.05,
+            root_policy_temp: 1.25,
+            root_min_prior_mix: 0.02,
+            root_forced_playouts_max_branch: 8,
             macro_substeps: 0,
             macro_substep_min_prior: 0.0,
         }
@@ -178,7 +204,41 @@ impl SearchResult {
         counts.into_iter().collect()
     }
 
+    /// Select the best root plan using Lower Confidence Bound (LCB) over
+    /// `(visits, Q)`: `lcb = q - 1.5 / sqrt(visits)`.
+    ///
+    /// - When all `Q` values are equal (e.g., uniform evaluator), LCB is
+    ///   strictly monotonic in `visits` and matches `argmax(visits)`.
+    /// - When a late-discovered move proves a decisive win (`Q = +1.0` over
+    ///   enough visits) against a losing high-visit move (`Q = -0.1`), LCB
+    ///   selects the winning move instead of throwing it away to visit inertia.
+    /// - Single-visit flukes are penalized by `-1.5`, preventing noisy upsets.
     pub fn best_plan(&self) -> Option<&[u16]> {
+        if self.root_plans.is_empty() {
+            return None;
+        }
+        let max_visits = self.root_plans.iter().map(|(_, v, _)| *v).max().unwrap_or(0);
+        if max_visits < 2 {
+            return self.best_plan_by_visits();
+        }
+        const LCB_Z: f32 = 1.5;
+        self.root_plans
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, v, _))| *v > 0)
+            .max_by(|(i_a, (_, v_a, q_a)), (i_b, (_, v_b, q_b))| {
+                let lcb_a = *q_a - LCB_Z / (*v_a as f32).sqrt();
+                let lcb_b = *q_b - LCB_Z / (*v_b as f32).sqrt();
+                lcb_a
+                    .total_cmp(&lcb_b)
+                    .then_with(|| v_a.cmp(v_b))
+                    .then_with(|| i_b.cmp(i_a))
+            })
+            .map(|(_, (route, _, _))| route.as_slice())
+    }
+
+    /// Pure visit-count argmax (tie-broken by earliest plan index).
+    pub fn best_plan_by_visits(&self) -> Option<&[u16]> {
         self.root_plans
             .iter()
             .enumerate()
@@ -258,6 +318,9 @@ struct Node {
     mover: PlayerId,
     /// `Some(v)` when the state is terminal; `v` is for `mover`.
     terminal_value: Option<f32>,
+    /// Network (or terminal) value estimate for `mover` when this node was
+    /// materialized — used as the anchor for parent-relative FPU.
+    eval_value: f32,
     edges: Vec<Edge>,
     /// Per-player recurrent hidden states after evaluating this node.
     recurrent_states: [Option<RecurrentState>; 2],
@@ -323,20 +386,7 @@ impl<'a> Mcts<'a> {
             };
         }
         arena.push(root_node);
-
-        // Root Dirichlet exploration noise (root ONLY): mix
-        // (1-eps)*prior + eps*Dirichlet(alpha) over the legal edges.
-        if config.dirichlet_epsilon > 0.0 && arena[0].edges.len() > 1 {
-            let noise = sample_dirichlet(
-                &mut rng,
-                config.dirichlet_alpha as f64,
-                arena[0].edges.len(),
-            );
-            let eps = config.dirichlet_epsilon;
-            for (edge, n) in arena[0].edges.iter_mut().zip(noise) {
-                edge.prior = (1.0 - eps) * edge.prior + eps * n;
-            }
-        }
+        apply_root_prior_shaping(&mut arena[0].edges, config, &mut rng);
 
         for _ in 0..config.simulations {
             // ── Selection ────────────────────────────────────────────────
@@ -369,7 +419,7 @@ impl<'a> Mcts<'a> {
                         evaluator.evaluate_batch_recurrent(&[EvalRequest { obs, mask }], &[st_in]);
                     break (eval[0].value, node.mover);
                 }
-                let edge_idx = select_edge(&arena[cur], config.c_puct, config.unvisited_q);
+                let edge_idx = select_edge(&arena[cur], config, cur == 0);
                 path.push((cur, edge_idx));
                 match arena[cur].edges[edge_idx].child {
                     Some(child) => cur = child,
@@ -502,6 +552,7 @@ impl<'a> Mcts<'a> {
                     game,
                     mover,
                     terminal_value: Some(tv),
+                    eval_value: tv,
                     edges: Vec::new(),
                     recurrent_states: incoming_states,
                 },
@@ -522,6 +573,7 @@ impl<'a> Mcts<'a> {
                     game,
                     mover,
                     terminal_value: Some(0.0),
+                    eval_value: 0.0,
                     edges: Vec::new(),
                     recurrent_states: incoming_states,
                 },
@@ -649,6 +701,7 @@ impl<'a> Mcts<'a> {
                 game,
                 mover,
                 terminal_value: None,
+                eval_value: value,
                 edges,
                 recurrent_states: incoming_states,
             },
@@ -702,18 +755,152 @@ pub(super) fn advance_forced_chain(game: &mut Game, cap: u32) -> Vec<f32> {
     mask
 }
 
-/// Standard PUCT selection: `argmax_a Q(s,a) + c * P(s,a) * sqrt(N(s)) / (1 + N(s,a))`
-/// with `Q` from the node mover's perspective (`unvisited_q` for unvisited edges) and
-/// `N(s)` the sum of the node's edge visits (+1 so the very first pick is
-/// still prior-driven). Deterministic first-max tie-break.
-fn select_edge(node: &Node, c_puct: f32, unvisited_q: f32) -> usize {
+/// Shape root priors in-place (preserving `raw_prior`):
+/// 1. Optional policy temperature (`root_policy_temp != 1.0`, `> 0.0`)
+/// 2. Deterministic uniform floor mix (`root_min_prior_mix`)
+/// 3. Optional Dirichlet exploration noise (`dirichlet_epsilon > 0.0`)
+///
+/// Shared identically by serial `Mcts::search` and batched `Mcts::search_batch`.
+pub(super) fn apply_root_prior_shaping(
+    edges: &mut [Edge],
+    config: &SearchConfig,
+    rng: &mut StdRng,
+) {
+    let n = edges.len();
+    if n <= 1 {
+        return;
+    }
+    if (config.root_policy_temp - 1.0).abs() > 1e-6 && config.root_policy_temp > 0.0 {
+        let inv_t = 1.0 / config.root_policy_temp;
+        let mut sum = 0.0f32;
+        for edge in edges.iter_mut() {
+            let p = edge.prior.max(0.0).powf(inv_t);
+            edge.prior = p;
+            sum += p;
+        }
+        if sum > 0.0 && sum.is_finite() {
+            for edge in edges.iter_mut() {
+                edge.prior /= sum;
+            }
+        }
+    }
+    let mix = config.root_min_prior_mix.clamp(0.0, 1.0);
+    if mix > 0.0 {
+        let uniform = 1.0 / n as f32;
+        for edge in edges.iter_mut() {
+            edge.prior = (1.0 - mix) * edge.prior + mix * uniform;
+        }
+    }
+    if config.dirichlet_epsilon > 0.0 {
+        let noise = sample_dirichlet(rng, config.dirichlet_alpha as f64, n);
+        let eps = config.dirichlet_epsilon;
+        for (edge, d) in edges.iter_mut().zip(noise) {
+            edge.prior = (1.0 - eps) * edge.prior + eps * d;
+        }
+    }
+}
+
+/// Apply the exact same temperature + uniform-floor prior shaping to raw prior
+/// slices (used by IS-MCTS root expansion).
+pub(super) fn shape_root_prior_slice(
+    priors: &mut [f32],
+    config: &SearchConfig,
+    rng: &mut StdRng,
+) {
+    let n = priors.len();
+    if n <= 1 {
+        return;
+    }
+    if (config.root_policy_temp - 1.0).abs() > 1e-6 && config.root_policy_temp > 0.0 {
+        let inv_t = 1.0 / config.root_policy_temp;
+        let mut sum = 0.0f32;
+        for p in priors.iter_mut() {
+            *p = p.max(0.0).powf(inv_t);
+            sum += *p;
+        }
+        if sum > 0.0 && sum.is_finite() {
+            for p in priors.iter_mut() {
+                *p /= sum;
+            }
+        }
+    }
+    let mix = config.root_min_prior_mix.clamp(0.0, 1.0);
+    if mix > 0.0 {
+        let uniform = 1.0 / n as f32;
+        for p in priors.iter_mut() {
+            *p = (1.0 - mix) * *p + mix * uniform;
+        }
+    }
+    if config.dirichlet_epsilon > 0.0 {
+        let noise = sample_dirichlet(rng, config.dirichlet_alpha as f64, n);
+        let eps = config.dirichlet_epsilon;
+        for (p, d) in priors.iter_mut().zip(noise) {
+            *p = (1.0 - eps) * *p + eps * d;
+        }
+    }
+}
+
+/// Compute parent-relative First Play Urgency for unvisited children of `node`.
+pub(super) fn compute_fpu(
+    parent_value: f32,
+    visited_prior_sum: f32,
+    config: &SearchConfig,
+    is_root: bool,
+) -> f32 {
+    match config.fpu_reduction {
+        Some(interior_r) => {
+            let r = if is_root {
+                config.root_fpu_reduction
+            } else {
+                interior_r
+            };
+            (parent_value - r * visited_prior_sum.clamp(0.0, 1.0).sqrt()).clamp(-1.0, 1.0)
+        }
+        None => config.unvisited_q,
+    }
+}
+
+/// PUCT selection with:
+/// - Small-branch root forced playouts (guarantee >= 1 visit per legal root
+///   action when `1 < |legal| <= root_forced_playouts_max_branch` and
+///   `simulations >= 2 * |legal|`, picked in descending prior order);
+/// - Parent-relative FPU (`compute_fpu`) when `fpu_reduction` is `Some`;
+/// - Standard `Q(s,a) + c_puct * P(s,a) * sqrt(N(s) + 1) / (1 + N(s,a))`.
+fn select_edge(node: &Node, config: &SearchConfig, is_root: bool) -> usize {
+    let n_edges = node.edges.len();
+    if is_root
+        && config.root_forced_playouts_max_branch > 0
+        && n_edges > 1
+        && n_edges <= config.root_forced_playouts_max_branch
+        && config.simulations >= (2 * n_edges) as u32
+    {
+        let mut best_unvisited: Option<(usize, f32)> = None;
+        for (i, e) in node.edges.iter().enumerate() {
+            if e.visits == 0 {
+                if best_unvisited.map_or(true, |(_, p)| e.prior > p) {
+                    best_unvisited = Some((i, e.prior));
+                }
+            }
+        }
+        if let Some((idx, _)) = best_unvisited {
+            return idx;
+        }
+    }
+
     let total: u32 = node.edges.iter().map(|e| e.visits).sum();
+    let visited_prior: f32 = node
+        .edges
+        .iter()
+        .filter(|e| e.visits > 0)
+        .map(|e| e.prior)
+        .sum();
+    let fpu = compute_fpu(node.eval_value, visited_prior, config, is_root);
     let sqrt_total = ((total + 1) as f32).sqrt();
     let mut best = 0usize;
     let mut best_score = f32::NEG_INFINITY;
     for (i, e) in node.edges.iter().enumerate() {
-        let q = edge_q(e.w, e.visits, unvisited_q);
-        let u = c_puct * e.prior * sqrt_total / (1.0 + e.visits as f32);
+        let q = edge_q(e.w, e.visits, fpu);
+        let u = config.c_puct * e.prior * sqrt_total / (1.0 + e.visits as f32);
         let score = q + u;
         if score > best_score {
             best_score = score;
@@ -820,5 +1007,82 @@ mod tests {
         assert!(c.dirichlet_alpha > 0.0);
         assert!((0.0..1.0).contains(&c.dirichlet_epsilon));
         assert!(c.max_decisions > 0);
+        assert!(c.fpu_reduction.is_some());
+        assert!(c.root_policy_temp >= 1.0);
+        assert!(c.root_min_prior_mix > 0.0);
+        assert!(c.root_forced_playouts_max_branch > 0);
+    }
+
+    #[test]
+    fn best_plan_lcb_prefers_proven_win_over_losing_visit_leader() {
+        // Reproduces the exact Jupitermon+Elecmon 960/6 failure mode:
+        // Decline had 641 visits at Q = -0.106, Accept had 319 visits at Q = +1.000.
+        let res = SearchResult::from_plans(
+            vec![(vec![62], 641, -0.106), (vec![30], 319, 1.0)],
+            0.26,
+            960,
+        );
+        assert_eq!(res.best_plan(), Some(&[30u16][..]));
+        assert_eq!(res.best_plan_by_visits(), Some(&[62u16][..]));
+
+        // Single-visit fluke (+0.90) must NOT beat a heavily verified (+0.60) move.
+        let fluke = SearchResult::from_plans(
+            vec![(vec![1], 100, 0.60), (vec![2], 1, 0.90)],
+            0.60,
+            101,
+        );
+        assert_eq!(fluke.best_plan(), Some(&[1u16][..]));
+
+        // Equal Q strictly prefers higher visits (preserving uniform-eval tie behavior).
+        let eq_q = SearchResult::from_plans(
+            vec![(vec![1], 20, 0.0), (vec![2], 40, 0.0)],
+            0.0,
+            60,
+        );
+        assert_eq!(eq_q.best_plan(), Some(&[2u16][..]));
+    }
+
+    #[test]
+    fn root_prior_shaping_lifts_collapsed_prior_and_preserves_raw_prior() {
+        let mut cfg = SearchConfig::default();
+        cfg.dirichlet_epsilon = 0.0;
+        let mut rng = StdRng::seed_from_u64(0);
+        let mut edges = vec![
+            Edge {
+                plan: vec![62],
+                prior: 0.999_999_94,
+                raw_prior: 0.999_999_94,
+                child: None,
+                visits: 0,
+                w: 0.0,
+            },
+            Edge {
+                plan: vec![30],
+                prior: 6e-8,
+                raw_prior: 6e-8,
+                child: None,
+                visits: 0,
+                w: 0.0,
+            },
+        ];
+        apply_root_prior_shaping(&mut edges, &cfg, &mut rng);
+        assert!(edges[1].prior >= 0.01, "collapsed prior lifted: {}", edges[1].prior);
+        assert!((edges[1].raw_prior - 6e-8).abs() < 1e-12);
+        assert!((edges[0].prior + edges[1].prior - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn compute_fpu_parent_relative_avoids_winning_wall() {
+        let cfg = SearchConfig::default();
+        // When winning (+0.75) at root, unvisited moves start near +0.70, NOT 0.0.
+        let root_fpu = compute_fpu(0.75, 0.99, &cfg, true);
+        assert!(root_fpu > 0.65, "root FPU={root_fpu}");
+        let interior_fpu = compute_fpu(0.75, 1.0, &cfg, false);
+        assert!((interior_fpu - 0.55).abs() < 1e-5, "interior FPU={interior_fpu}");
+        // Opt-out falls back to fixed unvisited_q.
+        let mut legacy = cfg.clone();
+        legacy.fpu_reduction = None;
+        legacy.unvisited_q = -0.25;
+        assert_eq!(compute_fpu(0.75, 1.0, &legacy, true), -0.25);
     }
 }

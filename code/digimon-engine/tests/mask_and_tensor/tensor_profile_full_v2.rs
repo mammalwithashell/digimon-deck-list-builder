@@ -71,6 +71,7 @@ fn profile_list_includes_compact_lite_v2_and_full_v2() {
             STANDARD_LITE_DECK_V2_PROFILE_ID,
             STANDARD_FULL_V2_PROFILE_ID,
             STANDARD_V3_PROFILE_ID,
+            "standard_v4",
         ]
     );
 }

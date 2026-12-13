@@ -52,7 +52,7 @@ EXTRA_RULE_FAMILIES: tuple[str, ...] = (
 )
 
 SUPPORTED_ACTIVE_PROFILES: frozenset[str] = frozenset(
-    {"standard_lite_v2", "standard_lite_deck_v2", "standard_full_v2", "standard_v3"}
+    {"standard_lite_v2", "standard_lite_deck_v2", "standard_full_v2", "standard_v3", "standard_v4"}
 )
 
 VALID_AUDIT_VERDICTS: frozenset[str] = frozenset(

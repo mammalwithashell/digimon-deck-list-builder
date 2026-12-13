@@ -73,11 +73,10 @@ use crate::observation::build_observation_tensor_with_mask;
 use crate::player::Player;
 
 use super::decision::{apply_plan, evaluate_requests, Surface};
-use super::dirichlet::sample_dirichlet;
 use super::evaluator::{EvalRequest, PolicyValueFn};
 use super::mcts::{
-    advance_forced_chain, decision_player, puct_argmax_q, signed_value, terminal_value, Mcts,
-    SearchConfig, SearchResult,
+    advance_forced_chain, compute_fpu, decision_player, puct_argmax_q, shape_root_prior_slice,
+    signed_value, terminal_value, Mcts, SearchConfig, SearchResult,
 };
 
 /// How hidden-information uncertainty is aggregated (design D1).
@@ -328,6 +327,9 @@ struct IsEdge {
 struct IsNode {
     /// Whether some world has evaluated this node (set its priors).
     evaluated: bool,
+    /// Value estimate (in `eval_mover`'s frame) from the first world that expanded it.
+    eval_value: f32,
+    eval_mover: PlayerId,
     /// BTreeMap for deterministic iteration order.
     edges: BTreeMap<Vec<u16>, IsEdge>,
 }
@@ -376,13 +378,17 @@ fn ismcts_search(
                 // Expansion: this world sets the node's priors.
                 let evaluations = evaluate_requests(&surface.requests, evaluator, 1);
                 let (priors, value) = surface.evaluate(&evaluations);
+                let mut shaped = priors.clone();
+                if cur == 0 {
+                    shape_root_prior_slice(&mut shaped, search, &mut noise_rng);
+                }
                 let node = &mut arena[cur];
-                for (a, prior) in legal.iter().zip(priors) {
+                for ((a, raw_p), shaped_p) in legal.iter().zip(priors).zip(shaped) {
                     node.edges.insert(
                         a.clone(),
                         IsEdge {
-                            raw_prior: prior,
-                            prior,
+                            raw_prior: raw_p,
+                            prior: shaped_p,
                             visits: 0,
                             w: 0.0,
                             perspective: pid,
@@ -391,18 +397,8 @@ fn ismcts_search(
                     );
                 }
                 node.evaluated = true;
-                // Root Dirichlet noise, once, at root expansion.
-                if cur == 0 && search.dirichlet_epsilon > 0.0 && node.edges.len() > 1 {
-                    let noise = sample_dirichlet(
-                        &mut noise_rng,
-                        search.dirichlet_alpha as f64,
-                        node.edges.len(),
-                    );
-                    let eps = search.dirichlet_epsilon;
-                    for (edge, n) in node.edges.values_mut().zip(noise) {
-                        edge.prior = (1.0 - eps) * edge.prior + eps * n;
-                    }
-                }
+                node.eval_value = value;
+                node.eval_mover = pid;
                 break (value, pid);
             }
 
@@ -434,19 +430,50 @@ fn ismcts_search(
             // the current mover's frame.
             let chosen = {
                 let node = &arena[cur];
-                let stats: Vec<(f32, u32, f32)> = legal
-                    .iter()
-                    .map(|a| {
-                        let e = &node.edges[a];
-                        let q = if e.visits > 0 {
-                            signed_value(e.w / e.visits as f32, e.perspective, pid)
-                        } else {
-                            search.unvisited_q
-                        };
-                        (e.prior, e.visits, q)
-                    })
-                    .collect();
-                legal[puct_argmax_q(&stats, search.c_puct)].clone()
+                let forced = if cur == 0
+                    && search.root_forced_playouts_max_branch > 0
+                    && legal.len() > 1
+                    && legal.len() <= search.root_forced_playouts_max_branch
+                    && search.simulations >= (2 * legal.len()) as u32
+                {
+                    legal
+                        .iter()
+                        .filter(|a| node.edges[*a].visits == 0)
+                        .max_by(|a, b| {
+                            node.edges[*a]
+                                .prior
+                                .total_cmp(&node.edges[*b].prior)
+                                .then_with(|| b.cmp(a))
+                        })
+                        .cloned()
+                } else {
+                    None
+                };
+                if let Some(f) = forced {
+                    f
+                } else {
+                    let visited_prior: f32 = legal
+                        .iter()
+                        .map(|a| &node.edges[a])
+                        .filter(|e| e.visits > 0)
+                        .map(|e| e.prior)
+                        .sum();
+                    let parent_v = signed_value(node.eval_value, node.eval_mover, pid);
+                    let fpu = compute_fpu(parent_v, visited_prior, search, cur == 0);
+                    let stats: Vec<(f32, u32, f32)> = legal
+                        .iter()
+                        .map(|a| {
+                            let e = &node.edges[a];
+                            let q = if e.visits > 0 {
+                                signed_value(e.w / e.visits as f32, e.perspective, pid)
+                            } else {
+                                fpu
+                            };
+                            (e.prior, e.visits, q)
+                        })
+                        .collect();
+                    legal[puct_argmax_q(&stats, search.c_puct)].clone()
+                }
             };
 
             path.push((cur, chosen.clone()));

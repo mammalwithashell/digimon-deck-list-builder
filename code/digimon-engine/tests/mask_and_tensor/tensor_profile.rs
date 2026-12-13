@@ -102,6 +102,7 @@ fn registry_lists_only_canonical_profile_ids() {
             STANDARD_LITE_DECK_V2_PROFILE_ID,
             STANDARD_FULL_V2_PROFILE_ID,
             STANDARD_V3_PROFILE_ID,
+            "standard_v4",
         ]
     );
 }

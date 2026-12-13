@@ -34,6 +34,16 @@ use crate::selection::AttackTarget;
 use crate::tensor::DP_NORM;
 use crate::tensor_profiles::standard::v3 as layout;
 
+#[derive(Default, Clone, Copy)]
+pub(super) struct PermTriggerFlags {
+    pub when_attacking_ready: bool,
+    pub reactive_ready: bool,
+    pub cost_reduction_ready: bool,
+    pub end_or_start_ready: bool,
+    pub sec_loss_reaction_ready: bool,
+    pub tamer_trash_reaction_ready: bool,
+}
+
 pub fn build_tensor_standard_v3(
     game: &Game,
     player_id: PlayerId,
@@ -49,21 +59,49 @@ pub(crate) fn build_tensor_standard_v3_with_mask(
     registry: &CardRegistry,
     mask: &[f32],
 ) -> Vec<f32> {
+    build_tensor_standard_v3_with_readiness(game, player_id, registry, mask).0
+}
+
+pub(super) fn build_tensor_standard_v3_with_readiness(
+    game: &Game,
+    player_id: PlayerId,
+    registry: &CardRegistry,
+    mask: &[f32],
+) -> (Vec<f32>, [PermTriggerFlags; layout::PERMANENT_ROW_COUNT]) {
     let mut tensor = vec![0.0f32; layout::TENSOR_SIZE];
+    let mut readiness = [PermTriggerFlags::default(); layout::PERMANENT_ROW_COUNT];
     let opponent_id = game.next_clockwise(player_id);
 
     write_global_features(&mut tensor, game, player_id, mask);
     write_player_summary(&mut tensor, game, player_id, 0, player_id);
     write_player_summary(&mut tensor, game, player_id, 1, opponent_id);
     write_active_lingering_effects(&mut tensor, game, registry, player_id, opponent_id);
-    write_permanent_table(&mut tensor, game, registry, player_id, 0, player_id, mask);
-    write_permanent_table(&mut tensor, game, registry, player_id, 1, opponent_id, &[]);
+    write_permanent_table(
+        &mut tensor,
+        &mut readiness,
+        game,
+        registry,
+        player_id,
+        0,
+        player_id,
+        mask,
+    );
+    write_permanent_table(
+        &mut tensor,
+        &mut readiness,
+        game,
+        registry,
+        player_id,
+        1,
+        opponent_id,
+        &[],
+    );
     write_own_hand(&mut tensor, game, registry, player_id, mask);
     write_known_zone_cards(&mut tensor, game, registry, player_id, opponent_id);
     write_pending_choice_features(&mut tensor, game, registry, player_id);
     write_own_original_decklist(&mut tensor, game, player_id, registry);
 
-    tensor
+    (tensor, readiness)
 }
 
 fn write_global_features(t: &mut [f32], game: &Game, observer: PlayerId, mask: &[f32]) {
@@ -393,6 +431,7 @@ fn write_active_lingering_effects(
 #[allow(clippy::too_many_arguments)]
 fn write_permanent_table(
     t: &mut [f32],
+    readiness: &mut [PermTriggerFlags; layout::PERMANENT_ROW_COUNT],
     game: &Game,
     registry: &CardRegistry,
     observer: PlayerId,
@@ -406,7 +445,8 @@ fn write_permanent_table(
             player: player_id,
             index: slot as u8,
         };
-        write_permanent_row(
+        let row_idx = player_row * layout::PERMANENT_SLOTS_PER_PLAYER + slot;
+        readiness[row_idx] = write_permanent_row(
             t,
             permanent_base(player_row, slot),
             game,
@@ -421,7 +461,8 @@ fn write_permanent_table(
         );
     }
     if let Some(permanent) = player.breeding_area.as_ref() {
-        write_permanent_row(
+        let row_idx = player_row * layout::PERMANENT_SLOTS_PER_PLAYER + 14;
+        readiness[row_idx] = write_permanent_row(
             t,
             permanent_base(player_row, 14),
             game,
@@ -450,7 +491,7 @@ fn write_permanent_row(
     permanent: &Permanent,
     handle: Option<PermanentHandle>,
     is_breeding: bool,
-) {
+) -> PermTriggerFlags {
     let top = permanent.top_card();
     t[base + layout::PERM_PRESENT_OFFSET] = 1.0;
     t[base + layout::PERM_OWNER_OFFSET] = relative_player(controller, observer);
@@ -508,9 +549,10 @@ fn write_permanent_row(
         }
     }
 
+    let mut trigger_flags = PermTriggerFlags::default();
     if let Some(h) = handle {
         let adopted = game.succession_source_indices(h);
-        write_stack_effect_features(t, base, game, h, permanent, &adopted);
+        trigger_flags = write_stack_effect_features(t, base, game, h, permanent, &adopted);
 
         let is_digimon = permanent.is_digimon_for_rules(&game.card_data, &game.modifiers, h);
         let eff_level = permanent
@@ -682,6 +724,42 @@ fn write_permanent_row(
                 action_mask.get(MOVE_FROM_BREEDING as usize).copied().unwrap_or(0.0);
         }
     }
+    trigger_flags
+}
+
+fn classify_trigger_readiness(flags: &mut PermTriggerFlags, timing: EffectTiming) {
+    use EffectTiming::*;
+    match timing {
+        WhenAttacking | OnAttack | OnAllyAttack => flags.when_attacking_ready = true,
+        OnLoseSecurity | OnOwnSecurityRemoved => {
+            flags.reactive_ready = true;
+            flags.sec_loss_reaction_ready = true;
+        }
+        OnDigivolutionCardTrashed => {
+            flags.reactive_ready = true;
+            flags.tamer_trash_reaction_ready = true;
+        }
+        OnOpponentSecurityRemoved
+        | OnDiscardSecurity
+        | OnSecurityCheck
+        | OnSuspend
+        | OnUnsuspend
+        | OnAddToHand
+        | OnEnterFieldAnyone
+        | OnAllyPlayed
+        | OnAnyDeletion
+        | OnTopCardTrashed
+        | OnLink
+        | OnLinkedCardTrashed
+        | OnMove => flags.reactive_ready = true,
+        BeforePayCost | BeforePayCostObserve => flags.cost_reduction_ready = true,
+        EndOfYourTurn
+        | EndOfOpponentsTurn
+        | StartOfYourMainPhase
+        | StartOfYourTurn
+        | MainOnField => flags.end_or_start_ready = true,
+        _ => {}
+    }
 }
 
 fn write_stack_effect_features(
@@ -691,10 +769,11 @@ fn write_stack_effect_features(
     handle: PermanentHandle,
     permanent: &Permanent,
     adopted: &[usize],
-) {
+) -> PermTriggerFlags {
     let stack_len = permanent.card_sources.len();
     let mut total = 0u32;
     let mut used = 0u32;
+    let mut flags = PermTriggerFlags::default();
 
     for (index, source) in permanent.card_sources.iter().enumerate() {
         // Never leak hidden face-down card identities or OPTs.
@@ -711,9 +790,11 @@ fn write_stack_effect_features(
         let mut seen_keys: [u8; 16] = [0; 16];
         let mut seen_len = 0usize;
         for (slot, effect) in effects.iter().enumerate() {
-            if effect.max_per_turn == 0
-                || !Game::source_effect_is_active(index, stack_len, is_adopted, effect)
-            {
+            if !Game::source_effect_is_active(index, stack_len, is_adopted, effect) {
+                continue;
+            }
+            if effect.max_per_turn == 0 {
+                classify_trigger_readiness(&mut flags, effect.timing);
                 continue;
             }
             let base_key = effect.shared_opt_group.unwrap_or(slot as u8);
@@ -724,6 +805,10 @@ fn write_stack_effect_features(
                 effect.linked,
                 base_key,
             );
+            let is_exhausted = permanent.activation_count(source.handle(), key) >= effect.max_per_turn;
+            if !is_exhausted {
+                classify_trigger_readiness(&mut flags, effect.timing);
+            }
             // Multi-timing shared OPT clauses (e.g. `[On Enter][On Digivolve][OPT]`)
             // lower into multiple `Effect` rows sharing one `shared_opt_group`; count once.
             if seen_keys[..seen_len].contains(&key) {
@@ -734,7 +819,7 @@ fn write_stack_effect_features(
                 seen_len += 1;
             }
             source_total += 1;
-            if permanent.activation_count(source.handle(), key) >= effect.max_per_turn {
+            if is_exhausted {
                 source_used += 1;
             }
         }
@@ -764,11 +849,19 @@ fn write_stack_effect_features(
         let mut seen_linked_keys: [u8; 16] = [0; 16];
         let mut seen_linked_len = 0usize;
         for (slot, effect) in effects.iter().enumerate() {
-            if effect.max_per_turn == 0 || !effect.linked {
+            if !effect.linked {
+                continue;
+            }
+            if effect.max_per_turn == 0 {
+                classify_trigger_readiness(&mut flags, effect.timing);
                 continue;
             }
             let base_key = effect.shared_opt_group.unwrap_or(slot as u8);
             let key = game.opt_key_for_source(handle, linked.handle(), false, true, base_key);
+            let is_exhausted = permanent.activation_count(linked.handle(), key) >= effect.max_per_turn;
+            if !is_exhausted {
+                classify_trigger_readiness(&mut flags, effect.timing);
+            }
             if seen_linked_keys[..seen_linked_len].contains(&key) {
                 continue;
             }
@@ -777,7 +870,7 @@ fn write_stack_effect_features(
                 seen_linked_len += 1;
             }
             total += 1;
-            if permanent.activation_count(linked.handle(), key) >= effect.max_per_turn {
+            if is_exhausted {
                 used += 1;
             }
         }
@@ -785,6 +878,7 @@ fn write_stack_effect_features(
 
     t[base + layout::PERM_OPT_TOTAL_OFFSET] = total as f32;
     t[base + layout::PERM_OPT_USED_OFFSET] = used as f32;
+    flags
 }
 
 fn permanent_has_delay(game: &Game, permanent: &Permanent) -> bool {

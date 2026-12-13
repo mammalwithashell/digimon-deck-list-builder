@@ -73,7 +73,7 @@ pub use tensor_profiles as tensor_profile;
 // paths `crate::tensor`, `crate::tensor_v1`, … (used by PyO3 + Tauri) are
 // preserved unchanged.
 pub use observation::{
-    tensor, tensor_v1, tensor_v2_full, tensor_v2_lite, tensor_v2_lite_deck, tensor_v3,
+    tensor, tensor_v1, tensor_v2_full, tensor_v2_lite, tensor_v2_lite_deck, tensor_v3, tensor_v4,
 };
 pub mod token_registry;
 pub mod trigger_context;

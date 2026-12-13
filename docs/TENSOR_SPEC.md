@@ -580,3 +580,23 @@ stamping a legacy checkpoint with current metadata is not a migration.
 ### Model action semantic compatibility
 
 Model training contracts require `action_schema_version` in addition to the six observation/action shape fields. Its sole authority is Rust `action::space::SCHEMA_VERSION`, exported by PyO3 as `ACTION_SCHEMA_VERSION`. Equal shapes do not imply compatible actions. Missing, malformed, or mismatched action semantics reject inference, checkpoint resume/export, publication, download and loading. Upload parsers preserve declared artifact values; they never stamp current semantics onto old weights. Legacy database rows remain null and incompatible. New training and newly initialized random exports may capture the current contract; re-export requires the authentic compatible training tuple. SCHEMA_VERSION is now 2 for owned physical card pages; old action semantics are incompatible even when ACTION_SPACE_SIZE remains 2192. Full selector and runtime qualification is still required before admitting the blocked cards.
+
+---
+
+### `standard_v4` (Entity-Native Combo, Trigger-Queue & Host-Link Profile)
+
+`standard_v4` (`6450` floats, `tensor_version = 4`, `feature_schema_version = "standard_v4.0"`, `layout_hash = "sha256:8d082fef7158a0fea24fbceaf87092875ca7e388dd2ab3b075f2d97322c18dbc"`, `775` card-ID slots, `5675` scalar slots) extends `standard_v3` (`5890` floats) by `+560` floats while preserving zero `fuzz-tensor` collisions, single-pass `registry_effects` cost, strict permutation equivariance, and fair hidden-information boundaries.
+
+| Section | Offset | Shape | Len | Notes |
+|---|---:|---|---:|---|
+| `global_features` | `0` | `[56]` | `56` | `v3` global/combat (`0..48`) + `effect_queue_len`, `opp_has_legal_blocker`, `opp_has_ace_candidate`, `attacker_is_direct_lethal`, `own_armed_sec_loss_reaction`, `own_armed_tamer_trash_reaction`, `own_armed_cost_reduction_count`, `own_hand_has_evo_chain` (`48..56`) |
+| `player_summary` | `56` | `[2, 28]` | `56` | Same 28 per-player zone & floodgate scalars as `v3` |
+| `active_lingering_effects` | `112` | `[8, 8]` | `64` | Same 8 lingering blanket/trigger rows as `v3` |
+| `queued_effects` | `176` | `[8, 8]` | `64` | **New:** up to 8 queued triggers in `Game.effect_queue` (`present`, `source_card_id`, `host_top_card_id`, `controller_rel`, `is_optional`, `is_turn_player`, `timing_bucket_norm`, `queue_pos_norm`) |
+| `permanent_slots` | `240` | `[2, 15, 100]` | `3000` | `v3` header (`0..56`) + 8 armed-trigger/host-link flags (`56..64`: `is_pending_source_host`, `has_queued_effect`, `opt_when_attacking_ready`, `opt_reactive_ready`, `opt_cost_reduction_ready`, `opt_end_or_start_ready`, `tamer_fuel_armed`, `has_hand_evo_followup`) + 12 sources × 3 (`64..100`) |
+| `own_hand` | `3240` | `[30, 16]` | `480` | `v3` hand (`0..12`) + `effective_min_evo_cost`, `evo_discount_delta`, `has_next_level_in_hand`, `can_chain_evo_this_turn` (`12..16`) |
+| `known_zone_cards` | `3720` | `[120, 4]` | `480` | Same 120 trash / face-up security / revealed rows as `v3` |
+| `pending_choice_features` | `4200` | `[32, 60]` | `1920` | `v3` pending (`0..56`) + `is_accept_or_commit`, `is_decline`, `source_host_owner`, `source_host_top_card_id` (`56..60`) |
+| `own_original_decklist` | `6120` | `[55, 6]` | `330` | Same 55 fair-info decklist rows as `v3` |
+
+When `EntityAttentionTrunk` loads `standard_v4`, it automatically enables `SharedCardEncoder` `card_feature_version = 2` (`128`-dim static card features with granular timing/effect-clause tags, 48 curated meta/archetype traits, and 13 hashed-trait buckets covering all 367+ traits for Architect zero-shot generalization), while preserving `card_feature_version = 1` (`32`-dim) for all existing `standard_v3` checkpoints.

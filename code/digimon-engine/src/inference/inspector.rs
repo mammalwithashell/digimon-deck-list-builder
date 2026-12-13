@@ -373,6 +373,8 @@ pub fn inspect_position_with_evaluator(
         config.search.dirichlet_epsilon = 0.0;
         config.search.observation_profile = params.profile;
         config.search.seed = params.seed;
+        config.search.macro_substeps = 8;
+        config.search.macro_substep_min_prior = 0.85;
 
         let search_res = if params.regime == "perfect_info" {
             Mcts::new(registry).search(game, eval, &config.search)

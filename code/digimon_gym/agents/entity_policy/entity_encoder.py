@@ -17,7 +17,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .card_metadata import CARD_STATIC_DIM, build_card_static_table
+from .card_metadata import (
+    CARD_STATIC_DIM,
+    build_card_static_table,
+    card_static_dim_for_version,
+)
 
 
 @dataclass(frozen=True)
@@ -54,12 +58,16 @@ class LayoutSlices:
     pending_row_size: int
     pending_src_card_offset: int
     pending_page_card_offset: int
+    pending_host_card_offset: Optional[int]
     off_decklist: Optional[int]
     decklist_rows: int
     decklist_row_size: int
     off_lingering: Optional[int]
     lingering_rows: int
     lingering_row_size: int
+    off_queued: Optional[int]
+    queued_rows: int
+    queued_row_size: int
     use_raw_pending_action_id: bool
 
 
@@ -83,8 +91,10 @@ def resolve_layout_slices(profile_id: str) -> LayoutSlices:
     pc = _req("pending_choice_features")
     dl = sec_map.get("own_original_decklist")
     lg = sec_map.get("active_lingering_effects")
+    qe = sec_map.get("queued_effects")
 
     is_v3 = int(prof.tensor_version) >= 3
+    is_v4 = int(prof.tensor_version) >= 4
     perm_slot_size = int(prof.slot_size)
     perm_rows = int(pm.size // perm_slot_size)
     perm_max_sources = int(prof.max_sources)
@@ -98,6 +108,8 @@ def resolve_layout_slices(profile_id: str) -> LayoutSlices:
     decklist_row_size = int(dl.shape[1]) if dl is not None else 0
     lingering_rows = int(lg.shape[0]) if lg is not None else 0
     lingering_row_size = int(lg.shape[1]) if lg is not None else 0
+    queued_rows = int(qe.shape[0]) if qe is not None else 0
+    queued_row_size = int(qe.shape[1]) if qe is not None else 0
 
     return LayoutSlices(
         profile_id=prof.id,
@@ -130,12 +142,16 @@ def resolve_layout_slices(profile_id: str) -> LayoutSlices:
         pending_row_size=pending_row_size,
         pending_src_card_offset=7 if is_v3 else 44,
         pending_page_card_offset=55 if is_v3 else 93,
+        pending_host_card_offset=59 if is_v4 else None,
         off_decklist=int(dl.offset) if dl is not None else None,
         decklist_rows=decklist_rows,
         decklist_row_size=decklist_row_size,
         off_lingering=int(lg.offset) if lg is not None else None,
         lingering_rows=lingering_rows,
         lingering_row_size=lingering_row_size,
+        off_queued=int(qe.offset) if qe is not None else None,
+        queued_rows=queued_rows,
+        queued_row_size=queued_row_size,
         use_raw_pending_action_id=is_v3,
     )
 
@@ -300,23 +316,45 @@ class SharedCardEncoder(nn.Module):
         card_dim: int = 48,
         id_embed_dim: int = 16,
         static_table: Optional[torch.Tensor] = None,
+        card_feature_version: int = 1,
     ):
         super().__init__()
         self.vocab_size = int(vocab_size)
         self.card_dim = int(card_dim)
+        self.card_feature_version = int(card_feature_version)
         if static_table is None:
-            arr = build_card_static_table(self.vocab_size)
+            arr = build_card_static_table(
+                self.vocab_size, feature_version=self.card_feature_version
+            )
             static_table = torch.from_numpy(arr)
+        self.static_dim = int(static_table.shape[1])
         self.register_buffer("card_static_table", static_table.to(dtype=torch.float32))
         self.id_embedding = nn.Embedding(self.vocab_size, id_embed_dim, padding_idx=0)
         self.proj = nn.Sequential(
-            nn.Linear(CARD_STATIC_DIM + id_embed_dim, card_dim),
+            nn.Linear(self.static_dim + id_embed_dim, card_dim),
             nn.LayerNorm(card_dim),
             nn.GELU(),
         )
         # Transient precomputed table for lossless ONNX export (one Gather instead of
-        # re-running Linear+LayerNorm+GELU across all 719 card slots on every leaf).
+        # re-running Linear+LayerNorm+GELU across all card slots on every leaf).
         self.register_buffer("_export_baked_table", None, persistent=False)
+
+    @torch.no_grad()
+    def refresh_static_table(self, cards_json_path=None) -> None:
+        """Reload the static card-feature buffer from `cards.json` so newly added
+        cards (e.g. promos / next-set Architect swaps) get zero-shot features."""
+        arr = build_card_static_table(
+            self.vocab_size,
+            cards_json_path=cards_json_path,
+            feature_version=self.card_feature_version,
+        )
+        self.card_static_table.copy_(
+            torch.from_numpy(arr).to(
+                device=self.card_static_table.device, dtype=self.card_static_table.dtype
+            )
+        )
+        if self._export_baked_table is not None:
+            self.bake_for_export()
 
     @torch.no_grad()
     def bake_for_export(self) -> None:
@@ -359,6 +397,7 @@ class EntityAttentionTrunk(nn.Module):
         n_attn_layers: int = 1,
         ffn_dim: int = 256,
         lstm_in_dim: int = 192,
+        card_feature_version: Optional[int] = None,
     ):
         super().__init__()
         self.slices = resolve_layout_slices(tensor_profile_id)
@@ -366,11 +405,15 @@ class EntityAttentionTrunk(nn.Module):
         self.card_dim = int(card_dim)
         self.lstm_in_dim = int(lstm_in_dim)
         self.n_attn_layers = int(n_attn_layers)
+        if card_feature_version is None:
+            card_feature_version = 2 if self.slices.tensor_version >= 4 else 1
+        self.card_feature_version = int(card_feature_version)
 
         self.card_encoder = SharedCardEncoder(
             vocab_size=vocab_size,
             card_dim=card_dim,
             id_embed_dim=id_embed_dim,
+            card_feature_version=self.card_feature_version,
         )
 
         # Global token: global + player_summary (+ decision_context on v2)
@@ -416,6 +459,8 @@ class EntityAttentionTrunk(nn.Module):
         pc_mask = torch.ones(self.slices.pending_row_size, dtype=torch.float32)
         pc_mask[self.slices.pending_src_card_offset] = 0.0
         pc_mask[self.slices.pending_page_card_offset] = 0.0
+        if self.slices.pending_host_card_offset is not None:
+            pc_mask[self.slices.pending_host_card_offset] = 0.0
         if self.slices.use_raw_pending_action_id:
             # Keep normalized action_id at offset 2; zero huge unnormalized integer action_id at offset 5
             pc_mask[5] = 0.0
@@ -430,6 +475,14 @@ class EntityAttentionTrunk(nn.Module):
         lg_mask = torch.ones(lg_row_size, dtype=torch.float32)
         lg_mask[1] = 0.0
         self.register_buffer("lg_scalar_mask", lg_mask.view(1, 1, -1))
+
+        self.has_queued_effects = self.slices.off_queued is not None and self.slices.queued_rows > 0
+        if self.has_queued_effects:
+            qe_row_size = self.slices.queued_row_size
+            qe_mask = torch.ones(qe_row_size, dtype=torch.float32)
+            qe_mask[1] = 0.0
+            qe_mask[2] = 0.0
+            self.register_buffer("qe_scalar_mask", qe_mask.view(1, 1, -1))
 
         # Own hand encoder
         self.hand_encoder = nn.Sequential(
@@ -455,17 +508,26 @@ class EntityAttentionTrunk(nn.Module):
             nn.LayerNorm(card_dim),
             nn.GELU(),
         )
-        # Zone pool projector: mean + max pool (2 * card_dim) + zone-id one-hot (7) -> d_model
-        # (own_trash, opp_trash, own_sec, opp_sec, revealed, decklist, active_lingering_effects)
-        self.n_zone_tokens = 7
+        if self.has_queued_effects:
+            # Queued triggered effects encoder (source_card + host_top_card + scalars)
+            self.queued_encoder = nn.Sequential(
+                nn.Linear(self.slices.queued_row_size + 2 * card_dim, card_dim),
+                nn.LayerNorm(card_dim),
+                nn.GELU(),
+            )
+        # Zone pool projector: mean + max pool (2 * card_dim) + zone-id one-hot -> d_model
+        # (own_trash, opp_trash, own_sec, opp_sec, revealed, decklist, active_lingering_effects[, queued_effects])
+        self.n_zone_tokens = 8 if self.has_queued_effects else 7
         self.zone_pool_proj = nn.Sequential(
             nn.Linear(2 * card_dim + self.n_zone_tokens, d_model),
             nn.LayerNorm(d_model),
             nn.GELU(),
         )
-        # Pending choice encoder: pending row scalars + source_card_embed + page_card_embed
+        # Pending choice encoder: pending row scalars + source_card_embed + page_card_embed (+ host_card_embed on v4)
+        self.has_pending_host_card = self.slices.pending_host_card_offset is not None
+        choice_card_embs = 3 if self.has_pending_host_card else 2
         self.choice_encoder = nn.Sequential(
-            nn.Linear(self.slices.pending_row_size + 2 * card_dim, d_model),
+            nn.Linear(self.slices.pending_row_size + choice_card_embs * card_dim, d_model),
             nn.LayerNorm(d_model),
             nn.GELU(),
         )
@@ -738,21 +800,39 @@ class EntityAttentionTrunk(nn.Module):
             z6 = torch.zeros((bsz, 2 * self.card_dim), dtype=obs.dtype, device=dev)
             z6_valid = torch.zeros((bsz, 1), dtype=obs.dtype, device=dev)
 
-        zone_pools = torch.stack([z0, z1, z2, z3, z4, z5, z6], dim=1)  # (B, 7, 2*C)
+        zone_pool_list = [z0, z1, z2, z3, z4, z5, z6]
+        zone_valid_list = [
+            (kz_present[:, 0:45].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
+            (kz_present[:, 45:90].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
+            (kz_present[:, 90:100].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
+            (kz_present[:, 100:110].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
+            (kz_present[:, 110:120].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
+            z5_valid,
+            z6_valid,
+        ]
+        if self.has_queued_effects:
+            qe_raw = obs[
+                :, s.off_queued : s.off_queued + s.queued_rows * s.queued_row_size
+            ].reshape(bsz, s.queued_rows, s.queued_row_size)
+            qe_present = (qe_raw[:, :, 0] > 0.5).to(dtype=obs.dtype)
+            qe_src_emb = self.card_encoder(qe_raw[:, :, 1])
+            qe_host_emb = self.card_encoder(qe_raw[:, :, 2])
+            qe_scalars = qe_raw * self.qe_scalar_mask
+            qe_tok = self._apply_sparse_mlp(
+                self.queued_encoder,
+                torch.cat([qe_scalars, qe_src_emb, qe_host_emb], dim=-1),
+                qe_present,
+                self.card_dim,
+            )
+            z7 = self._masked_mean_max(qe_tok, qe_present)
+            z7_valid = (qe_present.sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype)
+            zone_pool_list.append(z7)
+            zone_valid_list.append(z7_valid)
+
+        zone_pools = torch.stack(zone_pool_list, dim=1)  # (B, 7 or 8, 2*C)
         zone_eye = self.zone_eye.unsqueeze(0).expand(bsz, -1, -1)
-        zone_tok = self.zone_pool_proj(torch.cat([zone_pools, zone_eye], dim=-1))  # (B, 7, D)
-        zone_valid = torch.cat(
-            [
-                (kz_present[:, 0:45].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
-                (kz_present[:, 45:90].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
-                (kz_present[:, 90:100].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
-                (kz_present[:, 100:110].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
-                (kz_present[:, 110:120].sum(dim=1, keepdim=True) > 0.5).to(dtype=obs.dtype),
-                z5_valid,
-                z6_valid,
-            ],
-            dim=1,
-        )
+        zone_tok = self.zone_pool_proj(torch.cat([zone_pools, zone_eye], dim=-1))
+        zone_valid = torch.cat(zone_valid_list, dim=1)
         zone_tok = zone_tok * zone_valid.unsqueeze(-1)
 
         # 5. Core Self-Attention over 68 tokens (1 global + 30 perms + 30 hand + 7 zones/lingering)
@@ -780,9 +860,14 @@ class EntityAttentionTrunk(nn.Module):
         choice_src_emb = self.card_encoder(pc_raw[:, :, s.pending_src_card_offset])
         choice_page_emb = self.card_encoder(pc_raw[:, :, s.pending_page_card_offset])
         pc_scalars = pc_raw * self.pc_scalar_mask
+        if self.has_pending_host_card:
+            choice_host_emb = self.card_encoder(pc_raw[:, :, s.pending_host_card_offset])
+            choice_in = torch.cat([pc_scalars, choice_src_emb, choice_page_emb, choice_host_emb], dim=-1)
+        else:
+            choice_in = torch.cat([pc_scalars, choice_src_emb, choice_page_emb], dim=-1)
         choice_tok = self._apply_sparse_mlp(
             self.choice_encoder,
-            torch.cat([pc_scalars, choice_src_emb, choice_page_emb], dim=-1),
+            choice_in,
             choice_present,
             self.d_model,
         )
