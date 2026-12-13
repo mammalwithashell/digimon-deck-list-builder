@@ -1052,6 +1052,20 @@ pub fn try_run(step: &CompiledStep, ctx: &mut EffectContext<'_>, bindings: &mut 
             }
             true
         }
+        CompiledStep::PlayFromSecurityAfterBattle => {
+            if let Some(st) = ctx.game.security_resolution.as_mut() {
+                if ctx.game.pending_security.as_ref().is_some_and(|p| !p.played) {
+                    st.play_at_end_of_battle = true;
+                }
+            } else if ctx.game.pending_security.is_some() {
+                // Fallback for isolated tests that install `pending_security`
+                // directly without driving the combat security state machine.
+                ctx.play_pending_security();
+            } else if let Some(played) = ctx.play_from_security(ctx.player) {
+                bindings.record_played(played);
+            }
+            true
+        }
         // ── Play a specific bound card from the security stack ────────────
         CompiledStep::PlaySecurityCard {
             of,

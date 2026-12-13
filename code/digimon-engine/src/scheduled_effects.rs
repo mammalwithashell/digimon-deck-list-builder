@@ -121,6 +121,13 @@ pub enum PendingProcessing {
         player: PlayerId,
         battle_identity: u64,
     },
+    /// `[Security] At the end of the battle, play this card without paying the
+    /// cost.` — queued in `EndOfSecurityBattleTimingDrain` after the security
+    /// battle resolves so it participates in the `EndOfBattle` simultaneous pool.
+    PlayPendingSecurity {
+        defender: PlayerId,
+        card: CardHandle,
+    },
 }
 
 impl PendingProcessing {
@@ -139,6 +146,9 @@ impl PendingProcessing {
                 format!("pending processing: delete {target}")
             }
             PendingProcessing::ExecuteSelfDelete { .. } => "<Execute> self-delete".to_string(),
+            PendingProcessing::PlayPendingSecurity { .. } => {
+                "play this card from security at the end of the battle".to_string()
+            }
         }
     }
 
@@ -153,6 +163,9 @@ impl PendingProcessing {
             PendingProcessing::ProvenanceDeletion(_)
             | PendingProcessing::ExecuteSelfDelete { .. } => {
                 metadata.categories.delete = true;
+            }
+            PendingProcessing::PlayPendingSecurity { .. } => {
+                metadata.categories.play = true;
             }
         }
         metadata
@@ -311,7 +324,7 @@ impl Game {
         );
     }
 
-    fn enqueue_pending_processing(
+    pub(crate) fn enqueue_pending_processing(
         &mut self,
         t: EffectTiming,
         source_card: CardHandle,
@@ -388,6 +401,23 @@ pub(crate) fn run_pending_processing(
             if let Some(me) = handle {
                 game.delete_permanent_with_cause(me, ReplacementCause::OwnEffect);
             }
+        }
+        PendingProcessing::PlayPendingSecurity { defender, card } => {
+            let source_kind = game
+                .pending_security
+                .as_ref()
+                .map(|p| {
+                    EffectSourceKind::for_card_kind(game.card_data[p.card.data_index].card_kind)
+                })
+                .unwrap_or(EffectSourceKind::Digimon);
+            let mut ctx = EffectContext::new_with_source_kind(
+                game,
+                card,
+                None,
+                source_kind,
+                defender,
+            );
+            ctx.play_pending_security();
         }
     }
 }

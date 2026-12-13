@@ -99,7 +99,7 @@ effects:
     when: on_security
     summary: "[Security] At the end of the battle, play this card without paying the cost"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   # ─── [On Play][When Digivolving] add top security to hand, then Recovery +1 ─
   - text: "[On Play] [When Digivolving] Add your top security card to the hand. Then, ＜Recovery +1＞."

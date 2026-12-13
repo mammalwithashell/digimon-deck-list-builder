@@ -259,15 +259,24 @@ def execute_slices_locally(
     """Run a batch of `PairSlice` items using `workers` parallel `digimon-engine-cli` processes."""
     by_arch = load_decks_grouped(decks_json)
     spec_map: Dict[str, Path] = {k: Path(v) for k, v in (specialist_map or {}).items()}
-    sha_cache: Dict[Path, Tuple[str, str]] = {}
+    sha_cache: Dict[Path, Tuple[str, str, str]] = {}
 
-    def _hashes(p: Path) -> Tuple[str, str]:
+    def _hashes(p: Path) -> Tuple[str, str, str]:
         rp = p.resolve()
         if rp not in sha_cache:
-            sha_cache[rp] = (_sha256(rp), _sha256(Path(f"{rp}.meta.json")))
+            meta_p = Path(f"{rp}.meta.json")
+            prof = "standard_v3"
+            if meta_p.is_file():
+                try:
+                    m_obj = json.loads(meta_p.read_text(encoding="utf-8"))
+                    if isinstance(m_obj.get("observation_profile"), str) and m_obj["observation_profile"].strip():
+                        prof = m_obj["observation_profile"].strip()
+                except Exception:
+                    pass
+            sha_cache[rp] = (_sha256(rp), _sha256(meta_p), prof)
         return sha_cache[rp]
 
-    dummy_sha, dummy_meta_sha = _hashes(dummy_onnx)
+    dummy_sha, dummy_meta_sha, dummy_prof = _hashes(dummy_onnx)
     work = Path(tempfile.mkdtemp(prefix="digimon_mat_"))
 
     def _run_one(sl: PairSlice) -> SliceResult:
@@ -279,8 +288,8 @@ def execute_slices_locally(
 
         model_a = spec_map.get(sl.arch_a, model_onnx)
         model_b = spec_map.get(sl.arch_b, model_onnx)
-        sha_a, _ = _hashes(model_a)
-        sha_b, meta_sha_b = _hashes(model_b)
+        sha_a, _, prof_a = _hashes(model_a)
+        sha_b, meta_sha_b, prof_b = _hashes(model_b)
 
         opp_path = sdir / "opp.json"
         if sha_a == sha_b:
@@ -296,7 +305,7 @@ def execute_slices_locally(
                         "metadata_sha256": dummy_meta_sha,
                         "weight": 1.0,
                         "mode": "search",
-                        "observation_profile": "standard_v3",
+                        "observation_profile": dummy_prof,
                     }
                 ],
             }
@@ -313,7 +322,7 @@ def execute_slices_locally(
                         "metadata_sha256": meta_sha_b,
                         "weight": 1.0,
                         "mode": "search",
-                        "observation_profile": "standard_v3",
+                        "observation_profile": prof_b,
                     }
                 ],
             }
@@ -329,6 +338,7 @@ def execute_slices_locally(
             "selfplay",
             "--cards-json", str(cards_json),
             "--decks", str(pair_decks),
+            "--tensor-profile", prof_a,
             "--model", str(model_a),
             "--opponent-pool", str(opp_path),
             "--games", str(sl.games),

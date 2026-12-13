@@ -56857,7 +56857,7 @@
       ]
     }
   },
-  "cards_root": "code/digimon-engine/cards",
+  "cards_root": "C:/Users/james/.gemini/antigravity/worktrees/digimon-deck-list-builder-1/mlp_lstm_model_distillation/code/digimon-engine/cards",
   "predicates": {
     "affordable_with_cost": [
       "AD1-019",

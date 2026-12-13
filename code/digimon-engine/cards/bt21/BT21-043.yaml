@@ -43,9 +43,9 @@
 #
 # ─── Implementation notes ────────────────────────────────────────────────────────
 #
-# Clause 1 — [Security] play_from_security: {}
+# Clause 1 — [Security] play_from_security: { after_battle: true }
 #   Same shape as BT21-015 and BT25-036.
-#   when: on_security → play_from_security: {}
+#   when: on_security → play_from_security: { after_battle: true }
 #
 # Clause 2 — [On Play][When Digivolving] -2000 DP until opponent's turn ends
 #   when: [on_play, when_digivolving]
@@ -94,13 +94,13 @@ effects:
   # ─── Clause 1 — [Security] At the end of the battle, play this card for free ─
   #
   # DCGO timing: SecuritySkill; body: PlaySelfDigimonAfterBattleSecurityEffect.
-  # play_from_security: {} places the Digimon on the controller's battle area
+  # play_from_security: { after_battle: true } places the Digimon on the controller's battle area
   # at the end of the security battle (after-battle play, not during).
   - text: "[Security] At the end of the battle, play this card without paying the cost."
     when: on_security
     summary: "[Security] At the end of the battle, play this card without paying the cost"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   # ─── Clause 2 — [On Play][When Digivolving] opponent Digimon -2000 DP ────────
   #

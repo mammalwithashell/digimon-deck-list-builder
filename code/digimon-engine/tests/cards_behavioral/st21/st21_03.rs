@@ -166,6 +166,62 @@ fn st21_03_security_plays_card_onto_field() {
         .battle_area
         .iter()
         .any(|p| p.top_card().card_id(&r.game.card_data) == CARD_ID));
+    assert_eq!(
+        r.game.players[0].battle_area.len(),
+        1,
+        "5000 DP attacker survives the security battle against 4000 DP Ikkakumon"
+    );
+}
+
+/// Regression: "[Security] At the end of the battle, play this card without
+/// paying the cost." must STILL battle the attacking Digimon FIRST.
+/// A 1000 DP attacker (like BT21-008 Elizamon) must lose the battle against
+/// 4000 DP Ikkakumon and be deleted before Ikkakumon enters the field at the
+/// end of the battle (so Ikkakumon's [On Play] cannot even target the deleted
+/// attacker).
+#[test]
+fn st21_03_security_battles_first_deletes_weaker_attacker_then_plays_after_battle() {
+    let mut weak = make_test_card("WEAK-ATK", "Elizamon");
+    weak.card_kind = CardKind::Digimon;
+    weak.level = Some(3);
+    weak.dp = Some(1000);
+
+    let mut r = base().add_card(weak).start();
+    let attacker = r.place_on_field(0, "WEAK-ATK", Some(0));
+    let idx = r
+        .game
+        .card_data
+        .iter()
+        .position(|c| c.card_id == CARD_ID)
+        .unwrap();
+    let iid = r.game.next_card_index();
+    r.game.players[1].security.push(CardSource::new(idx, 1, iid));
+
+    r.attack_player(attacker, 1, false);
+    let _ = r.auto_resolve();
+
+    assert!(
+        r.game.players[0].battle_area.is_empty(),
+        "1000 DP attacker must be deleted in battle against 4000 DP Security Ikkakumon"
+    );
+    assert!(
+        r.game.players[0]
+            .trash
+            .iter()
+            .any(|c| c.card_id(&r.game.card_data) == "WEAK-ATK"),
+        "deleted attacker must be in P0's trash"
+    );
+    assert!(
+        r.game.players[1]
+            .battle_area
+            .iter()
+            .any(|p| p.top_card().card_id(&r.game.card_data) == CARD_ID),
+        "ST21-03 Ikkakumon must still be played at the end of the battle"
+    );
+    assert!(
+        r.pending_selection().is_none(),
+        "since the only opponent Digimon died in battle before Ikkakumon was played, [On Play] has no valid target"
+    );
 }
 
 #[test]

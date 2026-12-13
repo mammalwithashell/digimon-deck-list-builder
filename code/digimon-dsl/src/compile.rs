@@ -3897,7 +3897,13 @@ fn compile_step(
             binding: a.binding.clone(),
             position: compile_stack_position(a.position),
         },
-        S::PlayFromSecurity(_) => CompiledStep::PlayFromSecurity,
+        S::PlayFromSecurity(a) => {
+            if a.after_battle {
+                CompiledStep::PlayFromSecurityAfterBattle
+            } else {
+                CompiledStep::PlayFromSecurity
+            }
+        }
         S::PlayFromMaterials(a) => CompiledStep::PlayFromMaterials {
             suspended: a.suspended,
             target: compile_binding_ref(&a.target),

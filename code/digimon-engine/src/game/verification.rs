@@ -714,6 +714,14 @@ fn write_effect_queue(hasher: &mut Sha256, queue: &std::collections::VecDeque<Qu
                     *battle_identity,
                 );
             }
+            Some(crate::scheduled_effects::PendingProcessing::PlayPendingSecurity {
+                defender,
+                card,
+            }) => {
+                token(hasher, "queued.play_pending_security");
+                field(hasher, "queued.play_pending_security.defender", *defender);
+                field(hasher, "queued.play_pending_security.card", card.0);
+            }
         }
     }
 }

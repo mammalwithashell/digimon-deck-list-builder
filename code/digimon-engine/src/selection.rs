@@ -1111,6 +1111,10 @@ pub struct SecurityResolutionState {
     /// Running outcome for the current card's resolution. Updated when the
     /// DP battle concludes; returned at `Dispose`.
     pub outcome_so_far: crate::combat::AttackResult,
+    /// True when the revealed card's `[Security]` effect scheduled playing it
+    /// at the end of the security battle (`At the end of the battle, play this
+    /// card without paying the cost`). Consumed in `EndOfSecurityBattleTimingDrain`.
+    pub play_at_end_of_battle: bool,
 }
 
 /// Snapshot of the most recently revealed security card on a player, used

@@ -22,7 +22,7 @@ effects:
     when: on_security
     summary: "[Security] At the end of the battle, play this card without paying the cost"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   - text: "[On Play] ＜Draw 2＞ (Draw 2 cards from your deck.)"
     when: on_play

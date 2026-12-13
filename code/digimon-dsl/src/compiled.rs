@@ -2453,6 +2453,11 @@ pub enum CompiledStep {
         position: CompiledStackPosition,
     },
     PlayFromSecurity,
+    /// Deferred `[Security] At the end of the battle, play this card without
+    /// paying the cost.` — marks the active `SecurityResolutionState` so the
+    /// security Digimon battle runs first and the card enters play at
+    /// `EndOfSecurityBattleTimingDrain`.
+    PlayFromSecurityAfterBattle,
     PlayFromMaterials {
         suspended: bool,
         target: CompiledBindingRef,

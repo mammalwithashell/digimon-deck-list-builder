@@ -16,7 +16,7 @@ alt_paths:
     cost: 2
 
 # Clause 1 — [Security] At the end of the battle, play this card without paying the cost.
-# DSL: when: on_security → play_from_security: {}
+# DSL: when: on_security → play_from_security: { after_battle: true }
 # This fires when the card is revealed from security by an attack; play_from_security
 # plays the card for free at end of battle (same pattern as BT22-084, BT9-092, BT5-093).
 #
@@ -33,7 +33,7 @@ effects:
     when: on_security
     summary: "[Security] Play this card for free at end of battle"
     process:
-      - play_from_security: {}
+      - play_from_security: { after_battle: true }
 
   - text: "[On Play] [When Digivolving] Delete 1 of your opponent's Digimon with 4000 DP or less."
     when: [on_play, when_digivolving]

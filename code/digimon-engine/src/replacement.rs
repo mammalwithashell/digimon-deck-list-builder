@@ -1677,6 +1677,38 @@ fn run_effect_inner(
         record_source_permanent_activation(game, source_permanent, source_card, opt_key);
     }
 
+    // Emit an observational `EffectActivated` event so the UI surfaces
+    // replacement activations (e.g. `<Barrier>`, `<Evade>`, `<Armor Purge>`)
+    // before any cost/trash events produced inside the process body. If the
+    // candidate turns out to be a no-op (whiffed without parking a selection),
+    // strip the speculative event so non-firing candidates never spam the UI.
+    let (ev_card_id, ev_card_name) = game
+        .card_data_for_handle(source_card)
+        .or_else(|| {
+            source_permanent.and_then(|h| {
+                replacement_carrier(game, h)
+                    .and_then(|perm| game.card_data.get(perm.top_card().data_index))
+            })
+        })
+        .map(|cd| (cd.card_id.clone(), cd.card_name.clone()))
+        .unwrap_or_else(|| (String::new(), String::new()));
+    let ev_summary = if !effect.name.is_empty() {
+        Some(effect.name.clone())
+    } else {
+        Some("Replacement".to_string())
+    };
+    let activated_idx = game.events.len();
+    let seq = game.next_event_seq();
+    game.events.push(crate::events::GameEvent::EffectActivated {
+        seq,
+        player: controller,
+        source_card_id: ev_card_id,
+        source_card_name: ev_card_name,
+        source_slot: source_permanent.map(|p| p.index),
+        timing: "Replacement".to_string(),
+        summary: ev_summary,
+    });
+
     // Build the EffectContext then the ReplacementContext in an inner scope
     // so their borrows on `game` end before the post-process hook reads
     // `game.pending_selection` and writes `game.parked_replacement`.
@@ -1713,6 +1745,12 @@ fn run_effect_inner(
         })
     });
     game.parked_replacement_floor = prior_floor;
+
+    if outcome == ReplacementOutcome::None && game.pending_selection.is_none() {
+        if activated_idx < game.events.len() {
+            game.events.remove(activated_idx);
+        }
+    }
 
     // Phase C §4.3 — POST-PROCESS HOOK: detect nested-select park.
     // If the process closure installed a PendingSelection (via ctx.select_*),

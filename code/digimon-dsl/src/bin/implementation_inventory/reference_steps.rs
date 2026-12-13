@@ -3949,8 +3949,9 @@ impl Walk for digimon_dsl::step::PlayFromSecurityArgs {
             "COMPOSITE",
             serde_json::Value::Null,
         );
-        let digimon_dsl::step::PlayFromSecurityArgs { of } = self;
+        let digimon_dsl::step::PlayFromSecurityArgs { of, after_battle } = self;
         of.walk(c, &format!("{}.of", path), "UNCLASSIFIED_STRING");
+        after_battle.walk(c, &format!("{}.after_battle", path), "UNCLASSIFIED_STRING");
     }
 }
 impl Walk for digimon_dsl::step::EffectDigivolveArgs {
@@ -5824,6 +5825,7 @@ digimon_dsl::compiled::CompiledStep::PlayUnionBoundFree{binding,bind_as,suppress
 digimon_dsl::compiled::CompiledStep::TrashUnionBound{binding} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("TrashUnionBound"));binding.walk(c, &format!("{}.binding", &format!("{}@TrashUnionBound",path)), "EXISTING_INSTANCE_BINDING");},
 digimon_dsl::compiled::CompiledStep::ReturnUnionBoundToDeck{binding,position} => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("ReturnUnionBoundToDeck"));binding.walk(c, &format!("{}.binding", &format!("{}@ReturnUnionBoundToDeck",path)), "EXISTING_INSTANCE_BINDING");position.walk(c, &format!("{}.position", &format!("{}@ReturnUnionBoundToDeck",path)), "UNCLASSIFIED_STRING");},
 digimon_dsl::compiled::CompiledStep::PlayFromSecurity => c.node(path,"digimon_dsl::compiled::CompiledStep","ENUM_SCALAR",serde_json::json!("PlayFromSecurity")),
+digimon_dsl::compiled::CompiledStep::PlayFromSecurityAfterBattle => c.node(path,"digimon_dsl::compiled::CompiledStep","ENUM_SCALAR",serde_json::json!("PlayFromSecurityAfterBattle")),
 digimon_dsl::compiled::CompiledStep::PlayFromMaterials{target,source_index,cost_delta,suppress_on_play,bind_as,
             suspended,
         } => { c.node(path,"digimon_dsl::compiled::CompiledStep","VARIANT",serde_json::json!("PlayFromMaterials"));target.walk(c, &format!("{}.target", &format!("{}@PlayFromMaterials",path)), "EXISTING_INSTANCE_BINDING");source_index.walk(c, &format!("{}.source_index", &format!("{}@PlayFromMaterials",path)), "UNCLASSIFIED_STRING");cost_delta.walk(c, &format!("{}.cost_delta", &format!("{}@PlayFromMaterials",path)), "UNCLASSIFIED_STRING");suppress_on_play.walk(c, &format!("{}.suppress_on_play", &format!("{}@PlayFromMaterials",path)), "UNCLASSIFIED_STRING");bind_as.walk(c, &format!("{}.bind_as", &format!("{}@PlayFromMaterials",path)), "EXISTING_INSTANCE_BINDING");suspended.walk(c, &format!("{}@PlayFromMaterials.suspended", path), "UNCLASSIFIED_STRING");
